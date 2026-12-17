@@ -1,0 +1,165 @@
+// ViddeArch – hovedprosessen. Starter tegnemotoren (Python + IfcOpenShell) og viser skjermbildet.
+// Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net } = require("electron");
+const { spawn } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
+const path = require("node:path");
+const fs = require("node:fs");
+const readline = require("node:readline");
+const { settOppMeny } = require("./meny.cjs");
+const updater = require("./updater.cjs");
+
+protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+const DIST = path.join(__dirname, "..", "dist");
+let mainWin = null;
+let endret = false; // skjermbildet melder om modellen har ulagrede endringer
+
+// ---------- innstillinger ----------
+const PROFIL = () => path.join(app.getPath("userData"), "viddearch.json");
+let profilMinne = null;
+function profil() { if (profilMinne) return profilMinne; try { profilMinne = JSON.parse(fs.readFileSync(PROFIL(), "utf8")); } catch { profilMinne = {}; } return profilMinne; }
+function settProfil(p) { profilMinne = { ...profil(), ...p }; fs.mkdirSync(path.dirname(PROFIL()), { recursive: true }); fs.writeFileSync(PROFIL(), JSON.stringify(profilMinne, null, 2)); return profilMinne; }
+
+// ---------- tegnemotoren ----------
+// Ferdig pakket: Python og motoren ligger i resources/. Under utvikling: python3 fra maskinen (VIDDEARCH_PYTHON kan overstyre).
+function motorSti() {
+  if (app.isPackaged) {
+    const res = process.resourcesPath;
+    const bin = path.join(res, "python", "bin");
+    const python = ["python3", "python3.12", "python"].map((n) => path.join(bin, n)).find((p) => fs.existsSync(p)) || path.join(bin, "python3");
+    return { python, skript: path.join(res, "engine", "viddearch_engine.py") };
+  }
+  return { python: process.env.VIDDEARCH_PYTHON || "python3", skript: path.join(__dirname, "..", "engine", "viddearch_engine.py") };
+}
+let motor = null; let nesteId = 1; const venter = new Map(); let motorKlar = null;
+function startMotor() {
+  const { python, skript } = motorSti();
+  motor = spawn(python, ["-I", "-u", skript], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+  motorKlar = new Promise((res) => {
+    const rl = readline.createInterface({ input: motor.stdout, crlfDelay: Infinity });
+    rl.on("line", (l) => {
+      let m; try { m = JSON.parse(l); } catch { return; }
+      if (m.event) { if (m.event === "klar") res(m.data); if (mainWin) mainWin.webContents.send("motor-hendelse", m); return; }
+      const v = venter.get(m.id); if (!v) return; venter.delete(m.id);
+      if (m.ok) v.res(m.result); else v.rej(Object.assign(new Error(m.error), { spor: m.spor }));
+    });
+  });
+  motor.stderr.on("data", (d) => { if (process.env.VIDDEARCH_LOGG) process.stderr.write(d); });
+  motor.on("exit", (kode) => {
+    for (const v of venter.values()) v.rej(new Error("Tegnemotoren stoppet"));
+    venter.clear();
+    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("motor-hendelse", { event: "stoppet", data: { kode } });
+  });
+  motor.on("error", (e) => { if (mainWin) mainWin.webContents.send("motor-hendelse", { event: "feil", data: { melding: String(e.message) } }); });
+}
+function tilMotor(cmd, args) {
+  return new Promise((res, rej) => {
+    if (!motor || motor.exitCode !== null) { rej(new Error("Tegnemotoren kjører ikke")); return; }
+    const id = nesteId++; venter.set(id, { res, rej });
+    motor.stdin.write(JSON.stringify({ id, cmd, args: args || {} }) + "\n");
+  });
+}
+ipcMain.handle("motor", async (_e, cmd, args) => {
+  try { return { ok: true, result: await tilMotor(String(cmd), args) }; }
+  catch (e) { return { ok: false, error: String(e.message || e) }; }
+});
+ipcMain.handle("motor-klar", async () => motorKlar);
+
+// ---------- filer ----------
+const IFC = [{ name: "IFC", extensions: ["ifc"] }];
+ipcMain.handle("fil-aapne", async () => {
+  const r = await dialog.showOpenDialog(mainWin, { title: "Åpne IFC", filters: IFC, properties: ["openFile"], defaultPath: profil().sistMappe });
+  if (r.canceled || !r.filePaths[0]) return null;
+  settProfil({ sistMappe: path.dirname(r.filePaths[0]) }); leggTilSist(r.filePaths[0]);
+  return r.filePaths[0];
+});
+ipcMain.handle("fil-lagre-som", async (_e, forslag) => {
+  const r = await dialog.showSaveDialog(mainWin, { title: "Lagre som", filters: IFC, defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Prosjekt.ifc") });
+  if (r.canceled || !r.filePath) return null;
+  const sti = /\.ifc$/i.test(r.filePath) ? r.filePath : r.filePath + ".ifc";
+  settProfil({ sistMappe: path.dirname(sti) }); leggTilSist(sti);
+  return sti;
+});
+function leggTilSist(sti) { const l = [sti, ...(profil().sist || []).filter((s) => s !== sti)].slice(0, 10); settProfil({ sist: l }); }
+let startFil = process.argv.slice(1).find((a) => /\.ifc$/i.test(a) && fs.existsSync(a)) || null;
+ipcMain.handle("startfil", () => { const s = startFil; startFil = null; return s; });
+ipcMain.handle("profil", () => profil());
+ipcMain.handle("sett-profil", (_e, p) => settProfil(p || {}));
+ipcMain.on("endret", (_e, e, tittel) => { endret = !!e; if (mainWin && tittel) mainWin.setTitle(tittel); });
+ipcMain.handle("ekstern", (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); return true; });
+
+ipcMain.handle("update.check", async (_e, manual) => { try { const u = await updater.check(); if (u && (manual || profil().updateSkip !== u.version)) return u; } catch (e) { console.log("update-check", e.message); } return null; });
+ipcMain.handle("update.install", () => updater.install((p) => mainWin && mainWin.webContents.send("update-progress", p)));
+ipcMain.handle("update.skip", (_e, v) => { settProfil({ updateSkip: v }); return true; });
+
+const ORD_LUKK = {
+  nb: { msg: "Du har endringer som ikke er lagret.", lagre: "Lagre", forkast: "Ikke lagre", avbryt: "Avbryt" },
+  en: { msg: "You have unsaved changes.", lagre: "Save", forkast: "Don't save", avbryt: "Cancel" },
+  de: { msg: "Es gibt ungespeicherte Änderungen.", lagre: "Speichern", forkast: "Nicht speichern", avbryt: "Abbrechen" },
+  pl: { msg: "Masz niezapisane zmiany.", lagre: "Zapisz", forkast: "Nie zapisuj", avbryt: "Anuluj" },
+};
+
+function lagVindu() {
+  const w = new BrowserWindow({
+    width: 1600, height: 960, backgroundColor: "#161925", title: "ViddeArch",
+    icon: path.join(__dirname, "..", "build", "icon.png"),
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
+  });
+  if (process.env.VIDDEARCH_DEV) w.loadURL(process.env.VIDDEARCH_DEV); else w.loadURL("app://viddearch/index.html");
+  if (process.env.VIDDEARCH_SHOT) setTimeout(async () => {
+    try { const img = await w.webContents.capturePage(); fs.writeFileSync(process.env.VIDDEARCH_SHOT, img.toPNG()); console.log("SHOT-OK"); } catch (e) { console.log("shot-feil", e.message); }
+    endret = false; app.quit();
+  }, Number(process.env.VIDDEARCH_SHOT_MS || 5000));
+  if (process.env.VIDDEARCH_TEST_JS) w.webContents.once("did-finish-load", () => setTimeout(() => w.webContents.executeJavaScript(fs.readFileSync(process.env.VIDDEARCH_TEST_JS, "utf8")).catch((e) => console.log("test-feil", e.message)), 2500));
+  w.webContents.on("console-message", (_e, lvl, msg) => { if (process.env.VIDDEARCH_LOGG) console.log(`[r${lvl}] ${msg}`); });
+  w.on("close", (e) => {
+    if (!endret) return;
+    const o = ORD_LUKK[profil().sprak] || ORD_LUKK.nb;
+    const valg = dialog.showMessageBoxSync(w, { type: "question", buttons: [o.lagre, o.forkast, o.avbryt], defaultId: 0, cancelId: 2, message: o.msg });
+    if (valg === 2) { e.preventDefault(); return; }
+    if (valg === 0) { e.preventDefault(); w.webContents.send("meny", "lagreOgLukk"); }
+  });
+  ipcMain.removeHandler("lukk-etter-lagring");
+  ipcMain.handle("lukk-etter-lagring", () => { endret = false; w.close(); return true; });
+  mainWin = w;
+  const sjekk = () => updater.check().then((u) => { if (u && profil().updateSkip !== u.version) w.webContents.send("update", u); }).catch((e) => console.log("upd", e.message));
+  if (!process.env.VIDDEARCH_SHOT && !process.env.VIDDEARCH_NOUPDATE) { setTimeout(sjekk, 8000); setInterval(sjekk, 6 * 3600 * 1000); }
+  return w;
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", (_e, argv) => {
+    const fil = argv.slice(1).find((a) => /\.ifc$/i.test(a) && fs.existsSync(a));
+    if (mainWin) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); if (fil) mainWin.webContents.send("aapne-fil", fil); }
+  });
+  app.whenReady().then(() => {
+    protocol.handle("app", (req) => {
+      const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, "") || "index.html";
+      const fil = path.normalize(path.join(DIST, rel));
+      if (!fil.startsWith(DIST)) return new Response("Ikke tillatt", { status: 403 });
+      if (!fs.existsSync(fil)) return new Response("Fant ikke " + rel, { status: 404 });
+      return net.fetch(pathToFileURL(fil).toString());
+    });
+    startMotor();
+    settOppMeny({
+      navn: "ViddeArch", nettside: "https://github.com/Doser86/ViddeArch", oppdater: updater, bareVisTaster: true,
+      visOppdatering: (u) => mainWin && mainWin.webContents.send("update", u),
+      fil: [
+        { id: "ny", tekst: "Nytt prosjekt", tast: "CmdOrCtrl+N" }, { id: "aapne", tekst: "Åpne …", tast: "CmdOrCtrl+O" }, "-",
+        { id: "lagre", tekst: "Lagre", tast: "CmdOrCtrl+S" }, { id: "lagreSom", tekst: "Lagre som …", tast: "Shift+CmdOrCtrl+S" },
+      ],
+      vis: [{ id: "plan", tekst: "Plan", tast: "F2" }, { id: "3d", tekst: "3D", tast: "F3" }, { id: "tilpass", tekst: "Vis alt", tast: "CmdOrCtrl+Shift+H" }],
+      ord: {
+        "Nytt prosjekt": { en: "New project", de: "Neues Projekt", pl: "Nowy projekt" },
+        "Åpne …": { en: "Open …", de: "Öffnen …", pl: "Otwórz …" },
+        Lagre: { en: "Save", de: "Speichern", pl: "Zapisz" },
+        "Lagre som …": { en: "Save as …", de: "Speichern unter …", pl: "Zapisz jako …" },
+        Plan: { en: "Floor plan", de: "Grundriss", pl: "Rzut" },
+        "Vis alt": { en: "Zoom to fit", de: "Alles zeigen", pl: "Pokaż wszystko" },
+      },
+    });
+    lagVindu(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) lagVindu(); });
+  });
+  app.on("window-all-closed", () => { try { motor && motor.kill(); } catch { /* */ } if (process.platform !== "darwin") app.quit(); });
+}

@@ -1,0 +1,500 @@
+// Tegneflaten: plan og 3D med three.js. Z peker opp, som i IFC, og alle mål er i meter.
+// Tegner bare når noe har endret seg, så den er rolig på svake PC-er.
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+
+export type ElementPakke = {
+  id: string; klasse: string; navn: string; etasje: string | null;
+  v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
+  akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
+};
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt";
+export type Hendelser = {
+  velg: (ids: string[]) => void;
+  hint: (tekst: string) => void;
+  koordinat: (x: number, y: number) => void;
+  vegg: (p1: [number, number], p2: [number, number]) => Promise<void>;
+  dekke: (punkter: [number, number][]) => Promise<void>;
+  aapning: (vegg: string, avstand: number, speil: boolean) => Promise<void>;
+  flytt: (ids: string[], dx: number, dy: number) => Promise<void>;
+  lengdeBuffer: (tekst: string) => void;
+};
+
+function fraB64<T extends Float32Array | Uint32Array | Int32Array>(s: string, C: { new (b: ArrayBuffer): T }): T {
+  const bin = atob(s); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new C(u.buffer);
+}
+
+type Element = { pakke: ElementPakke; gruppe: THREE.Group; masker: THREE.Mesh[]; kanter: THREE.LineSegments | null };
+
+export class Tegneflate {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private modell = new THREE.Group();
+  private hjelp = new THREE.Group();
+  private perspektiv: THREE.PerspectiveCamera;
+  private orto: THREE.OrthographicCamera;
+  private kontroll3d: OrbitControls;
+  private kontrollPlan: OrbitControls;
+  private elementer = new Map<string, Element>();
+  private matCache = new Map<string, THREE.Material>();
+  private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
+  private kantMat = new THREE.LineBasicMaterial({ color: 0x1b1e2b });
+  private kutt = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.2);
+  private rutenett: THREE.GridHelper;
+  private ray = new THREE.Raycaster();
+  private skalRendre = true;
+  private stoppet = false;
+  private obs: ResizeObserver;
+
+  modus: "plan" | "3d" = "plan";
+  etasje: { id: string; kote: number; hoyde: number } | null = null;
+  verktoy: Verktoy = "velg";
+  valgt = new Set<string>();
+  festRutenett = false;
+  // pågående tegning
+  private punkter: THREE.Vector3[] = [];
+  private markor = new THREE.Vector3();
+  private lengdeTekst = "";
+  private forhand: THREE.Object3D | null = null;
+  private festMerke: THREE.Mesh;
+  private aapningForslag: { vegg: string; avstand: number; speil: boolean } | null = null;
+  aapningBredde = 1.0;
+  private merkelapp: HTMLDivElement;
+  private shift = false;
+
+  constructor(private vert: HTMLElement, private h: Hendelser) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.localClippingEnabled = false;
+    vert.appendChild(this.renderer.domElement);
+    this.merkelapp = document.createElement("div");
+    this.merkelapp.className = "va-merkelapp";
+    vert.appendChild(this.merkelapp);
+
+    this.perspektiv = new THREE.PerspectiveCamera(45, 1, 0.05, 5000);
+    this.perspektiv.position.set(25, -30, 20);
+    this.orto = new THREE.OrthographicCamera(-10, 10, 10, -10, -1000, 1000);
+    this.orto.position.set(0, 0, 500);
+    this.orto.up.set(0, 1, 0);
+    this.orto.lookAt(0, 0, 0);
+
+    this.kontroll3d = new OrbitControls(this.perspektiv, this.renderer.domElement);
+    this.kontroll3d.enableDamping = false;
+    this.kontroll3d.addEventListener("change", () => this.rendre());
+    this.kontrollPlan = new OrbitControls(this.orto, this.renderer.domElement);
+    this.kontrollPlan.enableRotate = false;
+    this.kontrollPlan.screenSpacePanning = true;
+    this.kontrollPlan.mouseButtons = { LEFT: -1 as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+    this.kontrollPlan.zoomToCursor = true;
+    this.kontrollPlan.addEventListener("change", () => this.rendre());
+    this.kontroll3d.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+    this.kontroll3d.zoomToCursor = true;
+
+    this.scene.add(this.modell, this.hjelp);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+    const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(30, -40, 60); this.scene.add(sol);
+    const mot = new THREE.DirectionalLight(0xffffff, 0.5); mot.position.set(-30, 40, 20); this.scene.add(mot);
+
+    this.rutenett = new THREE.GridHelper(200, 200, 0x6366f1, 0x6366f1);
+    this.rutenett.rotation.x = Math.PI / 2;
+    (this.rutenett.material as THREE.Material).transparent = true;
+    (this.rutenett.material as THREE.Material).opacity = 0.12;
+    this.hjelp.add(this.rutenett);
+
+    this.festMerke = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.1, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+    this.festMerke.renderOrder = 10; this.festMerke.visible = false; this.hjelp.add(this.festMerke);
+
+    const c = this.renderer.domElement;
+    c.addEventListener("pointermove", (e) => this.peker(e));
+    c.addEventListener("pointerdown", (e) => this.klikk(e));
+    c.addEventListener("contextmenu", (e) => { e.preventDefault(); this.avsluttTegning(); });
+    window.addEventListener("keydown", this.tast);
+    window.addEventListener("keyup", this.tastOpp);
+    this.obs = new ResizeObserver(() => this.storrelse());
+    this.obs.observe(vert);
+    this.storrelse();
+    this.settModus("plan");
+    const loop = () => { if (this.stoppet) return; if (this.skalRendre) { this.skalRendre = false; this.tegn(); } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  dispose() {
+    this.stoppet = true; this.obs.disconnect();
+    window.removeEventListener("keydown", this.tast); window.removeEventListener("keyup", this.tastOpp);
+    this.renderer.dispose(); this.vert.innerHTML = "";
+  }
+
+  settTema(mork: boolean) {
+    this.renderer.setClearColor(mork ? 0x131521 : 0xf8fafc);
+    this.kantMat.color.set(mork ? 0x0b0d14 : 0x1b1e2b);
+    this.bakMat.color.set(mork ? 0x4a4f6e : 0x3b3f58);
+    this.rendre();
+  }
+
+  rendre() { this.skalRendre = true; }
+  /** Skjermpunkt (klientkoordinater) for et punkt i modellen – brukes av testene. */
+  tilSkjerm(x: number, y: number, z = this.etasje?.kote ?? 0) {
+    const v = new THREE.Vector3(x, y, z).project(this.kamera()); const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+  private kamera() { return this.modus === "plan" ? this.orto : this.perspektiv; }
+
+  private storrelse() {
+    const w = this.vert.clientWidth || 1, hh = this.vert.clientHeight || 1;
+    this.renderer.setSize(w, hh, false);
+    this.renderer.domElement.style.width = w + "px"; this.renderer.domElement.style.height = hh + "px";
+    this.perspektiv.aspect = w / hh; this.perspektiv.updateProjectionMatrix();
+    const halv = (this.orto.top - this.orto.bottom) / 2;
+    const cy = (this.orto.top + this.orto.bottom) / 2, cx = (this.orto.left + this.orto.right) / 2;
+    this.orto.left = cx - halv * (w / hh); this.orto.right = cx + halv * (w / hh); this.orto.top = cy + halv; this.orto.bottom = cy - halv;
+    this.orto.updateProjectionMatrix();
+    this.rendre();
+  }
+
+  private tegn() {
+    const kam = this.kamera();
+    if (this.modus === "plan" && this.etasje) {
+      this.kutt.constant = this.etasje.kote + 1.2;
+      this.renderer.clippingPlanes = [this.kutt];
+    } else this.renderer.clippingPlanes = [];
+    this.renderer.render(this.scene, kam);
+    this.oppdaterMerkelapp();
+  }
+
+  // ---------- modus og etasje ----------
+  settModus(m: "plan" | "3d") {
+    this.modus = m;
+    this.kontroll3d.enabled = m === "3d";
+    this.kontrollPlan.enabled = m === "plan";
+    this.oppdaterSynlighet();
+    this.rendre();
+  }
+  settEtasje(e: { id: string; kote: number; hoyde: number } | null) {
+    this.etasje = e;
+    this.rutenett.position.z = e ? e.kote : 0;
+    this.avsluttTegning();
+    this.oppdaterSynlighet();
+    this.rendre();
+  }
+  private oppdaterSynlighet() {
+    for (const el of this.elementer.values()) {
+      el.gruppe.visible = this.modus === "3d" || !this.etasje || el.pakke.etasje === this.etasje.id;
+    }
+    this.rutenett.visible = this.modus === "plan";
+  }
+
+  // ---------- elementer ----------
+  private materiale(farge: number[], gjennomsiktig: number) {
+    const key = farge.map((x) => x.toFixed(3)).join(",") + "|" + gjennomsiktig.toFixed(2);
+    let m = this.matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshLambertMaterial({
+        color: new THREE.Color(farge[0], farge[1], farge[2]), side: THREE.FrontSide,
+        transparent: gjennomsiktig > 0.01, opacity: 1 - gjennomsiktig, depthWrite: gjennomsiktig < 0.5,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+      });
+      this.matCache.set(key, m);
+    }
+    return m;
+  }
+
+  leggTil(liste: ElementPakke[]) {
+    for (const p of liste) {
+      this.fjern([p.id], false);
+      const v = fraB64(p.v, Float32Array), f = fraB64(p.f, Uint32Array), mi = fraB64(p.m, Int32Array);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(v, 3));
+      // Sorter trekantene etter materiale så hvert materiale blir én gruppe
+      const antall = f.length / 3; const rek = new Uint32Array(f.length);
+      const orden = Array.from({ length: antall }, (_, i) => i).sort((a, b) => (mi[a] ?? 0) - (mi[b] ?? 0));
+      let start = 0; let forrige = orden.length ? mi[orden[0]] ?? 0 : 0;
+      orden.forEach((tri, i) => {
+        rek[i * 3] = f[tri * 3]; rek[i * 3 + 1] = f[tri * 3 + 1]; rek[i * 3 + 2] = f[tri * 3 + 2];
+        const m = mi[tri] ?? 0;
+        if (m !== forrige) { geo.addGroup(start * 3, (i - start) * 3, Math.max(0, forrige)); start = i; forrige = m; }
+      });
+      if (antall) geo.addGroup(start * 3, (antall - start) * 3, Math.max(0, forrige));
+      geo.setIndex(new THREE.BufferAttribute(rek, 1));
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const mats = p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
+      const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
+      const mesh = new THREE.Mesh(geo, mats); mesh.userData.id = p.id;
+      const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1;
+      gruppe.add(mesh, bak);
+      let kanter: THREE.LineSegments | null = null;
+      if (antall < 60000) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), this.kantMat); gruppe.add(kanter); }
+      this.modell.add(gruppe);
+      const el: Element = { pakke: p, gruppe, masker: [mesh, bak], kanter };
+      this.elementer.set(p.id, el);
+      if (this.valgt.has(p.id)) this.markerValgt(el, true);
+    }
+    this.oppdaterSynlighet();
+    this.rendre();
+  }
+
+  fjern(ids: string[], rendre = true) {
+    for (const id of ids) {
+      const el = this.elementer.get(id); if (!el) continue;
+      this.modell.remove(el.gruppe);
+      el.gruppe.traverse((o) => { if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose(); });
+      this.elementer.delete(id);
+    }
+    if (rendre) this.rendre();
+  }
+
+  tom() { this.fjern([...this.elementer.keys()]); this.valgt.clear(); this.h.velg([]); }
+
+  private valgtBak = new THREE.MeshBasicMaterial({ color: 0x6366f1, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  private markerValgt(el: Element, ja: boolean) {
+    el.masker.forEach((m, i) => {
+      if (ja) { if (!m.userData.orig) m.userData.orig = m.material; m.material = i === 0 ? this.valgtMat : this.valgtBak; }
+      else if (m.userData.orig) { m.material = m.userData.orig; delete m.userData.orig; }
+    });
+  }
+  settValgt(ids: string[]) {
+    for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, false); }
+    this.valgt = new Set(ids);
+    for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, true); }
+    this.h.velg([...this.valgt]);
+    this.rendre();
+  }
+
+  tilpass() {
+    // Ser bort fra enkeltdeler langt unna resten (tomt, landmåling, glemte objekter i origo)
+    const bokser: THREE.Box3[] = [];
+    for (const el of this.elementer.values()) if (el.gruppe.visible && !/IfcSite|IfcAnnotation|IfcGrid/.test(el.pakke.klasse)) bokser.push(new THREE.Box3().setFromObject(el.gruppe));
+    const midter = bokser.map((b) => b.getCenter(new THREE.Vector3()));
+    const med = (k: "x" | "y" | "z") => { const l = midter.map((v) => v[k]).sort((a, b) => a - b); return l[Math.floor(l.length / 2)] ?? 0; };
+    const m0 = new THREE.Vector3(med("x"), med("y"), med("z"));
+    const avst = midter.map((v) => v.distanceTo(m0)).sort((a, b) => a - b);
+    const grense = Math.max(20, (avst[Math.floor(avst.length * 0.9)] ?? 0) * 3);
+    const boks = new THREE.Box3();
+    bokser.forEach((b, i) => { if (midter[i].distanceTo(m0) <= grense) boks.union(b); });
+    if (boks.isEmpty()) boks.set(new THREE.Vector3(-8, -8, 0), new THREE.Vector3(8, 8, 3));
+    const midt = boks.getCenter(new THREE.Vector3()); const str = boks.getSize(new THREE.Vector3());
+    if (this.modus === "plan") {
+      const w = this.vert.clientWidth || 1, hh = this.vert.clientHeight || 1;
+      const halv = Math.max(str.y / 2, (str.x / 2) * (hh / w)) * 1.15 + 1;
+      this.orto.zoom = 1;
+      this.orto.left = -halv * (w / hh); this.orto.right = halv * (w / hh); this.orto.top = halv; this.orto.bottom = -halv;
+      this.orto.position.set(midt.x, midt.y, 500); this.kontrollPlan.target.set(midt.x, midt.y, 0);
+      this.orto.updateProjectionMatrix(); this.kontrollPlan.update();
+    } else {
+      const r = Math.max(str.length() / 2, 3);
+      const avst = r / Math.sin((this.perspektiv.fov * Math.PI) / 360) * 1.05;
+      const retning = new THREE.Vector3(0.75, -1, 0.7).normalize();
+      this.perspektiv.position.copy(midt).addScaledVector(retning, avst);
+      this.perspektiv.near = Math.max(0.05, avst / 1000); this.perspektiv.far = avst * 20; this.perspektiv.updateProjectionMatrix();
+      this.kontroll3d.target.copy(midt); this.kontroll3d.update();
+    }
+    this.rendre();
+  }
+
+  // ---------- verktøy ----------
+  settVerktoy(v: Verktoy) {
+    this.verktoy = v; this.avsluttTegning();
+    this.h.hint(v);
+  }
+  private avsluttTegning() {
+    this.punkter = []; this.lengdeTekst = ""; this.h.lengdeBuffer("");
+    this.settForhand(null); this.aapningForslag = null; this.festMerke.visible = false;
+    this.merkelapp.style.display = "none";
+    this.rendre(); this.h.hint(this.verktoy);
+  }
+  private settForhand(o: THREE.Object3D | null) {
+    if (this.forhand) { this.hjelp.remove(this.forhand); this.forhand.traverse((x) => { const g = (x as THREE.Mesh).geometry; if (g) g.dispose(); }); }
+    this.forhand = o; if (o) this.hjelp.add(o);
+  }
+
+  private ndc(e: PointerEvent | MouseEvent) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  }
+  private planPunkt(e: PointerEvent | MouseEvent) {
+    this.ray.setFromCamera(this.ndc(e), this.kamera());
+    const z = this.etasje ? this.etasje.kote : 0;
+    const p = new THREE.Vector3();
+    return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p) ? p : null;
+  }
+  /** Meter per skjermpunkt ved markøren, brukt for festeavstand. */
+  private meterPerPx() {
+    if (this.modus === "plan") return ((this.orto.top - this.orto.bottom) / this.orto.zoom) / (this.vert.clientHeight || 1);
+    return this.perspektiv.position.distanceTo(this.kontroll3d.target) * 0.0015;
+  }
+  private festepunkter(): THREE.Vector3[] {
+    const z = this.etasje ? this.etasje.kote : 0; const ut: THREE.Vector3[] = [];
+    for (const el of this.elementer.values()) {
+      const a = el.pakke.akse; if (!a || (this.etasje && el.pakke.etasje !== this.etasje.id)) continue;
+      ut.push(new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(a[2], a[3], z), new THREE.Vector3((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, z));
+    }
+    for (const p of this.punkter) ut.push(p.clone());
+    return ut;
+  }
+  private fest(p: THREE.Vector3): { p: THREE.Vector3; festet: boolean } {
+    const tol = 12 * this.meterPerPx();
+    let best: THREE.Vector3 | null = null, bestD = tol;
+    for (const q of this.festepunkter()) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bestD) { bestD = d; best = q; } }
+    if (best) return { p: best.clone(), festet: true };
+    const ut = p.clone();
+    // Vinkellås: Shift låser til 45°-trinn; ellers myk lås til 0/90° innenfor 2°
+    if (this.punkter.length) {
+      const a = this.punkter[this.punkter.length - 1]; const dx = ut.x - a.x, dy = ut.y - a.y; const L = Math.hypot(dx, dy);
+      if (L > 1e-6) {
+        let vinkel = Math.atan2(dy, dx); const trinn = this.shift ? Math.PI / 4 : Math.PI / 2;
+        const runnet = Math.round(vinkel / trinn) * trinn;
+        if (this.shift || Math.abs(runnet - vinkel) < (2 * Math.PI) / 180) vinkel = runnet;
+        ut.x = a.x + Math.cos(vinkel) * L; ut.y = a.y + Math.sin(vinkel) * L;
+      }
+    }
+    if (this.festRutenett) { ut.x = Math.round(ut.x * 10) / 10; ut.y = Math.round(ut.y * 10) / 10; }
+    return { p: ut, festet: false };
+  }
+
+  private peker(e: PointerEvent) {
+    this.shift = e.shiftKey;
+    const p0 = this.planPunkt(e); if (!p0) return;
+    this.h.koordinat(p0.x, p0.y);
+    if (this.verktoy === "velg") return;
+    const { p, festet } = this.fest(p0);
+    this.markor.copy(p);
+    this.festMerke.visible = festet; if (festet) { this.festMerke.position.copy(p); this.festMerke.position.z += 0.01; const s = this.meterPerPx() * 8; this.festMerke.scale.set(s / 0.1, s / 0.1, 1); }
+    if (this.verktoy === "dor" || this.verktoy === "vindu") this.forhandAapning(p0);
+    else this.forhandTegning();
+    this.rendre();
+  }
+
+  private forhandTegning() {
+    if (!this.punkter.length) { this.settForhand(null); this.merkelapp.style.display = "none"; return; }
+    const z = (this.etasje?.kote ?? 0) + 0.02;
+    const pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
+    if (this.verktoy === "dekke" && this.punkter.length >= 2) pts.push(pts[0].clone());
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const linje = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+    linje.renderOrder = 9; this.settForhand(linje);
+    const a = this.punkter[this.punkter.length - 1];
+    const L = Math.hypot(this.markor.x - a.x, this.markor.y - a.y);
+    this.merkelapp.textContent = this.lengdeTekst ? `${this.lengdeTekst} mm` : `${Math.round(L * 1000)} mm`;
+    this.merkelapp.style.display = "block";
+  }
+
+  private oppdaterMerkelapp() {
+    if (this.merkelapp.style.display === "none") return;
+    const v = this.markor.clone().project(this.kamera());
+    this.merkelapp.style.left = ((v.x + 1) / 2) * this.vert.clientWidth + 14 + "px";
+    this.merkelapp.style.top = ((1 - v.y) / 2) * this.vert.clientHeight + 10 + "px";
+  }
+
+  private forhandAapning(p: THREE.Vector3) {
+    this.aapningForslag = null; this.settForhand(null);
+    let best: { el: Element; t: number; d: number; side: number } | null = null;
+    for (const el of this.elementer.values()) {
+      const a = el.pakke.akse; if (!a || (this.etasje && el.pakke.etasje !== this.etasje.id)) continue;
+      const dx = a[2] - a[0], dy = a[3] - a[1]; const L = Math.hypot(dx, dy); if (L < 1e-6) continue;
+      const ux = dx / L, uy = dy / L; const T = el.pakke.tykkelse ?? 0.2; const y0 = el.pakke.y0 ?? 0;
+      // Veggkroppen ligger fra y0 til y0+T til venstre for aksen (veggens lokale y)
+      const mx = a[0] - uy * (y0 + T / 2), my = a[1] + ux * (y0 + T / 2);
+      const t = (p.x - a[0]) * ux + (p.y - a[1]) * uy;
+      const n = -(p.x - mx) * uy + (p.y - my) * ux;
+      if (t < 0 || t > L) continue;
+      const d = Math.abs(n);
+      if (d < T / 2 + 0.4 && (!best || d < best.d)) best = { el, t, d, side: n };
+    }
+    if (!best) { this.merkelapp.style.display = "none"; return; }
+    const a = best.el.pakke.akse!; const T = best.el.pakke.tykkelse ?? 0.2; const y0 = best.el.pakke.y0 ?? 0;
+    const L = Math.hypot(a[2] - a[0], a[3] - a[1]); const ux = (a[2] - a[0]) / L, uy = (a[3] - a[1]) / L;
+    const B = this.aapningBredde; const t = Math.max(B / 2, Math.min(L - B / 2, best.t));
+    const z = (this.etasje?.kote ?? 0) + 0.03;
+    const s0 = t - B / 2, s1 = t + B / 2;
+    const P = (s: number, n: number) => new THREE.Vector3(a[0] + ux * s - uy * n, a[1] + uy * s + ux * n, z);
+    const pts = [P(s0, y0), P(s1, y0), P(s1, y0 + T), P(s0, y0 + T), P(s0, y0)];
+    const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+    linje.renderOrder = 9; this.settForhand(linje);
+    this.aapningForslag = { vegg: best.el.pakke.id, avstand: t, speil: best.side < 0 };
+    this.markor.copy(P(t, y0 + T / 2));
+    this.merkelapp.textContent = `${Math.round(s0 * 1000)} | ${Math.round((L - s1) * 1000)} mm`;
+    this.merkelapp.style.display = "block";
+  }
+
+  private async klikk(e: PointerEvent) {
+    if (e.button !== 0) return;
+    if (this.verktoy === "velg") { this.velgVed(e); return; }
+    if (this.verktoy === "dor" || this.verktoy === "vindu") {
+      const f = this.aapningForslag; if (!f) return;
+      await this.h.aapning(f.vegg, f.avstand, f.speil);
+      return;
+    }
+    const p = this.planPunkt(e); if (!p) return;
+    this.settPunkt(this.fest(p).p);
+  }
+
+  private async settPunkt(p: THREE.Vector3) {
+    this.lengdeTekst = ""; this.h.lengdeBuffer("");
+    if (this.verktoy === "vegg") {
+      if (this.punkter.length) {
+        const a = this.punkter[this.punkter.length - 1];
+        if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
+        await this.h.vegg([a.x, a.y], [p.x, p.y]);
+      }
+      this.punkter.push(p);
+    } else if (this.verktoy === "dekke") {
+      if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkDekke(); return; }
+      this.punkter.push(p);
+    } else if (this.verktoy === "flytt") {
+      if (!this.valgt.size) return;
+      if (!this.punkter.length) this.punkter.push(p);
+      else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); await this.h.flytt(ids, p.x - a.x, p.y - a.y); return; }
+    }
+    this.forhandTegning(); this.rendre(); this.h.hint(this.verktoy);
+  }
+  private async lukkDekke() {
+    if (this.punkter.length < 3) return;
+    const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
+    await this.h.dekke(pts);
+  }
+
+  private velgVed(e: PointerEvent) {
+    this.ray.setFromCamera(this.ndc(e), this.kamera());
+    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible).flatMap((el) => el.masker);
+    let treff = this.ray.intersectObjects(synlige, false);
+    if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + 1.2 + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
+    // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)
+    const prio = (id: string) => (/Slab|Covering|Roof/.test(this.elementer.get(id)?.pakke.klasse || "") ? 1 : 0);
+    let id: string | undefined;
+    if (treff.length) {
+      const d0 = treff[0].distance;
+      id = treff.filter((t) => t.distance - d0 < 0.005).map((t) => t.object.userData.id as string).sort((a, b) => prio(a) - prio(b))[0];
+    }
+    if (!id) { if (!e.shiftKey) this.settValgt([]); return; }
+    if (e.shiftKey) { const s = new Set(this.valgt); s.has(id) ? s.delete(id) : s.add(id); this.settValgt([...s]); }
+    else this.settValgt([id]);
+  }
+
+  private tast = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.closest?.("input, textarea, select")) return;
+    this.shift = e.shiftKey;
+    if (e.key === "Escape") { if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
+    if (!this.punkter.length || this.verktoy === "velg") return;
+    if (/^[0-9]$/.test(e.key) || (e.key === "," && !this.lengdeTekst.includes(","))) {
+      this.lengdeTekst += e.key; this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return;
+    }
+    if (e.key === "Backspace" && this.lengdeTekst) { this.lengdeTekst = this.lengdeTekst.slice(0, -1); this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return; }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (this.lengdeTekst) {
+        const L = parseFloat(this.lengdeTekst.replace(",", ".")) / 1000;
+        const a = this.punkter[this.punkter.length - 1];
+        let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
+        if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
+        this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
+      } else if (this.verktoy === "dekke") this.lukkDekke();
+      else this.avsluttTegning();
+    }
+  };
+  private tastOpp = (e: KeyboardEvent) => { this.shift = e.shiftKey; };
+}

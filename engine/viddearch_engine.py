@@ -1,0 +1,795 @@
+#!/usr/bin/env python3
+# ViddeArch – motoren. Leser og skriver IFC med IfcOpenShell. IFC er programmets egen filtype:
+# fila som åpnes er fila som endres og lagres.
+#
+# Snakker med Electron over stdin/stdout, én JSON-melding per linje:
+#   inn:  {"id": 1, "cmd": "wall", "args": {...}}
+#   ut:   {"id": 1, "ok": true, "result": {...}}  eller  {"id": 1, "ok": false, "error": "..."}
+#   ut:   {"event": "meshes", "data": {...}}  (geometri strømmes i biter mens en modell lastes)
+#
+# Alle lengder mellom motoren og skjermbildet er i meter. Motoren regner om til prosjektets enhet.
+# Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+
+import base64
+import json
+import math
+import multiprocessing
+import os
+import sys
+import traceback
+
+import numpy as np
+import ifcopenshell
+import ifcopenshell.api
+import ifcopenshell.geom
+import ifcopenshell.guid
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+import ifcopenshell.util.unit as uunit
+import ifcopenshell.util.representation as urep
+
+VERSJON = "0.1.0"
+API = ifcopenshell.api.run
+
+# ---------------------------------------------------------------- utsending
+
+
+def send(obj):
+    sys.stdout.write(json.dumps(obj, separators=(",", ":"), allow_nan=False, default=str) + "\n")
+    sys.stdout.flush()
+
+
+def b64(arr, dtype):
+    return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
+
+
+# ---------------------------------------------------------------- modell
+
+
+class Modell:
+    def __init__(self):
+        self.f = None
+        self.sti = None
+        self.skala = 1.0  # prosjektenhet -> meter
+        self.body = None
+        self.angre = []  # liste med sett av GlobalId som en kommando berørte (parallelt med IfcOpenShell sin historikk)
+        self.gjor_om = []
+        self.endret = False
+
+    # ---------- oppsett ----------
+    def _etter_lasting(self):
+        self.skala = uunit.calculate_unit_scale(self.f)
+        self.body = urep.get_context(self.f, "Model", "Body", "MODEL_VIEW")
+        if self.body is None:
+            model = urep.get_context(self.f, "Model") or API("context.add_context", self.f, context_type="Model")
+            self.body = API("context.add_context", self.f, context_type="Model", context_identifier="Body",
+                            target_view="MODEL_VIEW", parent=model)
+        self.f.set_history_size(200)
+        self.angre, self.gjor_om = [], []
+        self.endret = False
+
+    def ny(self, etasjer=2, etasjehoyde=3.0, navn="Nytt prosjekt"):
+        f = API("project.create_file", version="IFC4")
+        self.f = f
+        API("root.create_entity", f, ifc_class="IfcProject", name=navn)
+        # Norsk praksis: millimeter
+        mm = API("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI")
+        m2 = API("unit.add_si_unit", f, unit_type="AREAUNIT")
+        m3 = API("unit.add_si_unit", f, unit_type="VOLUMEUNIT")
+        API("unit.assign_unit", f, units=[mm, m2, m3])
+        model = API("context.add_context", f, context_type="Model")
+        API("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=model)
+        API("context.add_context", f, context_type="Model", context_identifier="Axis", target_view="GRAPH_VIEW", parent=model)
+        plan = API("context.add_context", f, context_type="Plan")
+        API("context.add_context", f, context_type="Plan", context_identifier="Annotation", target_view="PLAN_VIEW", parent=plan)
+        prosjekt = f.by_type("IfcProject")[0]
+        tomt = API("root.create_entity", f, ifc_class="IfcSite", name="Tomt")
+        bygg = API("root.create_entity", f, ifc_class="IfcBuilding", name="Bygg")
+        API("aggregate.assign_object", f, relating_object=prosjekt, products=[tomt])
+        API("aggregate.assign_object", f, relating_object=tomt, products=[bygg])
+        self.sti = None
+        self._etter_lasting()
+        for i in range(int(etasjer)):
+            self._ny_etasje(f"Plan {i + 1}", i * float(etasjehoyde), bygg)
+        self._standardtyper()
+        self.f.set_history_size(200)
+        self.angre, self.gjor_om = [], []
+        self.endret = False
+
+    def aapne(self, sti):
+        self.f = ifcopenshell.open(sti)
+        self.sti = sti
+        self._etter_lasting()
+
+    def lagre(self, sti=None):
+        sti = sti or self.sti
+        if not sti:
+            raise ValueError("Mangler filnavn")
+        self.f.write(sti)
+        self.sti = sti
+        self.endret = False
+        return sti
+
+    # ---------- enheter ----------
+    def tilp(self, meter):  # meter -> prosjektenhet
+        return float(meter) / self.skala
+
+    def tilm(self, verdi):  # prosjektenhet -> meter
+        return float(verdi) * self.skala
+
+    # ---------- transaksjoner ----------
+    def kjor(self, fn):
+        """Kjører en endring som én angre-bar handling. fn returnerer (resultat, sett med berørte GlobalId)."""
+        self.f.begin_transaction()
+        try:
+            res, berort = fn()
+        except Exception:
+            self.f.end_transaction()
+            self.f.undo()
+            raise
+        self.f.end_transaction()
+        self.angre.append(set(berort))
+        self.gjor_om.clear()
+        self.endret = True
+        return res, berort
+
+    def angre_en(self):
+        if not self.angre:
+            return []
+        berort = self.angre.pop()
+        self.f.undo()
+        self.gjor_om.append(berort)
+        self.endret = True
+        return list(berort)
+
+    def gjor_om_en(self):
+        if not self.gjor_om:
+            return []
+        berort = self.gjor_om.pop()
+        self.f.redo()
+        self.angre.append(berort)
+        self.endret = True
+        return list(berort)
+
+    # ---------- romstruktur ----------
+    def _bygg(self):
+        b = self.f.by_type("IfcBuilding")
+        if b:
+            return b[0]
+        tomt = (self.f.by_type("IfcSite") or [None])[0]
+        b = API("root.create_entity", self.f, ifc_class="IfcBuilding", name="Bygg")
+        API("aggregate.assign_object", self.f, relating_object=tomt or self.f.by_type("IfcProject")[0], products=[b])
+        return b
+
+    def _ny_etasje(self, navn, kote_m, bygg=None):
+        e = API("root.create_entity", self.f, ifc_class="IfcBuildingStorey", name=navn)
+        e.Elevation = self.tilp(kote_m)
+        API("aggregate.assign_object", self.f, relating_object=bygg or self._bygg(), products=[e])
+        m = np.eye(4)
+        m[2][3] = self.tilp(kote_m)
+        API("geometry.edit_object_placement", self.f, product=e, matrix=m, is_si=False)
+        return e
+
+    def etasjer(self):
+        ut = []
+        for e in self.f.by_type("IfcBuildingStorey"):
+            kote = e.Elevation
+            if kote is None:
+                try:
+                    kote = upl.get_local_placement(e.ObjectPlacement)[2][3]
+                except Exception:
+                    kote = 0.0
+            ut.append({"id": e.GlobalId, "navn": e.Name or "", "kote": self.tilm(kote or 0)})
+        ut.sort(key=lambda x: x["kote"])
+        for i, e in enumerate(ut):
+            e["hoyde"] = (ut[i + 1]["kote"] - e["kote"]) if i + 1 < len(ut) else 3.0
+        return ut
+
+    def etasje(self, gid):
+        e = self.f.by_guid(gid)
+        if not e.is_a("IfcBuildingStorey"):
+            raise ValueError("Ikke en etasje")
+        return e
+
+    def etasje_kote(self, e):
+        for s in self.etasjer():
+            if s["id"] == e.GlobalId:
+                return s["kote"]
+        return 0.0
+
+    # ---------- materialer og typer ----------
+    def _materiale(self, navn, kategori, farge):
+        for m in self.f.by_type("IfcMaterial"):
+            if m.Name == navn:
+                return m
+        m = API("material.add_material", self.f, name=navn, category=kategori)
+        stil = API("style.add_style", self.f, name=navn)
+        API("style.add_surface_style", self.f, style=stil, ifc_class="IfcSurfaceStyleShading",
+            attributes={"SurfaceColour": {"Name": None, "Red": farge[0], "Green": farge[1], "Blue": farge[2]}})
+        API("style.assign_material_style", self.f, material=m, style=stil, context=self.body)
+        return m
+
+    def _lagtype(self, klasse, navn, lag, retning=None):
+        t = API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+        sett = API("material.add_material_set", self.f, name=navn, set_type="IfcMaterialLayerSet")
+        for (matnavn, kat, farge, tykkelse_m) in lag:
+            m = self._materiale(matnavn, kat, farge)
+            ly = API("material.add_layer", self.f, layer_set=sett, material=m)
+            API("material.edit_layer", self.f, layer=ly, attributes={"LayerThickness": self.tilp(tykkelse_m)})
+        API("material.assign_material", self.f, products=[t], type="IfcMaterialLayerSet", material=sett)
+        return t
+
+    def _standardtyper(self):
+        gips = ("Gips", "gypsum", (0.93, 0.93, 0.91), 0.0125)
+        self._lagtype("IfcWallType", "Yttervegg bindingsverk 198", [
+            ("Kledning tre", "wood", (0.80, 0.68, 0.50), 0.019),
+            ("Lufting", "air", (0.85, 0.88, 0.95), 0.023),
+            ("Vindsperre", "membrane", (0.55, 0.62, 0.70), 0.009),
+            ("Stendere og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.198),
+            ("Dampsperre", "membrane", (0.70, 0.70, 0.70), 0.0002),
+            gips,
+        ])
+        self._lagtype("IfcWallType", "Innervegg 98", [gips, ("Stendere og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.098), gips])
+        self._lagtype("IfcWallType", "Betongvegg 200", [("Betong", "concrete", (0.72, 0.72, 0.72), 0.200)])
+        self._lagtype("IfcSlabType", "Dekke betong 250", [("Betong", "concrete", (0.72, 0.72, 0.72), 0.250)])
+        self._lagtype("IfcSlabType", "Trebjelkelag 250", [
+            ("Gulvbelegg", "wood", (0.78, 0.62, 0.42), 0.022),
+            ("Bjelkelag og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.223),
+            gips,
+        ])
+        for klasse, navn in (("IfcDoorType", "Innerdør"), ("IfcDoorType", "Ytterdør"), ("IfcWindowType", "Vindu")):
+            API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+
+    def alle(self, klasse):
+        try:
+            return self.f.by_type(klasse)
+        except RuntimeError:  # klassen finnes ikke i dette skjemaet (f.eks. IfcDoorType i IFC2X3)
+            return []
+
+    def typer(self):
+        ut = []
+        for klasse in ("IfcWallType", "IfcSlabType", "IfcDoorType", "IfcWindowType", "IfcDoorStyle", "IfcWindowStyle"):
+            for t in self.alle(klasse):
+                ut.append({"id": t.GlobalId, "klasse": {"IfcDoorStyle": "IfcDoorType", "IfcWindowStyle": "IfcWindowType"}.get(klasse, klasse), "navn": t.Name or "", "tykkelse": self.type_tykkelse(t)})
+        return ut
+
+    def type_tykkelse(self, t):
+        mat = uel.get_material(t)
+        if mat and mat.is_a("IfcMaterialLayerSet"):
+            return self.tilm(sum(l.LayerThickness or 0 for l in mat.MaterialLayers))
+        return None
+
+    def lag_type(self, klasse, navn, lag):
+        if klasse not in ("IfcWallType", "IfcSlabType"):
+            raise ValueError("Ukjent typeklasse")
+
+        def fn():
+            t = self._lagtype(klasse, navn, [(l["materiale"], l.get("kategori") or "", tuple(l.get("farge") or (0.8, 0.8, 0.8)), float(l["tykkelse"])) for l in lag])
+            return {"id": t.GlobalId}, []
+        return self.kjor(fn)[0]
+
+    # ---------- hjelp ----------
+    def _beholder(self, el):
+        return uel.get_container(el)
+
+    def _vegg_akse(self, vegg):
+        """Veggens akse i verdenskoordinater (meter): start, slutt, lengde, tykkelse."""
+        mat = upl.get_local_placement(vegg.ObjectPlacement)
+        akse = urep.get_representation(vegg, "Plan", "Axis", "GRAPH_VIEW") or urep.get_representation(vegg, "Model", "Axis", "GRAPH_VIEW")
+        lengde = None
+        if akse:
+            pts = []
+            for it in akse.Items:
+                if it.is_a("IfcPolyline"):
+                    pts = [p.Coordinates for p in it.Points]
+                elif it.is_a("IfcIndexedPolyCurve"):
+                    pts = it.Points.CoordList
+            if len(pts) >= 2:
+                x0, x1 = pts[0][0], pts[-1][0]
+                lengde = abs(x1 - x0)
+        if lengde is None:
+            q = uel.get_pset(vegg, "Qto_WallBaseQuantities") or {}
+            lengde = q.get("Length")
+        if lengde is None:
+            return None
+        o = mat[:, 3][:3]
+        x = mat[:, 0][:3]
+        start = o * self.skala
+        slutt = (o + x * lengde) * self.skala
+        return start, slutt, lengde * self.skala, self._vegg_tykkelse(vegg)
+
+    def _vegg_y0(self, vegg):
+        """Hvor veggkroppen begynner i veggens egen y-retning (meter). Våre vegger: 0. Andre program legger ofte aksen i midten."""
+        try:
+            for rel in vegg.HasAssociations or []:
+                if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
+                    u = rel.RelatingMaterial
+                    off = self.tilm(u.OffsetFromReferenceLine or 0)
+                    T = self.tilm(sum(l.LayerThickness or 0 for l in u.ForLayerSet.MaterialLayers))
+                    return off if u.DirectionSense == "POSITIVE" else off - T
+        except Exception:
+            pass
+        try:
+            s = ifcopenshell.geom.settings()
+            s.set("use-world-coords", False)
+            s.set("disable-opening-subtractions", True)
+            v = np.asarray(ifcopenshell.geom.create_shape(s, vegg).geometry.verts).reshape(-1, 3)
+            return float(v[:, 1].min())
+        except Exception:
+            return 0.0
+
+    def _vegg_tykkelse(self, vegg):
+        """Tykkelse fra lagene (på veggen eller typen), ellers målt fra 3D-formen i veggens egen y-retning."""
+        mat = uel.get_material(vegg, should_skip_usage=True)
+        if mat is not None and mat.is_a("IfcMaterialLayerSet"):
+            return self.tilm(sum(l.LayerThickness or 0 for l in mat.MaterialLayers))
+        try:
+            s = ifcopenshell.geom.settings()
+            s.set("use-world-coords", False)
+            s.set("disable-opening-subtractions", True)
+            v = np.asarray(ifcopenshell.geom.create_shape(s, vegg).geometry.verts).reshape(-1, 3)
+            return float(v[:, 1].max() - v[:, 1].min())
+        except Exception:
+            return None
+
+    # ---------- elementer ----------
+    def vegg(self, p1, p2, etasje_id, type_id=None, hoyde=None):
+        e = self.etasje(etasje_id)
+        kote = self.etasje_kote(e)
+        t = self.f.by_guid(type_id) if type_id else None
+        if hoyde is None:
+            hoyde = next((s["hoyde"] for s in self.etasjer() if s["id"] == etasje_id), 3.0)
+        lengde = math.dist(p1, p2)
+        if lengde < 0.01:
+            raise ValueError("Veggen er for kort")
+
+        def fn():
+            v = API("root.create_entity", self.f, ifc_class="IfcWallStandardCase" if self.f.schema == "IFC2X3" else "IfcWall", name="Vegg",
+                    predefined_type=None if self.f.schema == "IFC2X3" else "STANDARD")
+            if t:
+                API("type.assign_type", self.f, related_objects=[v], relating_type=t)
+            if not uel.get_material(v, should_skip_usage=False):
+                sett = API("material.add_material_set", self.f, name="Vegg 200", set_type="IfcMaterialLayerSet")
+                ly = API("material.add_layer", self.f, layer_set=sett, material=self._materiale("Generisk", "", (0.85, 0.85, 0.85)))
+                API("material.edit_layer", self.f, layer=ly, attributes={"LayerThickness": self.tilp(0.2)})
+                API("material.assign_material", self.f, products=[v], type="IfcMaterialLayerSetUsage", material=sett)
+            self._plasser_vegg(v, p1, p2, kote)
+            API("spatial.assign_container", self.f, relating_structure=e, products=[v])
+            API("geometry.regenerate_wall_representation", self.f, wall=v, length=lengde, height=float(hoyde))
+            berort = {v.GlobalId}
+            berort |= self._koble_hjorner(v)
+            return {"id": v.GlobalId}, berort
+        return self.kjor(fn)
+
+    def _plasser_vegg(self, v, p1, p2, kote):
+        d = np.array(p2, float) - np.array(p1, float)
+        d /= np.linalg.norm(d)
+        m = np.array([[d[0], -d[1], 0, p1[0]], [d[1], d[0], 0, p1[1]], [0, 0, 1, kote], [0, 0, 0, 1]], dtype=float)
+        API("geometry.edit_object_placement", self.f, product=v, matrix=m, is_si=True)
+
+    def _koble_hjorner(self, v):
+        """Kobler veggen til andre vegger i samme etasje når endepunktene møtes, og bygger hjørnene på nytt."""
+        berort = set()
+        a = self._vegg_akse(v)
+        if not a:
+            return berort
+        s1, e1 = a[0][:2], a[1][:2]
+        beh = self._beholder(v)
+        for w in self.f.by_type("IfcWall"):
+            if w == v or self._beholder(w) != beh:
+                continue
+            b = self._vegg_akse(w)
+            if not b:
+                continue
+            s2, e2 = b[0][:2], b[1][:2]
+            tol = 0.02 + max(a[3] or 0.2, b[3] or 0.2)
+            if min(math.dist(p, q) for p in (s1, e1) for q in (s2, e2)) <= tol:
+                try:
+                    API("geometry.connect_wall", self.f, wall1=v, wall2=w)
+                    berort.add(w.GlobalId)
+                except Exception:
+                    pass
+        for gid in list(berort) + [v.GlobalId]:
+            self._regenerer_vegg(self.f.by_guid(gid))
+            berort.add(gid)
+        return berort
+
+    def _regenerer_vegg(self, w):
+        try:
+            API("geometry.regenerate_wall_representation", self.f, wall=w)
+        except Exception:
+            pass
+
+    def _vegg_hoyde(self, w):
+        body = urep.get_representation(w, "Model", "Body", "MODEL_VIEW")
+        if body:
+            for it in body.Items:
+                while it.is_a("IfcBooleanResult"):
+                    it = it.FirstOperand
+                if it.is_a("IfcExtrudedAreaSolid"):
+                    return self.tilm(it.Depth)
+        q = uel.get_pset(w, "Qto_WallBaseQuantities") or {}
+        return self.tilm(q.get("Height") or self.tilp(3.0))
+
+    def dekke(self, punkter, etasje_id, type_id=None):
+        e = self.etasje(etasje_id)
+        kote = self.etasje_kote(e)
+        t = self.f.by_guid(type_id) if type_id else None
+        tykkelse = (self.type_tykkelse(t) if t else None) or 0.25
+        if len(punkter) < 3:
+            raise ValueError("Et dekke trenger minst tre punkter")
+
+        def fn():
+            s = API("root.create_entity", self.f, ifc_class="IfcSlab", name="Dekke", predefined_type="FLOOR")
+            if t:
+                API("type.assign_type", self.f, related_objects=[s], relating_type=t)
+            ox, oy = punkter[0]
+            lokale = [(x - ox, y - oy) for x, y in punkter]
+            rep = API("geometry.add_slab_representation", self.f, context=self.body, depth=tykkelse, polyline=lokale)
+            API("geometry.assign_representation", self.f, product=s, representation=rep)
+            m = np.eye(4)
+            m[0][3], m[1][3], m[2][3] = self.tilp(ox), self.tilp(oy), self.tilp(kote - tykkelse)
+            API("geometry.edit_object_placement", self.f, product=s, matrix=m, is_si=False)
+            API("spatial.assign_container", self.f, relating_structure=e, products=[s])
+            return {"id": s.GlobalId}, {s.GlobalId}
+        return self.kjor(fn)
+
+    def aapning(self, vegg_id, avstand, bredde, hoyde, brystning, art="dor", type_id=None, slag="SINGLE_SWING_LEFT", speil=False):
+        """Setter inn dør eller vindu i en vegg. avstand = senter av åpningen langs veggaksen fra veggens start (meter)."""
+        v = self.f.by_guid(vegg_id)
+        a = self._vegg_akse(v)
+        if not a:
+            raise ValueError("Fant ikke veggens akse")
+        tykkelse = a[3] or 0.2
+        lengde = a[2]
+        avstand = max(bredde / 2, min(lengde - bredde / 2, float(avstand)))
+        venstre = avstand - bredde / 2
+        vm = upl.get_local_placement(v.ObjectPlacement)
+        y0 = self._vegg_y0(v)
+        t = self.f.by_guid(type_id) if type_id else None
+
+        def fn():
+            from ifcopenshell.util.shape_builder import ShapeBuilder
+            sb = ShapeBuilder(self.f)
+            margin = 0.05
+            # Åpningen: boks gjennom hele veggen med litt margin på begge sider (veggen ligger fra y=0 til y=tykkelse)
+            ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Åpning")
+            profil = sb.rectangle(size=(self.tilp(bredde), self.tilp(tykkelse + 2 * margin)))
+            solid = sb.extrude(profil, magnitude=self.tilp(hoyde))
+            API("geometry.assign_representation", self.f, product=ap, representation=sb.get_representation(self.body, [solid]))
+            lok = np.eye(4)
+            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(y0 - margin), self.tilp(brystning)
+            API("geometry.edit_object_placement", self.f, product=ap, matrix=vm @ lok, is_si=False)
+            API("feature.add_feature", self.f, feature=ap, element=v)
+
+            dor = art == "dor"
+            el = API("root.create_entity", self.f, ifc_class="IfcDoor" if dor else "IfcWindow", name="Dør" if dor else "Vindu")
+            if t:
+                API("type.assign_type", self.f, related_objects=[el], relating_type=t)
+            dybde = tykkelse if dor else min(0.1, tykkelse)
+            if dor:
+                r = API("geometry.add_door_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
+                        overall_width=self.tilp(bredde), operation_type=slag, lining_properties={"LiningDepth": self.tilp(dybde)})
+                if hasattr(el, "OperationType"):
+                    el.OperationType = slag
+            else:
+                r = API("geometry.add_window_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
+                        overall_width=self.tilp(bredde), partition_type="SINGLE_PANEL", lining_properties={"LiningDepth": self.tilp(dybde)})
+            el.OverallHeight, el.OverallWidth = self.tilp(hoyde), self.tilp(bredde)
+            API("geometry.assign_representation", self.f, product=el, representation=r)
+            lok = np.eye(4)
+            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(y0 + (tykkelse - dybde) / 2), self.tilp(brystning)
+            if speil:  # dør som slår til den andre siden: snu 180° om loddrett akse
+                lok = lok @ np.array([[-1, 0, 0, self.tilp(bredde)], [0, -1, 0, self.tilp(dybde)], [0, 0, 1, 0], [0, 0, 0, 1]], float)
+            API("geometry.edit_object_placement", self.f, product=el, matrix=vm @ lok, is_si=False)
+            API("feature.add_filling", self.f, opening=ap, element=el)
+            beh = self._beholder(v)
+            if beh:
+                API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
+            return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
+        return self.kjor(fn)
+
+    def slett(self, ids):
+        def fn():
+            berort = set()
+            for gid in ids:
+                try:
+                    el = self.f.by_guid(gid)
+                except Exception:
+                    continue
+                berort.add(gid)
+                # Dør/vindu: fjern også åpningen den fyller, og bygg verten på nytt
+                for rel in getattr(el, "FillsVoids", []) or []:
+                    ap = rel.RelatingOpeningElement
+                    for vr in ap.VoidsElements or []:
+                        berort.add(vr.RelatingBuildingElement.GlobalId)
+                    API("root.remove_product", self.f, product=ap)
+                # Vegg: fjern dører/vinduer i den
+                for rel in getattr(el, "HasOpenings", []) or []:
+                    ap = rel.RelatedOpeningElement
+                    for fr in ap.HasFillings or []:
+                        berort.add(fr.RelatedBuildingElement.GlobalId)
+                        API("root.remove_product", self.f, product=fr.RelatedBuildingElement)
+                    API("root.remove_product", self.f, product=ap)
+                naboer = []
+                if el.is_a("IfcWall"):
+                    for rel in list(getattr(el, "ConnectedTo", []) or []) + list(getattr(el, "ConnectedFrom", []) or []):
+                        n = rel.RelatedElement if rel.RelatingElement == el else rel.RelatingElement
+                        naboer.append(n)
+                API("root.remove_product", self.f, product=el)
+                for n in naboer:
+                    self._regenerer_vegg(n)
+                    berort.add(n.GlobalId)
+            return {"slettet": list(ids)}, berort
+        return self.kjor(fn)
+
+    def flytt(self, ids, dx, dy, dz=0.0):
+        def fn():
+            berort = set()
+            for gid in ids:
+                el = self.f.by_guid(gid)
+                if el.is_a("IfcOpeningElement") or not getattr(el, "ObjectPlacement", None):
+                    continue
+                # Dør/vindu flyttes med åpningen sin
+                m = upl.get_local_placement(el.ObjectPlacement).copy()
+                m[0][3] += self.tilp(dx)
+                m[1][3] += self.tilp(dy)
+                m[2][3] += self.tilp(dz)
+                API("geometry.edit_object_placement", self.f, product=el, matrix=m, is_si=False)
+                berort.add(gid)
+                for rel in getattr(el, "FillsVoids", []) or []:
+                    ap = rel.RelatingOpeningElement
+                    am = upl.get_local_placement(ap.ObjectPlacement).copy()
+                    am[0][3] += self.tilp(dx); am[1][3] += self.tilp(dy); am[2][3] += self.tilp(dz)
+                    API("geometry.edit_object_placement", self.f, product=ap, matrix=am, is_si=False)
+                    for vr in ap.VoidsElements or []:
+                        berort.add(vr.RelatingBuildingElement.GlobalId)
+                for rel in getattr(el, "HasOpenings", []) or []:
+                    for fr in rel.RelatedOpeningElement.HasFillings or []:
+                        berort.add(fr.RelatedBuildingElement.GlobalId)
+                if el.is_a("IfcWall"):
+                    for rel in list(getattr(el, "ConnectedTo", []) or []) + list(getattr(el, "ConnectedFrom", []) or []):
+                        n = rel.RelatedElement if rel.RelatingElement == el else rel.RelatingElement
+                        berort.add(n.GlobalId)
+            for gid in list(berort):
+                w = self.f.by_guid(gid)
+                if w.is_a("IfcWall") and uel.get_material(w, should_skip_usage=False) is not None:
+                    self._regenerer_vegg(w)
+            return {"flyttet": list(ids)}, berort
+        return self.kjor(fn)
+
+    def sett_navn(self, gid, navn):
+        def fn():
+            el = self.f.by_guid(gid)
+            API("attribute.edit_attributes", self.f, product=el, attributes={"Name": navn})
+            return {"id": gid}, {gid}
+        return self.kjor(fn)
+
+    def sett_vegghoyde(self, gid, hoyde):
+        def fn():
+            w = self.f.by_guid(gid)
+            body = urep.get_representation(w, "Model", "Body", "MODEL_VIEW")
+            if not body:
+                raise ValueError("Veggen har ingen 3D-form")
+            endret = False
+            for it in body.Items:
+                while it.is_a("IfcBooleanResult"):
+                    it = it.FirstOperand
+                if it.is_a("IfcExtrudedAreaSolid"):
+                    it.Depth = self.tilp(float(hoyde))
+                    endret = True
+            if not endret:
+                raise ValueError("Høyden kan ikke endres på denne veggen")
+            return {"id": gid}, {gid}
+        return self.kjor(fn)
+
+    def ny_etasje(self, navn, kote):
+        def fn():
+            e = self._ny_etasje(navn, float(kote))
+            return {"id": e.GlobalId}, set()
+        return self.kjor(fn)[0]
+
+    def endre_etasje(self, gid, navn=None, kote=None):
+        def fn():
+            e = self.etasje(gid)
+            if navn is not None:
+                e.Name = navn
+            if kote is not None:
+                e.Elevation = self.tilp(float(kote))
+                m = upl.get_local_placement(e.ObjectPlacement).copy()
+                m[2][3] = self.tilp(float(kote))
+                API("geometry.edit_object_placement", self.f, product=e, matrix=m, is_si=False)
+            berort = {x.GlobalId for x in uel.get_decomposition(e) if x.is_a("IfcProduct")} if kote is not None else set()
+            return {"id": gid}, berort
+        return self.kjor(fn)[0]
+
+    # ---------- informasjon ----------
+    def egenskaper(self, gid):
+        el = self.f.by_guid(gid)
+        t = uel.get_type(el)
+        beh = self._beholder(el)
+        mat = uel.get_material(el, should_skip_usage=True)
+        lag = []
+        if mat is not None and mat.is_a("IfcMaterialLayerSet"):
+            for l in mat.MaterialLayers:
+                lag.append({"materiale": l.Material.Name if l.Material else "", "tykkelse": self.tilm(l.LayerThickness or 0)})
+        psets = {}
+        for navn, verdier in (uel.get_psets(el) or {}).items():
+            psets[navn] = {k: (v if isinstance(v, (int, float, str, bool)) or v is None else str(v)) for k, v in verdier.items() if k != "id"}
+        ut = {
+            "id": gid, "klasse": el.is_a(), "navn": el.Name or "", "beskrivelse": getattr(el, "Description", None) or "",
+            "type": t.Name if t else None, "typeId": t.GlobalId if t else None,
+            "etasje": beh.Name if beh else None, "lag": lag, "psets": psets,
+            "parametrisk": False,
+        }
+        if el.is_a("IfcWall"):
+            a = self._vegg_akse(el)
+            if a:
+                ut["parametrisk"] = uel.get_material(el, should_skip_usage=False) is not None and uel.get_material(el, should_skip_usage=False).is_a("IfcMaterialLayerSetUsage")
+                ut["lengde"] = a[2]
+                ut["hoyde"] = self._vegg_hoyde(el)
+                ut["tykkelse"] = a[3]
+        if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
+            ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
+            ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
+        return ut
+
+    def status(self):
+        p = (self.f.by_type("IfcProject") or [None])[0]
+        return {
+            "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
+            "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
+            "etasjer": self.etasjer(), "typer": self.typer(),
+            "antall": len(self.f.by_type("IfcProduct")),
+        }
+
+    # ---------- geometri ----------
+    def _innstillinger(self):
+        s = ifcopenshell.geom.settings()
+        s.set("use-world-coords", True)
+        s.set("weld-vertices", True)
+        s.set("apply-default-materials", True)
+        return s
+
+    def _pakk(self, shape, el=None):
+        g = shape.geometry
+        el = el or self.f.by_id(shape.id)
+        v = np.asarray(g.verts, dtype=np.float32)
+        fc = np.asarray(g.faces, dtype=np.uint32)
+        mid = np.asarray(g.material_ids, dtype=np.int32)
+        mats = []
+        for m in g.materials:
+            d = m.diffuse
+            try:
+                rgb = [d.r(), d.g(), d.b()]
+            except Exception:
+                rgb = list(d) if d else [0.8, 0.8, 0.8]
+            try:
+                tr = float(m.transparency) if m.has_transparency else 0.0
+            except Exception:
+                tr = 0.0
+            if not math.isfinite(tr):
+                tr = 0.0
+            rgb = [float(x) if math.isfinite(float(x)) else 0.8 for x in rgb]
+            mats.append({"farge": rgb, "gjennomsiktig": max(0.0, min(1.0, tr)), "navn": m.name})
+        beh = self._beholder(el)
+        ekstra = {}
+        if el.is_a("IfcWall"):
+            try:
+                a = self._vegg_akse(el)
+                if a:
+                    ekstra = {"akse": [float(a[0][0]), float(a[0][1]), float(a[1][0]), float(a[1][1])], "tykkelse": a[3] or 0.2, "y0": self._vegg_y0(el),
+                              "kote": float(a[0][2])}
+            except Exception:
+                pass
+        return {
+            **ekstra,
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None,
+            "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
+        }
+
+    def geometri(self, ids=None, strom=False):
+        """Lager trekantnett. ids=None: alle elementer (strømmes i biter som hendelser). Ellers bare de oppgitte."""
+        s = self._innstillinger()
+        if ids is not None:
+            finnes, borte = [], []
+            for gid in ids:
+                try:
+                    el = self.f.by_guid(gid)
+                    finnes.append(el)
+                except Exception:
+                    borte.append(gid)
+            ut = []
+            for el in finnes:
+                if el.is_a("IfcOpeningElement") or not getattr(el, "Representation", None):
+                    borte.append(el.GlobalId)
+                    continue
+                try:
+                    sh = ifcopenshell.geom.create_shape(s, el)
+                    ut.append(self._pakk(sh, el))
+                except Exception:
+                    borte.append(el.GlobalId)
+            return {"elementer": ut, "borte": borte}
+        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=self.alle("IfcOpeningElement") + self.alle("IfcSpace"))
+        biter, antall = [], 0
+        if it.initialize():
+            while True:
+                try:
+                    biter.append(self._pakk(it.get()))
+                except Exception:
+                    pass
+                antall += 1
+                if strom and len(biter) >= 200:
+                    send({"event": "meshes", "data": {"elementer": biter}})
+                    biter = []
+                if not it.next():
+                    break
+        if strom:
+            if biter:
+                send({"event": "meshes", "data": {"elementer": biter}})
+            return {"antall": antall}
+        return {"elementer": biter, "borte": []}
+
+
+# ---------------------------------------------------------------- kommandoer
+
+M = Modell()
+
+
+def med_geometri(res_berort):
+    res, berort = res_berort
+    return {**res, "geometri": M.geometri(sorted(berort)), "status": M.status()}
+
+
+def h_status(a):
+    return M.status()
+
+
+KOMMANDOER = {
+    "ping": lambda a: {"versjon": VERSJON, "ifcopenshell": ifcopenshell.version},
+    "ny": lambda a: (M.ny(a.get("etasjer", 2), a.get("etasjehoyde", 3.0), a.get("navn") or "Nytt prosjekt"), M.status())[1],
+    "aapne": lambda a: (M.aapne(a["sti"]), M.status())[1],
+    "lagre": lambda a: {"sti": M.lagre(a.get("sti")), **M.status()},
+    "status": h_status,
+    "geometri": lambda a: M.geometri(a.get("ids"), strom=a.get("strom", False)),
+    "vegg": lambda a: med_geometri(M.vegg(a["p1"], a["p2"], a["etasje"], a.get("type"), a.get("hoyde"))),
+    "dekke": lambda a: med_geometri(M.dekke(a["punkter"], a["etasje"], a.get("type"))),
+    "aapning": lambda a: med_geometri(M.aapning(a["vegg"], a["avstand"], a["bredde"], a["hoyde"], a.get("brystning", 0.0),
+                                                 a.get("art", "dor"), a.get("type"), a.get("slag", "SINGLE_SWING_LEFT"), a.get("speil", False))),
+    "slett": lambda a: med_geometri(M.slett(a["ids"])),
+    "flytt": lambda a: med_geometri(M.flytt(a["ids"], a["dx"], a["dy"], a.get("dz", 0.0))),
+    "navn": lambda a: med_geometri(M.sett_navn(a["id"], a["navn"])),
+    "vegghoyde": lambda a: med_geometri(M.sett_vegghoyde(a["id"], a["hoyde"])),
+    "nyEtasje": lambda a: {**M.ny_etasje(a["navn"], a["kote"]), "status": M.status()},
+    "endreEtasje": lambda a: {**M.endre_etasje(a["id"], a.get("navn"), a.get("kote")), "status": M.status()},
+    "lagType": lambda a: {**M.lag_type(a["klasse"], a["navn"], a["lag"]), "status": M.status()},
+    "egenskaper": lambda a: M.egenskaper(a["id"]),
+    "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
+    "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
+}
+
+
+def main():
+    send({"event": "klar", "data": {"versjon": VERSJON, "ifcopenshell": ifcopenshell.version}})
+    for linje in sys.stdin:
+        linje = linje.strip()
+        if not linje:
+            continue
+        try:
+            msg = json.loads(linje)
+        except Exception:
+            continue
+        mid = msg.get("id")
+        try:
+            fn = KOMMANDOER.get(msg.get("cmd"))
+            if not fn:
+                raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne"):
+                raise ValueError("Ingen modell er åpen")
+            send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
+        except Exception as e:
+            send({"id": mid, "ok": False, "error": str(e), "spor": traceback.format_exc()[-1500:]})
+
+
+if __name__ == "__main__":
+    main()

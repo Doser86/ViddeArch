@@ -1,0 +1,92 @@
+/* ViddeArch – samme familieuttrykk som ViddePDF og ViddeMail: Inter, små avrundinger, indigo #6366F1 + lilla #8B5CF6.
+   Stramt: kompakte verktøylinjer og tynne linjer, så tegneflaten får mest mulig plass. */
+:root, html[data-theme="dark"] {
+  --bg: #161925; --bg-raised: #1d2030; --surface: #1d2030; --sunken: #131521; --hover: #292d42; --active: #31354f;
+  --border: #2b2f44; --border-strong: #3d4260; --text: #f1f5f9; --muted: #b4bbd0; --subtle: #7d859d;
+  --accent: #6366f1; --accent-2: #8b5cf6; --accent-text: #8b8ff8; --cyan: #38bdf8; --fare: #f87171;
+  --input: #232638;
+}
+html[data-theme="light"] {
+  --bg: #f8fafc; --bg-raised: #ffffff; --surface: #ffffff; --sunken: #f1f3fb; --hover: #f1f3fb; --active: #e7e9fb;
+  --border: #e2e6f0; --border-strong: #c3c9d9; --text: #161925; --muted: #475069; --subtle: #7c869c;
+  --accent-text: #5558e8; --input: #ffffff; --fare: #dc2626;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font-family: "Inter Variable", "Inter", system-ui, sans-serif; font-size: 13px; color: var(--text); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button {
+  height: 28px; padding: 0 10px; border: 1px solid var(--border); background: var(--bg-raised); border-radius: 6px; cursor: pointer;
+  white-space: nowrap;
+}
+button:hover:not(:disabled) { background: var(--hover); border-color: var(--border-strong); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.hoved { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+input, select { height: 26px; padding: 0 7px; border: 1px solid var(--border); background: var(--input); border-radius: 5px; outline: none; min-width: 0; }
+input:focus, select:focus { border-color: var(--accent); }
+input[type="number"] { width: 78px; text-align: right; }
+input[type="checkbox"] { height: auto; width: auto; accent-color: var(--accent); }
+i { font-style: normal; color: var(--subtle); font-size: 11px; }
+
+.va { display: grid; grid-template-rows: 40px 36px 1fr 26px; height: 100%; }
+.va-topp { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+.va-merke { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: 0.01em; margin-right: 10px; }
+.va-merke img { width: 22px; height: 22px; }
+.va-knapper { display: flex; gap: 4px; align-items: center; }
+.va-skille { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+.va-segment { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-left: 8px; }
+.va-segment button { border: 0; border-radius: 0; height: 26px; background: transparent; }
+.va-segment button.på { background: var(--active); color: var(--accent-text); font-weight: 600; }
+.va-fyll { flex: 1; }
+
+.va-info { display: flex; align-items: center; gap: 12px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.va-info label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.va-info select { max-width: 260px; }
+.va-verktoynavn { font-weight: 600; color: var(--accent-text); min-width: 52px; }
+.va-hake { gap: 6px; }
+
+.va-midt { display: grid; grid-template-columns: 64px 1fr 300px; min-height: 0; }
+.va-verktoy { display: flex; flex-direction: column; gap: 2px; padding: 6px 5px; background: var(--surface); border-right: 1px solid var(--border); }
+.va-verktoy button { height: auto; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid transparent; background: transparent; font-size: 10.5px; color: var(--muted); }
+.va-verktoy button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
+.va-flate { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sunken); }
+.va-flate canvas { display: block; }
+.va-merkelapp { position: absolute; pointer-events: none; padding: 2px 6px; background: var(--bg-raised); border: 1px solid var(--cyan); border-radius: 4px; font-size: 11px; color: var(--text); display: none; font-variant-numeric: tabular-nums; }
+.va-melding { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; }
+.va-feil { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; background: var(--bg-raised); border: 1px solid var(--fare); color: var(--fare); border-radius: 6px; cursor: pointer; max-width: 70%; }
+
+.va-side { background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; }
+.va-side section { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.va-side h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); font-weight: 600; }
+.va-side h4 { margin: 10px 0 4px; font-size: 11px; color: var(--subtle); font-weight: 600; }
+.va-liste { list-style: none; margin: 0 0 6px; padding: 0; }
+.va-liste li { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.va-liste li:hover { background: var(--hover); }
+.va-liste li.på { background: var(--active); color: var(--accent-text); font-weight: 600; }
+.va-liste small { color: var(--subtle); font-variant-numeric: tabular-nums; }
+.va-lenke { border: 0; background: transparent; color: var(--accent-text); padding: 0 4px; height: 24px; }
+.va-skjema { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.va-skjema input:first-child { flex: 1; }
+.va-rad { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.va-slutt { justify-content: flex-end; margin-top: 14px; }
+.va-tom { color: var(--subtle); margin: 4px 0; }
+.va-felt > div, .va-felt > label, .va-felt details > div { display: grid; grid-template-columns: 96px 1fr auto; gap: 6px; align-items: center; padding: 3px 0; }
+.va-felt span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.va-felt b { font-weight: 500; overflow-wrap: anywhere; }
+.va-felt small { color: var(--subtle); grid-column: 2 / 4; }
+.va-felt details { margin: 2px 0; }
+.va-felt summary { cursor: pointer; color: var(--muted); padding: 3px 0; }
+.va-fare { margin-top: 10px; color: var(--fare); }
+
+.va-bunn { display: flex; align-items: center; gap: 14px; padding: 0 10px; background: var(--bg-raised); border-top: 1px solid var(--border); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.va-hint { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.va-buffer { color: var(--cyan); font-weight: 600; }
+.va-utvikling { color: var(--accent-text); }
+
+.va-dialog-bak { position: fixed; inset: 0; background: rgba(10, 12, 20, 0.5); display: grid; place-items: center; z-index: 10; }
+.va-dialog { width: 460px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.6); }
+.va-dialog h3 { margin: 0 0 12px; font-size: 14px; }
+.va-dialog h4 { margin: 12px 0 2px; font-size: 12px; color: var(--muted); }
+.va-dialog label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+.va-dialog .va-rad input:first-child { flex: 1; }
+.va-oppdatering { position: fixed; right: 14px; bottom: 36px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--bg-raised); border: 1px solid var(--accent); border-radius: 8px; z-index: 11; }

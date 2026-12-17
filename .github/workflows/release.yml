@@ -1,0 +1,44 @@
+name: Release
+# Bygger ViddeArch for Linux (.deb og AppImage) og legger dem ut som en utgivelse på GitHub.
+# Kjøres ved push til «release» eller for hånd fra Actions-fanen.
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    # Ubuntu 22.04: samme grunnlag som Zorin 17, så pakken virker der
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - name: Python og IfcOpenShell i pakken
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/py
+          gh release download -R astral-sh/python-build-standalone -p 'cpython-3.12.*-x86_64-unknown-linux-gnu-install_only.tar.gz' -D /tmp/py
+          tar -xzf /tmp/py/*.tar.gz
+          ./python/bin/python3 -m pip install --no-cache-dir --disable-pip-version-check "ifcopenshell==0.9.0.post1" numpy
+          rm -rf python/lib/python3.12/test python/lib/python3.12/idlelib python/lib/python3.12/tkinter python/lib/python3.12/ensurepip python/share
+          find python -name '__pycache__' -prune -exec rm -rf {} +
+      - name: Test av tegnemotoren
+        run: ./python/bin/python3 -I engine/test_motor.py
+      - run: npx electron-builder --linux --publish never
+      - id: v
+        run: echo "ver=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.ver }}
+          name: ViddeArch ${{ steps.v.outputs.ver }}
+          body: |
+            ViddeArch ${{ steps.v.outputs.ver }} for Linux.
+            Installer .deb-fila (Ubuntu, Zorin, Debian) eller kjør AppImage-fila direkte.
+          files: |
+            release/*.deb
+            release/*.AppImage
