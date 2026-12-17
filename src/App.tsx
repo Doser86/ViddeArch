@@ -146,7 +146,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -378,7 +378,7 @@ export default function App() {
           let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
           if (art === "skravur") tekst = p.skravur;
           if (art === "nordpil") tekst = String(p.nordVinkel);
-          if (art === "kote") hoyde = et?.kote ?? 0;
+          if (art === "kote") hoyde = p.koteFast ? (et?.kote ?? 0) + (Number(String(p.koteVerdi).replace(",", ".")) || 0) : undefined;
           if (art === "sone") {
             if (p.soneType === "snusirkel") tekst = "Ø1500";
             else if (p.soneType === "snurektangel") { const [c] = punkter; const [w, h] = p.soneVinkel === 90 ? [1.8, 1.3] : [1.3, 1.8]; pts = [[c[0] - w / 2, c[1] - h / 2], [c[0] + w / 2, c[1] + h / 2]]; tekst = `${Math.round(w * 1000)} × ${Math.round(h * 1000)}`; }
@@ -848,6 +848,11 @@ export default function App() {
         </>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+        {verktoy === "kote" && <>
+          <Felt tittel={t("Kotemål")}><select value={param.koteFast ? "fast" : "auto"} onChange={(e) => settParam({ ...param, koteFast: e.target.value === "fast" })}>
+            <option value="auto">{t("Assosiativ – leser flaten i modellen")}</option><option value="fast">{t("Fast høyde over etasjenivå")}</option></select></Felt>
+          {param.koteFast && <Felt tittel={t("Høyde over etasjenivå")}><input value={param.koteVerdi} onChange={(e) => settParam({ ...param, koteVerdi: e.target.value })} /><i>m</i></Felt>}
+        </>}
         {verktoy === "nordpil" && <Felt tittel={t("Vinkel fra opp")}><input type="number" step="1" value={param.nordVinkel} onChange={(e) => settParam({ ...param, nordVinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></Felt>}
         {(verktoy === "kopier") && <Felt tittel={t("Antall kopier")}><input type="number" min="1" step="1" value={param.kopiAntall} onChange={(e) => settParam({ ...param, kopiAntall: Math.max(1, parseInt(e.target.value) || 1) })} /></Felt>}
         {verktoy === "speil" && <label className="va-hake"><input type="checkbox" defaultChecked={false} onChange={(e) => { (window as any).__speilKopi = e.target.checked; }} />{t("Lag kopi")}</label>}

@@ -1020,7 +1020,7 @@ KOMMANDOER = {
     "tegninger": lambda a: {"tegninger": M.tegninger()},
     "tegnSvg": lambda a: h_tegn_svg(a),
     "eksporter": lambda a: h_eksporter(a),
-    "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde", 3.0), a.get("ekstra")), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde"), a.get("ekstra")), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "annotasjoner": lambda a: {"annotasjoner": M.annotasjoner(a["etasje"])},
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},

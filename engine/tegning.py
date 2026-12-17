@@ -342,6 +342,40 @@ class Tegning:
         return prim
 
     # ---------------------------------------------------------------- mål og tekst
+    def _kote_for(self, e, d, p):
+        """Kotemål: fast verdi når brukeren har skrevet en høyde, ellers assosiativ (som ArchiCADs nivåmål):
+        øverste flate under punktet i etasjen – ferdig gulv på dekket, trappetrinn, terreng – og følger modellen når den endres."""
+        if d.get("Hoyde") is not None:
+            return float(d["Hoyde"])
+        return self.overflate_kote(e, p[0], p[1])
+
+    def overflate_kote(self, e, x, y):
+        kote = self.etasje_kote(e)
+        grense = kote + 1.2
+        deler = [el for el in uel.get_decomposition(e) if el.is_a() in ("IfcSlab", "IfcCovering", "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcFooting")
+                 and getattr(el, "Representation", None) and not (el.is_a("IfcCovering") and getattr(el, "PredefinedType", "") == "CEILING")]
+        deler += [el for el in self.f.by_type("IfcGeographicElement") if getattr(el, "Representation", None)]
+        best = None
+        for _id, (_k, v, f, *_r) in self._nett(deler).items():
+            for t in f:
+                a, b, c = v[t[0]], v[t[1]], v[t[2]]
+                n = np.cross(b - a, c - a)
+                ln = np.linalg.norm(n)
+                if ln < 1e-12 or n[2] / ln < 0.5:
+                    continue  # bare flater som vender opp
+                d0 = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+                if abs(d0) < 1e-12:
+                    continue
+                l1 = ((b[0] - x) * (c[1] - y) - (c[0] - x) * (b[1] - y)) / d0
+                l2 = ((c[0] - x) * (a[1] - y) - (a[0] - x) * (c[1] - y)) / d0
+                l3 = 1 - l1 - l2
+                if min(l1, l2, l3) < -1e-6:
+                    continue
+                z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+                if z <= grense + 1e-6 and (best is None or z > best):
+                    best = z
+        return round(float(best if best is not None else kote), 4)
+
     def _annotasjoner(self, e):
         prim = []
         for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
@@ -357,7 +391,10 @@ class Tegning:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
                 prim += self._revisjonssky(pts, d.get("Tekst") or "")
-            elif art in ("linje", "bue", "kote", "nordpil", "vinkel", "radius"):
+            elif art == "kote" and pts:
+                z = self._kote_for(e, d, pts[0])
+                prim += self._anno_prim(art, pts, {**d, "Hoyde": z, "_tekst": self.kotetekst(z, d.get("Tekst") or "")})
+            elif art in ("linje", "bue", "nordpil", "vinkel", "radius"):
                 prim += self._anno_prim(art, pts, d)
             elif art in ("sone", "skravur", "etikett"):
                 prim += self._tillegg_prim(art, pts, d)
@@ -474,7 +511,8 @@ class Tegning:
             a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD", "linje": "DRAWING", "bue": "DRAWING", "kote": "LEVEL", "nordpil": "NORTHARROW"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
-                                                   "Tekst": tekst or "", "Hoyde": float(hoyde), **{k: str(v) for k, v in (ekstra or {}).items()}})
+                                                   "Tekst": tekst or "", **({} if (art == "kote" and hoyde is None) else {"Hoyde": float(3.0 if hoyde is None else hoyde)}),
+                                                   **{k: str(v) for k, v in (ekstra or {}).items()}})
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
@@ -484,8 +522,12 @@ class Tegning:
         for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             if d.get("Art"):
-                ut.append({"id": a.GlobalId, "art": d.get("Art"), "punkter": [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p],
-                           "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")})
+                pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
+                rad = {"id": a.GlobalId, "art": d.get("Art"), "punkter": pts, "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")}
+                if d.get("Art") == "kote" and pts:
+                    z = self._kote_for(e, d, pts[0])
+                    rad.update({"hoyde": z, "tekst": self.kotetekst(z, d.get("Tekst") or ""), "assosiativ": d.get("Hoyde") is None})
+                ut.append(rad)
         return ut + self.akser()
 
     # ---------------------------------------------------------------- snitt og fasade

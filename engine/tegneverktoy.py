@@ -82,7 +82,7 @@ class Tegneverktoy:
             z = d.get("Hoyde")
             prim.append({"t": "kotemerke", "p": p[:2], "lag": "maal"})
             prim.append({"t": "linje", "a": (p[0] - 0.15, p[1]), "b": (p[0] + 0.9, p[1]), "lag": "maal"})
-            tekst = (f"{'+' if (z or 0) >= 0 else ''}{(z or 0):.3f}".replace(".", ","))
+            tekst = d.get("_tekst") or (f"{'+' if (z or 0) >= 0 else ''}{(z or 0):.3f}".replace(".", ","))
             prim.append({"t": "tekst", "p": (p[0] + 0.1, p[1] + 0.12), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start"})
         elif art == "nordpil" and pts:
             p = np.array(pts[0][:2], float)

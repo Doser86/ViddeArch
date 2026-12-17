@@ -549,7 +549,7 @@ export class Tegneflate {
         else if (a.punkter.length >= 2) { const [p, q] = a.punkter; linje(p, [q[0], p[1]]); linje([q[0], p[1]], q); linje(q, [p[0], q[1]]); linje([p[0], q[1]], p); }
         this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: a.tekst });
       } else if (a.art === "kote" && a.punkter.length) {
-        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "▼ " + ((a as any).hoyde ?? 0).toFixed(3).replace(".", ",") });
+        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "▼ " + (a.tekst || ((a as any).hoyde ?? 0).toFixed(3).replace(".", ",")) });
       } else if (a.art === "nordpil" && a.punkter.length) {
         this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "↑N" });
       } else if (a.art === "etikett" && a.punkter.length === 2) {
