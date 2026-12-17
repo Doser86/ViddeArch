@@ -752,6 +752,8 @@ const O: Record<string, [string, string, string]> = {
   "Bruksenhetsnummeret må ha formen H0101: H, U, K eller L, to siffer for etasjen og to for løpenummeret": ["The unit number must look like H0101: H, U, K or L, two digits for the floor and two for the sequence", "Die Einheitennummer muss wie H0101 aussehen: H, U, K oder L, zwei Ziffern für das Geschoss und zwei für die laufende Nummer", "Numer lokalu musi mieć postać H0101: H, U, K lub L, dwie cyfry kondygnacji i dwie numeru kolejnego"],
   "Ukjent type bruksenhet": ["Unknown unit type", "Unbekannter Einheitentyp", "Nieznany typ lokalu"],
   "Bruksenhetsnummeret {0} er allerede brukt": ["Unit number {0} is already used", "Einheitennummer {0} wird bereits verwendet", "Numer lokalu {0} jest już używany"],
+  "Rom som ikke hører til en bruksenhet": ["Rooms that do not belong to a unit", "Räume ohne Nutzungseinheit", "Pomieszczenia nienależące do lokalu"],
+  "Areal per bruksenhet (BRA-i) brukes i byggesøknad, salgsoppgave og matrikkel. Trapperom og boder for flere enheter legges i en enhet for fellesareal.": ["Area per unit (BRA-i) is used in building applications, sales documents and the cadastre. Stairwells and storage shared by several units go in a common-area unit.", "Die Fläche je Einheit (BRA-i) wird im Bauantrag, im Verkaufsprospekt und im Kataster verwendet. Treppenhäuser und gemeinsame Abstellräume kommen in eine Einheit für Gemeinschaftsflächen.", "Powierzchnia lokalu (BRA-i) jest używana we wniosku budowlanym, ofercie sprzedaży i katastrze. Klatki schodowe i wspólne komórki przypisuje się do lokalu części wspólnych."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

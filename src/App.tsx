@@ -980,6 +980,7 @@ export default function App() {
               veileder={<Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
                 if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
                 if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }
+                if (h.handling === "dialog:bruksenheter") { settBeDialog(true); return; }
                 if (h.handling === "nummerer") { await kjor("nummerer", { art: "dor", bareUten: true }); await kjor("nummerer", { art: "vindu", bareUten: true }); return; }
                 if (h.handling) await kjor(h.handling, h.args || {});
               }} />} />

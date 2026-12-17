@@ -212,6 +212,18 @@ class Veileder:
         except Exception:
             pass
 
+        # bruksenheter: når prosjektet har enheter, skal alle rom ligge i en (fellesareal er også en enhet)
+        try:
+            soner = [z for z in self.f.by_type("IfcZone") if z.ObjectType == "BRUKSENHET"]
+            if soner:
+                uten = [r["id"] for r in self.bruksenheter()["romUtenEnhet"]]
+                if uten:
+                    legg("bruksenhet", "anbefalt", "Rom som ikke hører til en bruksenhet",
+                         "Areal per bruksenhet (BRA-i) brukes i byggesøknad, salgsoppgave og matrikkel. Trapperom og boder for flere enheter legges i en enhet for fellesareal.",
+                         uten, handling="dialog:bruksenheter", knapp="Bruksenheter")
+        except Exception:
+            pass
+
         rek = {"viktig": 0, "anbefalt": 1, "info": 2}
         hint.sort(key=lambda h: rek.get(h["alvor"], 3))
         return {"hint": hint}
