@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "mengder" | "elektro";
+type Fane = "dorvindu" | "mangler" | "rom" | "mengder" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -18,6 +18,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [rom, settRom] = useState<any>(null);
   const [mg, settMg] = useState<any>(null);
   const [el, settEl] = useState<any>(null);
+  const [vvs, settVvs] = useState<any>(null);
+  const [en, settEn] = useState<any>(null);
   const [etasje, settEtasje] = useState("");
   const [netto, settNetto] = useState(true);
   const [grupper, settGrupper] = useState<"type" | "ns" | "klasse">("ns");
@@ -30,8 +32,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const hent = useCallback(async () => {
     settLaster(true);
     try {
-      const [a, b, c, d] = await Promise.all([motor("dorvindu"), motor("romliste"), motor("mengder"), motor("elektro")]);
-      settDv(a); settRom(b); settMg(c); settEl(d);
+      const [a, b, c, d, e, f] = await Promise.all([motor("dorvindu"), motor("romliste"), motor("mengder"), motor("elektro"), motor("vvs"), motor("energi")]);
+      settDv(a); settRom(b); settMg(c); settEl(d); settVvs(e); settEn(f);
     } catch (e) { settMelding(String((e as Error).message)); }
     settLaster(false);
   }, [motor]);
@@ -79,6 +81,14 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       ark.push({ navn: t("Kurser"), kolonner: [t("Tavle"), t("Kurs"), t("Sikring") + " A", t("Kabeltype"), t("Punkter"), t("Kabel") + " m", t("Rør") + " m"], tall: [5, 6],
         rader: el.kurser.map((k: any) => [k.tavleNavn, k.navn, k.sikring, k.kabeltype, Object.entries(k.punkter).map(([s, n]) => `${n} ${t(s)}`).join(", "), k.kabel, k.ror]) });
     }
+    if (vvs) {
+      ark.push({ navn: "VVS", kolonner: [t("System"), t("Art"), t("Dimensjon"), t("Lengde") + " m", t("Deler"), t("Bend")], tall: [3],
+        rader: vvs.strekk.map((x: any) => [t(x.system), t(x.art), x.dimensjon, x.lengde || null, x.deler || null, x.bend || null]) });
+      ark.push({ navn: t("Luftmengder"), kolonner: [t("Rom"), t("Areal") + " m²", t("Tilluft") + " m³/h", t("Avtrekk") + " m³/h", "m³/h·m²"], tall: [1, 2, 3, 4],
+        rader: vvs.rom.map((r: any) => [r.rom, r.areal, r.tilluft, r.avtrekk, r.areal ? Math.max(r.tilluft, r.avtrekk) / r.areal : null]) });
+    }
+    if (en) ark.push({ navn: t("Energigrunnlag"), kolonner: [t("Del"), t("Navn"), t("Type"), t("Etasje"), t("Retning"), t("Areal") + " m²", "U W/m²K", "U·A W/K", "GlobalId"], tall: [5, 6, 7],
+      rader: en.deler.map((d: any) => [t(d.del), d.navn, d.type, d.etasje, d.retning ? t(d.retning) : "", d.areal, d.u, d.ua, d.id]) });
     return ark;
   };
   const tilExcel = async () => {
@@ -108,7 +118,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["mengder", "Mengder"], ["elektro", "Elektro"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["mengder", "Mengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -122,6 +132,10 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
         <div className="va-fyll" />
         {laster && <span className="va-tom">{t("Regner …")}</span>}
         {melding && <span className="va-tom" onClick={() => settMelding("")}>{melding}</span>}
+        {fane === "energi" && <button onClick={async () => {
+          const st = await window.vidde.velgLagre([{ name: "gbXML", extensions: ["xml"] }], `${status?.navn || "Prosjekt"} – gbXML.xml`); if (!st) return;
+          try { await motor("gbxml", { sti: /\.xml$/i.test(st) ? st : st + ".xml" }); settMelding(t("Lagret")); } catch (e) { settMelding(String((e as Error).message)); }
+        }} title={t("Forenklet gbXML med rom og ytterflater")}>gbXML</button>}
         <button onClick={tilExcel}>Excel</button>
         <button onClick={() => settSkriv({ ns: false })} title={t("Mengdene skrives inn i IFC-fila, så kalkylen i MTN-reg kan lese dem")}>{t("Mengder til IFC (kalkyle)")}</button>
         <button onClick={() => settPlan({ rekkefolge: "etasjevis", start: new Date().toISOString().slice(0, 10) })}>{t("Til planleggeren")}</button>
@@ -190,6 +204,41 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           </table>
         </>}
       </div>
+
+      {fane === "vvs" && vvs && <div className="va-tabell-flate va-ekstra">
+        <table className="va-tabell">
+          <thead><tr><th>{t("System")}</th><th>{t("Art")}</th><th>{t("Dimensjon")}</th><th className="tall">{t("Lengde")} m</th><th className="tall">{t("Deler")}</th><th className="tall">{t("Bend")}</th></tr></thead>
+          <tbody>{vvs.strekk.map((x: any, i: number) => <tr key={i}><td>{t(x.system)}</td><td>{t(x.art)}</td><td>{x.dimensjon}</td><td className="tall">{x.lengde ? n1(x.lengde) : ""}</td><td className="tall">{x.deler || ""}</td><td className="tall">{x.bend || ""}</td></tr>)}</tbody>
+        </table>
+        <h4>{t("Luftmengder per rom")}</h4>
+        <table className="va-tabell">
+          <thead><tr><th>{t("Rom")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Tilluft")} m³/h</th><th className="tall">{t("Avtrekk")} m³/h</th><th className="tall">m³/h·m²</th></tr></thead>
+          <tbody>{vvs.rom.map((r: any) => <Rad key={r.id} id={r.id}><td>{r.rom}</td><td className="tall">{n1(r.areal, 1)}</td><td className="tall">{n1(r.tilluft, 0)}</td><td className="tall">{n1(r.avtrekk, 0)}</td><td className="tall">{r.areal ? n1(Math.max(r.tilluft, r.avtrekk) / r.areal) : ""}</td></Rad>)}</tbody>
+          <tfoot><tr><td>{t("Sum")}</td><td /><td className="tall">{n1(vvs.ventiler.filter((v: any) => v.system === "Tilluft").reduce((s: number, v: any) => s + (v.luftmengde || 0), 0), 0)}</td><td className="tall">{n1(vvs.ventiler.filter((v: any) => v.system === "Avtrekk").reduce((s: number, v: any) => s + (v.luftmengde || 0), 0), 0)}</td><td /></tr></tfoot>
+        </table>
+        <p className="va-tom">{t("Ventiler som ikke står i et rom, telles bare i summen.")}</p>
+      </div>}
+
+      {fane === "energi" && en && <div className="va-tabell-flate va-ekstra">
+        <div className="va-kort">
+          <div><small>{t("Oppvarmet areal")} ({t(en.braKilde)})</small><b>{n1(en.bra, 1)} m²</b></div>
+          <div><small>Σ U·A</small><b>{n1(en.sumUA, 1)} W/K</b></div>
+          <div><small>U·A / {t("areal")}</small><b>{en.uaPerBra != null ? n1(en.uaPerBra) : "–"} W/m²K</b></div>
+          <div><small>{t("Vindu og dør av areal")}</small><b>{en.vinduDorAndel != null ? n1(en.vinduDorAndel * 100, 1) + " %" : "–"}</b></div>
+          <div><small>{t("Uten U-verdi")}</small><b>{en.mangler}</b></div>
+        </div>
+        <table className="va-tabell">
+          <thead><tr><th>{t("Del")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">U·A W/K</th><th className="tall">{t("Uten U-verdi")}</th></tr></thead>
+          <tbody>{en.perDel.map((d: any) => <tr key={d.del}><td>{t(d.del)}</td><td className="tall">{n1(d.areal)}</td><td className="tall">{n1(d.ua)}</td><td className="tall">{d.uten || ""}</td></tr>)}</tbody>
+        </table>
+        <h4>{t("Deler")}</h4>
+        <table className="va-tabell">
+          <thead><tr><th>{t("Del")}</th><th>{t("Navn")}</th><th>{t("Type")}</th><th>{t("Etasje")}</th><th>{t("Retning")}</th><th className="tall">{t("Areal")} m²</th><th>U W/m²K</th><th className="tall">U·A</th></tr></thead>
+          <tbody>{en.deler.map((d: any) => <Rad key={d.id} id={d.id} feil={!d.u}><td>{t(d.del)}</td><td>{d.navn}</td><td>{d.type}</td><td>{d.etasje}</td><td>{d.retning ? t(d.retning) : ""}</td>
+            <td className="tall">{n1(d.areal)}</td><td><Felt r={d} felt="uverdi" verdi={d.u} /></td><td className="tall">{n1(d.ua)}</td></Rad>)}</tbody>
+        </table>
+        <p className="va-tom">{t("Dette er et grunnlag fra modellen (arealer og U-verdier), ikke en beregning etter NS 3031. Kuldebroer, luftlekkasje og ventilasjon er ikke med. U-verdien endres på hver del.")}</p>
+      </div>}
 
       {skriv && <div className="va-dialog-bak" onClick={() => settSkriv(null)}>
         <div className="va-dialog" onClick={(e) => e.stopPropagation()}>

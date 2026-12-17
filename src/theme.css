@@ -150,3 +150,12 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-kommentar small { display: block; }
 .va-ok { color: #22c55e; }
 .va-feil-tekst { color: #ef4444; }
+
+/* ---------- steg 6 ---------- */
+.va-lister .va-ekstra { padding-top: 0; }
+.va-render { display: grid; grid-template-rows: 36px 1fr; min-width: 0; min-height: 0; grid-column: 2 / 4; }
+.va-render-flate { position: relative; min-height: 0; overflow: hidden; background: #000; }
+.va-render-flate canvas { display: block; width: 100%; height: 100%; }
+.va-render .va-info input[type=range] { width: 110px; }
+.va-sam.på { border-color: #22c55e; color: #22c55e; }
+.va-sam-dialog { width: 560px; max-height: 80vh; overflow-y: auto; }

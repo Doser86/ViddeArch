@@ -34,8 +34,11 @@ from tegning import Tegning, Underlag  # noqa: E402
 from elektro import Elektro  # noqa: E402
 from lister import Lister  # noqa: E402
 from kontroll import Kontroll  # noqa: E402
+from vvs import VVS  # noqa: E402
+from energi import Energi  # noqa: E402
+from samarbeid import Samarbeid  # noqa: E402
 
-VERSJON = "0.5.0"
+VERSJON = "0.6.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -58,7 +61,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -137,6 +140,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll):
         self.f.begin_transaction()
         try:
             res, berort = fn()
+            if getattr(self, "sam", None):
+                self.samarbeid_sjekk(berort)
         except Exception:
             self.f.end_transaction()
             self.f.undo()
@@ -874,6 +879,20 @@ KOMMANDOER = {
     "ids": lambda a: M.ids_kontroll(a["sti"]),
     "idsHtml": lambda a: M.ids_html(a["sti"], a["html"]),
     "sammenlign": lambda a: M.sammenlign(a["sti"]),
+    # steg 6: VVS, energi, samarbeid
+    "kanal": lambda a: med_geometri(M.kanal(a["punkter"], a["etasje"], a.get("system", "Tilluft"), a.get("form", "rund"), a.get("d", 0.16), a.get("b", 0.3), a.get("h", 0.2), a.get("hoyde", 2.6), a.get("art", "kanal"))),
+    "ventil": lambda a: med_geometri(M.ventil(a["punkt"], a["etasje"], a.get("system", "Tilluft"), a.get("luftmengde", 50), a.get("d", 0.125), a.get("hoyde"))),
+    "aggregat": lambda a: med_geometri(M.aggregat(a["punkt"], a["etasje"], a.get("b", 1.2), a.get("d", 0.6), a.get("h", 1.1), a.get("luftmengde"))),
+    "vvs": lambda a: M.vvsliste(),
+    "energi": lambda a: M.energigrunnlag(),
+    "gbxml": lambda a: M.gbxml(a["sti"]),
+    "samKoble": lambda a: {**M.samarbeid_koble(a["mappe"], a.get("bruker")), "status": M.status()},
+    "samFrakoble": lambda a: M.samarbeid_frakoble(),
+    "samStatus": lambda a: M.samarbeid_status(),
+    "samSend": lambda a: {**M.samarbeid_send(a.get("melding", "")), "status": M.status()},
+    "samHent": lambda a: {**M.samarbeid_hent(), "status": M.status()},
+    "samFrigi": lambda a: {**M.samarbeid_frigi(a.get("ids")), **M.samarbeid_status()},
+    "samReserver": lambda a: {**M.samarbeid_reserver(a["ids"]), **M.samarbeid_status()},
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }
@@ -894,7 +913,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

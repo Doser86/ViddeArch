@@ -12,7 +12,7 @@ export type ElementPakke = {
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel";
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -339,6 +339,16 @@ export class Tegneflate {
     this.perspektiv.position.copy(m).addScaledVector(r, avstand); this.perspektiv.near = 0.05; this.perspektiv.far = 5000; this.perspektiv.updateProjectionMatrix();
     this.kontroll3d.target.copy(m); this.kontroll3d.update(); this.rendre();
   }
+  /** Delene til fotorealistisk render: geometri og materialer (bare synlige bygningsdeler, ikke rom og referanser). */
+  renderDeler() {
+    const ut: { geo: THREE.BufferGeometry; mat: ElementPakke["mat"]; klasse: string }[] = [];
+    for (const el of this.elementer.values()) {
+      if (el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite/.test(el.pakke.klasse)) continue;
+      ut.push({ geo: el.masker[0].geometry, mat: el.pakke.mat, klasse: el.pakke.klasse });
+    }
+    return ut;
+  }
+  kameraMal() { return { pos: this.perspektiv.position.clone(), mal: this.kontroll3d.target.clone(), fov: this.perspektiv.fov }; }
   /** Bilde av det som vises nå (PNG som data-URL). */
   bilde(): string { this.tegn(); return this.renderer.domElement.toDataURL("image/png"); }
   /** Midtpunktet av delene (for å se på dem). */
@@ -592,7 +602,7 @@ export class Tegneflate {
     } else if (v === "dekke" || v === "tak") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "rekkverk" || v === "kabel") {
+    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror") {
       if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "maal") {
@@ -603,7 +613,7 @@ export class Tegneflate {
     } else if (v === "snitt") {
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; this.avsluttTegning(); await this.h.annotasjon("snitt", [xy(a), xy(p)]); return; }
-    } else if (v === "soyle" || v === "objekt" || v === "rom" || v === "elektro") {
+    } else if (v === "soyle" || v === "objekt" || v === "rom" || v === "elektro" || v === "ventil" || v === "aggregat") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "bjelke" || v === "trapp") {
       if (!this.punkter.length) this.punkter.push(p);
@@ -626,7 +636,7 @@ export class Tegneflate {
   antallPunkter() { return this.punkter.length; }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = v === "rekkverk" || v === "kabel" ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     await this.h.ferdig(v, pts);
@@ -666,7 +676,7 @@ export class Tegneflate {
         let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
         if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
         this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk", "kabel"].includes(this.verktoy)) this.lukkForm();
+      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };

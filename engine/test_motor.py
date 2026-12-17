@@ -109,4 +109,37 @@ M.elpunkt("stikkontakt", (5, 3), e)
 df = M.sammenlign(os.path.join(d, "gammel.ifc"))
 assert len(df["lagtTil"]) == 1 and any(x["id"] == v[1] for x in df["endret"]), df
 print("Steg 5 ok:", len(k2["kollisjoner"]), "kollisjoner mot referansen")
+# steg 6: VVS, energi, samarbeid
+r6 = M.kanal([(1, 3), (3.5, 3), (3.5, 5)], e, "Tilluft", "rund", 0.16, hoyde=2.6)[0]
+assert len(r6["ider"]) == 3
+M.ventil((3.5, 5), e, "Tilluft", 60)
+vl = M.vvsliste()
+assert any(x["system"] == "Tilluft" and abs(x["lengde"] - 4.5) < 1e-6 for x in vl["strekk"]), vl["strekk"]
+assert any(p.get("lag") == "vvs" for p in M.tegn(M.tegninger()[0])["prim"])
+M.sett_felt(v[0], "uverdi", "0,18")
+en = M.energigrunnlag()
+assert abs(next(x for x in en["deler"] if x["id"] == v[0])["u"] - 0.18) < 1e-9
+assert sum(1 for x in en["deler"] if x["del"] == "Yttervegg" and x["u"]) == 1  # bare veggen som ble endret
+M.gbxml(os.path.join(d, "e.xml"))
+import xml.dom.minidom; xml.dom.minidom.parse(os.path.join(d, "e.xml"))
+fm = tempfile.mkdtemp()
+M.samarbeid_koble(fm, "Anne")
+B = ve.Modell(); B.samarbeid_koble(fm, "Bjørn")
+w0 = B.f.by_type("IfcWall")[2].GlobalId
+dB = B.aapning(w0, 2.0, 0.9, 2.1, 0.0, "dor")[0]["id"]
+B.samarbeid_send("dør")
+nyv = M.vegg((1, 1), (1, 4), e)[0]["id"]
+w1 = M.f.by_type("IfcWall")[0].GlobalId
+M.sett_navn(w1, "Annes vegg")
+try:
+    B.sett_navn(w1, "Bjørns vegg")
+    raise AssertionError("Bjørn skulle ikke få endre en reservert vegg")
+except PermissionError as ex:
+    assert "Anne" in str(ex)
+assert B.f.by_guid(w1).Name != "Bjørns vegg"
+M.samarbeid_send("vegg")
+gs = {x.GlobalId for x in M.f.by_type("IfcProduct")}
+assert dB in gs and nyv in gs
+M.samarbeid_frakoble()
+print("Steg 6 ok")
 print("OK – motoren virker")

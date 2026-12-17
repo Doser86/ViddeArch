@@ -5,7 +5,7 @@
 BIM drawing program for architects and builders – draw, edit and document buildings with IFC as the native file format.
 Open models from other programs (ArchiCAD, Revit and others) and keep drawing on them.
 
-**Status:** under development (step 5). Linux first (.deb and AppImage).
+**Status:** under development (step 6 – version 1 complete, in testing). Linux first (.deb and AppImage).
 
 Step 1 includes:
 - Open and save IFC (IFC2X3, IFC4, IFC4X3) – the file you open is the file you edit
@@ -30,6 +30,10 @@ Step 1 includes:
 - BCF 2.1 in and out, with camera, selected elements and snapshot
 - IDS checking (buildingSMART Information Delivery Specification) with HTML report and BCF of the failures
 - Revision comparison against an earlier IFC: new, changed and deleted elements
+- HVAC and plumbing: supply and extract air, water, waste and heating systems; round and rectangular ducts and pipes with bends and ports, air terminals with airflow, air handlers; lengths per size and airflow per room; outlines in plans
+- Energy basis from the model: areas and U-values per part and orientation, sum U·A, window share, simplified gbXML export (not an NS 3031 calculation)
+- Photorealistic rendering with GPU path tracing (three-gpu-pathtracer), sun and sky, PNG export
+- Teamwork: several people edit the same model through a shared project folder, with automatic element reservations, send/fetch and element-level merging
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

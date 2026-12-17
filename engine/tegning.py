@@ -26,7 +26,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25}
+STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -156,7 +156,7 @@ class Tegning:
         nett = self._nett(elementer)
         kuttfelt = []
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el):
+            if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el):
                 continue
             zmin, zmax = v[:, 2].min(), v[:, 2].max()
             if zmin < zc < zmax:
@@ -170,7 +170,7 @@ class Tegning:
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # Projeksjon: det som ligger under kuttet, sett ovenfra
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el):
+            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el):
                 continue
             if v[:, 2].min() >= zc:
                 continue
@@ -193,10 +193,12 @@ class Tegning:
         # Dørsymboler (slagbue og dørblad) – bare når modellen sier hvilken vei døren slår
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
             prim += self._dorsymbol(d)
-        # Elektro: symboler i stedet for selve boksene
+        # Elektro: symboler i stedet for selve boksene. VVS: omriss sett ovenfra, stiplet over kuttet
         for x in elementer:
             if self.er_elektro(x):
                 prim += self._elplan_symbol(x)
+            elif self.er_vvs(x):
+                prim += self._vvs_plan(x, zc)
         # Rom: omriss og navn med areal
         for r in [x for x in uel.get_decomposition(e) if x.is_a("IfcSpace")]:
             prim += self._romsymbol(r, kote)
@@ -604,7 +606,7 @@ class Tegning:
         import ezdxf
         doc = ezdxf.new("R2000", setup=True)
         doc.units = 4  # millimeter
-        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4}.items():
+        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140}.items():
             if navn not in doc.layers:
                 doc.layers.add(navn, color=farge)
         msp = doc.modelspace()

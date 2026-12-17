@@ -378,7 +378,8 @@ class Lister:
                 nokkel = {"brann": "FireRating", "lyd": "AcousticRating", "uverdi": "ThermalTransmittance", "utvendig": "IsExternal",
                           "universell": "HandicapAccessible"}[felt]
                 ps_navn = f"Pset_{el.is_a()[3:]}Common"
-                d = uel.get_pset(el, ps_navn)
+                # på selve delen (ikke typen), så bare denne delen endres
+                d = uel.get_pset(el, ps_navn, should_inherit=False)
                 ps = self.f.by_id(d["id"]) if d else API("pset.add_pset", self.f, product=el, name=ps_navn)
                 if nokkel == "ThermalTransmittance":
                     verdi_ = float(str(verdi).replace(",", ".")) if verdi not in ("", None) else None
