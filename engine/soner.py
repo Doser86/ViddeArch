@@ -170,18 +170,136 @@ class Soner:
         return {"kategori": d.get("Kategori") or "", "kategoriNavn": d.get("KategoriNavn") or "", "farge": d.get("Farge"),
                 "arealtype": d.get("Arealtype") or "BRA-i", "stempel": stempel}
 
+    # ---------------------------------------------------------------- måleverdig areal (NS 3940)
+    def _takundersider(self):
+        """Nedovervendte trekanter for bærende deler over rom (tak, dekker, bjelker/hanebjelker) i verdenskoordinater."""
+        deler = [x for x in self.f.by_type("IfcProduct") if x.is_a() in ("IfcRoof", "IfcSlab", "IfcBeam", "IfcMember") and getattr(x, "Representation", None)]
+        tris = []
+        for _id, (_k, v, f, *_r) in self._nett(deler).items():
+            if not len(f):
+                continue
+            p = v[f]
+            n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+            ln = np.linalg.norm(n, axis=1)
+            ned = (ln > 1e-12) & (n[:, 2] < -0.05 * ln)
+            if ned.any():
+                tris.append(p[ned])
+        return np.concatenate(tris) if tris else np.zeros((0, 3, 3))
+
+    def _rom_omriss(self, el):
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        nett = self._nett([el])
+        if not nett:
+            return None, 0.0, 0.0
+        _k, v, f, *_r = list(nett.values())[0]
+        z0, z1 = float(v[:, 2].min()), float(v[:, 2].max())
+        bunn = [Polygon(v[t][:, :2]) for t in f if abs(v[t][:, 2] - z0).max() < 1e-4]
+        bunn = [b for b in bunn if b.is_valid and b.area > 1e-9]
+        if not bunn:
+            return None, z0, z1
+        return unary_union(bunn).buffer(0), z0, z1
+
+    def maleverdig(self, el, undersider=None, steg=0.02):
+        """Måleverdig areal etter NS 3940: fri høyde minst 1,9 m i minst 0,6 m bredde; under skrått tak måles arealet
+        til 0,6 m utenfor linjen der høyden er 1,9 m. Fri høyde er fra ferdig gulv til underkant av bærende konstruksjon.
+        Resten av gulvet er areal med lav himlingshøyde (ALH). GUA = BRA + ALH."""
+        import shapely
+        from shapely.geometry import box
+        from shapely.ops import unary_union
+        poly, z0, z1 = self._rom_omriss(el)
+        if poly is None or poly.is_empty:
+            return None
+        tris = self._takundersider() if undersider is None else undersider
+        x0, y0, x1, y1 = poly.bounds
+        xs = np.arange(x0 + steg / 2, x1, steg)
+        ys = np.arange(y0 + steg / 2, y1, steg)
+        if not len(xs) or not len(ys):
+            return None
+        X, Y = np.meshgrid(xs, ys)
+        inne = shapely.contains_xy(poly, X, Y)
+        H = np.full(X.shape, z1 - z0)
+        for t in tris:
+            tx0, ty0 = t[:, 0].min(), t[:, 1].min()
+            tx1, ty1 = t[:, 0].max(), t[:, 1].max()
+            if tx1 < x0 or tx0 > x1 or ty1 < y0 or ty0 > y1 or t[:, 2].max() < z0 + 0.05:
+                continue
+            i0, i1 = np.searchsorted(xs, tx0), np.searchsorted(xs, tx1, side="right")
+            j0, j1 = np.searchsorted(ys, ty0), np.searchsorted(ys, ty1, side="right")
+            if i0 >= i1 or j0 >= j1:
+                continue
+            a, b, c = t
+            d0 = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d0) < 1e-12:
+                continue
+            px, py = X[j0:j1, i0:i1], Y[j0:j1, i0:i1]
+            l1 = ((b[0] - px) * (c[1] - py) - (c[0] - px) * (b[1] - py)) / d0
+            l2 = ((c[0] - px) * (a[1] - py) - (a[0] - px) * (c[1] - py)) / d0
+            l3 = 1 - l1 - l2
+            inn = (l1 >= -1e-9) & (l2 >= -1e-9) & (l3 >= -1e-9)
+            zz = l1 * a[2] + l2 * b[2] + l3 * c[2] - z0
+            ok = inn & (zz > 0.05)
+            sub = H[j0:j1, i0:i1]
+            sub[ok] = np.minimum(sub[ok], zz[ok])
+        hoy = inne & (H >= 1.9 - 1e-6)
+        if not hoy.any():
+            m = poly.buffer(0).intersection(box(0, 0, 0, 0))
+        else:
+            celler = []
+            for j in range(hoy.shape[0]):
+                rad = hoy[j]
+                i = 0
+                while i < len(rad):
+                    if rad[i]:
+                        k = i
+                        while k < len(rad) and rad[k]:
+                            k += 1
+                        celler.append(box(xs[i] - steg / 2, ys[j] - steg / 2, xs[k - 1] + steg / 2, ys[j] + steg / 2))
+                        i = k
+                    else:
+                        i += 1
+            omr = unary_union(celler).buffer(1e-4, join_style=2).buffer(-1e-4, join_style=2)  # lukk flyttallsfuger mellom radene
+            omr = omr.buffer(-0.3 + 1e-4, join_style=2).buffer(0.3 - 1e-4, join_style=2)  # minst 0,6 m bredt
+            m = omr.buffer(0.6, join_style=2).intersection(poly) if not omr.is_empty else omr
+        bra = float(m.area) if not m.is_empty else 0.0
+        bra = min(bra, float(poly.area))
+        alh = max(0.0, float(poly.area) - bra)
+        if alh < 0.01:
+            bra, alh = float(poly.area), 0.0
+        return {"BRA": round(bra, 2), "ALH": round(alh, 2), "GUA": round(bra + alh, 2), "golv": round(float(poly.area), 2),
+                "minHoyde": round(float(H[inne].min()), 3) if inne.any() else None, "maksHoyde": round(float(H[inne].max()), 3) if inne.any() else None}
+
     def arealer_ns3940(self):
         """Sum per NS 3940-arealtype og etasje fra rommenes kategori (BRA-i, BRA-e, BRA-b, ALH)."""
         ut = {}
+        und = self._takundersider()
         for el in self.alle("IfcSpace"):
             info = self.sone_info(el)
-            q = uel.get_pset(el, "Qto_SpaceBaseQuantities") or {}
-            a = float(q.get("NetFloorArea") or 0) * (self._enheter()[1])
             e = el.Decomposes[0].RelatingObject.Name if el.Decomposes else ""
-            r = ut.setdefault(e, {"etasje": e, "BRA-i": 0.0, "BRA-e": 0.0, "BRA-b": 0.0, "ALH": 0.0})
-            r[info["arealtype"]] = r.get(info["arealtype"], 0.0) + a
+            r = ut.setdefault(e, {"etasje": e, "BRA-i": 0.0, "BRA-e": 0.0, "BRA-b": 0.0, "ALH": 0.0, "GUA": 0.0})
+            try:
+                m = self.maleverdig(el, und)
+            except Exception:
+                m = None
+            if m is None:
+                q = uel.get_pset(el, "Qto_SpaceBaseQuantities") or {}
+                a = float(q.get("NetFloorArea") or 0) * (self._enheter()[1])
+                m = {"BRA": a, "ALH": 0.0}
+            at = info["arealtype"]
+            if at == "ALH":
+                r["ALH"] += m["BRA"] + m["ALH"]
+            else:
+                r[at] = r.get(at, 0.0) + m["BRA"]
+                r["ALH"] += m["ALH"]
         rader = list(ut.values())
+        for r in rader:
+            r["GUA"] = r["BRA-i"] + r["BRA-e"] + r["BRA-b"] + r["ALH"]
         tot = {"etasje": "Sum"}
-        for k in ("BRA-i", "BRA-e", "BRA-b", "ALH"):
+        for k in ("BRA-i", "BRA-e", "BRA-b", "ALH", "GUA"):
             tot[k] = sum(r[k] for r in rader)
-        return {"rader": rader + [tot] if rader else [], "merknad": "Fra rommenes kategori og nettoareal. BRA etter NS 3940 måles til innside yttervegg; kontroller mot arealmålingen."}
+        for r in rader + [tot]:
+            for k in ("BRA-i", "BRA-e", "BRA-b", "ALH", "GUA"):
+                r[k] = round(r[k], 1)
+        return {"rader": rader + [tot] if rader else [],
+                "merknad": "Måleverdig areal etter NS 3940: fri høyde minst 1,9 m i minst 0,6 m bredde, under skrått tak til 0,6 m utenfor 1,9 m-linjen. "
+                           "Arealet regnes fra rommenes gulvflate (innside vegg). GUA = BRA + ALH."}

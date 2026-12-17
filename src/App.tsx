@@ -1320,6 +1320,11 @@ function Romfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <label><span>{t("Romnummer")}</span><input value={nr} onChange={(x) => settNr(x.target.value)} onBlur={() => nr !== e.nummer && kjor("endreRom", { id: e.id, nummer: nr })} /></label>
     <label><span>{t("Romnavn")}</span><input value={navn} onChange={(x) => settNavn(x.target.value)} onBlur={() => navn !== e.langtNavn && kjor("endreRom", { id: e.id, navn })} /></label>
     <div><span>{t("Areal")}</span><b>{e.areal != null ? e.areal.toFixed(2).replace(".", ",") + " m²" : "–"}</b></div>
+    {(e as any).maleverdig && (e as any).maleverdig.ALH > 0 && <>
+      <div title={t("Fri høyde minst 1,9 m i minst 0,6 m bredde, og 0,6 m utenfor 1,9 m-linjen under skrått tak (NS 3940)")}><span>{t("Måleverdig (BRA)")}</span><b>{(e as any).maleverdig.BRA.toFixed(2).replace(".", ",")} m²</b></div>
+      <div><span>{t("Lav himlingshøyde (ALH)")}</span><b>{(e as any).maleverdig.ALH.toFixed(2).replace(".", ",")} m²</b></div>
+      <div><span>{t("Fri høyde")}</span><b>{(e as any).maleverdig.minHoyde?.toFixed(2).replace(".", ",")} – {(e as any).maleverdig.maksHoyde?.toFixed(2).replace(".", ",")} m</b></div>
+    </>}
   </>;
 }
 

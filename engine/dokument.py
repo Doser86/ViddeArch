@@ -231,10 +231,26 @@ class Dokument:
         from shapely.ops import unary_union
         rader = []
         bya = None
+        try:
+            und = self._takundersider()
+        except Exception:
+            und = None
         for s in self.etasjer():
             e = self.etasje(s["id"])
             vegger = [x for x in uel.get_decomposition(e) if x.is_a("IfcWall")]
+            # areal med lav himlingshøyde (under skrått tak) i etasjens rom: trekkes fra BRA og BTA (NS 3940 måleverdighet)
+            alh, bra_rom = 0.0, 0.0
+            for r_ in [x for x in uel.get_decomposition(e) if x.is_a("IfcSpace")]:
+                try:
+                    m_ = self.maleverdig(r_, und)
+                except Exception:
+                    m_ = None
+                if m_:
+                    alh += m_["ALH"]
+                    bra_rom += m_["BRA"]
             if not vegger:
+                if bra_rom > 0:
+                    rader.append({"etasje": s["navn"], "id": s["id"], "BTA": bra_rom, "BRA": bra_rom, "ALH": alh, "kilde": "rom"})
                 continue
             nett = self._nett(vegger)
             polys = []
@@ -268,11 +284,13 @@ class Dokument:
                 ute = [p for p in polys if rand is not None and p.distance(rand) < 0.01]
             bta = float(ytre.area)
             bra = float(ytre.difference(unary_union(ute)).area) if ute else bta
-            rader.append({"etasje": s["navn"], "id": s["id"], "BTA": bta, "BRA": bra, "kilde": "beregnet"})
+            bra, bta = max(0.0, bra - alh), max(0.0, bta - alh)
+            rader.append({"etasje": s["navn"], "id": s["id"], "BTA": bta, "BRA": bra, "ALH": alh, "kilde": "beregnet"})
             if s["kote"] <= 0.5:
                 bya = max(bya or 0.0, bta)
         return {"rader": rader, "sum": {"BTA": sum(r["BTA"] for r in rader), "BRA": sum(r["BRA"] for r in rader)}, "BYA": bya,
-                "merknad": "Forenklet etter NS 3940: målt fra veggenes plansnitt, uten oppdeling i BRA-i/BRA-e/BRA-b og uten fradrag for sjakter."}
+                "merknad": "Etter NS 3940: målt fra veggenes plansnitt. Areal under skrått tak med fri høyde under 1,9 m (mer enn 0,6 m utenfor 1,9 m-linjen) "
+                            "er trukket fra og vist som ALH. Ingen fradrag for sjakter."}
 
     # ---------- pipette ----------
     def pipette(self, gid):

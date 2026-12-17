@@ -790,6 +790,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         if el.is_a("IfcSpace"):
             ut.update(self.rom_info(el)["rom"])
             ut["langtNavn"] = getattr(el, "LongName", None) or ""
+            try:
+                ut["maleverdig"] = self.maleverdig(el)
+            except Exception:
+                ut["maleverdig"] = None
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
