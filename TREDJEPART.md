@@ -19,3 +19,13 @@ Lisensen til hver kopiert del følger med kopien. Det betyr dette for oss:
 
 Fjernet: **LibreDWG** (GPL-3). GPL ville gjort hele ViddeArch GPL. DWG kommer tilbake med vår egen DWG-skriver.
 Fjernet: **ezdxf** og **openpyxl** – erstattet av vår egen kode.
+
+## Kildekode til LGPL-komponentene
+
+IfcOpenShell (med ifctester, ifcdiff og bcf-client) er LGPL-3.0. Kildekoden ligger i vår egen kopi,
+`kildekode.tar.gz` i utgivelsen `kilder-1`:
+
+- `kildekode/github/IfcOpenShell-ifcopenshell-python-0.9.0.tar.gz` er IfcOpenShell-kilden fra taggen `ifcopenshell-python-0.9.0`.
+  Hjulet vi bruker er 0.9.0.post1.
+- `kildekode/python/` har kildepakkene fra PyPI for de andre Python-pakkene.
+- `kildekode/uten-sdist.txt` lister pakkene som ikke har kildepakke på PyPI. Disse er dekket av GitHub-kilden over, eller har BSD/MIT-lisens.
