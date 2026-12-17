@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("vidde", {
   velgLagre: (filtre, forslag) => ipcRenderer.invoke("velg-lagre", filtre, forslag),
   velgMappe: () => ipcRenderer.invoke("velg-mappe"),
   velgFil: (filtre) => ipcRenderer.invoke("velg-fil", filtre),
+  velgBilde: () => ipcRenderer.invoke("velg-bilde"),
   update: {
     check: (manual) => ipcRenderer.invoke("update.check", manual),
     install: () => ipcRenderer.invoke("update.install"),

@@ -30,6 +30,19 @@ export function Prosjektinfo({ motor, kjor, lukk }: { motor: Motor; kjor: Motor;
           <label>{t("Sann nord (grader mot klokka fra planens y-akse)")}<input type="number" step="0.5" value={v.nordvinkel ?? 0} onChange={(e) => sett("nordvinkel", e.target.value)} /></label>
           <label>{t("Kote for nullnivå (NN2000, m)")}<input type="number" step="0.01" value={v.kote0 ?? ""} placeholder="—" onChange={(e) => sett("kote0", e.target.value)} /></label>
           <label>{t("Terreng i forhold til nullnivå (m)")}<input type="number" step="0.05" value={v.terreng ?? 0} onChange={(e) => sett("terreng", e.target.value)} /></label>
+          <label title={t("TEK17 § 6-2: gesims- og mønehøyde måles fra gjennomsnittlig planert terreng rundt bygningen.")}>{t("Gjennomsnittlig planert terreng (m, relativt)")}<input type="number" step="0.01" value={v.gpt ?? ""} placeholder={t("Som terreng")} onChange={(e) => sett("gpt", e.target.value)} /></label>
+          <label>{t("Koter vises")}<select value={v.koteref || "prosjekt"} onChange={(e) => sett("koteref", e.target.value)}>
+            <option value="prosjekt">{t("Relativt (±0,000) med c+ i parentes")}</option><option value="hav">{t("Over havet (c+) med relativt i parentes")}</option></select></label>
+        </div>
+        <h4>{t("Referansenivåer")}</h4>
+        <p className="va-tom">{t("Egne nivåer (f.eks. OK grunnmur, OK fundament) vises som stiplede linjer med kote i snitt og fasader.")}</p>
+        <div className="va-refniva">
+          {(v.referansenivaer || []).map((r: any, i: number) => <div key={i} className="va-refniva-rad">
+            <input value={r.navn} placeholder={t("Navn")} onChange={(e) => sett("referansenivaer", v.referansenivaer.map((x: any, j: number) => (j === i ? { ...x, navn: e.target.value } : x)))} />
+            <input type="number" step="0.01" value={r.z} onChange={(e) => sett("referansenivaer", v.referansenivaer.map((x: any, j: number) => (j === i ? { ...x, z: e.target.value } : x)))} /><i>m</i>
+            <button title={t("Fjern")} onClick={() => sett("referansenivaer", v.referansenivaer.filter((_: any, j: number) => j !== i))}>×</button>
+          </div>)}
+          <button onClick={() => sett("referansenivaer", [...(v.referansenivaer || []), { navn: t("OK grunnmur"), z: -0.25 }])}>+ {t("Legg til nivå")}</button>
         </div>
         <h4>{t("Standarder")}</h4>
         <div className="va-to-kol">

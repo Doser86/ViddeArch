@@ -99,7 +99,7 @@ export class Tegneflate {
   private romMateriale(farge?: string | null) {
     if (!farge) return this.romMat;
     let m = this.romMatFor.get(farge);
-    if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(farge), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }); this.romMatFor.set(farge, m); }
+    if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(farge), transparent: true, opacity: document.documentElement.dataset.theme === "light" ? 0.55 : 0.32, depthWrite: false, side: THREE.DoubleSide }); this.romMatFor.set(farge, m); }
     return m;
   }
   private shift = false;

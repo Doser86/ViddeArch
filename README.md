@@ -54,6 +54,15 @@ Step 1 includes:
 - Curved walls, ramps with slope check (1:12), ceilings at a set height, terrain from an outline and spot levels
 - Layout book: sheets with several drawings at their own scales, drag to place, drawing titles with scale, PDF per sheet
 - Associative labels (type and build-up, mark and size, room finishes, U-value, fire rating), angle and radius dimensions
+- Building materials (like Archicad) with ID, category, intersection priority, λ, density, heat capacity and framing data (studs c/c + infill); quantities per layer written to IFC
+- Beams and columns with real profile systems: C24, glulam GL30c, LVL, steel IPE/HEA/HEB/RHS/CHS, concrete – as IFC profile sets
+- Ceiling systems (suspended plasterboard on steel channels, grid ceilings, battened panels) with layers and quantities
+- Zone/room tool: inner edge, reference line, rectangle and polygon; 18 categories with colour and NS 3940 area type; room stamp contents; duplicate-room stop
+- Levels as Norwegian practice: OK ferdig gulv, OK dekke, OK/UK himling, every layer in detail sections, c+ (NN2000), reference levels, free height and roof pitch in sections
+- Title block builder with custom fields, rows, columns, spans and logo
+- Guide panel: rule-based checks of the model (no AI) with one-click fixes (U-values, automatic rooms, marks, NS 3451)
+- Clear messages with cause and fix in all languages; error report with screenshot to GitHub Issues
+- Linux (.deb, AppImage) and Windows (installer)
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

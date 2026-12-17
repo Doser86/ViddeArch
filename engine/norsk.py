@@ -2,6 +2,7 @@
 # og en modellsjekk mot vanlige krav fra byggherrer (Statsbygg SIMBA, kommunale BIM-krav).
 # Mønstrene er hentet fra offentlige kravdokumenter og kan overstyres i prosjektinformasjonen.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import json
 import math
 import re
 
@@ -13,7 +14,7 @@ import ifcopenshell.util.placement as upl
 API = ifcopenshell.api.run
 
 PROSJEKTFELT = ["byggnavn", "adresse", "gnrbnr", "eiendomsnr", "byggnr", "tiltak", "tiltakshaver", "ansvarlig", "firma", "tegnet",
-                "nordvinkel", "kote0", "terreng", "prefiks", "nummerering", "mmi"]
+                "nordvinkel", "kote0", "terreng", "prefiks", "nummerering", "mmi", "referansenivaer", "koteref", "gpt"]
 TYPEKODE = {"plan": "20", "oppriss": "30", "snitt": "40", "fasade": "40"}
 ETASJEMONSTER = re.compile(r"^(K\d|U\d|\d{2}|M\d|L\d|T\d)$")
 ROMMONSTER = re.compile(r"^[A-Z]?\d{3,6}$")
@@ -32,7 +33,30 @@ class Norsk:
         ut["terreng"] = float(ut["terreng"]) if ut["terreng"] not in (None, "") else -0.3
         ut["prefiks"] = ut["prefiks"] or "NO"
         ut["nummerering"] = ut["nummerering"] or "enkel"
+        # referansenivåer (som ArchiCAD): prosjektnull, havnivå (NN2000 via kote0) og egne navngitte nivåer
+        try:
+            ut["referansenivaer"] = json.loads(ut.get("referansenivaer") or "[]")
+        except Exception:
+            ut["referansenivaer"] = []
+        ut["koteref"] = ut.get("koteref") or ("hav" if ut["kote0"] is not None else "prosjekt")
+        # gjennomsnittlig planert terreng (TEK17 § 6-2: gesims og møne måles fra det); tomt = terrenghøyden over
+        ut["gpt"] = float(ut["gpt"]) if ut.get("gpt") not in (None, "") else None
         return ut
+
+    def kotetekst(self, z, navn=""):
+        """Kotetekst etter valgt referanse: relativ til prosjektnull (±0,000), og c+ (NN2000) når nullnivåets kote er satt."""
+        try:
+            pi = self.prosjektinfo()
+        except Exception:
+            pi = {"kote0": None, "koteref": "prosjekt"}
+        rel = f"{('+' if z >= 0 else '')}{z:.3f}".replace(".", ",")
+        k0 = pi.get("kote0")
+        if k0 is None:
+            return f"{navn} {rel}".strip()
+        hav = f"c+{z + float(k0):.2f}".replace(".", ",")
+        if pi.get("koteref") == "hav":
+            return f"{navn} {hav} ({rel})".strip()
+        return f"{navn} {rel} ({hav})".strip()
 
     def sett_prosjektinfo(self, verdier):
         def fn():
@@ -45,8 +69,10 @@ class Norsk:
             for k in PROSJEKTFELT:
                 if k in verdier:
                     v = verdier[k]
-                    if k in ("nordvinkel", "kote0", "terreng"):
+                    if k in ("nordvinkel", "kote0", "terreng", "gpt"):
                         v = None if v in (None, "") else float(v)
+                    elif k == "referansenivaer":
+                        v = json.dumps([{"navn": str(r.get("navn", "")).strip(), "z": float(r.get("z", 0))} for r in (v or []) if str(r.get("navn", "")).strip()], ensure_ascii=False)
                     else:
                         v = None if v in (None, "") else str(v)
                     egs[k[0].upper() + k[1:]] = v

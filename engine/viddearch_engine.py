@@ -51,8 +51,10 @@ from layoutbok import Layoutbok
 from materialer import Materialer  # noqa: E402
 from profiler import Profiler  # noqa: E402
 from soner import Soner  # noqa: E402
+from veileder import Veileder  # noqa: E402
+from tittelfelt import Tittelfelt  # noqa: E402
 
-VERSJON = "0.10.0"
+VERSJON = "0.11.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -75,7 +77,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1044,6 +1046,13 @@ KOMMANDOER = {
     "profilsystemer": lambda a: M.profilsystemer(),
     "himlingssystemer": lambda a: M.himlingssystemer(),
     "romkategorier": lambda a: M.romkategorier(),
+    "veileder": lambda a: M.veileder(),
+    "tittelfeltmaler": lambda a: M.tittelfeltmaler(),
+    "settTittelfeltmaler": lambda a: {**M.sett_tittelfeltmaler(a["egne"], a["aktiv"]), "status": M.status()},
+    "tittelfeltForhandsvis": lambda a: {"svg": (lambda r: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-2} {-2} {r[1] + 4} {r[2] + 4}" font-family="Inter, DejaVu Sans, sans-serif">' + r[0] + "</svg>")(
+        M.svg_tittelfelt(a["mal"], {**M.tittelverdier({"navn": "Plan 1. etasje"}, 100, "A3", a.get("felt") or {}), "nummer": "A-101", "rev": "A"}, sum(float(x) for x in a["mal"]["kolonner"]), sum(float(r.get("hoyde", 10)) for r in a["mal"]["rader"])))},
+    "beregnUverdier": lambda a: {**M.beregn_uverdier(), "status": M.status()},
+    "romAutomatisk": lambda a: {**M.rom_automatisk(a["etasje"]), "geometri": M.geometri([r.GlobalId for r in M.alle("IfcSpace")]), "status": M.status()},
     "sone": lambda a: med_geometri(M.sone(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("kategori", "OPP"), a.get("hoyde"), a.get("topp", True), a.get("stempel"), a.get("gulv"), a.get("vegg"), a.get("himling"))),
     "endreSone": lambda a: med_geometri(M.endre_sone(a["id"], a["felt"])),
     "finnRomRef": lambda a: {"punkter": M.finn_rom_ref(a["punkt"], a["etasje"])},

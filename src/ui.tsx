@@ -1,7 +1,7 @@
 // ViddeArch – deler av brukergrensesnittet som ligner ArchiCAD: typevelger med snitt av oppbyggingen,
 // innstillingsvindu per verktøy, favoritter, navigator (prosjektkart og tegningsbok), faner og hurtigvalg.
 // Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n";
 
 export type Lag = { materiale: string; tykkelse: number; farge: number[] | null };
@@ -172,24 +172,31 @@ export function AapningForhand({ b, h, brystning, dor, slag }: { b: number; h: n
 }
 
 /** Navigator: prosjektkart og tegningsbok. */
-export function Navigator({ status, tegninger, apne, aktiv }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string }) {
-  const [fane, settFane] = useState<"kart" | "bok">("kart");
+export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0 }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number }) {
+  const [fane, settFane] = useState<"kart" | "bok" | "veileder">("kart");
   const [lukket, settLukket] = useState<Record<string, boolean>>({});
-  const gren = (id: string, tittel: string, barn: React.ReactNode) => (
-    <li className="va-gren"><button className="va-gren-tittel" onClick={() => settLukket({ ...lukket, [id]: !lukket[id] })}>{lukket[id] ? "▸" : "▾"} {tittel}</button>{!lukket[id] && <ul>{barn}</ul>}</li>
+  // rommenes interiøroppriss er lukket til de åpnes, alt annet er åpent
+  const erLukket = (id: string) => (id.startsWith("i:") ? lukket[id] !== false : !!lukket[id]);
+  const gren = (id: string, tittel: string, barn: ReactNode) => (
+    <li className="va-gren"><button className="va-gren-tittel" onClick={() => settLukket({ ...lukket, [id]: !erLukket(id) })}>{erLukket(id) ? "▸" : "▾"} {tittel}</button>{!erLukket(id) && <ul>{barn}</ul>}</li>
   );
   const blad = (f: Fane, ikon: string) => <li key={f.id} className={aktiv === f.id ? "på" : ""} onClick={() => apne(f)}><span className="va-blad-ikon">{ikon}</span>{f.navn}</li>;
   const etasjer = [...(status?.etasjer || [])].reverse();
   return (
     <div className="va-navigator">
-      <div className="va-segment va-full"><button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")}>{t("Prosjektkart")}</button><button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")}>{t("Tegningsbok")}</button></div>
-      {fane === "kart" ? (
+      <div className="va-segment va-full"><button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")}>{t("Prosjektkart")}</button><button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")}>{t("Tegningsbok")}</button>
+        <button className={fane === "veileder" ? "på" : ""} onClick={() => settFane("veileder")}>{t("Veileder")}{antallHint ? <i className="va-merke-tall">{antallHint}</i> : null}</button></div>
+      {fane === "veileder" ? veileder : fane === "kart" ? (
         <ul className="va-tre">
           {gren("p", status?.navn || t("Prosjekt"), <>
             {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}
             {gren("s", t("Snitt"), tegninger.filter((x) => x.type === "snitt").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
             {gren("f", t("Fasader"), tegninger.filter((x) => x.type === "fasade").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊡")))}
-            {tegninger.some((x) => x.type === "oppriss") && gren("i", t("Interiøroppriss"), tegninger.filter((x) => x.type === "oppriss").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
+            {tegninger.some((x) => x.type === "oppriss") && gren("i", t("Interiøroppriss"), (() => {
+              const per = new Map<string, { id: string; navn: string }[]>();
+              for (const x of tegninger.filter((y) => y.type === "oppriss")) { const [r, v] = x.navn.replace(/^Oppriss\s+/, "").split(" – "); (per.get(r) || per.set(r, []).get(r)!).push({ id: x.id, navn: v || x.navn }); }
+              return [...per.entries()].map(([r, l]) => gren("i:" + r, r, l.map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟"))));
+            })())}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
             {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}
             {gren("k", t("Kontroll"), <>{blad({ id: "kontroll", navn: t("Kontroll"), modus: "kontroll" }, "✓")}{blad({ id: "render", navn: t("Render"), modus: "render" }, "☀")}</>)}

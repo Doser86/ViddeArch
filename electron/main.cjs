@@ -75,6 +75,16 @@ ipcMain.handle("motor", async (_e, cmd, args) => {
   }
 });
 
+// Bilde (logo) som data-URI, så det følger med i tegningene uten å avhenge av fila senere
+ipcMain.handle("velg-bilde", async () => {
+  const r = await dialog.showOpenDialog(mainWin, { properties: ["openFile"], filters: [{ name: "Bilde", extensions: ["png", "jpg", "jpeg", "svg"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const f = r.filePaths[0]; const ext = path.extname(f).slice(1).toLowerCase();
+  if (fs.statSync(f).size > 4 * 1024 * 1024) throw new Error("Bildet er større enn 4 MB");
+  const type = ext === "svg" ? "image/svg+xml" : ext === "png" ? "image/png" : "image/jpeg";
+  return `data:${type};base64,${fs.readFileSync(f).toString("base64")}`;
+});
+
 // ---------- feilrapport ----------
 // Samler skjermbilde og teknisk informasjon (ingen modellfil, ingen personopplysninger) når noe uventet skjer.
 // Rapporten lagres alltid lokalt. Sendes den, går den til en mottaker i MTN-regs Backend-side som oppretter saken på GitHub

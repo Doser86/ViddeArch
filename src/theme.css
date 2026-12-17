@@ -324,15 +324,15 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 /* Bygningsmaterialer */
 .va-bmat { width: min(1100px, 94vw); max-height: 90vh; display: flex; flex-direction: column; }
 .va-bmat-hoved { display: grid; grid-template-columns: 340px 1fr; gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
-.va-bmat-liste { display: flex; flex-direction: column; gap: 6px; min-height: 0; border-right: 1px solid var(--va-kant, #e3e5ec); padding-right: 12px; }
-.va-bmat-valg { font-size: 12px; }
+.va-bmat-liste { display: flex; flex-direction: column; gap: 6px; min-height: 0; border-right: 1px solid var(--border); padding-right: 12px; }
+.va-bmat-valg { font-size: 12px; } .va-bmat-valg label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
 .va-bmat-hode { display: grid; grid-template-columns: 1fr 70px; }
 .va-bmat-hode button { height: 26px; font-size: 12px; background: transparent; border: 0; text-align: left; opacity: .7; }
 .va-bmat-hode button.på { opacity: 1; font-weight: 600; }
 .va-bmat-rader { overflow: auto; flex: 1; min-height: 260px; }
 .va-bmat-rad { display: grid; grid-template-columns: 18px 1fr 44px; gap: 8px; align-items: center; width: 100%; height: auto !important; padding: 5px 6px; background: transparent; border: 0; border-radius: 6px; text-align: left; font-size: 12.5px; }
-.va-bmat-rad:hover { background: var(--va-hover, rgba(99,102,241,.07)); }
-.va-bmat-rad.på { background: var(--va-valgt, rgba(99,102,241,.16)); }
+.va-bmat-rad:hover { background: var(--hover)); }
+.va-bmat-rad.på { background: var(--active)); }
 .va-bmat-prøve { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); }
 .va-bmat-navn em { opacity: .55; font-style: normal; }
 .va-bmat-pri { text-align: right; opacity: .65; font-variant-numeric: tabular-nums; }
@@ -346,14 +346,14 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-oppbygging { font-size: 12px; opacity: .7; align-self: center; white-space: nowrap; cursor: help; }
 .va-metoder { display: inline-flex; gap: 2px; }
 .va-metoder button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
-.va-metoder button.på { background: var(--va-valgt, rgba(99,102,241,.18)); color: var(--va-aksent, #4f46e5); }
+.va-metoder button.på { background: var(--active)); color: var(--accent-text); }
 .va-katrad { display: inline-flex; align-items: center; gap: 6px; }
 .va-katprøve { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); display: inline-block; }
 .va-nedtrekk { position: relative; }
-.va-nedtrekk-panel { position: absolute; top: 34px; left: 0; z-index: 50; min-width: 240px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
-  background: var(--va-flate, #fff); border: 1px solid var(--va-kant, #e3e5ec); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.va-nedtrekk-panel { position: fixed; z-index: 50; min-width: 240px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
 .va-nedtrekk-panel label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.va-nedtrekk-panel hr { border: 0; border-top: 1px solid var(--va-kant, #e3e5ec); width: 100%; }
+.va-nedtrekk-panel hr { border: 0; border-top: 1px solid var(--border); width: 100%; }
 
 /* feilvisning */
 .va-feil-rik { display: flex; gap: 10px; align-items: flex-start; max-width: 620px; cursor: default; text-align: left; }
@@ -363,4 +363,40 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-feilrapport { width: min(620px, 92vw); }
 .va-feilrapport textarea { width: 100%; resize: vertical; font: inherit; }
 .va-feil-detalj { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: rgba(220,38,38,.08); margin: 8px 0; }
-.va-feil-bilde { max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid var(--va-kant, #e3e5ec); margin: 6px 0; object-fit: contain; }
+.va-feil-bilde { max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid var(--border); margin: 6px 0; object-fit: contain; }
+
+/* veileder */
+.va-merke-tall { font-style: normal; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 600; background: #f59e0b; color: #1b1300; }
+.va-veileder { display: flex; flex-direction: column; gap: 8px; padding: 8px 2px; overflow-y: auto; overflow-x: hidden; } .va-vhint-innhold { min-width: 0; overflow-wrap: anywhere; }
+.va-vhint { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 10px 10px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); animation: va-inn .25s ease; }
+.va-vhint-viktig { border-left: 3px solid #f59e0b; }
+.va-vhint-anbefalt { border-left: 3px solid #6366f1; }
+.va-vhint-info { border-left: 3px solid #94a3b8; opacity: .9; }
+.va-vhint-ikon { margin-top: 2px; color: #f59e0b; }
+.va-vhint-anbefalt .va-vhint-ikon { color: #6366f1; } .va-vhint-info .va-vhint-ikon { color: #94a3b8; }
+.va-vhint-innhold { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.4; }
+.va-vhint-innhold span { opacity: .75; }
+.va-vhint-knapper { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.va-vhint-knapper button { height: 26px; font-size: 12px; padding: 0 10px; }
+.va-vhint-skjul { background: transparent !important; border-color: transparent !important; opacity: .6; }
+.va-veileder-tom { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px; text-align: center; font-size: 12.5px; color: #16a34a; }
+.va-veileder-tom span { color: inherit; opacity: .7; color: var(--text); }
+@keyframes va-inn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.va-refniva { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.va-refniva-rad { display: grid; grid-template-columns: 1fr 110px 14px 28px; gap: 6px; align-items: center; width: 100%; }
+.va-refniva-rad i { font-style: normal; opacity: .6; font-size: 12px; }
+
+/* tittelfeltbygger */
+.va-tfb { width: min(1000px, 95vw); max-height: 92vh; overflow: auto; }
+.va-tfb-topp { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.va-tfb-topp label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.va-tfb-forhand { margin: 12px 0; padding: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; cursor: crosshair; }
+.va-tfb-forhand svg { width: 100%; height: auto; display: block; }
+.va-tfb-hoved { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.va-tfb-rad { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.va-tfb-rad input { width: 64px; }
+.va-tfb-rad i { font-style: normal; opacity: .6; font-size: 12px; }
+.va-vhint b { color: var(--text); } .va-vhint-innhold span { color: var(--muted); opacity: 1 !important; }
+.va-bmat-rader { overflow-x: hidden !important; } .va-bmat-navn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

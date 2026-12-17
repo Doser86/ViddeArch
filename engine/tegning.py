@@ -549,6 +549,9 @@ class Tegning:
                 prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": "#ffffff", "lag": "projeksjon", "strek0": True})
             for a, b in kanter:
                 prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon"})
+        if kutt:
+            prim += self._sjiktkoter(kuttfelt, alle_sjikt=getattr(self, "_koter_alle_sjikt", False))
+            prim += self._fri_hoyde_og_takvinkel(kuttfelt, o, u)
         for poly, klasse, el in kuttfelt:
             sj = self._sjikt_prim(el, poly, lambda q: o + u * q[0] + np.array([0.0, 0.0, q[1]]), el.GlobalId) if sjikt else None
             if sj:
@@ -590,22 +593,142 @@ class Tegning:
                 if zt and max(zt) > (max(zv) if zv else -1e9) + 0.05:
                     merker.append(("Møne", max(zt)))
                 merker.append(("Terreng", tz))
+                gpt = pinfo.get("gpt")
+                gpt = float(gpt) if gpt is not None else tz
                 for navn_, z in merker:
-                    tekst = f"{navn_} {('+' if z >= 0 else '')}{z:.3f}".replace(".", ",")
-                    if k0 is not None:
-                        tekst += f"  (c+{z + float(k0):.2f})".replace(".", ",")
+                    tekst = self.kotetekst(z, navn_)
+                    if navn_ in ("Gesims", "Møne"):
+                        # TEK17 § 6-2: høyden måles fra gjennomsnittlig planert terreng
+                        tekst += f"  h={z - gpt:.2f} m".replace(".", ",")
                     prim.append({"t": "linje", "a": (x1 + 0.6, z), "b": (x1 + 2.5, z), "lag": "maal"})
                     prim.append({"t": "kotemerke", "p": (x1 + 2.0, z), "lag": "maal"})
                     prim.append({"t": "tekst", "p": (x1 + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
+            for rn in pinfo.get("referansenivaer") or []:
+                y = float(rn["z"])
+                prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x1 + 0.6, y), "lag": "akse", "stiplet": True})
+                prim.append({"t": "kotemerke", "p": (x1 + 1.0, y), "lag": "maal"})
+                prim.append({"t": "tekst", "p": (x1 + 1.6, y), "tekst": self.kotetekst(y, rn["navn"]), "h": 2.2, "lag": "maal", "anker": "start", "dy": -1.0})
             for s in self.etasjer():
                 y = s["kote"]
                 prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x0 - 0.6, y), "lag": "maal"})
                 prim.append({"t": "kotemerke", "p": (x0 - 2.0, y), "lag": "maal"})
-                prim.append({"t": "tekst", "p": (x0 - 2.6, y), "tekst": f"{s['navn']}  {('+' if y >= 0 else '')}{y:.3f}".replace(".", ","), "h": 2.5, "lag": "maal", "anker": "end", "dy": -1.0})
+                prim.append({"t": "tekst", "p": (x0 - 2.6, y), "tekst": self.kotetekst(y, s["navn"]), "h": 2.5, "lag": "maal", "anker": "end", "dy": -1.0})
         if klipp:
             prim = self._klipp_x(prim, 0.0, float(L))
             prim += self._oppriss_ramme(float(L), klipp)
         return {"prim": prim, "navn": navn, "type": "snitt" if kutt else ("oppriss" if klipp else "fasade")}
+
+    def _fri_hoyde_og_takvinkel(self, kuttfelt, o, u):
+        """Det kommunene krever i snitt: fri høyde i hver etasje (OK ferdig gulv til UK himling, ellers UK dekke over)
+        som målelinje, og takvinkel i grader på skrå tak."""
+        prim = []
+        gulv, over = [], []
+        for poly, klasse, el in kuttfelt:
+            g = max(getattr(poly, "geoms", [poly]), key=lambda x: x.area)
+            x0, y0, x1, y1 = g.bounds
+            if el.is_a("IfcCovering"):
+                over.append((x0, x1, y0, "himling"))
+            elif el.is_a("IfcSlab") and getattr(el, "PredefinedType", "") != "ROOF":
+                gulv.append((x0, x1, y1))
+                over.append((x0, x1, y0, "dekke"))
+            elif el.is_a("IfcRoof") or (el.is_a("IfcSlab") and getattr(el, "PredefinedType", "") == "ROOF"):
+                # takvinkel fra kuttets øvre kant: lengste skrå kant
+                beste = None
+                c = list(g.exterior.coords)
+                for a, b in zip(c, c[1:]):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    L = math.hypot(dx, dy)
+                    if L > 0.5 and abs(dx) > 1e-6 and 2 < abs(math.degrees(math.atan2(dy, dx))) % 180 < 88:
+                        if beste is None or L > beste[0]:
+                            beste = (L, a, b)
+                if beste:
+                    L, a, b = beste
+                    v = abs(math.degrees(math.atan(abs((b[1] - a[1]) / (b[0] - a[0])))))
+                    m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.35)
+                    prim.append({"t": "tekst", "p": m, "tekst": f"{v:.0f}°", "h": 3.0, "lag": "maal"})
+                over.append((x0, x1, y0, "tak"))
+        # etasjegulvene: laveste etasje uten dekke i snittet bruker etasjens kote
+        for s in self.etasjer():
+            if not any(abs(z - s["kote"]) < 0.15 for _, _, z in gulv):
+                gulv.append((None, None, s["kote"]))
+        brukt = set()
+        for gx0, gx1, z in sorted(gulv, key=lambda g: g[2]):
+            kand = [(y, art) for ox0, ox1, y, art in over if y > z + 1.0 and (gx0 is None or (ox1 > gx0 and ox0 < gx1))]
+            if not kand:
+                continue
+            y, art = min(kand, key=lambda k: (k[0], 0 if k[1] == "himling" else 1))
+            if round(z, 2) in brukt:
+                continue
+            brukt.add(round(z, 2))
+            xs = [b for poly, _, _ in kuttfelt for b in (getattr(poly, "bounds", (0, 0, 0, 0))[0],)]
+            x = (gx0 + 0.6) if gx0 is not None else (min(xs) + 0.6 if xs else 0.6)
+            prim += self._maallinje((x, z), (x, y), (x, z))
+            prim.append({"t": "tekst", "p": (x + 0.15, (z + y) / 2), "tekst": "Fri høyde", "h": 2.0, "lag": "maal", "anker": "start", "vinkel": 90})
+        return prim
+
+    def _sjiktkoter(self, kuttfelt, alle_sjikt=False):
+        """Kotehøyder i kuttede dekker, tak og himlinger som norsk praksis: OK ferdig gulv og OK dekke (bærende sjikt),
+        OK/UK himling. Med alle_sjikt=True: OK på hvert sjikt og UK dekke (detaljsnitt). Folier under 5 mm får ikke egen kote."""
+        try:
+            k0 = self.prosjektinfo().get("kote0")
+        except Exception:
+            k0 = None
+        prim = []
+        sett = set()
+        for poly, klasse, el in kuttfelt:
+            if not (el.is_a("IfcSlab") or el.is_a("IfcCovering") or el.is_a("IfcRoof")) or el.GlobalId in sett:
+                continue
+            sett.add(el.GlobalId)
+            mat = uel.get_material(el, should_skip_usage=True)
+            if mat is None or not mat.is_a("IfcMaterialLayerSet"):
+                continue
+            g = max(getattr(poly, "geoms", [poly]), key=lambda x: x.area)
+            x0, y0, x1, y1 = g.bounds
+            if y1 - y0 < 1e-3:
+                continue
+            lag = [(l.Material.Name if l.Material else "", self.tilm(l.LayerThickness or 0), l.Material) for l in mat.MaterialLayers]
+            tot = sum(t for _, t, _ in lag) or (y1 - y0)
+            skal = (y1 - y0) / tot  # skrå tak: kuttet kan være tykkere enn sjiktene
+            himling = el.is_a("IfcCovering")
+            tak = el.is_a("IfcRoof") or getattr(el, "PredefinedType", "") == "ROOF"
+            # bærende sjikt = sjiktet med høyest skjæringsprioritet (betong, bjelkelag, hulldekke …)
+            def pri(m):
+                try:
+                    return int((self._mat_data(m) if m is not None else {}).get("prioritet") or 0)
+                except Exception:
+                    return 0
+            kjerne = max(range(len(lag)), key=lambda i: (pri(lag[i][2]), lag[i][1])) if lag else 0
+            nivaa = []
+            z = y1
+            for i, (navn, t, m) in enumerate(lag):
+                if himling:
+                    etikett = "OK himling" if i == 0 else None
+                elif i == 0:
+                    etikett = "OK tak" if tak else "OK ferdig gulv"
+                elif i == kjerne:
+                    etikett = "OK dekke" if not tak else "OK bærende tak"
+                else:
+                    etikett = f"OK {navn.split(' c/c')[0].split(' +')[0].lower()}" if alle_sjikt and t >= 0.005 else None
+                if etikett:
+                    nivaa.append((z, etikett))
+                z -= t * skal
+            if himling:
+                nivaa.append((y0, "UK himling"))
+            elif alle_sjikt:
+                nivaa.append((y0, "UK tak" if tak else "UK dekke"))
+            # slå sammen nivåer som ligger nærmere enn 8 mm
+            ut = []
+            for z_, e_ in nivaa:
+                if ut and abs(ut[-1][0] - z_) < 0.008:
+                    continue
+                ut.append((z_, e_))
+            xm = x1 + 0.25
+            for i, (z_, e_) in enumerate(ut):
+                tekst = self.kotetekst(z_, e_)
+                prim.append({"t": "linje", "a": (x1, z_), "b": (xm + 0.35, z_), "lag": "maal"})
+                prim.append({"t": "kotemerke", "p": (xm + 0.15, z_), "lag": "maal"})
+                prim.append({"t": "tekst", "p": (xm + 0.45, z_), "tekst": tekst, "h": 2.0, "lag": "maal", "anker": "start", "dy": -0.8 + (1.9 if i and abs(ut[i - 1][0] - z_) < 0.06 else 0)})
+        return prim
 
     def _oppriss_ramme(self, L, info):
         """Romrammen (snittet av vegger, gulv og himling) med mål og overflatene til rommet."""
@@ -706,6 +829,9 @@ class Tegning:
         # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert, forenklet fyll i 1:100 og 1:200 (som ArchiCAD sin modellvisning)
         sj = def_.get("sjikt", "auto")
         sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)
+        # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
+        ks = def_.get("koteSjikt", "auto")
+        self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         if def_["type"] == "oppriss":
@@ -817,10 +943,20 @@ class Tegning:
             rader = [r for i, r in enumerate(rader) if i not in (2, 3, 4, 5, 11)] + [("Firma", felt.get("firma") or "")]
         rad_h = 10.5
         tb_h = rad_h * math.ceil(len(rader) / 2)
+        # egen tittelfeltmal (tittelfeltbyggeren) – standardmalen tegnes som før
+        mal = felt.get("mal")
+        if mal is None and self.f is not None and hasattr(self, "aktiv_tittelfeltmal"):
+            mal = self.aktiv_tittelfeltmal()
+        bruk_mal = bool(mal) and mal.get("navn") != "Standard (to kolonner)"
+        if bruk_mal:
+            svg_tb, tb_w, tb_h = self.svg_tittelfelt(mal, {**self.tittelverdier(tegning, skala, format, felt), "nummer": felt.get("nummer") or "", "rev": rev, "dato": dato}, W - marg, H - marg)
+            # tegningen må få plass over et høyere tittelfelt
+            fri_h = H - 2 * marg - tb_h - 4 - rev_h
+            oy = marg + (fri_h - th) / 2 + y1 * k
         tx, ty = W - marg - tb_w, H - marg - tb_h
-        tb = [f'<rect x="{tx}" y="{ty}" width="{tb_w}" height="{tb_h}" fill="#fff" stroke="#111" stroke-width="0.35"/>']
+        tb = [f'<rect x="{tx}" y="{ty}" width="{tb_w}" height="{tb_h}" fill="#fff" stroke="#111" stroke-width="0.35"/>'] if not bruk_mal else [svg_tb]
         kol = [tx, tx + 90]
-        for i, (k_, v_) in enumerate(rader):
+        for i, (k_, v_) in enumerate(rader if not bruk_mal else []):
             c, r = i % 2, i // 2
             x, y = kol[c], ty + r * rad_h
             tb.append(f'<rect x="{x}" y="{y}" width="90" height="{rad_h}" fill="none" stroke="#111" stroke-width="0.18"/>')
@@ -840,7 +976,7 @@ class Tegning:
                 tb.append(f'<line x1="{tx}" y1="{y}" x2="{tx + tb_w}" y2="{y}" stroke="#111" stroke-width="0.15"/>')
                 for v_, x_ in ((r.get("rev", ""), 1.5), (r.get("dato", ""), 14), (r.get("tekst", ""), 38), (r.get("sign", ""), 160)):
                     tb.append(f'<text x="{tx + x_}" y="{y + 3.3}" font-size="2.4" fill="#111">{html.escape(str(v_))[:70]}</text>')
-        if felt.get("logo"):
+        if felt.get("logo") and not bruk_mal:
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
         innhold = self.svg_tegning(prim, skala, ox, oy)
         # nordpil på planer (sann nord fra prosjektinformasjonen), øverst til høyre i tegnefeltet

@@ -103,6 +103,8 @@ import pakke from "../package.json";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, type FeilInfo } from "./feil";
+import { Veileder, type Hint } from "./veileder";
+import { Tittelfeltbygger } from "./tittelfelt";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
 const VERSJON: string = (pakke as any).version;
 const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
@@ -121,6 +123,8 @@ export default function App() {
   const [melding, settMelding] = useState<string>(t("Starter tegnemotoren …"));
   const [feil, settFeil] = useState<string>("");
   const feilInfo = useRef<FeilInfo>(null);
+  const [veilHint, settVeilHint] = useState<Hint[]>([]);
+  const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
@@ -233,6 +237,13 @@ export default function App() {
       })(),
     }));
   };
+  // veilederen sjekker modellen på nytt kort tid etter hver endring
+  useEffect(() => {
+    if (!status) { settVeilHint([]); return; }
+    const id = setTimeout(() => { motor("veileder").then((r) => settVeilHint(r.hint || [])).catch(() => {}); }, 700);
+    return () => clearTimeout(id);
+  }, [status, motor]);
+  const kjorRef = useRef<((c: string, a?: unknown) => Promise<any>) | null>(null);
   const kjor = useCallback(async (cmd: string, args?: unknown) => {
     if (opptatt.current) return null;
     opptatt.current = true; settFeil("");
@@ -240,6 +251,7 @@ export default function App() {
     catch (e) { settFeil(String((e as Error).message)); return null; }
     finally { opptatt.current = false; }
   }, [motor]);
+  kjorRef.current = kjor;
 
   const lastHele = useCallback(async () => {
     tf.current?.tom();
@@ -385,6 +397,7 @@ export default function App() {
     });
     tf.current = flate;
     (window as any).__vaFlate = flate;
+    (window as any).__vaKjor = (c: string, a?: unknown) => kjorRef.current?.(c, a);
     (window as any).__vaModellInfo = () => { const st: any = statusRef.current; return st ? `${st.skjema || "IFC"} · ${st.antall ?? "?"} deler · ${st.etasjer?.length ?? 0} etasjer` : "ingen modell"; };
     window.vidde.onMotor((m) => {
       if (m.event === "meshes") flate.leggTil(m.data.elementer);
@@ -929,7 +942,13 @@ export default function App() {
         {modus === "kontroll" && <Kontroll motor={motor} kjor={kjor} tf={() => tf.current} status={status} />}
         <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
           <section className="va-nav-seksjon">
-            <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane} />
+            <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
+              veileder={<Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
+                if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
+                if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }
+                if (h.handling === "nummerer") { await kjor("nummerer", { art: "dor", bareUten: true }); await kjor("nummerer", { art: "vindu", bareUten: true }); return; }
+                if (h.handling) await kjor(h.handling, h.args || {});
+              }} />} />
             {nyEtasje ? (
               <div className="va-skjema">
                 <input autoFocus value={nyEtasje.navn} placeholder={t("Navn")} onChange={(e) => settNyEtasje({ ...nyEtasje, navn: e.target.value })} />
@@ -1295,6 +1314,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const [laster, settLaster] = useState(false);
   const [melding, settMelding] = useState("");
   const [zoom, settZoom] = useState(1);
+  const [tfb, settTfb] = useState(false);
+  const [oppfrisk, settOppfrisk] = useState(0);
   const [pan, settPan] = useState<[number, number]>([0, 0]);
   const dra = useRef<[number, number, number, number] | null>(null);
   const [kanDwg, settKanDwg] = useState(false);
@@ -1322,7 +1343,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
       .finally(() => aktiv && settLaster(false));
     return () => { aktiv = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [def?.id, skala, lay ? JSON.stringify(lay) : ark, JSON.stringify(felt), status, renovering, sjikt, layout]);
+  }, [def?.id, skala, lay ? JSON.stringify(lay) : ark, JSON.stringify(felt), status, renovering, sjikt, layout, oppfrisk]);
 
   const [w, h] = ARK_MM[ark] || ARK_MM.A3;
   const eksporterPdf = async (alle: boolean) => {
@@ -1364,6 +1385,10 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
         {layout && <button className="va-lenke" onClick={() => settLayout(null)}>← {t("Tilbake til enkelttegning")}</button>}
         <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
+        <button className="va-lenke" onClick={() => settTfb(true)}>{t("Tittelfeltbygger …")}</button>
+        <button className="va-lenke" onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); lagre({ tittelfelt: f }); } }}>{felt.logo ? t("Bytt logo …") : t("Logo …")}</button>
+        {felt.logo && <button className="va-lenke" onClick={() => { const f = { ...felt, logo: "" }; settFelt(f); lagre({ tittelfelt: f }); }}>{t("Fjern logo")}</button>}
+        {tfb && <Tittelfeltbygger motor={motor} kjor={kjor} lukk={() => { settTfb(false); settOppfrisk((x: number) => x + 1); }} />}
         {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["vedlegg", "Vedleggsnr."], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
           <label key={k} className="va-tf"><span>{t(n)}</span><input value={felt[k] || ""} placeholder={k === "prosjekt" ? status?.navn : ""} onChange={(e) => { const f = { ...felt, [k]: e.target.value }; settFelt(f); lagre({ tittelfelt: f }); }} /></label>
         ))}
@@ -1496,7 +1521,7 @@ let overflateCache: any = null;
 function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promise<any>; p: any; sett: (x: any) => void }) {
   const [kat, settKat] = useState<any[]>(romkatCache || []);
   const [ovf, settOvf] = useState<any>(overflateCache);
-  const [stempelApen, settStempelApen] = useState(false);
+  const [stempelApen, settStempelApen] = useState<null | { x: number; y: number }>(null);
   useEffect(() => {
     if (!romkatCache) motor("romkategorier").then((r) => { romkatCache = r.kategorier; settKat(r.kategorier); }).catch(() => {});
     if (!overflateCache) motor("overflater").then((r) => { overflateCache = r; settOvf(r); }).catch(() => {});
@@ -1516,8 +1541,8 @@ function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promis
     <label>{t("Nummer")}<input value={p.romNr} placeholder={t("Neste ledige")} style={{ width: 80 }} onChange={(e) => sett({ romNr: e.target.value })} /></label>
     <label className="va-hake"><input type="checkbox" checked={p.romTopp} onChange={(e) => sett({ romTopp: e.target.checked })} />{t("Til etasjen over")}</label>
     {!p.romTopp && <label>{t("Høyde")}<input type="number" step="10" value={Math.round(p.romH * 1000)} onChange={(e) => sett({ romH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
-    <span className="va-nedtrekk"><button onClick={() => settStempelApen(!stempelApen)}>{t("Romstempel")} ▾</button>
-      {stempelApen && <div className="va-nedtrekk-panel" onMouseLeave={() => settStempelApen(false)}>
+    <span className="va-nedtrekk"><button onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); settStempelApen(stempelApen ? null : { x: r.left, y: r.bottom + 4 }); }}>{t("Romstempel")} ▾</button>
+      {stempelApen && <div className="va-nedtrekk-panel" style={{ left: stempelApen.x, top: stempelApen.y }} onMouseLeave={() => settStempelApen(null)}>
         {STEMPEL.map(([id, n]) => <label key={id} className="va-hake"><input type="checkbox" checked={p.romStempel.includes(id)}
           onChange={(e) => sett({ romStempel: e.target.checked ? [...p.romStempel, id] : p.romStempel.filter((x: string) => x !== id) })} />{t(n)}</label>)}
         <hr />
