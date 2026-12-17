@@ -858,7 +858,7 @@ def h_eksporter(a):
         if format_ == "dxf":
             M.dxf(t["prim"], sti, a.get("skala", 100))
         elif format_ == "dwg":
-            M.dwg(t["prim"], sti, a.get("skala", 100))
+            raise ValueError("DWG-eksport kommer med vår egen DWG-skriver. Bruk DXF til da.")
         else:
             felt = M.tittelfelt(td, {**(a.get("felt") or {}), "nummer": None, "tegning": None})
             felt["tegning"] = t["navn"]

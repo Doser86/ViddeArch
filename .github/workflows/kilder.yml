@@ -1,0 +1,67 @@
+name: Kopier kilder
+# Kopierer alt ViddeArch bygges av (Python, Python-pakker, npm-pakker, Electron) inn i VÅR EGEN utgivelse «kilder-N».
+# Byggingen henter deretter bare fra denne kopien – ikke fra PyPI, npm, GitHub eller andre.
+# Kildekoden til pakkene legges ved, med lisenstekstene, så vi har alt selv.
+on:
+  push:
+    branches: [main]
+    paths: [kilder/KILDER.txt]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  kopier:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Navn på kopien
+        id: k
+        run: echo "tag=$(head -n 3 kilder/KILDER.txt | grep -m1 '^kilder-')" >> "$GITHUB_OUTPUT"
+      - name: Python
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p ut
+          gh release download -R astral-sh/python-build-standalone -p 'cpython-3.12.*-x86_64-unknown-linux-gnu-install_only.tar.gz' -D ut
+          mv ut/cpython-*.tar.gz ut/python.tar.gz
+      - name: Node
+        run: |
+          V=$(node -v)
+          curl -fsSL "https://nodejs.org/dist/$V/node-$V-linux-x64.tar.xz" -o ut/node.tar.xz
+      - name: Python-pakker (ferdige og kildekode)
+        run: |
+          tar -xzf ut/python.tar.gz
+          P=./python/bin/python3
+          $P -m pip download -q -d hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
+          $P -m pip install -q --no-index --find-links hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
+          $P -m pip freeze > ut/pip-frys.txt
+          mkdir -p kildekode/python
+          $P -m pip download -q --no-binary :all: --no-deps -d kildekode/python -r ut/pip-frys.txt || true
+          tar -czf ut/hjul.tar.gz hjul
+      - name: npm-pakker og Electron
+        run: |
+          export ELECTRON_CACHE="$PWD/cache/electron" electron_config_cache="$PWD/cache/electron" ELECTRON_BUILDER_CACHE="$PWD/cache/electron-builder"
+          npm ci --cache "$PWD/cache/npm"
+          npm run build
+          ./python/bin/python3 -m pip install -q --no-index --find-links hjul -r ut/pip-frys.txt
+          mkdir -p lisenser && npx electron-builder --linux --publish never || true
+          tar -czf ut/npm-cache.tar.gz cache
+      - name: Lisenstekster
+        run: |
+          {
+            echo "Tredjepartskode kopiert inn i ViddeArch ($(date -u +%F))"; echo
+            for d in node_modules/*/ node_modules/@*/*/; do
+              f=$(ls "$d" 2>/dev/null | grep -im1 '^licen[cs]e\|^copying'); [ -n "$f" ] || continue
+              echo "=================== ${d#node_modules/} ==================="; cat "$d$f"; echo
+            done
+            for f in python/lib/python3.12/site-packages/*.dist-info/{LICENSE*,COPYING*,licenses/*}; do
+              [ -f "$f" ] || continue; echo "=================== $f ==================="; cat "$f"; echo
+            done
+          } > ut/lisenser.txt
+          tar -czf ut/kildekode.tar.gz kildekode
+      - name: Legg ut i vår egen utgivelse
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view "${{ steps.k.outputs.tag }}" >/dev/null 2>&1 || gh release create "${{ steps.k.outputs.tag }}" --title "Kopierte kilder ${{ steps.k.outputs.tag }}" --notes "Alt ViddeArch bygges av, kopiert inn hit. Byggingen bruker bare denne." --prerelease
+          gh release upload "${{ steps.k.outputs.tag }}" ut/* --clobber

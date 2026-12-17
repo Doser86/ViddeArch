@@ -1,5 +1,5 @@
 # ViddeArch – steg 3: tegninger fra modellen (plan, snitt, fasade), mål og tekst, ark med tittelfelt,
-# og utskrift som SVG (til PDF i skjermbildet), DXF og DWG (via LibreDWG sin dxf2dwg når den følger med).
+# og utskrift som SVG (til PDF i skjermbildet) og DXF (egen skriver).
 # Alle mål i modellen er meter. Tegningene lages som en liste med enkle tegneelementer (primitiver),
 # og de samme primitivene skrives både til SVG og DXF, så utskriftene alltid er like.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
@@ -843,79 +843,67 @@ class Tegning:
                 f'<rect x="{venstre}" y="{marg}" width="{W - venstre - marg}" height="{H - 2 * marg}" fill="none" stroke="#111" stroke-width="0.5"/>'
                 f'<g>{innhold}</g>{"".join(sk)}{"".join(tb)}</svg>')
 
-    # ---------------------------------------------------------------- DXF og DWG
+    # ---------------------------------------------------------------- DXF
     def dxf(self, prim, sti, skala=100):
-        """Skriver primitivene som DXF (AutoCAD 2000) med ezdxf, 1:1 i millimeter, med egne lag.
-        Teksthøyden settes for målestokken, så teksten blir like stor på papiret som i PDF-en."""
-        import ezdxf
-        doc = ezdxf.new("R2000", setup=True)
-        doc.units = 4  # millimeter
-        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140, "REV": 1, "AKSE": 1, "SONE": 3, "SKRAVUR": 8}.items():
-            if navn not in doc.layers:
-                doc.layers.add(navn, color=farge)
-        msp = doc.modelspace()
+        """Skriver primitivene som DXF R12 med vår egen skriver, 1:1 i millimeter, med egne lag.
+        Teksthøyden settes for målestokken, så teksten blir like stor på papiret som i PDF-en.
+        Fylte kuttflater får 45°-skravur som egne linjer (R12 har ikke HATCH)."""
+        from egen_dxf import DxfSkriver
+        from shapely.geometry import Polygon, LineString
+        d = DxfSkriver()
+        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140, "REV": 1, "AKSE": 1, "SONE": 3, "SKRAVUR": 8, "SJIKT": 8}.items():
+            d.nytt_lag(navn, farge)
         mm = lambda q: (float(q[0]) * 1000.0, float(q[1]) * 1000.0)
         for p in prim:
-            lag = {"dxfattribs": {"layer": (p.get("lag") or "projeksjon").upper()}}
-            if p["t"] == "linje":
-                if p.get("stiplet"):
-                    msp.add_line(mm(p["a"]), mm(p["b"]), dxfattribs={**lag["dxfattribs"], "linetype": "DASHED", "ltscale": skala / 100})
-                else:
-                    msp.add_line(mm(p["a"]), mm(p["b"]), **lag)
-            elif p["t"] == "sirkel":
-                msp.add_circle(mm(p["p"]), p["r"] * 1000.0, **lag)
-            elif p["t"] == "bue":
-                msp.add_arc(mm(p["p"]), p["r"] * 1000.0, p["fra"], p["til"], **lag)
-            elif p["t"] == "flate":
+            lag = (p.get("lag") or "projeksjon").upper()
+            t = p["t"]
+            if t == "linje":
+                d.linje(mm(p["a"]), mm(p["b"]), lag, bool(p.get("stiplet")))
+            elif t == "sirkel":
+                d.sirkel(mm(p["p"]), p["r"] * 1000.0, lag)
+            elif t == "bue":
+                d.bue(mm(p["p"]), p["r"] * 1000.0, p["fra"], p["til"], lag)
+            elif t == "flate":
                 ringer = [p["ytre"]] + list(p.get("hull") or [])
                 for ring in ringer:
-                    msp.add_lwpolyline([mm(q) for q in ring], close=True, **lag)
+                    d.polylinje([mm(q) for q in ring], True, lag)
                 if p.get("fyll") and p.get("lag") == "kutt":
-                    h = msp.add_hatch(color=8, **lag)
-                    for i, ring in enumerate(ringer):
-                        h.paths.add_polyline_path([mm(q) for q in ring], is_closed=True, flags=1 if i == 0 else 0)
-            elif p["t"] == "bue3":
-                a, m, b = (mm(q) for q in p["p"])
-                msp.add_lwpolyline([a, m, b], **lag)
-            elif p["t"] == "strek":
+                    try:
+                        poly = Polygon([mm(q) for q in p["ytre"]], [[mm(q) for q in h] for h in (p.get("hull") or [])]).buffer(0)
+                        x0, y0, x1, y1 = poly.bounds
+                        steg = 1.5 * skala
+                        k = x0 - (y1 - y0)
+                        while k < x1:
+                            snitt = poly.intersection(LineString([(k, y0), (k + (y1 - y0), y1)]))
+                            for g in getattr(snitt, "geoms", [snitt]):
+                                if g.geom_type == "LineString" and g.length > 0:
+                                    c = list(g.coords)
+                                    d.linje(c[0], c[-1], "SKRAVUR")
+                            k += steg
+                    except Exception:
+                        pass
+            elif t == "bue3":
+                d.polylinje([mm(q) for q in p["p"]], False, lag)
+            elif t == "strek":
                 x, y = mm(p["p"])
-                d = 1.0 * skala
-                msp.add_line((x - d, y - d), (x + d, y + d), **lag)
-            elif p["t"] == "kotemerke":
+                k = 1.0 * skala
+                d.linje((x - k, y - k), (x + k, y + k), lag)
+            elif t == "kotemerke":
                 x, y = mm(p["p"])
-                d = 1.5 * skala
-                msp.add_lwpolyline([(x - d, y + 2.5 / 1.5 * d), (x + d, y + 2.5 / 1.5 * d), (x, y)], close=True, **lag)
-            elif p["t"] == "tekst":
+                k = 1.5 * skala
+                d.polylinje([(x - k, y + 2.5 / 1.5 * k), (x + k, y + 2.5 / 1.5 * k), (x, y)], True, lag)
+            elif t == "tekst":
                 h = float(p.get("h", 2.5)) * skala
                 x, y = mm(p["p"])
                 y -= float(p.get("dy", 0)) * skala
-                t = msp.add_text(str(p["tekst"]), height=h, rotation=float(p.get("vinkel", 0)), **lag)
-                from ezdxf.enums import TextEntityAlignment
-                t.set_placement((x, y), align={"start": TextEntityAlignment.LEFT, "end": TextEntityAlignment.RIGHT}.get(p.get("anker"), TextEntityAlignment.CENTER))
-        doc.saveas(sti)
-        return sti
+                for i, linje in enumerate(str(p["tekst"]).split("\n")):
+                    d.tekst((x, y - i * h * 1.4), linje, h, float(p.get("vinkel", 0)), p.get("anker") or "midt", lag)
+        return d.lagre(sti)
 
     @staticmethod
     def dxf2dwg_sti():
-        her = os.path.dirname(os.path.abspath(__file__))
-        for kandidat in (os.path.join(her, "..", "bin", "dxf2dwg"), os.path.join(her, "bin", "dxf2dwg"), shutil.which("dxf2dwg") or ""):
-            if kandidat and os.path.exists(kandidat):
-                return kandidat
+        """DWG kommer med vår egen DWG-skriver. Til da: ikke tilgjengelig."""
         return None
-
-    def dwg(self, prim, sti, skala=100):
-        verktoy = self.dxf2dwg_sti()
-        if not verktoy:
-            raise ValueError("DWG-eksport er ikke tilgjengelig i denne installasjonen (dxf2dwg mangler)")
-        tmp = tempfile.mkdtemp()
-        dxf = os.path.join(tmp, "tegning.dxf")
-        self.dxf(prim, dxf, skala)
-        if os.path.exists(sti):
-            os.remove(sti)
-        r = subprocess.run([verktoy, "-y", "--as", "r2000", "-o", sti, dxf], capture_output=True, text=True, timeout=120)
-        if not os.path.exists(sti):
-            raise ValueError("DWG-eksporten feilet: " + (r.stderr or r.stdout)[-400:])
-        return sti
 
 
 class Underlag:
@@ -926,47 +914,14 @@ class Underlag:
         if ext == ".pdf":
             with open(sti, "rb") as fh:
                 return {"type": "pdf", "data": base64.b64encode(fh.read()).decode("ascii")}
-        dxf = sti
         if ext == ".dwg":
-            her = os.path.dirname(os.path.abspath(__file__))
-            verktoy = next((k for k in (os.path.join(her, "..", "bin", "dwg2dxf"), shutil.which("dwg2dxf") or "") if k and os.path.exists(k)), None)
-            if not verktoy:
-                raise ValueError("DWG-underlag er ikke tilgjengelig i denne installasjonen (dwg2dxf mangler)")
-            dxf = os.path.join(tempfile.mkdtemp(), "underlag.dxf")
-            subprocess.run([verktoy, "-y", "-o", dxf, sti], capture_output=True, timeout=180)
-            if not os.path.exists(dxf):
-                raise ValueError("Kunne ikke lese DWG-fila")
-        import ezdxf
-        from ezdxf import recover
-        try:
-            doc = ezdxf.readfile(dxf)
-        except Exception:
-            doc, _ = recover.readfile(dxf)
-        enhet = {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0}.get(doc.header.get("$INSUNITS", 4), 0.001)
+            raise ValueError("DWG-underlag kommer med vår egen DWG-leser. Lagre fila som DXF og prøv igjen.")
+        from egen_dxf import les_linjer
+        enhet, linjer = les_linjer(sti)
         seg = []
-
-        def legg(pts):
+        for pts in linjer:
             for a, b in zip(pts[:-1], pts[1:]):
                 seg.extend([a[0] * enhet, a[1] * enhet, b[0] * enhet, b[1] * enhet])
-
-        def les(enheter, dybde=0):
-            for e in enheter:
-                t = e.dxftype()
-                try:
-                    if t == "LINE":
-                        legg([e.dxf.start, e.dxf.end])
-                    elif t in ("LWPOLYLINE", "POLYLINE"):
-                        pts = [tuple(p[:2]) for p in (e.get_points("xy") if t == "LWPOLYLINE" else [v.dxf.location for v in e.vertices])]
-                        if e.closed and pts:
-                            pts.append(pts[0])
-                        legg(pts)
-                    elif t in ("ARC", "CIRCLE", "ELLIPSE", "SPLINE"):
-                        legg([tuple(p[:2]) for p in e.flattening(0.01 / enhet)])
-                    elif t == "INSERT" and dybde < 4:
-                        les(e.virtual_entities(), dybde + 1)
-                except Exception:
-                    continue
-                if len(seg) > 4_000_000:
-                    return
-        les(doc.modelspace())
+            if len(seg) > 4_000_000:
+                break
         return {"type": "linjer", "v": b64(seg, np.float32), "antall": len(seg) // 4}

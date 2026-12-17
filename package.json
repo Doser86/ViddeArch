@@ -31,6 +31,10 @@
       {
         "from": "python",
         "to": "python"
+      },
+      {
+        "from": "lisenser",
+        "to": "lisenser"
       }
     ],
     "linux": {

@@ -1,0 +1,7 @@
+# Versjonen av den kopierte kildepakken ViddeArch bygges fra.
+# Endres denne fila, lager arbeidsflyten «Kopier kilder» en ny pakke i vår egen utgivelse «kilder-N».
+kilder-1
+python 3.12 (python-build-standalone, siste 3.12 ved kopiering), node 22
+ifcopenshell==0.9.0.post1 ifctester==0.9.0 ifcdiff==0.9.0 bcf-client==0.9.0
+numpy shapely (låst ved kopiering, se pip-frys.txt i pakken)
+npm: package-lock.json

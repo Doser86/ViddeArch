@@ -456,31 +456,8 @@ class Lister:
     @staticmethod
     def excel(sti, ark):
         """ark: [{navn, kolonner: [..], rader: [[..]], tall: [kolonneindekser med tall]}]"""
-        from openpyxl import Workbook
-        from openpyxl.styles import Font, PatternFill, Alignment
-        from openpyxl.utils import get_column_letter
-        wb = Workbook()
-        wb.remove(wb.active)
-        for a in ark:
-            ws = wb.create_sheet(str(a["navn"])[:31])
-            ws.append(a["kolonner"])
-            for c in ws[1]:
-                c.font = Font(bold=True, color="FFFFFF")
-                c.fill = PatternFill("solid", fgColor="4F46E5")
-                c.alignment = Alignment(vertical="center")
-            for r in a["rader"]:
-                ws.append([("" if v is None else v) for v in r])
-            for i in a.get("tall") or []:
-                for c in ws.iter_cols(min_col=i + 1, max_col=i + 1, min_row=2):
-                    for x in c:
-                        x.number_format = "#,##0.00"
-            for i, kol in enumerate(a["kolonner"], 1):
-                lengst = max([len(str(kol))] + [len(str(r[i - 1])) for r in a["rader"] if i - 1 < len(r) and r[i - 1] is not None])
-                ws.column_dimensions[get_column_letter(i)].width = min(60, max(8, lengst + 2))
-            ws.freeze_panes = "A2"
-            ws.auto_filter.ref = ws.dimensions
-        wb.save(sti)
-        return sti
+        from egen_xlsx import skriv_xlsx
+        return skriv_xlsx(sti, ark)
 
     # ---------------------------------------------------------------- planleggeren (MS Project XML)
     def plan_xml(self, sti, rekkefolge="etasjevis", start=None):

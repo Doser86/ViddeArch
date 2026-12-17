@@ -21,7 +21,7 @@ Step 1 includes:
 - Drawings from the model: floor plans with cut walls, door swings, rooms with areas and automatic dimension chains; elevations and sections with levels
 - Dimension, text and section tools; sheets A4–A0 with title block and scale bar
 - Revision clouds and a revision list above the title block on every sheet
-- Export to PDF (all drawings in one file), DXF and DWG (LibreDWG); PDF, DWG and DXF as underlays to draw on
+- Export to PDF (all drawings in one file) and DXF (own writer); PDF and DXF as underlays to draw on (own reader)
 - Schedules: doors and windows (edit marks, fire and acoustic ratings, U-values straight from the list), an issue list for the architect, and a room schedule
 - Quantities net and gross, grouped by NS 3451, type or class, with BTA per storey; values in the IFC file are used first, our own calculations are marked
 - Quantities and NS 3451 written into the IFC file for the MTN-reg estimate; Excel export; MS Project XML for the planner

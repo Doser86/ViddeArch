@@ -47,10 +47,12 @@ for td in M.tegninger():
     t = M.tegn(td)
     assert "<svg" in M.svg_ark(t, 100, "A3", {})
     M.dxf(t["prim"], os.path.join(d, "t.dxf"))
-if M.dxf2dwg_sti():
-    M.dwg(M.tegn(M.tegninger()[0])["prim"], os.path.join(d, "t.dwg"))
-    assert os.path.getsize(os.path.join(d, "t.dwg")) > 1000
-    print("DWG ok")
+# egen DXF: skriv og les tilbake
+_dx = os.path.join(d, "rundtur.dxf")
+M.dxf(M.tegn(M.tegninger()[0])["prim"], _dx)
+_ul = M.underlag(_dx)
+assert _ul["type"] == "linjer" and _ul["antall"] > 20, _ul.get("antall")
+print("DXF ok")
 # steg 4: skjema, mengder, elektro
 M.ny(); st = M.status(); e = st["etasjer"][0]["id"]; ty = {t["navn"]: t["id"] for t in st["typer"]}
 pts = [(0, 0), (8, 0), (8, 6), (0, 6), (0, 0)]

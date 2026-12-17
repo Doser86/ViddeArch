@@ -13,40 +13,36 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - run: npm run build
-      - name: Python og IfcOpenShell i pakken
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Alt hentes fra vår egen kopi (utgivelsen «kilder-N», se kopier-arbeidsflyten) – ikke fra PyPI, npm eller andre
+      - name: Hent vår kopi av kildene
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p /tmp/py
-          gh release download -R astral-sh/python-build-standalone -p 'cpython-3.12.*-x86_64-unknown-linux-gnu-install_only.tar.gz' -D /tmp/py
-          tar -xzf /tmp/py/*.tar.gz
-          ./python/bin/python3 -m pip install --no-cache-dir --disable-pip-version-check "ifcopenshell==0.9.0.post1" numpy shapely ezdxf openpyxl "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
+          K=$(grep -m1 '^kilder-' kilder/KILDER.txt)
+          gh release download "$K" -R "${{ github.repository }}" -D /tmp/k
+          mkdir -p /tmp/node && tar -xJf /tmp/k/node.tar.xz -C /tmp/node --strip-components=1 && echo "/tmp/node/bin" >> "$GITHUB_PATH"
+          tar -xzf /tmp/k/python.tar.gz
+          tar -xzf /tmp/k/hjul.tar.gz -C /tmp
+          tar -xzf /tmp/k/npm-cache.tar.gz
+          mkdir -p lisenser && cp /tmp/k/lisenser.txt lisenser/ && cp TREDJEPART.md lisenser/
+      - name: npm fra kopien
+        run: |
+          export ELECTRON_CACHE="$PWD/cache/electron" electron_config_cache="$PWD/cache/electron" ELECTRON_BUILDER_CACHE="$PWD/cache/electron-builder"
+          npm ci --offline --cache "$PWD/cache/npm"
+          npm run build
+      - name: Python-pakkene fra kopien
+        run: |
+          ./python/bin/python3 -m pip install --no-index --find-links /tmp/hjul -r /tmp/k/pip-frys.txt
           rm -rf python/lib/python3.12/test python/lib/python3.12/idlelib python/lib/python3.12/tkinter python/lib/python3.12/ensurepip python/share
           find python -name '__pycache__' -prune -exec rm -rf {} +
-      - name: LibreDWG (DWG inn og ut)
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq cmake >/dev/null
-          git clone -q --depth 1 --branch 0.13.3 https://github.com/LibreDWG/libredwg /tmp/libredwg
-          cd /tmp/libredwg && git submodule update --init --depth 1
-          mkdir b && cd b && cmake .. -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DDISABLE_WERROR=ON > /dev/null
-          make -j4 dxf2dwg dwg2dxf > /dev/null
-          mkdir -p "$GITHUB_WORKSPACE/bin" && cp dxf2dwg dwg2dxf "$GITHUB_WORKSPACE/bin/"
       - name: Test av tegnemotoren
         run: ./python/bin/python3 -I engine/test_motor.py
-      - run: npx electron-builder --linux --publish never
+      - run: ELECTRON_CACHE="$PWD/cache/electron" electron_config_cache="$PWD/cache/electron" ELECTRON_BUILDER_CACHE="$PWD/cache/electron-builder" npx electron-builder --linux --publish never
       - id: v
         run: echo "ver=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.v.outputs.ver }}
-          name: ViddeArch ${{ steps.v.outputs.ver }}
-          body: |
-            ViddeArch ${{ steps.v.outputs.ver }} for Linux.
-            Installer .deb-fila (Ubuntu, Zorin, Debian) eller kjør AppImage-fila direkte.
-          files: |
-            release/*.deb
-            release/*.AppImage
+      - name: Legg ut utgivelsen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V="${{ steps.v.outputs.ver }}"
+          printf 'ViddeArch %s for Linux.\nInstaller .deb-fila (Ubuntu, Zorin, Debian) eller kjør AppImage-fila direkte.\n' "$V" > /tmp/notat.txt
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "ViddeArch $V" --notes-file /tmp/notat.txt
+          gh release upload "v$V" release/*.deb release/*.AppImage --clobber
