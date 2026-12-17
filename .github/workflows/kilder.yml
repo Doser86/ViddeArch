@@ -37,7 +37,11 @@ jobs:
           $P -m pip install -q --no-index --find-links hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
           $P -m pip freeze > ut/pip-frys.txt
           mkdir -p kildekode/python
-          $P -m pip download -q --no-binary :all: --no-deps -d kildekode/python -r ut/pip-frys.txt || true
+          # kildekoden til hver pakke for seg, så én pakke uten kildepakke ikke stopper resten
+          while read -r linje; do
+            [ -z "$linje" ] && continue
+            $P -m pip download -q --no-binary :all: --no-deps -d kildekode/python "$linje" 2>/dev/null || echo "$linje" >> kildekode/uten-sdist.txt
+          done < ut/pip-frys.txt
           tar -czf ut/hjul.tar.gz hjul
       - name: npm-pakker og Electron
         run: |
@@ -47,9 +51,11 @@ jobs:
           ./python/bin/python3 -m pip install -q --no-index --find-links hjul -r ut/pip-frys.txt
           mkdir -p lisenser && npx electron-builder --linux --publish never || true
           tar -czf ut/npm-cache.tar.gz cache
-      - name: Lisenstekster
+      - name: Lisenstekster og kildekode
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           bash kilder/lisenser.sh python/lib/python3.12/site-packages > ut/lisenser.txt
+          bash kilder/kildekode.sh kildekode
           tar -czf ut/kildekode.tar.gz kildekode
       - name: Legg ut i vår egen utgivelse
         env: { GH_TOKEN: "${{ github.token }}" }

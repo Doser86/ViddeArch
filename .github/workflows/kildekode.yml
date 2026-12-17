@@ -1,0 +1,26 @@
+name: Kildekode (LGPL)
+# Legger kildekoden til Python-pakkene (også IfcOpenShell fra GitHub) inn i vår egen kopi, uten å endre noe annet der.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  kildekode:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: k
+        run: echo "tag=$(head -n 3 kilder/KILDER.txt | grep -m1 '^kilder-')" >> "$GITHUB_OUTPUT"
+      - name: Hent kildekode
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p ut kildekode/python
+          gh release download "${{ steps.k.outputs.tag }}" -R "${{ github.repository }}" -p pip-frys.txt -D ut
+          while read -r linje; do
+            [ -z "$linje" ] && continue
+            python3 -m pip download -q --no-binary :all: --no-deps -d kildekode/python "$linje" 2>/dev/null || echo "$linje" >> kildekode/uten-sdist.txt
+          done < ut/pip-frys.txt
+          bash kilder/kildekode.sh kildekode
+          tar -czf ut/kildekode.tar.gz kildekode
+          ls -la kildekode kildekode/python | head -40
+          gh release upload "${{ steps.k.outputs.tag }}" ut/kildekode.tar.gz --clobber
