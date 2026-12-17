@@ -578,11 +578,34 @@ class Tegning:
                 poly = self._polygoner([(tilvis(a), tilvis(b)) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append((poly, klasse, el))
+        else:
+            # fasade: eksisterende terreng tegnes stiplet der bakken treffer fasadelivet (som kommunene krever),
+            # snittet legges gjennom byggets nærmeste fasadeflate
+            bygg = [dyp(v).min() for _, (kl, v, f, el) in nett.items() if len(f) and not el.is_a("IfcGeographicElement") and kl.startswith(("IfcWall", "IfcSlab", "IfcColumn", "IfcCurtainWall"))]
+            if bygg:
+                d_liv = float(min(bygg)) + 0.01
+                for eid, (klasse, v, f, el) in nett.items():
+                    if not (len(f) and el.is_a("IfcGeographicElement")):
+                        continue
+                    dd = dyp(v)
+                    if not (dd.min() < d_liv < dd.max()):
+                        continue
+                    bunn = float(v[:, 2].min())
+                    seg = self._kuttsegmenter(v, f, se, float(se @ o) + d_liv)
+                    topp = []
+                    for a, b in seg:
+                        A, B = tilvis(a), tilvis(b)
+                        if min(A[1], B[1]) > bunn + 0.02 and abs(B[1] - A[1]) < 10 * abs(B[0] - A[0]) + 1e-9:
+                            topp.append((tuple(A), tuple(B)))
+                            prim.append({"t": "linje", "a": tuple(A), "b": tuple(B), "lag": "projeksjon", "stiplet": True})
+                    if topp:
+                        x_, z_ = max((p for ab in topp for p in ab), key=lambda q: q[0])
+                        prim.append({"t": "tekst", "p": (x_ + 0.3, z_), "tekst": "Eksisterende terreng", "h": 2.0, "lag": "maal", "anker": "start"})
         # Bak kuttet: male fra bakerst til fremst (malerens metode), med hvite flater og kantlinjer
         bak = []
         for eid, (klasse, v, f, el) in nett.items():
-            if len(f) == 0:
-                continue
+            if len(f) == 0 or el.is_a("IfcGeographicElement"):
+                continue  # terrenget vises som terrenglinje, ikke som en kloss foran eller bak bygget
             dd = dyp(v)
             if dd.max() <= (0 if (kutt or klipp) else -1e9) or dd.min() > dybde:
                 continue
@@ -653,8 +676,8 @@ class Tegning:
                 if xa1 - xa0 < 1e-3:
                     continue
                 prim.append({"t": "linje", "a": (xa0, tz), "b": (xa1, tz), "lag": "kutt"})
-                if kutt and xa0 < x0:
-                    prim.append({"t": "tekst", "p": (xa0, tz + 0.12), "tekst": "Planert terreng", "h": 2.0, "lag": "maal", "anker": "start"})
+                if xa0 < x0:
+                    prim.append({"t": "tekst", "p": (xa0, tz - 0.6), "tekst": "Planert terreng", "h": 2.0, "lag": "maal", "anker": "start"})
                 for i in range(int((xa1 - xa0) / 0.4)):
                     xa = xa0 + 0.25 + i * 0.4
                     prim.append({"t": "linje", "a": (xa, tz), "b": (xa - 0.25, tz - 0.25), "lag": "skravur"})
