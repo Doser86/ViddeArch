@@ -73,6 +73,8 @@ TILFELLER = [
     ("lagreLagkombinasjon", {"navn": "Min", "lag": ["A-Ny"]}), ("lagreLagkombinasjon", {"navn": "Min", "lag": None}),
     ("aapning", {"vegg": "finnesikke", "avstand": 1, "art": "dor", "bredde": 0.9, "hoyde": 2.1, "slag": "TULL"}),
     ("bruksenheter", {}), ("bruksenhet", {"rom": []}), ("bruksenhet", {"rom": ["finnesikke"]}), ("bruksenhet", {"rom": [VEGG]}), ("slettBruksenhet", {"id": "finnesikke"}),
+    ("pennsett", {}), ("settPennsett", {"navn": "X"}), ("settPennsett", {"navn": "Arkitekt 1:50"}), ("settOverstyringer", {"regler": [{"navn": ""}]}),
+    ("settOverstyringer", {"regler": [{"navn": "a", "fyll": "rød"}]}), ("settOverstyringer", {"regler": [{"navn": "a", "klasse": "IfcWall", "egenskap": "FireRating", "fyll": "#ff0000"}]}),
     ("tegnSvg", {"tegning": {"id": "situasjon", "type": "situasjon", "navn": "Situasjonsplan"}, "ark": True, "skala": 500, "format": "A3", "felt": {"arealtabell": "1"}}),
     ("tittelfeltForhandsvis", {"mal": {"navn": "x", "kolonner": [50, 50], "rader": [{"hoyde": 10, "celler": [{"felt": "prosjekt", "spenn": 5, "radspenn": 9}]}]}}),
     ("settTittelfeltmaler", {"egne": [{"navn": "", "kolonner": [], "rader": []}], "aktiv": "x"}),

@@ -401,9 +401,19 @@ class Planvisning:
             ut = linjer.setdefault(k, [])
             for a, b in zip(pts, pts[1:]):
                 ut += [round(float(a[0]), 4), round(float(a[1]), 4), round(float(b[0]), 4), round(float(b[1]), 4)]
+        try:
+            regler = [r for r in self._grafikk()["regler"] if r.get("aktiv", True)]
+        except Exception:
+            regler = []
+        overst = {}
         for p in t["prim"]:
             lag = p.get("lag") or "projeksjon"
             st = bool(p.get("stiplet"))
+            if p["t"] == "flate" and regler and p.get("el"):
+                if p["el"] not in overst:
+                    overst[p["el"]] = self.overstyring_for(p["el"], regler)
+                if overst[p["el"]]:
+                    p = {**p, "fyll": overst[p["el"]]}
             if p["t"] == "flate":
                 flater.append({"ytre": [[round(x, 4), round(y, 4)] for x, y in p["ytre"]], "hull": [[[round(x, 4), round(y, 4)] for x, y in h] for h in p.get("hull") or []],
                                "fyll": p.get("fyll"), "lag": lag, "el": p.get("el"), "stiplet": st})

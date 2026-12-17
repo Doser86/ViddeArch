@@ -56,8 +56,9 @@ from tittelfelt import Tittelfelt  # noqa: E402
 from situasjon import Situasjon  # noqa: E402
 from lag import Lag  # noqa: E402
 from bruksenheter import Bruksenheter  # noqa: E402
+from penner import Penner  # noqa: E402
 
-VERSJON = "0.13.0"
+VERSJON = "0.14.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -80,7 +81,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1105,9 +1106,12 @@ KOMMANDOER = {
     "grenseavstander": lambda a: M.grenseavstander(),
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
+    "pennsett": lambda a: M.pennsett(),
+    "settPennsett": lambda a: {**M.sett_pennsett(a["navn"]), "status": M.status()},
+    "settOverstyringer": lambda a: {**M.sett_overstyringer(a.get("regler") or [], a.get("farger")), "status": M.status()},
     "bruksenhet": lambda a: {**M.bruksenhet(a.get("rom") or [], a.get("navn", ""), a.get("nummer"), a.get("art", "bolig"), a.get("id")), "status": M.status()},
     "slettBruksenhet": lambda a: {**M.slett_bruksenhet(a["id"]), "status": M.status()},
-    "settLaginnstilling": lambda a: M.sett_laginnstilling(a["navn"], a.get("synlig"), a.get("last"), a.get("nyttNavn")),
+    "settLaginnstilling": lambda a: {**M.sett_laginnstilling(a["navn"], a.get("synlig"), a.get("last"), a.get("nyttNavn")), "status": M.status()},
     "flyttTilLag": lambda a: med_geometri(M.flytt_til_lag(a["ids"], a["navn"])),
     "lagreLagkombinasjon": lambda a: M.lagre_lagkombinasjon(a["navn"], a.get("lag")),
     "tittelfeltmaler": lambda a: M.tittelfeltmaler(),

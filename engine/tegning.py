@@ -970,8 +970,19 @@ class Tegning:
         Y = lambda y: oy - y * k
         ut = []
         farge = "#111"
+        try:
+            penn = self.penner_for(skala) if self.f is not None else {}
+            regler = [r for r in self._grafikk()["regler"] if r.get("aktiv", True)] if self.f is not None else []
+        except Exception:
+            penn, regler = {}, []
+        overst = {}
         for p in prim:
-            w = STREK.get(p.get("lag"), 0.18)
+            w = penn.get(p.get("lag"), STREK.get(p.get("lag"), 0.18))
+            if p["t"] == "flate" and regler and p.get("el"):
+                if p["el"] not in overst:
+                    overst[p["el"]] = self.overstyring_for(p["el"], regler)
+                if overst[p["el"]]:
+                    p = {**p, "fyll": overst[p["el"]]}
             if p["t"] == "flate":
                 d = "M" + "L".join(f"{X(x):.3f},{Y(y):.3f}" for x, y in p["ytre"]) + "Z"
                 for h in p.get("hull") or []:
