@@ -1,0 +1,221 @@
+// ViddeArch – steg 4: skjema og mengder (dør- og vindusskjema, mangelliste, romskjema, mengder, elektro).
+// Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { t, klasseNavn } from "./i18n";
+
+type Motor = (c: string, a?: unknown) => Promise<any>;
+type Fane = "dorvindu" | "mangler" | "rom" | "mengder" | "elektro";
+
+const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
+const SLAG: Record<string, string> = { SINGLE_SWING_LEFT: "Venstre", SINGLE_SWING_RIGHT: "Høyre", DOUBLE_DOOR_SINGLE_SWING: "Dobbel", SLIDING_TO_LEFT: "Skyve venstre", SLIDING_TO_RIGHT: "Skyve høyre" };
+const stor = (x: string) => (x ? x[0].toUpperCase() + x.slice(1) : x);
+const jaNei = (v: any) => (v === true ? t("Ja") : v === false ? t("Nei") : "");
+
+export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; kjor: Motor; status: any; visDel: (id: string) => void }) {
+  const [fane, settFane] = useState<Fane>("dorvindu");
+  const [dv, settDv] = useState<any>(null);
+  const [rom, settRom] = useState<any>(null);
+  const [mg, settMg] = useState<any>(null);
+  const [el, settEl] = useState<any>(null);
+  const [etasje, settEtasje] = useState("");
+  const [netto, settNetto] = useState(true);
+  const [grupper, settGrupper] = useState<"type" | "ns" | "klasse">("ns");
+  const [alleDeler, settAlleDeler] = useState(false);
+  const [melding, settMelding] = useState("");
+  const [laster, settLaster] = useState(false);
+  const [skriv, settSkriv] = useState<null | { ns: boolean }>(null);
+  const [plan, settPlan] = useState<null | { rekkefolge: string; start: string }>(null);
+
+  const hent = useCallback(async () => {
+    settLaster(true);
+    try {
+      const [a, b, c, d] = await Promise.all([motor("dorvindu"), motor("romliste"), motor("mengder"), motor("elektro")]);
+      settDv(a); settRom(b); settMg(c); settEl(d);
+    } catch (e) { settMelding(String((e as Error).message)); }
+    settLaster(false);
+  }, [motor]);
+  useEffect(() => { hent(); }, [hent, status?.antall, status?.kanAngre, status?.kanGjorOm, status?.sti]);
+
+  const etasjer: string[] = (status?.etasjer || []).map((e: any) => e.navn);
+  const filt = <T extends { etasje?: string }>(r: T[]) => (etasje ? r.filter((x) => x.etasje === etasje) : r);
+
+  const settFelt = async (id: string, felt: string, verdi: any) => { await kjor("settFelt", { id, felt, verdi }); };
+
+  // ---------- mengder gruppert ----------
+  const mengdeGrupper = useMemo(() => {
+    if (!mg) return [];
+    const m = new Map<string, { navn: string; antall: number; lengde: number; areal: number; volum: number; beregnet: boolean; ider: string[] }>();
+    for (const r of filt(mg.rader as any[])) {
+      const nokkel = grupper === "ns" ? (r.ns3451 ? `${r.ns3451} ${r.nsNavn}${r.nsKilde === "foreslått" ? " *" : ""}` : t("Uten NS 3451"))
+        : grupper === "type" ? `${klasseNavn(r.klasse)} – ${r.type || t("Uten type")}` : klasseNavn(r.klasse);
+      const g = m.get(nokkel) || { navn: nokkel, antall: 0, lengde: 0, areal: 0, volum: 0, beregnet: false, ider: [] };
+      const q = r.mengde;
+      g.antall += q.antall || 0; g.lengde += q.lengde || 0; g.volum += q.volum || 0;
+      g.areal += (netto ? q.arealNetto : q.arealBrutto ?? q.arealNetto) || 0;
+      if (Object.values(r.kilde || {}).includes("beregnet")) g.beregnet = true;
+      g.ider.push(r.id); m.set(nokkel, g);
+    }
+    return [...m.values()].sort((a, b) => a.navn.localeCompare(b.navn, "nb", { numeric: true }));
+  }, [mg, etasje, netto, grupper]);
+
+  // ---------- eksport ----------
+  const tabeller = () => {
+    const ark: any[] = [];
+    if (dv) ark.push({ navn: t("Dører og vinduer"), kolonner: [t("Merke"), t("Art"), t("Type"), t("Etasje"), t("Bredde") + " mm", t("Høyde") + " mm", t("Utvendig"), t("Brannklasse"), t("Lydklasse"), "U-verdi", t("Slagretning"), t("Vegg"), "GlobalId"],
+      rader: filt(dv.rader).map((r: any) => [r.merke, t(r.art === "dør" ? "Dør" : "Vindu"), r.type, r.etasje, mm(r.bredde), mm(r.hoyde), jaNei(r.utvendig), r.brann, r.lyd, r.uverdi, t(SLAG[r.slag] || r.slag), r.vegg, r.id]) });
+    if (dv) ark.push({ navn: t("Mangelliste"), kolonner: [t("Del"), t("Felt"), t("Mangel"), "GlobalId"], rader: filt(dv.mangler.map((m: any) => ({ ...m, etasje: (dv.rader.find((r: any) => r.id === m.id) || {}).etasje }))).map((m: any) => [m.del, t(m.felt), m.feil, m.id]) });
+    if (rom) ark.push({ navn: t("Romskjema"), kolonner: [t("Nummer"), t("Navn"), t("Etasje"), t("Areal") + " m²", t("Omkrets") + " m", t("Høyde") + " m", t("Volum") + " m³", t("Kilde")], tall: [3, 4, 5, 6],
+      rader: filt(rom.rader).map((r: any) => [r.nummer, r.navn, r.etasje, r.areal, r.omkrets, r.hoyde, r.volum, t(r.kilde)]) });
+    if (mg) {
+      ark.push({ navn: t("Mengder"), kolonner: [t("Gruppe"), t("Antall"), t("Lengde") + " m", (netto ? t("Areal netto") : t("Areal brutto")) + " m²", t("Volum") + " m³"], tall: [2, 3, 4],
+        rader: mengdeGrupper.map((g) => [g.navn, g.antall, g.lengde || null, g.areal || null, g.volum || null]) });
+      ark.push({ navn: t("Alle deler"), kolonner: [t("Klasse"), t("Navn"), t("Type"), t("Etasje"), "NS 3451", t("Antall"), t("Lengde") + " m", t("Høyde") + " m", t("Tykkelse") + " m", t("Areal netto") + " m²", t("Areal brutto") + " m²", t("Volum") + " m³", t("Kilde"), "GlobalId"], tall: [6, 7, 8, 9, 10, 11],
+        rader: filt(mg.rader).map((r: any) => { const q = r.mengde; return [klasseNavn(r.klasse), r.navn, r.type, r.etasje, r.ns3451 ? `${r.ns3451}${r.nsKilde === "foreslått" ? " (" + t("foreslått") + ")" : ""}` : "", q.antall, q.lengde, q.hoyde, q.tykkelse, q.arealNetto, q.arealBrutto, q.volum, Object.values(r.kilde || {}).includes("beregnet") ? t("beregnet") : "IFC", r.id]; }) });
+      ark.push({ navn: "BTA", kolonner: [t("Etasje"), "BTA m²"], tall: [1], rader: mg.bta.map((b: any) => [b.etasje, b.bta]) });
+    }
+    if (el) {
+      ark.push({ navn: t("Elektro"), kolonner: [t("Symbol"), t("Etasje"), t("Kurs"), t("Uttak"), t("Monteringshøyde") + " mm", "GlobalId"], rader: filt(el.punkter).map((p: any) => [t(p.symbol), p.etasje, p.kursNavn, p.uttak, mm(p.hoyde), p.id]) });
+      ark.push({ navn: t("Kurser"), kolonner: [t("Tavle"), t("Kurs"), t("Sikring") + " A", t("Kabeltype"), t("Punkter"), t("Kabel") + " m", t("Rør") + " m"], tall: [5, 6],
+        rader: el.kurser.map((k: any) => [k.tavleNavn, k.navn, k.sikring, k.kabeltype, Object.entries(k.punkter).map(([s, n]) => `${n} ${t(s)}`).join(", "), k.kabel, k.ror]) });
+    }
+    return ark;
+  };
+  const tilExcel = async () => {
+    const s = await window.vidde.velgLagre([{ name: "Excel", extensions: ["xlsx"] }], `${status?.navn || "Prosjekt"} – ${t("lister")}.xlsx`); if (!s) return;
+    try { const r = await motor("excel", { sti: /\.xlsx$/i.test(s) ? s : s + ".xlsx", ark: tabeller() }); settMelding(t("Lagret") + ": " + r.sti); }
+    catch (e) { settMelding(String((e as Error).message)); }
+  };
+  const tilPlan = async () => {
+    if (!plan) return;
+    const s = await window.vidde.velgLagre([{ name: "MS Project XML", extensions: ["xml"] }], `${status?.navn || "Prosjekt"} – ${t("fremdrift")}.xml`); if (!s) return;
+    try { const r = await motor("planXml", { sti: /\.xml$/i.test(s) ? s : s + ".xml", rekkefolge: plan.rekkefolge, start: plan.start }); settMelding(t("{0} aktiviteter lagret", r.aktiviteter)); settPlan(null); }
+    catch (e) { settMelding(String((e as Error).message)); }
+  };
+
+  const Rad = ({ id, children, feil }: { id: string; children: any; feil?: boolean }) => (
+    <tr className={feil ? "feil" : ""} onDoubleClick={() => visDel(id)} title={t("Dobbeltklikk for å vise i modellen")}>{children}</tr>
+  );
+  const Felt = ({ r, felt, verdi, bred }: { r: any; felt: string; verdi: any; bred?: boolean }) => (
+    <input className={bred ? "bred" : ""} defaultValue={verdi ?? ""} key={r.id + felt + String(verdi)}
+      onBlur={(e) => { const v = e.target.value; if (v !== String(verdi ?? "")) settFelt(r.id, felt, v); }}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+  );
+
+  const manglerPerId = useMemo(() => { const s = new Set<string>(); dv?.mangler.forEach((m: any) => s.add(m.id)); return s; }, [dv]);
+
+  return (
+    <main className="va-lister">
+      <div className="va-info">
+        <div className="va-segment">
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["mengder", "Mengder"], ["elektro", "Elektro"]] as [Fane, string][]).map(([k, n]) => (
+            <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
+          ))}
+        </div>
+        <label>{t("Etasje")}<select value={etasje} onChange={(e) => settEtasje(e.target.value)}><option value="">{t("Alle")}</option>{etasjer.map((e) => <option key={e}>{e}</option>)}</select></label>
+        {fane === "mengder" && <>
+          <div className="va-segment"><button className={netto ? "på" : ""} onClick={() => settNetto(true)}>{t("Netto")}</button><button className={!netto ? "på" : ""} onClick={() => settNetto(false)}>{t("Brutto")}</button></div>
+          <label>{t("Grupper etter")}<select value={grupper} onChange={(e) => settGrupper(e.target.value as any)}>
+            <option value="ns">NS 3451</option><option value="type">{t("Type")}</option><option value="klasse">{t("Klasse")}</option></select></label>
+          <label className="va-hake"><input type="checkbox" checked={alleDeler} onChange={(e) => settAlleDeler(e.target.checked)} />{t("Vis alle deler")}</label>
+        </>}
+        <div className="va-fyll" />
+        {laster && <span className="va-tom">{t("Regner …")}</span>}
+        {melding && <span className="va-tom" onClick={() => settMelding("")}>{melding}</span>}
+        <button onClick={tilExcel}>Excel</button>
+        <button onClick={() => settSkriv({ ns: false })} title={t("Mengdene skrives inn i IFC-fila, så kalkylen i MTN-reg kan lese dem")}>{t("Mengder til IFC (kalkyle)")}</button>
+        <button onClick={() => settPlan({ rekkefolge: "etasjevis", start: new Date().toISOString().slice(0, 10) })}>{t("Til planleggeren")}</button>
+      </div>
+
+      <div className="va-tabell-flate">
+        {fane === "dorvindu" && dv && <table className="va-tabell">
+          <thead><tr><th>{t("Merke")}</th><th>{t("Art")}</th><th>{t("Type")}</th><th>{t("Etasje")}</th><th className="tall">{t("Bredde")}</th><th className="tall">{t("Høyde")}</th>
+            <th>{t("Utvendig")}</th><th>{t("Brannklasse")}</th><th>{t("Lydklasse")}</th><th>U-verdi</th><th>{t("Slagretning")}</th><th>{t("Vegg")}</th></tr></thead>
+          <tbody>{filt(dv.rader as any[]).map((r) => <Rad key={r.id} id={r.id} feil={manglerPerId.has(r.id)}>
+            <td><Felt r={r} felt="merke" verdi={r.merke} /></td><td>{t(r.art === "dør" ? "Dør" : "Vindu")}</td><td>{r.type}</td><td>{r.etasje}</td>
+            <td className="tall">{mm(r.bredde)}</td><td className="tall">{mm(r.hoyde)}</td>
+            <td><select value={r.utvendig == null ? "" : r.utvendig ? "1" : "0"} onChange={(e) => settFelt(r.id, "utvendig", e.target.value === "" ? "" : e.target.value === "1")}>
+              <option value="">–</option><option value="1">{t("Ja")}</option><option value="0">{t("Nei")}</option></select></td>
+            <td><Felt r={r} felt="brann" verdi={r.brann} /></td><td><Felt r={r} felt="lyd" verdi={r.lyd} /></td><td><Felt r={r} felt="uverdi" verdi={r.uverdi} /></td>
+            <td>{r.slag && !/NOTDEFINED|USERDEFINED/.test(r.slag) ? t(SLAG[r.slag] || r.slag) : ""}</td><td>{r.vegg}</td>
+          </Rad>)}</tbody>
+        </table>}
+
+        {fane === "mangler" && dv && (dv.mangler.length ? <table className="va-tabell">
+          <thead><tr><th>{t("Del")}</th><th>{t("Felt")}</th><th>{t("Mangel")}</th></tr></thead>
+          <tbody>{dv.mangler.filter((m: any) => !etasje || (dv.rader.find((r: any) => r.id === m.id) || {}).etasje === etasje).map((m: any, i: number) =>
+            <Rad key={m.id + i} id={m.id}><td>{m.del}</td><td>{t(m.felt)}</td><td>{m.feil}</td></Rad>)}</tbody>
+        </table> : <p className="va-tom va-sentrert">{t("Ingen mangler funnet i dører og vinduer.")}</p>)}
+
+        {fane === "rom" && rom && <table className="va-tabell">
+          <thead><tr><th>{t("Nummer")}</th><th>{t("Navn")}</th><th>{t("Etasje")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Omkrets")} m</th><th className="tall">{t("Høyde")} m</th><th className="tall">{t("Volum")} m³</th><th>{t("Kilde")}</th></tr></thead>
+          <tbody>{filt(rom.rader as any[]).map((r) => <Rad key={r.id} id={r.id}>
+            <td>{r.nummer}</td><td>{r.navn}</td><td>{r.etasje}</td><td className="tall">{n1(r.areal, 1)}</td><td className="tall">{n1(r.omkrets)}</td><td className="tall">{n1(r.hoyde)}</td><td className="tall">{n1(r.volum)}</td><td>{t(r.kilde)}</td>
+          </Rad>)}</tbody>
+          <tfoot><tr><td colSpan={3}>{t("Sum")}</td><td className="tall">{n1(filt(rom.rader as any[]).reduce((s, r) => s + (r.areal || 0), 0), 1)}</td><td colSpan={4} /></tr></tfoot>
+        </table>}
+
+        {fane === "mengder" && mg && <>
+          <div className="va-kort">
+            {mg.bta.filter((b: any) => !etasje || b.etasje === etasje).map((b: any) => <div key={b.etasje}><small>BTA {b.etasje}</small><b>{n1(b.bta, 1)} m²</b></div>)}
+            <div><small>BTA {t("sum")}</small><b>{n1(mg.bta.filter((b: any) => !etasje || b.etasje === etasje).reduce((s: number, b: any) => s + b.bta, 0), 1)} m²</b></div>
+          </div>
+          {!alleDeler ? <table className="va-tabell">
+            <thead><tr><th>{t("Gruppe")}</th><th className="tall">{t("Antall")}</th><th className="tall">{t("Lengde")} m</th><th className="tall">{netto ? t("Areal netto") : t("Areal brutto")} m²</th><th className="tall">{t("Volum")} m³</th></tr></thead>
+            <tbody>{mengdeGrupper.map((g) => <tr key={g.navn} onDoubleClick={() => g.ider[0] && visDel(g.ider[0])}>
+              <td>{g.navn}{g.beregnet && <span className="va-kilde" title={t("Noen verdier er beregnet fra formen, ikke lest fra IFC-fila")}> ⓑ</span>}</td>
+              <td className="tall">{g.antall}</td><td className="tall">{g.lengde ? n1(g.lengde) : ""}</td><td className="tall">{g.areal ? n1(g.areal) : ""}</td><td className="tall">{g.volum ? n1(g.volum, 3) : ""}</td></tr>)}</tbody>
+          </table> : <table className="va-tabell">
+            <thead><tr><th>{t("Klasse")}</th><th>{t("Navn")}</th><th>{t("Type")}</th><th>{t("Etasje")}</th><th>NS 3451</th><th className="tall">{t("Lengde")}</th><th className="tall">{t("Høyde")}</th><th className="tall">{t("Areal netto")}</th><th className="tall">{t("Areal brutto")}</th><th className="tall">{t("Volum")}</th><th>{t("Kilde")}</th></tr></thead>
+            <tbody>{filt(mg.rader as any[]).map((r) => { const q = r.mengde; const ber = Object.values(r.kilde || {}).includes("beregnet"); return <Rad key={r.id} id={r.id}>
+              <td>{klasseNavn(r.klasse)}</td><td>{r.navn}</td><td>{r.type}</td><td>{r.etasje}</td><td>{r.ns3451 ? `${r.ns3451}${r.nsKilde === "foreslått" ? " *" : ""}` : ""}</td>
+              <td className="tall">{n1(q.lengde)}</td><td className="tall">{n1(q.hoyde)}</td><td className="tall">{n1(q.arealNetto)}</td><td className="tall">{n1(q.arealBrutto)}</td><td className="tall">{n1(q.volum, 3)}</td><td>{ber ? t("beregnet") : "IFC"}</td></Rad>; })}</tbody>
+          </table>}
+          <p className="va-tom">{t("* = NS 3451 foreslått ut fra delen (står ikke i fila). ⓑ = noen verdier er beregnet fra formen. Netto er uten dør- og vindusåpninger.")}</p>
+        </>}
+
+        {fane === "elektro" && el && <>
+          <table className="va-tabell">
+            <thead><tr><th>{t("Tavle")}</th><th>{t("Kurs")}</th><th className="tall">{t("Sikring")} A</th><th>{t("Kabeltype")}</th><th>{t("Punkter")}</th><th className="tall">{t("Kabel")} m</th><th className="tall">{t("Rør")} m</th></tr></thead>
+            <tbody>{el.kurser.map((k: any) => <tr key={k.id}><td>{k.tavleNavn}</td><td>{k.navn}</td><td className="tall">{k.sikring ?? ""}</td><td>{k.kabeltype}</td>
+              <td>{Object.entries(k.punkter).map(([s, n]) => `${n} ${t(s)}`).join(", ")}</td><td className="tall">{n1(k.kabel, 1)}</td><td className="tall">{n1(k.ror, 1)}</td></tr>)}</tbody>
+          </table>
+          <h4>{t("Telling")}</h4>
+          <table className="va-tabell">
+            <thead><tr><th>{t("Symbol")}</th><th className="tall">{t("Antall")}</th><th className="tall">{t("Uten kurs")}</th></tr></thead>
+            <tbody>{Object.entries(filt(el.punkter as any[]).reduce((m: any, p: any) => { m[p.symbol] = m[p.symbol] || [0, 0]; m[p.symbol][0]++; if (!p.kurs) m[p.symbol][1]++; return m; }, {})).map(([s, [n, u]]: any) =>
+              <tr key={s}><td>{stor(t(s))}</td><td className="tall">{n}</td><td className="tall">{u || ""}</td></tr>)}</tbody>
+            <tfoot><tr><td>{t("Kabel totalt")}</td><td className="tall" colSpan={2}>{n1(filt(el.kabler as any[]).filter((k) => k.symbol === "kabel").reduce((s, k) => s + (k.lengde || 0), 0), 1)} m</td></tr>
+              <tr><td>{t("Rør totalt")}</td><td className="tall" colSpan={2}>{n1(filt(el.kabler as any[]).filter((k) => k.symbol === "rør").reduce((s, k) => s + (k.lengde || 0), 0), 1)} m</td></tr></tfoot>
+          </table>
+        </>}
+      </div>
+
+      {skriv && <div className="va-dialog-bak" onClick={() => settSkriv(null)}>
+        <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
+          <h3>{t("Mengder til IFC (kalkyle)")}</h3>
+          <p>{t("Mengdene vi har beregnet skrives inn i IFC-fila som standard mengdesett. Verdier som allerede står i fila, endres ikke. Lagre fila etterpå, og åpne den i kalkylen i MTN-reg.")}</p>
+          <label className="va-hake"><input type="checkbox" checked={skriv.ns} onChange={(e) => settSkriv({ ns: e.target.checked })} />{t("Skriv også foreslått NS 3451 der fila mangler det")}</label>
+          <div className="va-rad va-slutt">
+            <button onClick={() => settSkriv(null)}>{t("Avbryt")}</button>
+            <button className="hoved" onClick={async () => { const r = await kjor("skrivMengder", { ns: skriv.ns }); if (r) settMelding(t("Mengder skrevet på {0} deler, NS 3451 på {1}. Husk å lagre.", r.mengder, r.ns3451)); settSkriv(null); }}>{t("Skriv")}</button>
+          </div>
+        </div>
+      </div>}
+
+      {plan && <div className="va-dialog-bak" onClick={() => settPlan(null)}>
+        <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
+          <h3>{t("Til planleggeren")}</h3>
+          <p>{t("Lager en MS Project XML-fil med én aktivitet per etasje og bygningsdel (NS 3451). Varigheten settes til 1 dag – den settes i planleggeren eller kommer fra kalkylen.")}</p>
+          <label>{t("Rekkefølge")}<select value={plan.rekkefolge} onChange={(e) => settPlan({ ...plan, rekkefolge: e.target.value })}>
+            <option value="etasjevis">{t("Etasje for etasje (koblet)")}</option><option value="parallelt">{t("Uten koblinger")}</option></select></label>
+          <label>{t("Startdato")}<input type="date" value={plan.start} onChange={(e) => settPlan({ ...plan, start: e.target.value })} /></label>
+          <div className="va-rad va-slutt">
+            <button onClick={() => settPlan(null)}>{t("Avbryt")}</button>
+            <button className="hoved" onClick={tilPlan}>{t("Lagre")}</button>
+          </div>
+        </div>
+      </div>}
+    </main>
+  );
+}

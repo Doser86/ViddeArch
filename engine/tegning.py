@@ -26,7 +26,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18}
+STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -96,8 +96,22 @@ class Tegning:
         if not linjer:
             return None
         try:
-            nett = unary_union([l.buffer(0.0) if False else l for l in linjer])
+            nett = unary_union(linjer)
             polys = list(polygonize(nett))
+            # Nettet kan ha T-kryss (et hjørne midt på en annen kant) og små sprik, så noen løkker lukkes ikke.
+            # Da bygges flatene fra omrisset av linjene gjort litt tykkere, og krympes tilbake.
+            lengde = sum(l.length for l in linjer)
+            omkrets = sum(p.exterior.length + sum(i.length for i in p.interiors) for p in polys)
+            if omkrets < lengde * 0.98:
+                from shapely.geometry import Polygon
+                d = 2e-4
+                tykk = nett.buffer(d, join_style=2)
+                polys = []
+                for g in getattr(tykk, "geoms", [tykk]):
+                    for ring in g.interiors:
+                        p = Polygon(ring).buffer(d, join_style=2)
+                        if p.area > 1e-7:
+                            polys.append(p)
         except Exception:
             return None
         if not polys:
@@ -142,7 +156,7 @@ class Tegning:
         nett = self._nett(elementer)
         kuttfelt = []
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or len(f) == 0:
+            if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el):
                 continue
             zmin, zmax = v[:, 2].min(), v[:, 2].max()
             if zmin < zc < zmax:
@@ -156,7 +170,7 @@ class Tegning:
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # Projeksjon: det som ligger under kuttet, sett ovenfra
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0:
+            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el):
                 continue
             if v[:, 2].min() >= zc:
                 continue
@@ -179,6 +193,10 @@ class Tegning:
         # Dørsymboler (slagbue og dørblad) – bare når modellen sier hvilken vei døren slår
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
             prim += self._dorsymbol(d)
+        # Elektro: symboler i stedet for selve boksene
+        for x in elementer:
+            if self.er_elektro(x):
+                prim += self._elplan_symbol(x)
         # Rom: omriss og navn med areal
         for r in [x for x in uel.get_decomposition(e) if x.is_a("IfcSpace")]:
             prim += self._romsymbol(r, kote)
@@ -507,7 +525,16 @@ class Tegning:
                 strek = "none" if p.get("strek0") else farge
                 ut.append(f'<path d="{d}" fill="{fyll}" fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"/>')
             elif p["t"] == "linje":
-                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"/>')
+                st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
+                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"{st}/>')
+            elif p["t"] == "sirkel":
+                ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
+            elif p["t"] == "bue":
+                r = p["r"] * k
+                a0, a1 = math.radians(p["fra"]), math.radians(p["til"])
+                x0, y0 = X(p["p"][0]) + r * math.cos(a0), Y(p["p"][1]) - r * math.sin(a0)
+                x1, y1 = X(p["p"][0]) + r * math.cos(a1), Y(p["p"][1]) - r * math.sin(a1)
+                ut.append(f'<path d="M{x0:.3f},{y0:.3f} A{r:.3f},{r:.3f} 0 0 0 {x1:.3f},{y1:.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
             elif p["t"] == "bue3":
                 (a, m, b) = p["p"]
                 ut.append(f'<path d="M{X(a[0]):.3f},{Y(a[1]):.3f} Q{X(2 * m[0] - (a[0] + b[0]) / 2):.3f},{Y(2 * m[1] - (a[1] + b[1]) / 2):.3f} {X(b[0]):.3f},{Y(b[1]):.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
@@ -577,7 +604,7 @@ class Tegning:
         import ezdxf
         doc = ezdxf.new("R2000", setup=True)
         doc.units = 4  # millimeter
-        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7}.items():
+        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4}.items():
             if navn not in doc.layers:
                 doc.layers.add(navn, color=farge)
         msp = doc.modelspace()
@@ -585,7 +612,14 @@ class Tegning:
         for p in prim:
             lag = {"dxfattribs": {"layer": (p.get("lag") or "projeksjon").upper()}}
             if p["t"] == "linje":
-                msp.add_line(mm(p["a"]), mm(p["b"]), **lag)
+                if p.get("stiplet"):
+                    msp.add_line(mm(p["a"]), mm(p["b"]), dxfattribs={**lag["dxfattribs"], "linetype": "DASHED", "ltscale": skala / 100})
+                else:
+                    msp.add_line(mm(p["a"]), mm(p["b"]), **lag)
+            elif p["t"] == "sirkel":
+                msp.add_circle(mm(p["p"]), p["r"] * 1000.0, **lag)
+            elif p["t"] == "bue":
+                msp.add_arc(mm(p["p"]), p["r"] * 1000.0, p["fra"], p["til"], **lag)
             elif p["t"] == "flate":
                 ringer = [p["ytre"]] + list(p.get("hull") or [])
                 for ring in ringer:

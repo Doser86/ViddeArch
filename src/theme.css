@@ -106,3 +106,25 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-ark-flate { position: relative; overflow: hidden; display: grid; place-items: center; cursor: grab; padding: 24px; }
 .va-ark { width: min(100%, calc((100vh - 200px) * 1.414)); background: #fff; box-shadow: 0 10px 40px -10px rgba(0,0,0,.5); transform-origin: center; }
 .va-ark svg { width: 100%; height: 100%; display: block; }
+
+/* ---------- Lister (steg 4) ---------- */
+.va-lister { display: grid; grid-template-rows: 36px 1fr; min-width: 0; min-height: 0; background: var(--sunken); }
+.va-tabell-flate { overflow: auto; padding: 12px 14px; }
+.va-tabell-flate h4 { margin: 16px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); }
+.va-tabell { border-collapse: collapse; width: 100%; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.va-tabell th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 600; color: var(--subtle); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; z-index: 1; }
+.va-tabell td { padding: 4px 8px; border-bottom: 1px solid var(--border-soft, var(--border)); white-space: nowrap; }
+.va-tabell tbody tr:hover { background: var(--hover); cursor: default; }
+.va-tabell tr.feil td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+.va-tabell .tall { text-align: right; font-variant-numeric: tabular-nums; }
+.va-tabell tfoot td { font-weight: 600; border-top: 1px solid var(--border); }
+.va-tabell input, .va-tabell select { height: 22px; font-size: 12px; width: 90px; padding: 0 4px; }
+.va-tabell input.bred { width: 180px; }
+.va-kort { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.va-kort > div { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; min-width: 120px; display: grid; gap: 2px; }
+.va-kort small { color: var(--subtle); font-size: 11px; }
+.va-kort b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.va-kilde { color: var(--subtle); }
+.va-sentrert { text-align: center; margin-top: 40px; }
+.va-lister > .va-info { overflow-x: auto; }
+.va-lister > .va-info > * { flex-shrink: 0; white-space: nowrap; }

@@ -296,6 +296,8 @@ class Del2:
             self._plasser_si(el, self._ramme((o[0], o[1], kote), (1, 0)))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, "Stål", "steel", (0.55, 0.58, 0.62))
+            L = sum(float(np.linalg.norm(lok[i + 1] - lok[i])) for i in range(len(lok) - 1))
+            self._pset(el, "ViddeArch_Rekkverk", {"Lengde": L, "Hoyde": H})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 

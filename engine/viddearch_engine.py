@@ -31,8 +31,10 @@ import ifcopenshell.util.representation as urep
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from del2 import Del2, TakTilpasning, BIBLIOTEK  # noqa: E402
 from tegning import Tegning, Underlag  # noqa: E402
+from elektro import Elektro  # noqa: E402
+from lister import Lister  # noqa: E402
 
-VERSJON = "0.1.0"
+VERSJON = "0.4.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -55,7 +57,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -248,6 +250,16 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag):
         ])
         for klasse, navn in (("IfcDoorType", "Innerdør"), ("IfcDoorType", "Ytterdør"), ("IfcWindowType", "Vindu")):
             API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+        # Felles egenskaper på typene, så skjema og NS 3451 vet hva som er ute og bærende (det vi vet om våre egne typer)
+        kjent = {"Yttervegg bindingsverk 198": ("Pset_WallCommon", {"IsExternal": True, "LoadBearing": True}),
+                 "Innervegg 98": ("Pset_WallCommon", {"IsExternal": False, "LoadBearing": False}),
+                 "Ytterdør": ("Pset_DoorCommon", {"IsExternal": True}), "Innerdør": ("Pset_DoorCommon", {"IsExternal": False}),
+                 "Vindu": ("Pset_WindowCommon", {"IsExternal": True})}
+        for t in self.f.by_type("IfcTypeObject"):
+            if t.Name in kjent:
+                navn, verdier = kjent[t.Name]
+                ps = API("pset.add_pset", self.f, product=t, name=navn)
+                API("pset.edit_pset", self.f, pset=ps, properties=verdier)
 
     def alle(self, klasse):
         try:
@@ -834,6 +846,21 @@ KOMMANDOER = {
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys())},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
+    # steg 4: skjema, mengder, elektro
+    "mengder": lambda a: M.mengder(),
+    "dorvindu": lambda a: M.dorvindu(),
+    "romliste": lambda a: M.romliste(),
+    "settFelt": lambda a: {**M.sett_felt(a["id"], a["felt"], a.get("verdi")), "status": M.status()},
+    "skrivMengder": lambda a: {**M.skriv_mengder(a.get("ns", False)), "status": M.status()},
+    "excel": lambda a: {"sti": M.excel(a["sti"], a["ark"])},
+    "planXml": lambda a: M.plan_xml(a["sti"], a.get("rekkefolge", "etasjevis"), a.get("start")),
+    "elpunkt": lambda a: med_geometri(M.elpunkt(a["symbol"], a["punkt"], a["etasje"], a.get("hoyde"), a.get("vinkel", 0))),
+    "kabel": lambda a: med_geometri(M.kabel(a["punkter"], a["etasje"], a.get("art", "kabel"), a.get("hoyde", 2.3), a.get("kurs"), a.get("tillegg", 0))),
+    "elektro": lambda a: M.elektroliste(),
+    "lagKurs": lambda a: {**M.lag_kurs(a["navn"], a.get("tavle"), a.get("sikring"), a.get("kabeltype", ""), a.get("beskrivelse", "")), "elektro": M.elektroliste(), "status": M.status()},
+    "endreKurs": lambda a: {**M.endre_kurs(a["id"], a.get("navn"), a.get("tavle"), a.get("sikring"), a.get("kabeltype"), a.get("beskrivelse")), "elektro": M.elektroliste(), "status": M.status()},
+    "tilKurs": lambda a: {**M.tilordne_kurs(a["ids"], a.get("kurs")), "elektro": M.elektroliste(), "status": M.status()},
+    "slettKurs": lambda a: {**M.slett_kurs(a["id"]), "elektro": M.elektroliste(), "status": M.status()},
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }
@@ -854,7 +881,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

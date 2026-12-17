@@ -11,7 +11,7 @@ export type ElementPakke = {
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt";
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -529,7 +529,7 @@ export class Tegneflate {
     } else if (v === "dekke" || v === "tak") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "rekkverk") {
+    } else if (v === "rekkverk" || v === "kabel") {
       if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "maal") {
@@ -540,7 +540,7 @@ export class Tegneflate {
     } else if (v === "snitt") {
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; this.avsluttTegning(); await this.h.annotasjon("snitt", [xy(a), xy(p)]); return; }
-    } else if (v === "soyle" || v === "objekt" || v === "rom") {
+    } else if (v === "soyle" || v === "objekt" || v === "rom" || v === "elektro") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "bjelke" || v === "trapp") {
       if (!this.punkter.length) this.punkter.push(p);
@@ -563,7 +563,7 @@ export class Tegneflate {
   antallPunkter() { return this.punkter.length; }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = v === "rekkverk" ? 2 : 3;
+    const min = v === "rekkverk" || v === "kabel" ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     await this.h.ferdig(v, pts);
@@ -603,7 +603,7 @@ export class Tegneflate {
         let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
         if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
         this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk"].includes(this.verktoy)) this.lukkForm();
+      } else if (["dekke", "tak", "rekkverk", "kabel"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };
