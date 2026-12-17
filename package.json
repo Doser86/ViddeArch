@@ -1,6 +1,6 @@
 {
   "name": "viddearch",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ViddeArch – BIM-tegneprogram med IFC som egen filtype",
   "author": "Doser86 <Doser86@users.noreply.github.com>",
   "license": "GPL-3.0-or-later",
@@ -14,25 +14,59 @@
   "build": {
     "appId": "com.hoveautomasjon.viddearch",
     "productName": "ViddeArch",
-    "files": ["dist/**", "electron/**", "build/icon.png"],
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build/icon.png"
+    ],
     "extraResources": [
-      { "from": "engine", "to": "engine", "filter": ["*.py", "!test_*.py"] },
-      { "from": "python", "to": "python" }
+      {
+        "from": "engine",
+        "to": "engine",
+        "filter": [
+          "*.py",
+          "!test_*.py"
+        ]
+      },
+      {
+        "from": "python",
+        "to": "python"
+      }
     ],
     "linux": {
-      "target": ["deb", "AppImage"],
+      "target": [
+        "deb",
+        "AppImage"
+      ],
       "category": "Graphics",
       "maintainer": "Doser86 <Doser86@users.noreply.github.com>",
       "icon": "build/icons",
-      "mimeTypes": ["application/x-step"]
+      "mimeTypes": [
+        "application/x-step"
+      ]
     },
-    "deb": { "artifactName": "ViddeArch_${version}_${arch}.${ext}" },
-    "appImage": { "artifactName": "ViddeArch-${version}.${ext}" },
-    "directories": { "output": "release" },
-    "fileAssociations": [{ "ext": ["ifc"], "name": "IFC-modell", "role": "Editor" }]
+    "deb": {
+      "artifactName": "ViddeArch_${version}_${arch}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "ViddeArch-${version}.${ext}"
+    },
+    "directories": {
+      "output": "release"
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "ifc"
+        ],
+        "name": "IFC-modell",
+        "role": "Editor"
+      }
+    ]
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.5",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.180.0"

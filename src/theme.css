@@ -96,3 +96,13 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-etiketter div { position: absolute; transform: translate(-50%, -50%); text-align: center; font-size: 11px; line-height: 1.25; color: var(--text); text-shadow: 0 0 3px var(--sunken), 0 0 3px var(--sunken); white-space: nowrap; }
 .va-etiketter b { display: block; font-weight: 600; }
 .va-etiketter span { color: var(--muted); }
+.va-etiketter div.anno { color: var(--cyan); font-weight: 600; }
+.va-tegning { display: grid; grid-template-columns: 240px 1fr; min-width: 0; min-height: 0; background: var(--sunken); }
+.va-tegning-liste { background: var(--surface); border-right: 1px solid var(--border); padding: 10px 12px; overflow-y: auto; }
+.va-tegning-liste h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); font-weight: 600; }
+.va-tegning-liste h3:not(:first-child) { margin-top: 14px; }
+.va-tf { display: grid; grid-template-columns: 84px 1fr; gap: 6px; align-items: center; margin: 4px 0; color: var(--muted); }
+.va-tegning-midt { display: grid; grid-template-rows: 36px 1fr; min-width: 0; min-height: 0; }
+.va-ark-flate { position: relative; overflow: hidden; display: grid; place-items: center; cursor: grab; padding: 24px; }
+.va-ark { width: min(100%, calc((100vh - 200px) * 1.414)); background: #fff; box-shadow: 0 10px 40px -10px rgba(0,0,0,.5); transform-origin: center; }
+.va-ark svg { width: 100%; height: 100%; display: block; }

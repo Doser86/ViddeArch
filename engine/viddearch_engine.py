@@ -30,6 +30,7 @@ import ifcopenshell.util.representation as urep
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from del2 import Del2, TakTilpasning, BIBLIOTEK  # noqa: E402
+from tegning import Tegning, Underlag  # noqa: E402
 
 VERSJON = "0.1.0"
 API = ifcopenshell.api.run
@@ -37,9 +38,14 @@ API = ifcopenshell.api.run
 # ---------------------------------------------------------------- utsending
 
 
+# Protokollen går på den ekte stdout. Alt annet (biblioteker som skriver ut) sendes til stderr, så meldingene aldri ødelegges.
+PROTO = sys.stdout
+sys.stdout = sys.stderr
+
+
 def send(obj):
-    sys.stdout.write(json.dumps(obj, separators=(",", ":"), allow_nan=False, default=str) + "\n")
-    sys.stdout.flush()
+    PROTO.write(json.dumps(obj, separators=(",", ":"), allow_nan=False, default=str) + "\n")
+    PROTO.flush()
 
 
 def b64(arr, dtype):
@@ -49,7 +55,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning):
+class Modell(Del2, TakTilpasning, Tegning, Underlag):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -646,7 +652,7 @@ class Modell(Del2, TakTilpasning):
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
             "etasjer": self.etasjer(), "typer": self.typer(),
-            "antall": len(self.f.by_type("IfcProduct")),
+            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt()),
         }
 
     # ---------- geometri ----------
@@ -754,6 +760,39 @@ def h_status(a):
     return M.status()
 
 
+def h_tegn_svg(a):
+    t = M.tegn(a["tegning"])
+    if a.get("ark"):
+        return {"svg": M.svg_ark(t, a.get("skala", 100), a.get("format", "A3"), a.get("felt")), "navn": t["navn"]}
+    x0, y0, x1, y1 = M._grenser(t["prim"])
+    skala = a.get("skala", 100)
+    k = 1000.0 / skala
+    marg = 10
+    W, H = (x1 - x0) * k + 2 * marg, (y1 - y0) * k + 2 * marg
+    innhold = M.svg_tegning(t["prim"], skala, marg - x0 * k, marg + y1 * k)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.1f}mm" height="{H:.1f}mm" viewBox="0 0 {W:.2f} {H:.2f}" '
+           f'font-family="Inter, DejaVu Sans, sans-serif"><rect width="{W:.2f}" height="{H:.2f}" fill="#fff"/>{innhold}</svg>')
+    return {"svg": svg, "navn": t["navn"]}
+
+
+def h_eksporter(a):
+    """Lagrer tegningene som SVG-ark (for PDF), DXF eller DWG. Ett ark/én fil per tegning."""
+    format_ = a["format"]
+    ut = []
+    for i, td in enumerate(a["tegninger"]):
+        t = M.tegn(td)
+        sti = a["stier"][i]
+        if format_ == "dxf":
+            M.dxf(t["prim"], sti, a.get("skala", 100))
+        elif format_ == "dwg":
+            M.dwg(t["prim"], sti, a.get("skala", 100))
+        else:
+            ut.append(M.svg_ark(t, a.get("skala", 100), a.get("ark", "A3"), {**(a.get("felt") or {}), "tegning": t["navn"], "nummer": (a.get("felt") or {}).get("nummer") or f"A{i + 1:02d}"}))
+            continue
+        ut.append(sti)
+    return {"filer": ut}
+
+
 KOMMANDOER = {
     "ping": lambda a: {"versjon": VERSJON, "ifcopenshell": ifcopenshell.version},
     "ny": lambda a: (M.ny(a.get("etasjer", 2), a.get("etasjehoyde", 3.0), a.get("navn") or "Nytt prosjekt"), M.status())[1],
@@ -783,6 +822,15 @@ KOMMANDOER = {
     "endreRom": lambda a: med_geometri(M.endre_rom(a["id"], a.get("navn"), a.get("nummer"))),
     "objekt": lambda a: med_geometri(M.objekt(a["navn"], a["punkt"], a["etasje"], a.get("vinkel", 0))),
     "tilpassTilTak": lambda a: med_geometri(M.tilpass_til_tak(a["vegger"], a["tak"])),
+    "tegninger": lambda a: {"tegninger": M.tegninger()},
+    "tegnSvg": lambda a: h_tegn_svg(a),
+    "eksporter": lambda a: h_eksporter(a),
+    "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde", 3.0)), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "annotasjoner": lambda a: {"annotasjoner": M.annotasjoner(a["etasje"])},
+    "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
+    "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
+    "underlag": lambda a: M.underlag(a["sti"]),
+    "kanDwg": lambda a: {"dwg": M.dxf2dwg_sti() is not None},
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys())},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
@@ -806,7 +854,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

@@ -38,4 +38,16 @@ M.rom(M.finn_rom((2, 2), e), e, "Stue")
 for n in ve.BIBLIOTEK:
     M.objekt(n, (1, 1), e, 90)
 assert len(M.geometri(None)["elementer"]) >= 26
+# steg 3: tegninger, ark, DXF/DWG
+M.lagre_annotasjon(e, "maal", [(0, 0), (10, 0), (0, -2)])
+M.lagre_snitt("Snitt A-A", (-1, 3.5), (11, 3.5))
+d = tempfile.mkdtemp()
+for td in M.tegninger():
+    t = M.tegn(td)
+    assert "<svg" in M.svg_ark(t, 100, "A3", {})
+    M.dxf(t["prim"], os.path.join(d, "t.dxf"))
+if M.dxf2dwg_sti():
+    M.dwg(M.tegn(M.tegninger()[0])["prim"], os.path.join(d, "t.dwg"))
+    assert os.path.getsize(os.path.join(d, "t.dwg")) > 1000
+    print("DWG ok")
 print("OK – motoren virker")

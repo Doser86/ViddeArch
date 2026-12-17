@@ -86,6 +86,36 @@ ipcMain.handle("startfil", () => { const s = startFil; startFil = null; return s
 ipcMain.handle("profil", () => profil());
 ipcMain.handle("sett-profil", (_e, p) => settProfil(p || {}));
 ipcMain.on("endret", (_e, e, tittel) => { endret = !!e; if (mainWin && tittel) mainWin.setTitle(tittel); });
+// ---------- PDF: arkene (SVG i mm) skrives ut med Chromium sin PDF-motor, én side per ark ----------
+ipcMain.handle("lag-pdf", async (_e, ark, forslag) => {
+  const r = process.env.VIDDEARCH_PDF_STI ? { canceled: false, filePath: process.env.VIDDEARCH_PDF_STI }
+    : await dialog.showSaveDialog(mainWin, { title: "Lagre PDF", filters: [{ name: "PDF", extensions: ["pdf"] }], defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Tegninger.pdf") });
+  if (r.canceled || !r.filePath) return null;
+  const sider = ark.map((a) => `<section style="width:${a.w}mm;height:${a.h}mm;page-break-after:always;overflow:hidden">${a.svg}</section>`).join("");
+  const w0 = ark[0].w, h0 = ark[0].h;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${w0}mm ${h0}mm;margin:0}html,body{margin:0;padding:0}section svg{width:100%;height:100%;display:block}</style></head><body>${sider}</body></html>`;
+  const tmp = path.join(app.getPath("temp"), `viddearch-utskrift-${Date.now()}.html`);
+  fs.writeFileSync(tmp, html);
+  const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
+  try {
+    await pw.loadFile(tmp);
+    const pdf = await pw.webContents.printToPDF({ printBackground: true, pageSize: { width: w0 / 25.4, height: h0 / 25.4 }, margins: { marginType: "none" }, preferCSSPageSize: true });
+    const sti = /\.pdf$/i.test(r.filePath) ? r.filePath : r.filePath + ".pdf";
+    fs.writeFileSync(sti, pdf); return sti;
+  } finally { pw.destroy(); fs.rmSync(tmp, { force: true }); }
+});
+ipcMain.handle("velg-lagre", async (_e, filtre, forslag) => {
+  const r = await dialog.showSaveDialog(mainWin, { filters: filtre, defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Tegning") });
+  return r.canceled ? null : r.filePath;
+});
+ipcMain.handle("velg-fil", async (_e, filtre) => {
+  const r = await dialog.showOpenDialog(mainWin, { properties: ["openFile"], filters: filtre, defaultPath: profil().sistMappe || app.getPath("documents") });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle("velg-mappe", async () => {
+  const r = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory", "createDirectory"], defaultPath: profil().sistMappe || app.getPath("documents") });
+  return r.canceled ? null : r.filePaths[0];
+});
 ipcMain.handle("ekstern", (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); return true; });
 
 ipcMain.handle("update.check", async (_e, manual) => { try { const u = await updater.check(); if (u && (manual || profil().updateSkip !== u.version)) return u; } catch (e) { console.log("update-check", e.message); } return null; });

@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld("vidde", {
   endret: (e, tittel) => ipcRenderer.send("endret", e, tittel),
   lukkEtterLagring: () => ipcRenderer.invoke("lukk-etter-lagring"),
   ekstern: (url) => ipcRenderer.invoke("ekstern", url),
+  lagPdf: (ark, forslag) => ipcRenderer.invoke("lag-pdf", ark, forslag),
+  velgLagre: (filtre, forslag) => ipcRenderer.invoke("velg-lagre", filtre, forslag),
+  velgMappe: () => ipcRenderer.invoke("velg-mappe"),
+  velgFil: (filtre) => ipcRenderer.invoke("velg-fil", filtre),
   update: {
     check: (manual) => ipcRenderer.invoke("update.check", manual),
     install: () => ipcRenderer.invoke("update.install"),

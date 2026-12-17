@@ -28,6 +28,10 @@ declare global {
       settProfil: (p: Record<string, unknown>) => Promise<Record<string, any>>;
       endret: (e: boolean, tittel: string) => void;
       lukkEtterLagring: () => Promise<boolean>;
+      lagPdf: (ark: { svg: string; w: number; h: number }[], forslag?: string) => Promise<string | null>;
+      velgLagre: (filtre: { name: string; extensions: string[] }[], forslag?: string) => Promise<string | null>;
+      velgMappe: () => Promise<string | null>;
+      velgFil: (filtre: { name: string; extensions: string[] }[]) => Promise<string | null>;
       update: { check: (m?: boolean) => Promise<any>; install: () => Promise<any>; skip: (v: string) => Promise<boolean>; onAvailable: (cb: (i: any) => void) => void; onProgress: (cb: (p: number) => void) => void };
     };
     viddeMeny: { status: (s: { sprak: string; kommandoer: string[] }) => void; onKommando: (cb: (id: string) => void) => void };
@@ -51,6 +55,9 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3", gruppe: 4 },
   { id: "kopier", navn: "Kopier", tast: "K", ikon: "M8 8h12v12H8z M4 16V4h12", gruppe: 4 },
   { id: "roter", navn: "Roter", tast: "E", ikon: "M20 12a8 8 0 1 1-3-6.2 M20 4v5h-5", gruppe: 4 },
+  { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M6 16l-3 0 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 5 },
+  { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 5 },
+  { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 5 },
 ];
 const Ikon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -64,7 +71,8 @@ export default function App() {
   const [motorInfo, settMotorInfo] = useState<string>("");
   const [melding, settMelding] = useState<string>(t("Starter tegnemotoren …"));
   const [feil, settFeil] = useState<string>("");
-  const [modus, settModus] = useState<"plan" | "3d">("plan");
+  const [modus, settModus] = useState<"plan" | "3d" | "tegning">("plan");
+  const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
   const [verktoy, settVerktoy] = useState<Verktoy>("velg");
   const [valgt, settValgt] = useState<string[]>([]);
@@ -82,6 +90,9 @@ export default function App() {
   });
   const [bibliotek, settBibliotek] = useState<string[]>([]);
   const [visRom3d, settVisRom3d] = useState(false);
+  const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
+  const [underlagDialog, settUnderlagDialog] = useState(false);
+  const underlagData = useRef<{ sti: string; linjer?: Float32Array; bilde?: HTMLCanvasElement; pw?: number; ph?: number } | null>(null);
   const [nyEtasje, settNyEtasje] = useState<{ navn: string; kote: string } | null>(null);
   const [nyType, settNyType] = useState<{ klasse: string; navn: string; lag: { materiale: string; tykkelse: string }[] } | null>(null);
   const [oppd, settOppd] = useState<Oppdatering>(null);
@@ -179,6 +190,11 @@ export default function App() {
       },
       flytt: async (ids, dx, dy, kopi) => { await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       roter: async (ids, vinkel, senter) => { await kjor("roter", { ids, vinkel, senter }); },
+      annotasjon: async (art, punkter) => {
+        if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
+        else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
+        else { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "snitt", punkter, verdi: `Snitt ${String.fromCharCode(65 + n)}-${String.fromCharCode(65 + n)}` }); }
+      },
     });
     tf.current = flate;
     (window as any).__vaFlate = flate;
@@ -204,10 +220,44 @@ export default function App() {
   }, []);
 
   useEffect(() => { document.documentElement.dataset.theme = mork ? "dark" : "light"; tf.current?.settTema(mork); }, [mork]);
-  useEffect(() => { if (tf.current) { tf.current.settModus(modus); tf.current.tilpass(); } }, [modus]);
+  useEffect(() => { if (tf.current && modus !== "tegning") { tf.current.settModus(modus); tf.current.tilpass(); } }, [modus]);
+  const hentAnnotasjoner = useCallback(async () => {
+    if (!etasjeRef.current || !tf.current) return;
+    try { const r = await motor("annotasjoner", { etasje: etasjeRef.current }); tf.current.settAnnotasjoner(r.annotasjoner); } catch { /* ingen modell ennå */ }
+  }, [motor]);
+  useEffect(() => { hentAnnotasjoner(); }, [etasjeId, status?.sti, hentAnnotasjoner]);
   useEffect(() => { if (tf.current && etasje) tf.current.settEtasje({ id: etasje.id, kote: etasje.kote, hoyde: etasje.hoyde }); }, [etasje?.id, etasje?.kote]);
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
   useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
+  useEffect(() => {
+    let aktiv = true;
+    (async () => {
+      if (!underlag) { tf.current?.settUnderlag(null); return; }
+      try {
+        if (!underlagData.current || underlagData.current.sti !== underlag.sti) {
+          const r = await motor("underlag", { sti: underlag.sti });
+          if (r.type === "pdf") {
+            const pdfjs = await import("pdfjs-dist");
+            pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+            const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+            const doc = await pdfjs.getDocument({ data: bytes }).promise; const side = await doc.getPage(1);
+            const vp0 = side.getViewport({ scale: 1 }); const k = Math.min(4, 4096 / Math.max(vp0.width, vp0.height));
+            const vp = side.getViewport({ scale: k }); const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+            await side.render({ canvasContext: c.getContext("2d")!, viewport: vp, canvas: c } as any).promise;
+            underlagData.current = { sti: underlag.sti, bilde: c, pw: vp0.width * 25.4 / 72, ph: vp0.height * 25.4 / 72 };
+          } else {
+            const bin = atob(r.v); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            underlagData.current = { sti: underlag.sti, linjer: new Float32Array(u8.buffer) };
+          }
+        }
+        if (!aktiv) return;
+        const d = underlagData.current!;
+        if (d.bilde) tf.current?.settUnderlag({ bilde: d.bilde, bredde: (d.pw! * underlag.skala) / 1000, hoyde: (d.ph! * underlag.skala) / 1000, x: underlag.x, y: underlag.y, rot: underlag.rot, skala: 1, synlighet: underlag.synlighet });
+        else tf.current?.settUnderlag({ linjer: d.linjer, x: underlag.x, y: underlag.y, rot: underlag.rot, skala: underlag.skala, synlighet: underlag.synlighet });
+      } catch (e) { settFeil(String((e as Error).message)); }
+    })();
+    return () => { aktiv = false; };
+  }, [underlag, motor]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
   useEffect(() => { if (tf.current) tf.current.aapningBredde = verktoy === "vindu" ? param.vinduB : param.dorB; }, [verktoy, param.dorB, param.vinduB]);
   useEffect(() => {
@@ -256,6 +306,7 @@ export default function App() {
       if (mod && e.shiftKey && k === "h") { e.preventDefault(); kommandoRef.current("tilpass"); return; }
       if (e.key === "F2") { e.preventDefault(); settModus("plan"); return; }
       if (e.key === "F3") { e.preventDefault(); settModus("3d"); return; }
+      if (e.key === "F4") { e.preventDefault(); settModus("tegning"); return; }
       if (mod || e.altKey) return;
       if ((e.key === "Delete" || (e.key === "Backspace" && tf.current?.verktoy === "velg")) && tf.current?.valgt.size) { e.preventDefault(); kommandoRef.current("slett"); return; }
       if (tf.current && tf.current.verktoy !== "velg" && /^[0-9,]$/.test(e.key)) return; // lengde skrives inn
@@ -282,6 +333,9 @@ export default function App() {
       case "objekt": return t("Klikk der objektet skal stå.");
       case "dor": case "vindu": return t("Pek på en vegg og klikk for å sette inn.");
       case "flytt": case "kopier": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
+      case "maal": return [t("Klikk første punkt."), t("Klikk andre punkt."), t("Klikk der målelinjen skal ligge.")][np] || "";
+      case "tekst": return t("Klikk der teksten skal stå.");
+      case "snitt": return np ? t("Klikk sluttpunktet. Snittet ser mot venstre side av linjen.") : t("Klikk startpunktet for snittlinjen.");
       case "roter": return valgt.length ? [t("Klikk dreiepunktet."), t("Klikk retningen du dreier fra."), t("Klikk retningen du dreier til.")][np] || "" : t("Velg det som skal flyttes først.");
     }
   })();
@@ -304,6 +358,7 @@ export default function App() {
         <div className="va-segment">
           <button className={modus === "plan" ? "på" : ""} onClick={() => settModus("plan")} title="F2">{t("Plan")}</button>
           <button className={modus === "3d" ? "på" : ""} onClick={() => settModus("3d")} title="F3">{t("3D")}</button>
+          <button className={modus === "tegning" ? "på" : ""} onClick={() => settModus("tegning")} title="F4">{t("Tegninger")}</button>
         </div>
         <button onClick={() => kommando("tilpass")} title={t("Vis alt")}>{t("Vis alt")}</button>
         <div className="va-fyll" />
@@ -370,6 +425,7 @@ export default function App() {
         </>}
         <div className="va-fyll" />
         {modus === "3d" && <label className="va-hake"><input type="checkbox" checked={visRom3d} onChange={(e) => settVisRom3d(e.target.checked)} />{t("Vis rom")}</label>}
+        {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}
         <label className="va-hake"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Fest til rutenett")}</label>
       </div>
 
@@ -382,7 +438,8 @@ export default function App() {
             </button>
           </Fragment>))}
         </nav>
-        <main className="va-flate" ref={flateRef}>
+        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} />}
+        <main className="va-flate" ref={flateRef} style={modus === "tegning" ? { display: "none" } : undefined}>
           {melding && <div className="va-melding">{melding}</div>}
           {feil && <div className="va-feil" onClick={() => settFeil("")}>{feil}</div>}
         </main>
@@ -430,7 +487,7 @@ export default function App() {
         <span>{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span>{motorInfo}</span>
-        <span className="va-utvikling">{t("Under utvikling – steg 2")}</span>
+        <span className="va-utvikling">{t("Under utvikling – steg 3")}</span>
       </footer>
 
       {nyType && (
@@ -454,6 +511,53 @@ export default function App() {
                 const r = await kjor("lagType", { klasse: nyType.klasse, navn: nyType.navn, lag });
                 if (r?.id) settParam((p) => (nyType.klasse === "IfcWallType" ? { ...p, veggType: r.id } : { ...p, dekkeType: r.id }));
                 settNyType(null);
+              }}>{t("Opprett")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {underlagDialog && (
+        <div className="va-dialog-bak" onClick={() => settUnderlagDialog(false)}>
+          <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>{t("Underlag")}</h3>
+            <div className="va-rad">
+              <span className="va-fyll" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{underlag?.sti.split(/[\\/]/).pop() || t("Ingen fil valgt")}</span>
+              <button onClick={async () => {
+                const sti = await window.vidde.velgFil([{ name: "PDF, DWG, DXF", extensions: ["pdf", "dwg", "dxf"] }]); if (!sti) return;
+                const pdf = /\.pdf$/i.test(sti);
+                settUnderlag({ sti, type: pdf ? "pdf" : "cad", x: 0, y: 0, rot: 0, skala: pdf ? 100 : 1, synlighet: 0.6 });
+              }}>{t("Velg fil")}</button>
+            </div>
+            {underlag && <>
+              <label>{underlag.type === "pdf" ? t("Målestokk på tegningen") + " (1:x)" : t("Skala")}<input type="number" value={underlag.skala} onChange={(e) => settUnderlag({ ...underlag, skala: parseFloat(e.target.value) || 1 })} /></label>
+              <div className="va-rad">
+                <label>X (mm)<input type="number" value={Math.round(underlag.x * 1000)} onChange={(e) => settUnderlag({ ...underlag, x: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                <label>Y (mm)<input type="number" value={Math.round(underlag.y * 1000)} onChange={(e) => settUnderlag({ ...underlag, y: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                <label>{t("Vinkel")} (°)<input type="number" value={underlag.rot} onChange={(e) => settUnderlag({ ...underlag, rot: parseFloat(e.target.value) || 0 })} /></label>
+              </div>
+              <label>{t("Synlighet")}<input type="range" min="0.1" max="1" step="0.05" value={underlag.synlighet} onChange={(e) => settUnderlag({ ...underlag, synlighet: parseFloat(e.target.value) })} /></label>
+            </>}
+            <div className="va-rad va-slutt">
+              {underlag && <button onClick={() => { settUnderlag(null); underlagData.current = null; }}>{t("Fjern underlag")}</button>}
+              <button className="hoved" onClick={() => settUnderlagDialog(false)}>{t("Lukk")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tekstDialog && (
+        <div className="va-dialog-bak" onClick={() => settTekstDialog(null)}>
+          <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>{tekstDialog.art === "tekst" ? t("Tekst") : t("Nytt snitt")}</h3>
+            <label>{tekstDialog.art === "tekst" ? t("Tekst") : t("Navn")}<input autoFocus value={tekstDialog.verdi} onChange={(e) => settTekstDialog({ ...tekstDialog, verdi: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter") (document.querySelector(".va-dialog .hoved") as HTMLButtonElement)?.click(); }} /></label>
+            <div className="va-rad va-slutt">
+              <button onClick={() => settTekstDialog(null)}>{t("Avbryt")}</button>
+              <button className="hoved" disabled={!tekstDialog.verdi} onClick={async () => {
+                const d = tekstDialog; settTekstDialog(null);
+                if (d.art === "tekst") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "tekst", punkter: d.punkter, tekst: d.verdi }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
+                else await kjor("nyttSnitt", { navn: d.verdi, p1: d.punkter[0], p2: d.punkter[1] });
               }}>{t("Opprett")}</button>
             </div>
           </div>
@@ -530,4 +634,105 @@ function Romfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <label><span>{t("Romnavn")}</span><input value={navn} onChange={(x) => settNavn(x.target.value)} onBlur={() => navn !== e.langtNavn && kjor("endreRom", { id: e.id, navn })} /></label>
     <div><span>{t("Areal")}</span><b>{e.areal != null ? e.areal.toFixed(2).replace(".", ",") + " m²" : "–"}</b></div>
   </>;
+}
+
+type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string; etasje?: string; p1?: number[]; p2?: number[] };
+const SKALAER = [20, 50, 100, 200, 500];
+const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
+
+function Tegninger({ motor, kjor, status }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null }) {
+  const [liste, settListe] = useState<TegningDef[]>([]);
+  const [valgt, settValgt] = useState<string | null>(null);
+  const [svg, settSvg] = useState("");
+  const [skala, settSkala] = useState(100);
+  const [ark, settArk] = useState("A3");
+  const [felt, settFelt] = useState<Record<string, string>>({});
+  const [laster, settLaster] = useState(false);
+  const [melding, settMelding] = useState("");
+  const [zoom, settZoom] = useState(1);
+  const [pan, settPan] = useState<[number, number]>([0, 0]);
+  const dra = useRef<[number, number, number, number] | null>(null);
+  const [kanDwg, settKanDwg] = useState(false);
+
+  useEffect(() => { window.vidde.profil().then((p) => { if (p.tittelfelt) settFelt(p.tittelfelt); if (p.skala) settSkala(p.skala); if (p.ark) settArk(p.ark); }); motor("kanDwg").then((r) => settKanDwg(!!r.dwg)).catch(() => {}); }, [motor]);
+  useEffect(() => {
+    motor("tegninger").then((r) => { settListe(r.tegninger); if (!valgt || !r.tegninger.find((x: TegningDef) => x.id === valgt)) settValgt(r.tegninger[0]?.id ?? null); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, motor]);
+  const def = liste.find((x) => x.id === valgt) || null;
+  const lagre = (p: Record<string, unknown>) => window.vidde.settProfil(p);
+  useEffect(() => {
+    if (!def) { settSvg(""); return; }
+    let aktiv = true; settLaster(true);
+    motor("tegnSvg", { tegning: def, ark: true, skala, format: ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } })
+      .then((r) => { if (aktiv) { settSvg(r.svg); settZoom(1); settPan([0, 0]); } })
+      .catch((e) => aktiv && settMelding(String(e.message)))
+      .finally(() => aktiv && settLaster(false));
+    return () => { aktiv = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [def?.id, skala, ark, JSON.stringify(felt), status]);
+
+  const [w, h] = ARK_MM[ark] || ARK_MM.A3;
+  const eksporterPdf = async (alle: boolean) => {
+    const defs = alle ? liste : def ? [def] : [];
+    if (!defs.length) return;
+    settMelding(t("Lager PDF …"));
+    try {
+      const r = await motor("eksporter", { format: "svg", tegninger: defs, stier: defs.map(() => ""), skala, ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } });
+      const sti = await window.vidde.lagPdf(r.filer.map((x: string) => ({ svg: x, w, h })), alle ? `${status?.navn || "Tegninger"}.pdf` : `${def!.navn}.pdf`);
+      settMelding(sti ? t("Lagret") + ": " + sti : "");
+    } catch (e) { settMelding(String((e as Error).message)); }
+  };
+  const eksporterCad = async (format: "dxf" | "dwg", alle: boolean) => {
+    const defs = alle ? liste : def ? [def] : [];
+    if (!defs.length) return;
+    let stier: string[] = [];
+    if (alle) { const mappe = await window.vidde.velgMappe(); if (!mappe) return; stier = defs.map((d) => `${mappe}/${d.navn.replace(/[\\/:*?"<>|]/g, "-")}.${format}`); }
+    else { const s = await window.vidde.velgLagre([{ name: format.toUpperCase(), extensions: [format] }], `${def!.navn}.${format}`); if (!s) return; stier = [/\.(dxf|dwg)$/i.test(s) ? s : `${s}.${format}`]; }
+    settMelding(t("Lagrer …"));
+    try { const r = await motor("eksporter", { format, tegninger: defs, stier }); settMelding(t("Lagret") + ": " + r.filer.join(", ")); }
+    catch (e) { settMelding(String((e as Error).message)); }
+  };
+
+  return (
+    <main className="va-tegning">
+      <div className="va-tegning-liste">
+        <h3>{t("Tegninger")}</h3>
+        <ul className="va-liste">
+          {liste.map((d) => <li key={d.id} className={d.id === valgt ? "på" : ""} onClick={() => settValgt(d.id)}><span>{d.navn}</span>
+            {d.type === "snitt" && <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); kjor("slett", { ids: [(d as any).snittId] }); }}>×</button>}</li>)}
+        </ul>
+        <p className="va-tom">{t("Lag nye snitt med Snitt-verktøyet i planen.")}</p>
+        <h3>{t("Tittelfelt")}</h3>
+        {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
+          <label key={k} className="va-tf"><span>{t(n)}</span><input value={felt[k] || ""} placeholder={k === "prosjekt" ? status?.navn : ""} onChange={(e) => { const f = { ...felt, [k]: e.target.value }; settFelt(f); lagre({ tittelfelt: f }); }} /></label>
+        ))}
+      </div>
+      <div className="va-tegning-midt">
+        <div className="va-info">
+          <label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select></label>
+          <label>{t("Ark")}<select value={ark} onChange={(e) => { settArk(e.target.value); lagre({ ark: e.target.value }); }}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
+          <span className="va-skille" />
+          <button onClick={() => eksporterPdf(false)} disabled={!def}>PDF</button>
+          <button onClick={() => eksporterCad("dxf", false)} disabled={!def}>DXF</button>
+          <button onClick={() => eksporterCad("dwg", false)} disabled={!def || !kanDwg} title={kanDwg ? "" : t("DWG-eksport er ikke tilgjengelig i denne installasjonen")}>DWG</button>
+          <span className="va-skille" />
+          <button onClick={() => eksporterPdf(true)} className="hoved">{t("Publiser alle som PDF")}</button>
+          <button onClick={() => eksporterCad("dxf", true)}>{t("Alle som DXF")}</button>
+          {kanDwg && <button onClick={() => eksporterCad("dwg", true)}>{t("Alle som DWG")}</button>}
+          <div className="va-fyll" />
+          {laster && <span className="va-tom">{t("Tegner …")}</span>}
+          {melding && <span className="va-tom" onClick={() => settMelding("")}>{melding}</span>}
+        </div>
+        <div className="va-ark-flate"
+          onWheel={(e) => { const f = e.deltaY < 0 ? 1.15 : 1 / 1.15; settZoom((z) => Math.min(20, Math.max(0.2, z * f))); }}
+          onPointerDown={(e) => { dra.current = [e.clientX, e.clientY, pan[0], pan[1]]; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => { if (dra.current) { const [x, y, px, py] = dra.current; settPan([px + e.clientX - x, py + e.clientY - y]); } }}
+          onPointerUp={() => { dra.current = null; }}
+          onDoubleClick={() => { settZoom(1); settPan([0, 0]); }}>
+          <div className="va-ark" style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }} />
+        </div>
+      </div>
+    </main>
+  );
 }
