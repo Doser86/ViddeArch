@@ -33,7 +33,7 @@ jobs:
         run: |
           tar -xzf ut/python.tar.gz
           P=./python/bin/python3
-          $P -m pip download -q -d hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
+          $P -m pip wheel -q -w hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
           $P -m pip install -q --no-index --find-links hjul "ifcopenshell==0.9.0.post1" numpy shapely "ifctester==0.9.0" "ifcdiff==0.9.0" "bcf-client==0.9.0"
           $P -m pip freeze > ut/pip-frys.txt
           mkdir -p kildekode/python
