@@ -105,6 +105,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
 import pakke from "../package.json";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
 import { Laginnstillinger } from "./lag";
+import { Bruksenheter } from "./bruksenheter";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, type FeilInfo } from "./feil";
 import { Veileder, type Hint } from "./veileder";
@@ -171,6 +172,7 @@ export default function App() {
   const [prosjektDialog, settProsjektDialog] = useState(false);
   const [bmatDialog, settBmatDialog] = useState(false);
   const [lagDialog, settLagDialog] = useState(false);
+  const [beDialog, settBeDialog] = useState(false);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
   const [importDialog, settImportDialog] = useState<null | { sti?: string | null }>(null);
   const [modulDialog, settModulDialog] = useState(false);
@@ -686,6 +688,7 @@ export default function App() {
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
       { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
+      { navn: t("Bruksenheter …"), gjor: () => settBeDialog(true) },
       { navn: t("Importer møbler og utstyr …"), gjor: () => settImportDialog({}) },
       { navn: t("Tegninger til byggesøknad …"), gjor: () => settSoknadDialog(true) },
       { skille: true, navn: "" },
@@ -1117,6 +1120,7 @@ export default function App() {
       {modulDialog && <Moduler motor={motor} kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} lukk={() => settModulDialog(false)} melding={settMelding} />}
       {etasjeDialog && <KopierEtasjer kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} aktiv={etasjeId} lukk={() => settEtasjeDialog(false)} />}
       {prosjektDialog && <Prosjektinfo motor={motor} kjor={kjor} lukk={() => settProsjektDialog(false)} />}
+      {beDialog && <Bruksenheter motor={motor} kjor={kjor} valgt={valgt} klasseAv={(id) => tf.current?.klasseAv(id) || ""} lukk={() => settBeDialog(false)} />}
       {lagDialog && <Laginnstillinger motor={motor} kjor={kjor} valgt={valgt} lukk={() => settLagDialog(false)} endret={brukLag} />}
       {bmatDialog && <Bygningsmaterialer motor={motor} kjor={kjor} lukk={() => settBmatDialog(false)} />}
       {soknadDialog && <Byggesoknad motor={motor} lukk={() => settSoknadDialog(false)} />}

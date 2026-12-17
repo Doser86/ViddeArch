@@ -55,8 +55,9 @@ from veileder import Veileder  # noqa: E402
 from tittelfelt import Tittelfelt  # noqa: E402
 from situasjon import Situasjon  # noqa: E402
 from lag import Lag  # noqa: E402
+from bruksenheter import Bruksenheter  # noqa: E402
 
-VERSJON = "0.12.0"
+VERSJON = "0.13.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -79,7 +80,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1103,6 +1104,9 @@ KOMMANDOER = {
     "situasjon": lambda a: M.situasjon(),
     "grenseavstander": lambda a: M.grenseavstander(),
     "lagliste": lambda a: M.lagliste(),
+    "bruksenheter": lambda a: M.bruksenheter(),
+    "bruksenhet": lambda a: {**M.bruksenhet(a.get("rom") or [], a.get("navn", ""), a.get("nummer"), a.get("art", "bolig"), a.get("id")), "status": M.status()},
+    "slettBruksenhet": lambda a: {**M.slett_bruksenhet(a["id"]), "status": M.status()},
     "settLaginnstilling": lambda a: M.sett_laginnstilling(a["navn"], a.get("synlig"), a.get("last"), a.get("nyttNavn")),
     "flyttTilLag": lambda a: med_geometri(M.flytt_til_lag(a["ids"], a["navn"])),
     "lagreLagkombinasjon": lambda a: M.lagre_lagkombinasjon(a["navn"], a.get("lag")),

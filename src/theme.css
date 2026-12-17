@@ -410,3 +410,10 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-lag-av span { opacity: .5; }
 .va-dempet { opacity: .7; }
 .va-ikonknapp { margin-left: 4px; padding: 0 6px; min-width: 0; }
+
+/* Bruksenheter */
+.va-bedialog { width: min(980px, 96vw); }
+.va-tabell { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.va-tabell th, .va-tabell td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.va-tabell th { font-weight: 600; background: var(--surface); position: sticky; top: 0; }
+.va-tabell .va-sum td { font-weight: 600; border-top: 2px solid var(--border); }

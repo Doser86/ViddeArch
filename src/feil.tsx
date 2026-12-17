@@ -33,6 +33,7 @@ const DYN: [RegExp, string][] = [
   [/^Ukjent dimensjon «(.+)» for (.+)$/, "Ukjent dimensjon «{0}» for {1}"],
   [/^Det ligger allerede et rom her \((.+)\)\..*$/, "Det ligger allerede et rom her ({0}). Velg det og endre det i stedet."],
   [/^Romnummer (.+) er allerede i bruk i etasjen$/, "Romnummer {0} er allerede i bruk i etasjen"],
+  [/^Bruksenhetsnummeret (.+) er allerede brukt$/, "Bruksenhetsnummeret {0} er allerede brukt"],
 ];
 
 function oversett(m: string) {
