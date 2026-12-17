@@ -601,6 +601,18 @@ class Tegning:
                     if topp:
                         x_, z_ = max((p for ab in topp for p in ab), key=lambda q: q[0])
                         prim.append({"t": "tekst", "p": (x_ + 0.3, z_), "tekst": "Eksisterende terreng", "h": 2.0, "lag": "maal", "anker": "start"})
+                        # høyden på eksisterende terreng der det møter byggets hjørner (kommunene ber om høyder i skjæringspunktene)
+                        xs_b = [tilvis(q)[0] for _, (kl, v2, f2, el2) in nett.items() if len(f2) and not el2.is_a("IfcGeographicElement")
+                                and kl.startswith(("IfcWall", "IfcCurtainWall", "IfcColumn")) for q in v2]
+                        if xs_b:
+                            for xh in (min(xs_b), max(xs_b)):
+                                for (A, B) in topp:
+                                    if min(A[0], B[0]) - 1e-6 <= xh <= max(A[0], B[0]) + 1e-6 and abs(B[0] - A[0]) > 1e-9:
+                                        zh = A[1] + (B[1] - A[1]) * (xh - A[0]) / (B[0] - A[0])
+                                        prim.append({"t": "kotemerke", "p": (xh, zh), "lag": "maal"})
+                                        prim.append({"t": "tekst", "p": (xh + (0.15 if xh == max(xs_b) else -0.15), zh + 0.35), "tekst": self.kotetekst(zh, ""),
+                                                     "h": 2.0, "lag": "maal", "anker": "start" if xh == max(xs_b) else "end"})
+                                        break
         # Bak kuttet: male fra bakerst til fremst (malerens metode), med hvite flater og kantlinjer
         bak = []
         for eid, (klasse, v, f, el) in nett.items():
