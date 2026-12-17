@@ -1,3 +1,4 @@
+import numpy as np
 #!/usr/bin/env python3
 # Røyktest for tegnemotoren: ny modell, vegger med hjørner, dekke, dør og vindu, angre, lagre og åpne igjen.
 import os, sys, tempfile
@@ -186,4 +187,42 @@ M.lagre_annotasjon(e, "sone", [(2.5, 2.0)], "Ø1500")
 M.objekt("Kjøleskap", (2.3, 1.8), e)
 assert not M.sjekk_soner()["soner"][0]["ok"]
 print("Steg 7 ok")
+
+# ---- Steg 8: sjikt, norske krav, redigering, moduler og import ----
+M.ny()
+e = M.etasjer()[0]["id"]
+e2 = M.etasjer()[1]["id"]
+ty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+vv = [M.vegg(a, b, e, ty["Yttervegg bindingsverk 198"])[0]["id"] for a, b in [((0, 0), (6, 0)), ((6, 0), (6, 4)), ((6, 4), (0, 4)), ((0, 4), (0, 0))]]
+M.aapning(vv[0], 1.0, 0.9, 2.1, 0, "dor", ty["Innerdør 9×21"])
+M.aapning(vv[1], 1.5, 1.2, 1.2, 0.9, "vindu", ty["Vindu 12×12"])
+p20 = M.tegn({"type": "plan", "etasje": e, "skala": 20})
+p100 = M.tegn({"type": "plan", "etasje": e, "skala": 100})
+assert sum(1 for p in p20["prim"] if p.get("lag") == "sjikt") > 8 and not any(p.get("lag") == "sjikt" for p in p100["prim"])
+assert any(p.get("lag") == "skravur" for p in p20["prim"])
+M.sett_prosjektinfo({"prosjekt": "Testhus", "eiendomsnr": "9999", "byggnr": "01", "nummerering": "norsk", "tiltak": "Nytt bygg"})
+M.norske_etasjenavn()
+assert [s["navn"] for s in M.etasjer()] == ["01", "02"]
+assert M.tegningsnummer(M.tegninger()[0]).startswith("9999-01-01-A-20-")
+rid = M.rom(M.finn_rom((3, 2), e), e, "Stue", "")[0]["id"]
+M.nummerer_rom()
+assert M.f.by_guid(rid).Name == "101"
+assert "Tiltakets art" in M.svg_ark(p100, 100, "A3", M.tittelfelt(M.tegninger()[0], {}))
+assert M.sjekk_norsk()["antall"]["feil"] == 0
+r, _ = M.del_vegg(vv[0], (3, 0))
+assert len(M.f.by_guid(vv[0]).HasOpenings) == 1 and len(M.f.by_guid(r["ny"]).HasOpenings) == 0
+md = M.lag_modul(vv[1:] + [vv[0], r["ny"]], "Leilighet A")
+k, _ = M.plasser_modul(md["id"], 0, 0, 0, e2)
+assert len(M.alle("IfcWindow")) == 2 and len(M.alle("IfcDoor")) == 2
+M.aapning(vv[2], 2.0, 1.2, 1.2, 0.9, "vindu", ty["Vindu 12×12"])
+M.oppdater_moduler(md["id"])
+assert len(M.alle("IfcWindow")) == 4
+import tempfile as _tf, json as _js, struct as _st
+vk = np.array([[x, y, z] for x in (0, 0.8) for y in (0, 0.6) for z in (0, 0.5)], np.float32)
+fk = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5]], np.uint32)
+objsti = _tf.mktemp(suffix=".obj")
+open(objsti, "w").write("".join(f"v {a} {b} {c}\n" for a, b, c in vk) + "".join(f"f {a + 1} {b + 1} {c + 1}\n" for a, b, c in fk))
+ri, _ = M.importer(objsti, (2, 2), e, navn="Testobjekt")
+assert M._mesh(M.f.by_guid(ri["nye"][0]))[0][:, 0].max() > 2.3
+print("Steg 8 ok")
 print("OK – motoren virker")

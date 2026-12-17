@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("vidde", {
   aapneSti: (sti) => ipcRenderer.invoke("aapne-sti", sti),
   lagreBase64: (sti, data) => ipcRenderer.invoke("lagre-base64", sti, data),
   lagPdf: (ark, forslag) => ipcRenderer.invoke("lag-pdf", ark, forslag),
+  bibliotekMappe: () => ipcRenderer.invoke("bibliotek-mappe"),
+  lagPdfMappe: (mappe, filer) => ipcRenderer.invoke("lag-pdf-mappe", mappe, filer),
   velgLagre: (filtre, forslag) => ipcRenderer.invoke("velg-lagre", filtre, forslag),
   velgMappe: () => ipcRenderer.invoke("velg-mappe"),
   velgFil: (filtre) => ipcRenderer.invoke("velg-fil", filtre),

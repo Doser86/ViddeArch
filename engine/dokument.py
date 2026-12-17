@@ -364,10 +364,10 @@ class Tilgjengelighet:
 
 
 class Planvisning:
-    def planvisning(self, etasje_id, kutt=1.2):
+    def planvisning(self, etasje_id, kutt=1.2, sjikt=True):
         """Plantegningen slik den ser ut på arket, til visning i tegneflaten: kuttede deler fylt, dørslag, trappesymboler,
         merker og hull. Mål, tekst og romnavn tegnes allerede av tegneflaten selv og tas ikke med."""
-        t = self._tegn_plan(etasje_id, kutt, automaal=False, uten_anno=True)
+        t = self._tegn_plan(etasje_id, kutt, automaal=False, uten_anno=True, sjikt=sjikt)
         linjer = {}
         flater, tekster = [], []
 

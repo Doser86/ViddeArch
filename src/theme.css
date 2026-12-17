@@ -293,3 +293,17 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-meny-hake { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .va-meny-liste button:hover:not(:disabled) .va-meny-hake { color: #fff; }
 .va-melding { cursor: pointer; }
+.va-prosjekt-dialog { width: 620px; max-height: 86vh; overflow: auto; }
+.va-to-kol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.va-to-kol label { font-size: 12px; }
+.va-advarsel { color: #f59e0b; font-size: 12.5px; }
+.va-sjekkliste { list-style: none; margin: 10px 0; padding: 8px; max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.va-sjekkliste li { padding: 2px 0; }
+.va-knapperad { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.va-mmi { display: inline-flex; gap: 4px; }
+.va-rod { color: var(--fare); } .va-gronn { color: #22c55e; }
+.va-ramme { position: absolute; pointer-events: none; border: 1px solid var(--accent); background: rgba(99,102,241,.10); z-index: 4; }
+.va-ramme.kryss { border-style: dashed; border-color: #22c55e; background: rgba(34,197,94,.08); }
+.va-etiketter div.grep { width: 9px; height: 9px; background: var(--bg-raised); border: 2px solid var(--accent); border-radius: 2px; text-shadow: none; padding: 0; }
+.va-modulkort { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: var(--surface); }
+.va-modulkort .va-tf input, .va-modulkort .va-tf select { width: 90px; }

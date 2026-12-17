@@ -87,23 +87,33 @@ ipcMain.handle("profil", () => profil());
 ipcMain.handle("sett-profil", (_e, p) => settProfil(p || {}));
 ipcMain.on("endret", (_e, e, tittel) => { endret = !!e; if (mainWin && tittel) mainWin.setTitle(tittel); });
 // ---------- PDF: arkene (SVG i mm) skrives ut med Chromium sin PDF-motor, én side per ark ----------
-ipcMain.handle("lag-pdf", async (_e, ark, forslag) => {
-  const r = process.env.VIDDEARCH_PDF_STI ? { canceled: false, filePath: process.env.VIDDEARCH_PDF_STI }
-    : await dialog.showSaveDialog(mainWin, { title: "Lagre PDF", filters: [{ name: "PDF", extensions: ["pdf"] }], defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Tegninger.pdf") });
-  if (r.canceled || !r.filePath) return null;
+async function skrivPdf(filePath, ark) {
   const sider = ark.map((a) => `<section style="width:${a.w}mm;height:${a.h}mm;page-break-after:always;overflow:hidden">${a.svg}</section>`).join("");
   const w0 = ark[0].w, h0 = ark[0].h;
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:${w0}mm ${h0}mm;margin:0}html,body{margin:0;padding:0}section svg{width:100%;height:100%;display:block}</style></head><body>${sider}</body></html>`;
-  const tmp = path.join(app.getPath("temp"), `viddearch-utskrift-${Date.now()}.html`);
+  const tmp = path.join(app.getPath("temp"), `viddearch-utskrift-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
   try {
     await pw.loadFile(tmp);
     const pdf = await pw.webContents.printToPDF({ printBackground: true, pageSize: { width: w0 / 25.4, height: h0 / 25.4 }, margins: { marginType: "none" }, preferCSSPageSize: true });
-    const sti = /\.pdf$/i.test(r.filePath) ? r.filePath : r.filePath + ".pdf";
+    const sti = /\.pdf$/i.test(filePath) ? filePath : filePath + ".pdf";
     fs.writeFileSync(sti, pdf); return sti;
   } finally { pw.destroy(); fs.rmSync(tmp, { force: true }); }
+}
+// Byggesøknad: én PDF per tegning i en mappe, med samme navn på fil og tegning
+ipcMain.handle("lag-pdf-mappe", async (_e, mappe, filer) => {
+  const ut = [];
+  for (const f of filer) { const navn = f.navn.replace(/[\\/:*?"<>|]/g, "-"); ut.push(await skrivPdf(path.join(mappe, navn + ".pdf"), f.ark)); }
+  return ut;
 });
+ipcMain.handle("lag-pdf", async (_e, ark, forslag) => {
+  const r = process.env.VIDDEARCH_PDF_STI ? { canceled: false, filePath: process.env.VIDDEARCH_PDF_STI }
+    : await dialog.showSaveDialog(mainWin, { title: "Lagre PDF", filters: [{ name: "PDF", extensions: ["pdf"] }], defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Tegninger.pdf") });
+  if (r.canceled || !r.filePath) return null;
+  return skrivPdf(r.filePath, ark);
+});
+ipcMain.handle("bibliotek-mappe", () => { const m = path.join(app.getPath("userData"), "bibliotek"); fs.mkdirSync(m, { recursive: true }); return m; });
 ipcMain.handle("velg-lagre", async (_e, filtre, forslag) => {
   const r = await dialog.showSaveDialog(mainWin, { filters: filtre, defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Tegning") });
   return r.canceled ? null : r.filePath;

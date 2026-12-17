@@ -26,7 +26,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35, "akse": 0.18, "sone": 0.25, "skravur": 0.1}
+STREK = {"sjikt": 0.13, "kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35, "akse": 0.18, "sone": 0.25, "skravur": 0.1}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -144,13 +144,13 @@ class Tegning:
         return ut
 
     # ---------------------------------------------------------------- plan
-    def tegn_plan(self, etasje_id, kutt=1.2, automaal=True, renovering=""):
-        t = self._tegn_plan(etasje_id, kutt, automaal)
+    def tegn_plan(self, etasje_id, kutt=1.2, automaal=True, renovering="", sjikt=False):
+        t = self._tegn_plan(etasje_id, kutt, automaal, sjikt=sjikt)
         if renovering:
             t["prim"] = self._renover_prim(t["prim"], renovering)
         return t
 
-    def _tegn_plan(self, etasje_id, kutt=1.2, automaal=True, uten_anno=False):
+    def _tegn_plan(self, etasje_id, kutt=1.2, automaal=True, uten_anno=False, sjikt=False):
         from shapely.geometry import LineString, Polygon
         from shapely.ops import unary_union
         e = self.etasje(etasje_id)
@@ -170,6 +170,10 @@ class Tegning:
                 poly = self._polygoner([(a[:2], b[:2]) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append(poly)
+                    sj = self._sjikt_prim(el, poly, lambda q, zc=zc: np.array([q[0], q[1], zc]), el.GlobalId) if sjikt else None
+                    if sj:
+                        prim += sj
+                        continue
                     for g in getattr(poly, "geoms", [poly]):
                         prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors],
                                      "fyll": _fyll(klasse), "lag": "kutt", "el": el.GlobalId})
@@ -425,7 +429,7 @@ class Tegning:
         return ut + self.akser()
 
     # ---------------------------------------------------------------- snitt og fasade
-    def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt", klipp=False):
+    def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt", klipp=False, sjikt=False):
         """Snitt (kutt=True) eller fasade langs linjen p1–p2, sett mot venstre side av linjen."""
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
@@ -504,6 +508,10 @@ class Tegning:
             for a, b in kanter:
                 prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon"})
         for poly, klasse, el in kuttfelt:
+            sj = self._sjikt_prim(el, poly, lambda q: o + u * q[0] + np.array([0.0, 0.0, q[1]]), el.GlobalId) if sjikt else None
+            if sj:
+                prim += sj
+                continue
             for g in getattr(poly, "geoms", [poly]):
                 prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": _fyll(klasse), "lag": "kutt", "el": el.GlobalId})
         # Etasjehøyder (koter) til venstre
@@ -511,7 +519,42 @@ class Tegning:
         if alle:
             xs = [x for pr in alle for x, _ in pr["ytre"]]
             x0, x1 = min(xs), max(xs)
-            prim.append({"t": "linje", "a": (x0 - 2, 0.0), "b": (x1 + 2, 0.0), "lag": "kutt"})
+            try:
+                pinfo = self.prosjektinfo()
+            except Exception:
+                pinfo = {"terreng": 0.0, "kote0": None}
+            tz = float(pinfo.get("terreng") or 0.0)
+            k0 = pinfo.get("kote0")
+            # terreng: tykk linje med skravur-strek under, slik søknadstegninger viser bakken
+            # bygget avbryter terrenglinjen der det står i bakken (ikke tegn over kuttet eller fasaden)
+            under = [pr for pr in alle if min(y for _, y in pr["ytre"]) < tz - 1e-3]
+            bx0 = min((min(x for x, _ in pr["ytre"]) for pr in under), default=None)
+            bx1 = max((max(x for x, _ in pr["ytre"]) for pr in under), default=None)
+            biter = [(x0 - 3, x1 + 3)] if bx0 is None else [(x0 - 3, bx0), (bx1, x1 + 3)]
+            for xa0, xa1 in biter:
+                if xa1 - xa0 < 1e-3:
+                    continue
+                prim.append({"t": "linje", "a": (xa0, tz), "b": (xa1, tz), "lag": "kutt"})
+                for i in range(int((xa1 - xa0) / 0.4)):
+                    xa = xa0 + 0.25 + i * 0.4
+                    prim.append({"t": "linje", "a": (xa, tz), "b": (xa - 0.25, tz - 0.25), "lag": "skravur"})
+            if not kutt and not klipp:
+                # gesims og møne: høyeste vegg og høyeste tak, til høyre for fasaden
+                zv = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith("IfcWall")]
+                zt = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and (kl.startswith("IfcRoof") or (kl == "IfcSlab" and getattr(el, "PredefinedType", "") == "ROOF"))]
+                merker = []
+                if zv:
+                    merker.append(("Gesims", max(zv)))
+                if zt and max(zt) > (max(zv) if zv else -1e9) + 0.05:
+                    merker.append(("Møne", max(zt)))
+                merker.append(("Terreng", tz))
+                for navn_, z in merker:
+                    tekst = f"{navn_} {('+' if z >= 0 else '')}{z:.3f}".replace(".", ",")
+                    if k0 is not None:
+                        tekst += f"  (c+{z + float(k0):.2f})".replace(".", ",")
+                    prim.append({"t": "linje", "a": (x1 + 0.6, z), "b": (x1 + 2.5, z), "lag": "maal"})
+                    prim.append({"t": "kotemerke", "p": (x1 + 2.0, z), "lag": "maal"})
+                    prim.append({"t": "tekst", "p": (x1 + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
             for s in self.etasjer():
                 y = s["kote"]
                 prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x0 - 0.6, y), "lag": "maal"})
@@ -618,14 +661,17 @@ class Tegning:
         return ut
 
     def tegn(self, def_):
+        # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert, forenklet fyll i 1:100 og 1:200 (som ArchiCAD sin modellvisning)
+        sj = def_.get("sjikt", "auto")
+        sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)
         if def_["type"] == "plan":
-            return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""))
+            return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         if def_["type"] == "oppriss":
             sp = self.f.by_guid(def_["rom"])
             _, kote, H = self._rom_polygon(sp)
             info = {"kote": kote, "hoyde": H, "overflater": self.overflater(sp)}
-            return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info)
-        return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""))
+            return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info, sjikt=sjikt)
+        return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""), sjikt=sjikt)
 
     # ---------------------------------------------------------------- SVG
     @staticmethod
@@ -701,7 +747,9 @@ class Tegning:
         prim = tegning["prim"]
         x0, y0, x1, y1 = self._grenser(prim)
         k = 1000.0 / skala
-        tb_w, tb_h = 180, 42
+        tb_w = 180
+        _fylt = any(felt.get(k) for k in ("tiltak", "adresse", "gnrbnr", "tiltakshaver", "ansvarlig", "vedlegg"))
+        tb_h = 10.5 * (6 if _fylt else 4)
         venstre, marg = 20, 10
         _revs = felt.get("revisjoner")
         if _revs is None and self.f is not None:
@@ -712,22 +760,32 @@ class Tegning:
         ox = venstre + (fri_w - tw) / 2 - x0 * k
         oy = marg + (fri_h - th) / 2 + y1 * k
         dato = felt.get("dato") or datetime.date.today().strftime("%d.%m.%Y")
+        rev = felt.get("revisjon") or ((self.revisjoner() or [{}])[-1].get("rev", "") if self.f is not None else "")
         rader = [
             ("Prosjekt", felt.get("prosjekt") or (self.f.by_type("IfcProject")[0].Name or "")),
             ("Tegning", felt.get("tegning") or tegning.get("navn", "")),
+            ("Tiltakets art", felt.get("tiltak") or ""), ("Adresse", " · ".join(x for x in (felt.get("adresse"), felt.get("gnrbnr")) if x)),
+            ("Tiltakshaver", felt.get("tiltakshaver") or ""), ("Ansvarlig foretak", felt.get("ansvarlig") or felt.get("firma") or ""),
             ("Tegningsnr.", felt.get("nummer") or ""), ("Målestokk", f"1:{int(skala)} ({format})"),
-            ("Dato", dato), ("Rev.", felt.get("revisjon") or ((self.revisjoner() or [{}])[-1].get("rev", "") if self.f is not None else "")), ("Tegnet", felt.get("tegnet") or ""),
-            ("Firma", felt.get("firma") or ""),
+            ("Dato", dato), ("Rev.", rev),
+            ("Tegnet", felt.get("tegnet") or ""), ("Vedleggsnr.", felt.get("vedlegg") or ""),
         ]
+        # tomme felt for søknad tas bare med når noen av dem er fylt ut, ellers holdes tittelfeltet kompakt
+        if not any(v for k, v in rader[2:6]) and not rader[11][1]:
+            rader = [r for i, r in enumerate(rader) if i not in (2, 3, 4, 5, 11)] + [("Firma", felt.get("firma") or "")]
+        rad_h = 10.5
+        tb_h = rad_h * math.ceil(len(rader) / 2)
         tx, ty = W - marg - tb_w, H - marg - tb_h
         tb = [f'<rect x="{tx}" y="{ty}" width="{tb_w}" height="{tb_h}" fill="#fff" stroke="#111" stroke-width="0.35"/>']
         kol = [tx, tx + 90]
         for i, (k_, v_) in enumerate(rader):
             c, r = i % 2, i // 2
-            x, y = kol[c], ty + r * (tb_h / 4)
-            tb.append(f'<rect x="{x}" y="{y}" width="90" height="{tb_h / 4}" fill="none" stroke="#111" stroke-width="0.18"/>')
+            x, y = kol[c], ty + r * rad_h
+            tb.append(f'<rect x="{x}" y="{y}" width="90" height="{rad_h}" fill="none" stroke="#111" stroke-width="0.18"/>')
             tb.append(f'<text x="{x + 1.5}" y="{y + 3}" font-size="1.8" fill="#555">{html.escape(k_)}</text>')
-            tb.append(f'<text x="{x + 1.5}" y="{y + 8.2}" font-size="3.2" fill="#111">{html.escape(str(v_))}</text>')
+            tekst = str(v_)
+            st = 3.2 if len(tekst) < 44 else 2.4
+            tb.append(f'<text x="{x + 1.5}" y="{y + 8.2}" font-size="{st}" fill="#111">{html.escape(tekst[:64])}</text>')
         if _revs:
             vis = _revs[-4:]
             rh = 4.5
@@ -743,6 +801,16 @@ class Tegning:
         if felt.get("logo"):
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
         innhold = self.svg_tegning(prim, skala, ox, oy)
+        # nordpil på planer (sann nord fra prosjektinformasjonen), øverst til høyre i tegnefeltet
+        if tegning.get("type") == "plan" and not any(p.get("t") == "nordpil" for p in prim):
+            try:
+                nv = float(self.prosjektinfo().get("nordvinkel") or 0) if self.f is not None else 0.0
+            except Exception:
+                nv = 0.0
+            nx, ny = W - marg - 14, marg + 16
+            innhold += (f'<g transform="rotate({-nv:.2f} {nx} {ny})"><circle cx="{nx}" cy="{ny}" r="7" fill="none" stroke="#111" stroke-width="0.3"/>'
+                        f'<path d="M{nx},{ny - 6.5} L{nx + 2.6},{ny + 4} L{nx},{ny + 2.4} L{nx - 2.6},{ny + 4} Z" fill="#111"/>'
+                        f'<text x="{nx}" y="{ny - 8.2}" font-size="3" text-anchor="middle" fill="#111">N</text></g>')
         # målestokklinje
         ml = 5 * k  # 5 meter
         sk = [f'<g font-size="2" fill="#111"><rect x="{venstre}" y="{H - marg - 6}" width="{ml}" height="1.5" fill="none" stroke="#111" stroke-width="0.25"/>'

@@ -1,0 +1,188 @@
+# ViddeArch – sjiktvisning: vegger, dekker og tak med lagoppbygging tegnes med hvert sjikt for seg
+# (fyll og skravur etter materialet), slik ArchiCAD gjør i detaljerte målestokker.
+# Fungerer både i plan (vegger) og i snitt (vegger, dekker og tak), for alle IfcMaterialLayerSetUsage.
+# Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import math
+
+import numpy as np
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+
+# materialkategori -> (fyll, skravur): skravur = (art, vinkel, avstand i meter)
+STIL = {
+    "insulation": ("#fbf3d5", ("sikksakk", 0, 0)),
+    "wood": ("#efe1c6", ("linjer", 45, 0.035)),
+    "gypsum": ("#f3f3ef", None),
+    "plaster": ("#f1ede4", ("prikker", 0, 0.03)),
+    "concrete": ("#d6d6d6", ("linjer", 45, 0.08)),
+    "masonry": ("#e6cfc0", ("linjer", 45, 0.03)),
+    "aggregate": ("#e3e3df", ("prikker", 0, 0.04)),
+    "ceramic": ("#eef0f6", ("linjer", 0, 0.02)),
+    "membrane": ("#5b6278", None),
+    "air": ("#ffffff", None),
+    "steel": ("#c9ced8", ("linjer", 45, 0.015)),
+    "glass": ("#e3f1f7", None),
+}
+NAVN_KAT = [("isol", "insulation"), ("mineralull", "insulation"), ("eps", "insulation"), ("xps", "insulation"), ("glava", "insulation"),
+            ("stender", "insulation"), ("tre", "wood"), ("kledning", "wood"), ("spon", "wood"), ("osb", "wood"), ("kryssfiner", "wood"),
+            ("gips", "gypsum"), ("plate", "gypsum"), ("betong", "concrete"), ("påstøp", "concrete"), ("hulldekke", "concrete"),
+            ("puss", "plaster"), ("mur", "masonry"), ("tegl", "masonry"), ("leca", "masonry"), ("lettklinker", "masonry"),
+            ("pukk", "aggregate"), ("grus", "aggregate"), ("flis", "ceramic"), ("stein", "ceramic"), ("sperre", "membrane"),
+            ("membran", "membrane"), ("folie", "membrane"), ("papp", "membrane"), ("belegg", "membrane"), ("undertak", "membrane"),
+            ("luft", "air"), ("lekt", "air"), ("stål", "steel"), ("steel", "steel"), ("glass", "glass"), ("concrete", "concrete"),
+            ("insulation", "insulation"), ("wood", "wood"), ("timber", "wood"), ("gypsum", "gypsum"), ("brick", "masonry")]
+
+
+def kategori(mat):
+    if mat is None:
+        return "concrete"
+    k = (getattr(mat, "Category", None) or "").lower()
+    if k in STIL:
+        return k
+    navn = (mat.Name or "").lower() + " " + k
+    for nokkel, kat in NAVN_KAT:
+        if nokkel in navn:
+            return kat
+    return "concrete"
+
+
+class Sjikt:
+    def _lag_bruk(self, el):
+        """(retning i 3D, startavstand, fortegn, [(materiale, tykkelse)]) fra elementets lagbruk, i meter."""
+        for rel in getattr(el, "HasAssociations", []) or []:
+            if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
+                u = rel.RelatingMaterial
+                lag = [(l.Material, self.tilm(l.LayerThickness or 0)) for l in u.ForLayerSet.MaterialLayers]
+                if len(lag) < 1:
+                    return None
+                m = upl.get_local_placement(el.ObjectPlacement)
+                akse = {"AXIS1": 0, "AXIS2": 1, "AXIS3": 2}.get(u.LayerSetDirection, 1)
+                D = m[:3, akse] / np.linalg.norm(m[:3, akse])
+                O = m[:3, 3] * self.skala
+                s = 1.0 if (u.DirectionSense or "POSITIVE") == "POSITIVE" else -1.0
+                return D * s, O, self.tilm(u.OffsetFromReferenceLine or 0) * s, lag
+        return None
+
+    def _sjikt_prim(self, el, poly, P3, gid):
+        """Deler kuttflaten poly (2D i tegningen) i sjikt. P3(q) gir 3D-punktet for et 2D-punkt i tegningen."""
+        from shapely.geometry import Polygon
+        info = self._lag_bruk(el)
+        if info is None:
+            return None
+        D, O, start, lag = info
+        if sum(t for _, t in lag) < 1e-4:
+            return None
+        # f(q) = (P3(q) - O)·D er lineær i q: f(q) = f0 + g·q
+        q0 = np.array([0.0, 0.0])
+        f0 = float((P3(q0) - O) @ D)
+        g = np.array([float((P3(np.array([1.0, 0.0])) - O) @ D) - f0, float((P3(np.array([0.0, 1.0])) - O) @ D) - f0])
+        gg = float(g @ g)
+        if gg < 1e-6:
+            return None
+        gn = g / math.sqrt(gg)
+        perp = np.array([-gn[1], gn[0]])
+        x0, y0, x1, y1 = poly.bounds
+        R = math.hypot(x1 - x0, y1 - y0) + 1.0
+        midt = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+        # skyv basispunktene langs perp slik at stripene ligger rundt flaten
+        def linje(c):
+            b = (c - f0) * g / gg
+            return b + perp * float((midt - b) @ perp)
+        prim = []
+        c = start
+        grenser = [c]
+        for mat, t in lag:
+            grenser.append(grenser[-1] + t)
+        flater = []
+        for i, (mat, t) in enumerate(lag):
+            a, b = linje(grenser[i]), linje(grenser[i + 1])
+            if t < 1e-4:
+                # sperresjikt uten tykkelse: bare en linje
+                L = poly.intersection(__import__("shapely.geometry", fromlist=["LineString"]).LineString([tuple(a - perp * R), tuple(a + perp * R)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 1e-4:
+                        cc = list(s_.coords)
+                        prim.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "sjikt", "stiplet": True, "el": gid})
+                continue
+            stripe = Polygon([tuple(a - perp * R), tuple(a + perp * R), tuple(b + perp * R), tuple(b - perp * R)])
+            del_ = poly.intersection(stripe)
+            kat = kategori(mat)
+            fyll, sk = STIL.get(kat, STIL["concrete"])
+            for gp in getattr(del_, "geoms", [del_]):
+                if gp.geom_type != "Polygon" or gp.area < 1e-8:
+                    continue
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors],
+                             "fyll": fyll, "lag": "sjikt", "strek0": True, "el": gid, "kat": kat})
+                flater.append(gp)
+                if sk:
+                    prim += self._skravur_i(gp, sk, a, b, perp, gid)
+            # skillelinje mellom sjiktene
+            if i > 0:
+                from shapely.geometry import LineString
+                L = poly.intersection(LineString([tuple(a - perp * R), tuple(a + perp * R)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 1e-4:
+                        cc = list(s_.coords)
+                        prim.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "sjikt", "el": gid})
+        # tykk omrisslinje rundt hele kuttet
+        for gp in getattr(poly, "geoms", [poly]):
+            if gp.geom_type == "Polygon":
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors], "fyll": None, "lag": "kutt", "el": gid})
+        return prim
+
+    @staticmethod
+    def _skravur_i(gp, sk, a, b, perp, gid):
+        """Skravur inne i ett sjikt: linjer, prikker eller isolasjonens sikksakk mellom sjiktgrensene."""
+        from shapely.geometry import LineString, Point
+        art, vinkel, avst = sk
+        ut = []
+        x0, y0, x1, y1 = gp.bounds
+        R = math.hypot(x1 - x0, y1 - y0)
+        if art == "sikksakk":
+            # sikksakk fra den ene grensen til den andre, steg = halve sjikttykkelsen
+            t = float(np.linalg.norm(b - a))
+            if t < 0.004:
+                return ut
+            steg = max(t * 0.5, 0.008)
+            sentrum = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+            s0 = -R
+            pts = []
+            k = 0
+            while s0 <= R:
+                base = (a if k % 2 == 0 else b)
+                pts.append(base + perp * (float((sentrum - base) @ perp) + s0))
+                s0 += steg
+                k += 1
+            L = LineString([tuple(p) for p in pts]).intersection(gp.buffer(1e-6))
+            for s_ in getattr(L, "geoms", [L]):
+                if s_.geom_type == "LineString" and s_.length > 1e-4:
+                    cc = list(s_.coords)
+                    for p, q in zip(cc, cc[1:]):
+                        ut.append({"t": "linje", "a": p, "b": q, "lag": "skravur", "el": gid})
+            return ut
+        if art == "prikker":
+            k = 0
+            y = y0 + avst / 2
+            while y < y1 and k < 4000:
+                x = x0 + (avst / 2 if int((y - y0) / avst) % 2 else 0)
+                while x < x1 and k < 4000:
+                    if gp.contains(Point(x, y)):
+                        ut.append({"t": "linje", "a": (x, y), "b": (x + avst * 0.08, y), "lag": "skravur", "el": gid})
+                        k += 1
+                    x += avst
+                y += avst
+            return ut
+        v = math.radians(vinkel)
+        u = np.array([math.cos(v), math.sin(v)])
+        n = np.array([-u[1], u[0]])
+        c = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+        k = -R
+        while k <= R:
+            o = c + n * k
+            L = LineString([tuple(o - u * R), tuple(o + u * R)]).intersection(gp)
+            for s_ in getattr(L, "geoms", [L]):
+                if s_.geom_type == "LineString" and s_.length > 1e-4:
+                    cc = list(s_.coords)
+                    ut.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "skravur", "el": gid})
+            k += avst
+        return ut

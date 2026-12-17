@@ -41,8 +41,13 @@ from tegneverktoy import Tegneverktoy, Tilleggsverktoy  # noqa: E402
 from interior import Interior  # noqa: E402
 from trapper import Trapper  # noqa: E402
 from dokument import Dokument, Tilgjengelighet, Planvisning  # noqa: E402
+from norsk import Norsk  # noqa: E402
+from redigering import Redigering  # noqa: E402
+from sjikt import Sjikt  # noqa: E402
+from moduler import Moduler  # noqa: E402
+from importer import Import  # noqa: E402
 
-VERSJON = "0.8.0"
+VERSJON = "0.9.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -65,7 +70,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -827,9 +832,9 @@ def h_status(a):
 
 
 def h_tegn_svg(a):
-    t = M.tegn(a["tegning"])
+    t = M.tegn({**a["tegning"], "skala": a.get("skala", 100)})
     if a.get("ark"):
-        return {"svg": M.svg_ark(t, a.get("skala", 100), a.get("format", "A3"), a.get("felt")), "navn": t["navn"]}
+        return {"svg": M.svg_ark(t, a.get("skala", 100), a.get("format", "A3"), M.tittelfelt(a["tegning"], a.get("felt"))), "navn": t["navn"]}
     x0, y0, x1, y1 = M._grenser(t["prim"])
     skala = a.get("skala", 100)
     k = 1000.0 / skala
@@ -846,14 +851,16 @@ def h_eksporter(a):
     format_ = a["format"]
     ut = []
     for i, td in enumerate(a["tegninger"]):
-        t = M.tegn(td)
+        t = M.tegn({**td, "skala": a.get("skala", 100)})
         sti = a["stier"][i]
         if format_ == "dxf":
             M.dxf(t["prim"], sti, a.get("skala", 100))
         elif format_ == "dwg":
             M.dwg(t["prim"], sti, a.get("skala", 100))
         else:
-            ut.append(M.svg_ark(t, a.get("skala", 100), a.get("ark", "A3"), {**(a.get("felt") or {}), "tegning": t["navn"], "nummer": (a.get("felt") or {}).get("nummer") or f"A{i + 1:02d}"}))
+            felt = M.tittelfelt(td, {**(a.get("felt") or {}), "nummer": None, "tegning": None})
+            felt["tegning"] = t["navn"]
+            ut.append(M.svg_ark(t, a.get("skala", 100), a.get("ark", "A3"), felt))
             continue
         ut.append(sti)
     return {"filer": ut}
@@ -956,6 +963,34 @@ KOMMANDOER = {
     "settStatus": lambda a: {**M.sett_status(a["ids"], a["status"]), "status": M.status()},
     "arealer": lambda a: M.arealer(),
     "sjekkSoner": lambda a: M.sjekk_soner(),
+    "prosjektinfo": lambda a: M.prosjektinfo(),
+    "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
+    "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0))),
+    "mittBibliotek": lambda a: M.mitt_bibliotek(a.get("mappe")),
+    "leggIBibliotek": lambda a: M.legg_i_bibliotek(a["sti"], a["mappe"], a["navn"], a.get("kategori", "Importert"), a.get("enhet", 1.0), a.get("opp", "z")),
+    "kopierFull": lambda a: med_geometri(M.kopier_full(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
+    "kopierTilEtasjer": lambda a: med_geometri(M.kopier_til_etasjer(a["ids"], a["etasjer"])),
+    "moduler": lambda a: M.moduler(),
+    "lagModul": lambda a: {**M.lag_modul(a["ids"], a.get("navn", "Leilighet")), "status": M.status()},
+    "leggTilModul": lambda a: M.legg_til_modul(a["modul"], a["ids"]),
+    "plasserModul": lambda a: med_geometri(M.plasser_modul(a["modul"], a.get("dx", 0.0), a.get("dy", 0.0), a.get("vinkel", 0.0), a.get("etasje"))),
+    "oppdaterModuler": lambda a: med_geometri(M.oppdater_moduler(a["modul"])),
+    "losriv": lambda a: M.loesriv(a["gruppe"]),
+    "delVegg": lambda a: med_geometri(M.del_vegg(a["id"], a["punkt"])),
+    "strekkVegg": lambda a: med_geometri(M.strekk_vegg(a["id"], a["ende"], a["punkt"])),
+    "forskyv": lambda a: med_geometri(M.forskyv(a["ids"], a["avstand"], a.get("kopi", False))),
+    "snuVegg": lambda a: med_geometri(M.snu_vegg(a["ids"])),
+    "byttReferanse": lambda a: med_geometri(M.bytt_referanselinje(a["ids"], a["ref"])),
+    "grupper": lambda a: {**M.grupper(a["ids"], a.get("navn", "Gruppe")), "status": M.status()},
+    "opphevGruppe": lambda a: {**M.opphev_gruppe(a["ids"]), "status": M.status()},
+    "gruppeAv": lambda a: M.gruppe_av(a["id"]),
+    "settProsjektinfo": lambda a: {**M.sett_prosjektinfo(a["verdier"]), "status": M.status()},
+    "norskeEtasjenavn": lambda a: {**M.norske_etasjenavn(), "status": M.status()},
+    "nummererRom": lambda a: {**M.nummerer_rom(a.get("bareUten", False)), "status": M.status()},
+    "settMmi": lambda a: {**M.sett_mmi(a.get("ids") or [], a["verdi"], a.get("bareUten", False)), "status": M.status()},
+    "sjekkNorsk": lambda a: M.sjekk_norsk(),
+    "filnavn": lambda a: {"navn": M.filnavn_forslag()},
+    "tegningsnummer": lambda a: {"nummer": M.tegningsnummer(a["tegning"])},
     "planvisning": lambda a: M.planvisning(a["etasje"], a.get("kutt", 1.2)),
     "pipette": lambda a: M.pipette(a["id"]),
     "sammeType": lambda a: M.samme_type(a["id"]),
@@ -981,7 +1016,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

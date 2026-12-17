@@ -45,6 +45,11 @@ Step 1 includes:
 - Wall tops linked to the storey above, eyedropper, select all of the same type
 - Library browser with 75 objects in 11 categories and plan previews
 - Floor plan on screen drawn with the same symbols as the printed plan; menu bar, right-click menu and keyboard shortcut list
+- Composite layers in plans and sections with fills and hatches per material (insulation, timber, concrete, gypsum, membranes), automatically by scale like ArchiCAD (simplified at 1:100/1:200, full layers at 1:50 and finer)
+- Norwegian practice: project information, building-application title blocks, north arrow, eaves/ridge levels and ground line on elevations, PDF set for the building application, storey names (01, K1 …), technical room numbers, MMI, drawing numbers by the common Norwegian pattern, revision schemes (01/A/Z) and a model check against common Norwegian BIM requirements
+- Editing: box selection, grips to stretch walls, split, offset, reverse direction, change reference line, groups, select all
+- Modules for identical apartments (update all copies from the original) and copy to storeys, with doors and windows
+- Import furniture and equipment from IFC, OBJ and glTF/GLB, kept in a personal library
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

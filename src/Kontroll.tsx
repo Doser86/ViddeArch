@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 import type { Tegneflate } from "./viewport";
+import { NorskeKrav } from "./norsk";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "kollisjon" | "tilgjengelighet" | "bcf" | "ids" | "revisjon";
+type Fane = "kollisjon" | "norsk" | "tilgjengelighet" | "bcf" | "ids" | "revisjon";
 const GRUPPER = [["alle", "Alle deler"], ["bygg", "Bygg"], ["baering", "Bærende"], ["elektro", "Elektro"], ["vvs", "VVS og ventilasjon"], ["inventar", "Inventar og sanitær"]];
 const RØD = 0xef4444, GUL = 0xf59e0b, GRØNN = 0x22c55e, ORANSJE = 0xfb923c, BLÅ = 0x38bdf8;
 
-export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () => Tegneflate | null; status: any }) {
+export default function Kontroll({ motor, kjor, tf, status }: { motor: Motor; kjor?: Motor; tf: () => Tegneflate | null; status: any }) {
   const [fane, settFane] = useState<Fane>("kollisjon");
   const [refs, settRefs] = useState<any[]>([]);
   const [skjult, settSkjult] = useState<Set<string>>(new Set());
@@ -145,7 +146,7 @@ export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () =
       </section>
       <section className="va-kontroll-hoved">
         <div className="va-segment va-full">
-          {([["kollisjon", "Kollisjoner"], ["tilgjengelighet", "Tilgjengelighet"], ["bcf", "BCF"], ["ids", "IDS"], ["revisjon", "Revisjoner"]] as [Fane, string][]).map(([k, n]) =>
+          {([["kollisjon", "Kollisjoner"], ["norsk", "Norske krav"], ["tilgjengelighet", "Tilgjengelighet"], ["bcf", "BCF"], ["ids", "IDS"], ["revisjon", "Revisjoner"]] as [Fane, string][]).map(([k, n]) =>
             <button key={k} className={fane === k ? "på" : ""} onClick={() => { settFane(k); tf()?.settFarger(null); }}>{t(n)}</button>)}
         </div>
         {opptatt && <p className="va-tom">{opptatt}</p>}
@@ -196,6 +197,7 @@ export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () =
           </ul>}
         </>}
 
+        {fane === "norsk" && <NorskeKrav motor={motor} kjor={kjor || motor} vis={(ids) => { const f = tf(); if (f) { const m: Record<string, number> = {}; ids.forEach((i) => { m[i] = RØD; }); f.settFarger(m, true); f.settValgt(ids); } }} />}
         {fane === "tilgjengelighet" && <>
           <p className="va-tom">{t("Sjekker at snusirkler, snurektangler og frie soner ikke har vegger, søyler eller innredning som står på gulvet inni seg. Deler som henger over gulvet (servant, overskap) regnes ikke som hinder.")}</p>
           <button className="hoved" onClick={sjekkSoner}>{t("Sjekk sonene")}</button>

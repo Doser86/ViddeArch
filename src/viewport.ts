@@ -13,7 +13,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -29,6 +29,10 @@ export type Hendelser = {
   speil: (ids: string[], p1: [number, number], p2: [number, number]) => Promise<void>;
   /** Forleng eller kutt veggen mot målveggen. */
   forleng: (vegg: string, mal: string) => Promise<void>;
+  /** Strekk: endepunktet til en vegg er dratt til et nytt punkt (håndtak på valgt vegg). */
+  strekk?: (vegg: string, ende: "start" | "slutt", punkt: [number, number]) => Promise<void>;
+  /** Del vegg ved punktet. */
+  del?: (vegg: string, punkt: [number, number]) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
   /** Pipetten har plukket opp en del. */
   pipette?: (id: string) => void;
@@ -111,7 +115,8 @@ export class Tegneflate {
     this.kontrollPlan = new OrbitControls(this.orto, this.renderer.domElement);
     this.kontrollPlan.enableRotate = false;
     this.kontrollPlan.screenSpacePanning = true;
-    this.kontrollPlan.mouseButtons = { LEFT: -1 as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+    // plan: midtknappen panorerer, høyre knapp er hurtigmenyen (som i ArchiCAD)
+    this.kontrollPlan.mouseButtons = { LEFT: -1 as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: -1 as unknown as THREE.MOUSE };
     this.kontrollPlan.zoomToCursor = true;
     this.kontrollPlan.addEventListener("change", () => this.rendre());
     this.kontroll3d.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
@@ -134,13 +139,22 @@ export class Tegneflate {
     const c = this.renderer.domElement;
     c.addEventListener("pointermove", (e) => this.peker(e));
     c.addEventListener("pointerdown", (e) => this.klikk(e));
-    c.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
+    // Hurtigmeny når høyre knapp slippes uten at musen er flyttet (i 3D panorerer høyre knapp når den dras)
+    c.addEventListener("contextmenu", (e) => e.preventDefault());
+    c.addEventListener("pointerdown", (e) => { if (e.button === 2) this.hoyreNed = [e.clientX, e.clientY]; });
+    c.addEventListener("pointerup", (e) => {
+      if (e.button !== 2 || !this.hoyreNed) return;
+      const [x, y] = this.hoyreNed; this.hoyreNed = null;
+      if (Math.hypot(e.clientX - x, e.clientY - y) > 4) return;
       if (this.punkter.length) { this.avsluttTegning(); return; }
-      const id = this.treffId(e as unknown as PointerEvent);
+      const id = this.treffId(e);
       if (id && !this.valgt.has(id)) this.settValgt([id]);
       this.h.kontekst?.(e.clientX, e.clientY, id || null);
     });
+    // Rammevalg: dra med Velg fra tomt område. Mot høyre = bare det som er helt innenfor, mot venstre = alt som berøres.
+    this.ramme = document.createElement("div"); this.ramme.className = "va-ramme"; this.ramme.style.display = "none"; vert.appendChild(this.ramme);
+    window.addEventListener("pointermove", (e) => this.rammeFlytt(e));
+    window.addEventListener("pointerup", (e) => this.rammeSlutt(e));
     window.addEventListener("keydown", this.tast);
     window.addEventListener("keyup", this.tastOpp);
     this.obs = new ResizeObserver(() => this.storrelse());
@@ -481,7 +495,9 @@ export class Tegneflate {
       const fm = (c: number) => { let m = fyllMat.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c, depthTest: false, side: THREE.DoubleSide }); fyllMat.set(c, m); } return m; };
       for (const f of d.flater) {
         if (!f.fyll || f.fyll === "none") continue;
-        const c = f.fyll === "#ffffff" ? bak : f.fyll === "#c9ccd4" ? eks : f.fyll === "#4a4f5c" || f.fyll === "#7d8391" ? fyllVegg : fyllDekke;
+        // sjikt har egen materialfarge (som på arket); i mørkt tema dempes den litt mot bakgrunnen
+        const egen = f.lag === "sjikt" && f.fyll.startsWith("#") ? new THREE.Color(f.fyll).lerp(new THREE.Color(bak), M ? 0.28 : 0).getHex() : null;
+        const c = egen ?? (f.fyll === "#ffffff" ? bak : f.fyll === "#c9ccd4" ? eks : f.fyll === "#4a4f5c" || f.fyll === "#7d8391" ? fyllVegg : fyllDekke);
         const sh = new THREE.Shape(f.ytre.map(([x, y]) => new THREE.Vector2(x, y)));
         for (const h of f.hull || []) sh.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
         const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), fm(c)); m.position.z = z; m.renderOrder = 6; g.add(m);
@@ -490,6 +506,7 @@ export class Tegneflate {
       // omriss av de kuttede flatene
       const kant: number[] = [], kantSt: number[] = [];
       for (const f of d.flater) {
+        if (f.lag === "sjikt") continue; // sjiktgrensene kommer som egne tynne linjer
         const ut = f.stiplet ? kantSt : kant;
         for (const ring of [f.ytre, ...(f.hull || [])]) for (let i = 0; i + 1 < ring.length; i++) ut.push(ring[i][0], ring[i][1], ring[i + 1][0], ring[i + 1][1]);
       }
@@ -504,7 +521,7 @@ export class Tegneflate {
       leggLinjer(kant, strek, false, 8); leggLinjer(kantSt, strek, true, 8);
       for (const [k, xy] of Object.entries(d.linjer)) {
         const [lag, st] = k.split("|");
-        leggLinjer(xy, lag === "projeksjon" || lag === "skjult" ? svak : strek, st === "1", 7);
+        leggLinjer(xy, lag === "projeksjon" || lag === "skjult" ? svak : lag === "skravur" || lag === "sjikt" ? (M ? 0x2b2f44 : 0x5b6278) : strek, st === "1", lag === "skravur" || lag === "sjikt" ? 7.5 : 7);
       }
       for (const t of d.tekster) this.planTekster.push({ p: new THREE.Vector3(t.p[0], t.p[1], z), tekst: t.tekst, ramme: t.ramme });
       this.planGruppe = g; this.hjelp.add(g); this.oppdaterPlanValg();
@@ -552,6 +569,13 @@ export class Tegneflate {
       const v = a.p.clone().project(this.orto);
       ut.push(`<div class="anno" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px">${esc(a.tekst)}</div>`);
     }
+    if (this.modus === "plan" && this.verktoy === "velg") for (const id of this.valgt) {
+      const a = this.elementer.get(id)?.pakke.akse; if (!a) continue;
+      for (const [x, y] of [[a[0], a[1]], [a[2], a[3]]]) {
+        const v = new THREE.Vector3(x, y, this.etasje?.kote ?? 0).project(this.orto);
+        ut.push(`<div class="grep" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px"></div>`);
+      }
+    }
     if (this.modus === "plan" && this.planGruppe) for (const a of this.planTekster) {
       const v = a.p.clone().project(this.orto);
       ut.push(`<div class="${a.ramme ? "merke" : "anno"}" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px">${esc(a.tekst)}</div>`);
@@ -561,7 +585,8 @@ export class Tegneflate {
 
   // ---------- verktøy ----------
   settVerktoy(v: Verktoy) {
-    this.verktoy = v; this.avsluttTegning();
+    this.verktoy = v; this.avsluttTegning(); this.grep = null;
+    if (this.fangLapp) this.fangLapp.style.display = "none";
     this.h.hint(v);
   }
   private avsluttTegning() {
@@ -670,7 +695,7 @@ export class Tegneflate {
     const mpp = this.meterPerPx(); const tol = 10 * mpp;
     const z = p.z; const P = new THREE.Vector2(p.x, p.y);
     const c = this.fangCache || this.byggFang();
-    const sist = this.punkter.length ? new THREE.Vector2(this.punkter[this.punkter.length - 1].x, this.punkter[this.punkter.length - 1].y) : null;
+    const sist = this.grep ? new THREE.Vector2(this.grep.fast.x, this.grep.fast.y) : this.punkter.length ? new THREE.Vector2(this.punkter[this.punkter.length - 1].x, this.punkter[this.punkter.length - 1].y) : null;
     const ut = (q: THREE.Vector2, art: string, linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] = []) => { this.sisteFang = { art, linjer }; return { p: new THREE.Vector3(q.x, q.y, z), festet: art !== "" }; };
     // Shift: bare 45°-retninger fra forrige punkt
     if (sist && this.shift) {
@@ -745,11 +770,11 @@ export class Tegneflate {
       const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(s.x - r, s.y, z), new THREE.Vector3(s.x + r, s.y, z), new THREE.Vector3(s.x, s.y - r, z), new THREE.Vector3(s.x, s.y + r, z)]);
       const li = new THREE.LineSegments(g, sm); li.renderOrder = 7; this.hjelpLinjer.add(li);
     }
-    this.hjelpLinjer.visible = this.modus === "plan" && this.verktoy !== "velg";
+    this.hjelpLinjer.visible = this.modus === "plan" && (this.verktoy !== "velg" || !!this.grep);
     this.hjelp.add(this.hjelpLinjer);
     // navnet på fangpunktet ved markøren
     if (!this.fangLapp) { this.fangLapp = document.createElement("div"); this.fangLapp.className = "va-fanglapp"; this.vert.appendChild(this.fangLapp); }
-    const art = this.verktoy === "velg" ? "" : this.sisteFang.art;
+    const art = this.verktoy === "velg" && !this.grep ? "" : this.sisteFang.art;
     this.fangLapp.textContent = art; this.fangLapp.style.display = art ? "block" : "none";
     if (art) { const v = this.markor.clone().project(this.kamera()); this.fangLapp.style.left = ((v.x + 1) / 2) * this.vert.clientWidth + 14 + "px"; this.fangLapp.style.top = ((1 - v.y) / 2) * this.vert.clientHeight - 26 + "px"; }
   }
@@ -758,6 +783,16 @@ export class Tegneflate {
     this.shift = e.shiftKey;
     const p0 = this.planPunkt(e); if (!p0) return;
     this.h.koordinat(p0.x, p0.y);
+    if (this.verktoy === "velg" && this.grep) {
+      const { p } = this.fest(p0); this.markor.copy(p);
+      const z = (this.etasje?.kote ?? 0) + 0.02;
+      const g = new THREE.Group();
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(this.grep.fast.x, this.grep.fast.y, z), new THREE.Vector3(p.x, p.y, z)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+      l.renderOrder = 9; g.add(l); this.settForhand(g);
+      const L = Math.hypot(p.x - this.grep.fast.x, p.y - this.grep.fast.y);
+      this.merkelapp.innerHTML = `<span><i>L</i>${Math.round(L * 1000)}<i>mm</i></span>`; this.merkelapp.style.display = "flex";
+      this.visHjelpelinjer(); this.rendre(); return;
+    }
     if (this.verktoy === "velg") { if (this.fangLapp) this.fangLapp.style.display = "none"; return; }
     const { p, festet } = this.fest(p0);
     this.markor.copy(p);
@@ -869,7 +904,20 @@ export class Tegneflate {
 
   private async klikk(e: PointerEvent) {
     if (e.button !== 0) return;
-    if (this.verktoy === "velg") { this.velgVed(e); return; }
+    if (this.verktoy === "velg") {
+      if (this.grep) {
+        const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
+        await this.h.strekk?.(g.id, g.ende, [this.markor.x, this.markor.y]); return;
+      }
+      const g = this.grepVed(e);
+      if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint("strekk" as Verktoy); return; }
+      this.velgVed(e); return;
+    }
+    if (this.verktoy === "del") {
+      const id = this.treffId(e); const p = this.planPunkt(e);
+      if (id && p && this.elementer.get(id)?.pakke.akse) await this.h.del?.(id, [p.x, p.y]);
+      return;
+    }
     if (this.verktoy === "pipette") { const id = this.treffId(e); if (id) this.h.pipette?.(id); return; }
     if (this.verktoy === "dor" || this.verktoy === "vindu") {
       const f = this.aapningForslag; if (!f) return;
@@ -962,6 +1010,9 @@ export class Tegneflate {
   }
   antallPunkter() { return this.punkter.length; }
   kjorPipette(id: string) { this.h.pipette?.(id); }
+  klasseAv(id: string) { return this.elementer.get(id)?.pakke.klasse || ""; }
+  /** Ctrl+A: alt synlig i etasjen (plan) eller hele modellen (3D), uten referansemodeller. */
+  velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
     const v = this.verktoy;
     const min = ["rekkverk", "kabel", "kanal", "ror", "linje"].includes(v) ? 2 : 3;
@@ -969,6 +1020,62 @@ export class Tegneflate {
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     if (v === "sky" || v === "linje" || v === "skravur") { await this.h.annotasjon(v, pts); return; }
     await this.h.ferdig(v, pts);
+  }
+
+  private hoyreNed: [number, number] | null = null;
+  /** Håndtak på valgte vegger: endepunktene kan dras (klikk, flytt, klikk) med fangpunkter og sporing. */
+  private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3 } | null = null;
+  private grepVed(e: PointerEvent) {
+    if (this.modus !== "plan") return null;
+    const r = this.vert.getBoundingClientRect();
+    for (const id of this.valgt) {
+      const a = this.elementer.get(id)?.pakke.akse; if (!a) continue;
+      const z = this.etasje?.kote ?? 0;
+      for (const [ende, x, y] of [["start", a[0], a[1]], ["slutt", a[2], a[3]]] as ["start" | "slutt", number, number][]) {
+        const v = new THREE.Vector3(x, y, z).project(this.orto);
+        const sx = ((v.x + 1) / 2) * this.vert.clientWidth + r.left, sy = ((1 - v.y) / 2) * this.vert.clientHeight + r.top;
+        if (Math.hypot(sx - e.clientX, sy - e.clientY) < 9) {
+          const annen = ende === "start" ? new THREE.Vector3(a[2], a[3], z) : new THREE.Vector3(a[0], a[1], z);
+          return { id, ende, fast: annen };
+        }
+      }
+    }
+    return null;
+  }
+  private ramme!: HTMLDivElement;
+  private rammeStart: { x: number; y: number; shift: boolean } | null = null;
+  private rammeFlytt(e: PointerEvent) {
+    if (!this.rammeStart) return;
+    const r = this.vert.getBoundingClientRect();
+    const x0 = this.rammeStart.x, y0 = this.rammeStart.y, x1 = e.clientX, y1 = e.clientY;
+    if (Math.hypot(x1 - x0, y1 - y0) < 4) { this.ramme.style.display = "none"; return; }
+    Object.assign(this.ramme.style, { display: "block", left: `${Math.min(x0, x1) - r.left}px`, top: `${Math.min(y0, y1) - r.top}px`, width: `${Math.abs(x1 - x0)}px`, height: `${Math.abs(y1 - y0)}px` });
+    this.ramme.classList.toggle("kryss", x1 < x0);
+  }
+  private rammeSlutt(e: PointerEvent) {
+    const st = this.rammeStart; if (!st) return; this.rammeStart = null; this.ramme.style.display = "none";
+    if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 4) { if (!st.shift) this.settValgt([]); return; }
+    const r = this.vert.getBoundingClientRect();
+    const ax = Math.min(st.x, e.clientX) - r.left, bx = Math.max(st.x, e.clientX) - r.left, ay = Math.min(st.y, e.clientY) - r.top, by = Math.max(st.y, e.clientY) - r.top;
+    const kryss = e.clientX < st.x;
+    const kam = this.kamera(); const W = this.vert.clientWidth, H = this.vert.clientHeight;
+    const ut: string[] = [];
+    const kutt = this.modus === "plan" && this.etasje ? this.etasje.kote + this.kuttHoyde : Infinity;
+    for (const el of this.elementer.values()) {
+      if (!el.gruppe.visible || el.pakke.ref) continue;
+      const bb = new THREE.Box3();
+      for (const m of el.masker) { m.geometry.computeBoundingBox(); if (m.geometry.boundingBox) bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+      if (bb.isEmpty() || bb.min.z > kutt) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, Math.min(bb.max.z, kutt)]) {
+        const v = new THREE.Vector3(cx, cy, cz).project(kam); const sx = ((v.x + 1) / 2) * W, sy = ((1 - v.y) / 2) * H;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+      const inne = x0 >= ax && x1 <= bx && y0 >= ay && y1 <= by;
+      const berort = !(x1 < ax || x0 > bx || y1 < ay || y0 > by);
+      if (kryss ? berort : inne) ut.push(el.pakke.id);
+    }
+    this.settValgt(st.shift ? [...new Set([...this.valgt, ...ut])] : ut);
   }
 
   private treffId(e: PointerEvent): string | undefined {
@@ -988,7 +1095,11 @@ export class Tegneflate {
 
   private velgVed(e: PointerEvent) {
     const id = this.treffId(e);
-    if (!id) { if (!e.shiftKey) this.settValgt([]); return; }
+    if (!id) {
+      if (this.modus === "plan") this.rammeStart = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
+      else if (!e.shiftKey) this.settValgt([]);
+      return;
+    }
     if (e.shiftKey) { const s = new Set(this.valgt); s.has(id) ? s.delete(id) : s.add(id); this.settValgt([...s]); }
     else this.settValgt([id]);
   }
@@ -996,7 +1107,7 @@ export class Tegneflate {
   private tast = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.closest?.("input, textarea, select")) return;
     this.shift = e.shiftKey;
-    if (e.key === "Escape") { if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
+    if (e.key === "Escape") { if (this.grep) { this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
     if (!this.punkter.length || this.verktoy === "velg") return;
     if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }
     const felt = this.aktivtFelt === "lengde" ? "lengdeTekst" : "vinkelTekst";
