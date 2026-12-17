@@ -33,7 +33,8 @@ Step 1 includes:
 - Revision comparison against an earlier IFC: new, changed and deleted elements
 - HVAC and plumbing: supply and extract air, water, waste and heating systems; round and rectangular ducts and pipes with bends and ports, air terminals with airflow, air handlers; lengths per size and airflow per room; outlines in plans
 - Energy basis from the model: areas and U-values per part and orientation, sum U·A, window share, simplified gbXML export (not an NS 3031 calculation)
-- Photorealistic rendering with GPU path tracing (three-gpu-pathtracer), sun and sky, PNG export
+- Photorealistic rendering with GPU path tracing: textured materials (parquet, tiles, fabric, timber, concrete, brick), lamps from the model, interior cameras at eye level per room, two-point perspective, focal length, white-model style, saved cameras and export up to 4K / A3 300 dpi
+- Realtime 3D with PBR materials, soft sun shadows, ambient occlusion and sky
 - Teamwork: several people edit the same model through a shared project folder, with automatic element reservations, send/fetch and element-level merging
 - Interior: finishes per room (floor, wall, ceiling, skirting) with quantities (floor and ceiling m², net wall m², skirting lm minus doors), floor and ceiling coverings as their own elements, and interior elevations of every wall in a room
 - Stairs: straight, L and U with landings, going set by the stair rule; plan symbol with treads, break line, walking arrow and riser/going label

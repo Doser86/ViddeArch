@@ -47,7 +47,7 @@ from sjikt import Sjikt  # noqa: E402
 from moduler import Moduler  # noqa: E402
 from importer import Import  # noqa: E402
 
-VERSJON = "0.9.0"
+VERSJON = "0.9.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending

@@ -259,7 +259,11 @@ export default function App() {
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
-        else if (v === "tak") await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk });
+        else if (v === "tak") {
+          const r = await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk });
+          // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
+          if (r?.id && p.taktype !== "flatt") { try { await kjor("tilpassTilTak", { vegger: [], tak: r.id }); settMelding(t("Veggene er ført opp til taket. Angre for å oppheve.")); } catch { /* */ } }
+        }
         else if (v === "soyle") await kjor("soyle", { punkt: pkt[0], etasje, form: p.soyleForm, bredde: p.soyleB, dybde: p.soyleD, materiale: p.soyleMat });
         else if (v === "bjelke") await kjor("bjelke", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.bjelkeB, hoyde: p.bjelkeH, materiale: p.bjelkeMat });
         else if (v === "trapp") {
