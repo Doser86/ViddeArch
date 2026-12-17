@@ -459,6 +459,13 @@ class Del2:
             return {"rotert": list(ids)}, berort
         return self.kjor(fn)
 
+    def _kopi_med_form(self, el):
+        """root.copy_class tar ikke alltid med formen: da kopieres representasjonen også."""
+        ny = API("root.copy_class", self.f, product=el)
+        if getattr(ny, "Representation", None) is None and getattr(el, "Representation", None) is not None:
+            ny.Representation = uel.copy_deep(self.f, el.Representation, exclude=["IfcGeometricRepresentationContext"])
+        return ny
+
     def kopier(self, ids, dx, dy):
         """Kopierer elementer og flytter kopiene. Dører og vinduer i en kopiert vegg følger ikke med ennå."""
         def fn():
@@ -468,7 +475,7 @@ class Del2:
                 el = self.f.by_guid(gid)
                 if el.is_a("IfcOpeningElement") or getattr(el, "FillsVoids", None):
                     continue
-                ny = API("root.copy_class", self.f, product=el)
+                ny = self._kopi_med_form(el)
                 m = upl.get_local_placement(ny.ObjectPlacement).copy()
                 m[:3, 3] *= self.skala
                 m[0][3] += float(dx)

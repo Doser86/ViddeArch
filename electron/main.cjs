@@ -155,7 +155,7 @@ function lagVindu() {
   ipcMain.handle("lukk-etter-lagring", () => { endret = false; w.close(); return true; });
   mainWin = w;
   const sjekk = () => updater.check().then((u) => { if (u && profil().updateSkip !== u.version) w.webContents.send("update", u); }).catch((e) => console.log("upd", e.message));
-  if (!process.env.VIDDEARCH_SHOT && !process.env.VIDDEARCH_NOUPDATE) { setTimeout(sjekk, 8000); setInterval(sjekk, 6 * 3600 * 1000); }
+  if ((!process.env.VIDDEARCH_SHOT || process.env.VIDDEARCH_TEST_UPDATE) && !process.env.VIDDEARCH_NOUPDATE) { setTimeout(sjekk, 8000); setInterval(sjekk, 6 * 3600 * 1000); }
   return w;
 }
 

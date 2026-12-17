@@ -26,7 +26,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35}
+STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35, "akse": 0.18, "sone": 0.25, "skravur": 0.1}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -280,6 +280,13 @@ class Tegning:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
                 prim += self._revisjonssky(pts, d.get("Tekst") or "")
+            elif art in ("linje", "bue", "kote", "nordpil"):
+                prim += self._anno_prim(art, pts, d)
+            elif art in ("sone", "skravur", "etikett"):
+                prim += self._tillegg_prim(art, pts, d)
+        # akser ligger på bygget og vises i alle planer
+        for a in self.akser():
+            prim += self._anno_prim("akse", [tuple(p) for p in a["punkter"]], {"Tekst": a["tekst"]})
         return prim
 
     @staticmethod
@@ -386,8 +393,8 @@ class Tegning:
         e = self.etasje(etasje_id)
 
         def fn():
-            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky"}.get(art, "Tekst"))
-            a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD"}.get(art, "TEXT")
+            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett"}.get(art, "Tekst"))
+            a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD", "linje": "DRAWING", "bue": "DRAWING", "kote": "LEVEL", "nordpil": "NORTHARROW"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
                                                    "Tekst": tekst or "", "Hoyde": float(hoyde)})
@@ -401,8 +408,8 @@ class Tegning:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             if d.get("Art"):
                 ut.append({"id": a.GlobalId, "art": d.get("Art"), "punkter": [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p],
-                           "tekst": d.get("Tekst") or ""})
-        return ut
+                           "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")})
+        return ut + self.akser()
 
     # ---------------------------------------------------------------- snitt og fasade
     def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt"):
@@ -558,6 +565,8 @@ class Tegning:
                     xs.append(x); ys.append(y)
             elif p["t"] == "linje":
                 xs += [p["a"][0], p["b"][0]]; ys += [p["a"][1], p["b"][1]]
+            elif p["t"] in ("sirkel", "bue"):
+                xs += [p["p"][0] - p["r"], p["p"][0] + p["r"]]; ys += [p["p"][1] - p["r"], p["p"][1] + p["r"]]
         if not xs:
             return (0, 0, 1, 1)
         return (min(xs), min(ys), max(xs), max(ys))
@@ -581,6 +590,8 @@ class Tegning:
             elif p["t"] == "linje":
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
                 ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"{st}/>')
+            elif p["t"] == "sirkel" and p.get("stiplet"):
+                ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}" stroke-dasharray="1.6 1"/>')
             elif p["t"] == "sirkel":
                 ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
             elif p["t"] == "bue":
@@ -674,7 +685,7 @@ class Tegning:
         import ezdxf
         doc = ezdxf.new("R2000", setup=True)
         doc.units = 4  # millimeter
-        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140, "REV": 1}.items():
+        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140, "REV": 1, "AKSE": 1, "SONE": 3, "SKRAVUR": 8}.items():
             if navn not in doc.layers:
                 doc.layers.add(navn, color=farge)
         msp = doc.modelspace()

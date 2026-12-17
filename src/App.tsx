@@ -4,6 +4,7 @@ import { SPRAK, settSprak, sprak, t, klasseNavn, type Sprak } from "./i18n";
 import Lister from "./Lister";
 import Kontroll from "./Kontroll";
 import Render from "./Render";
+import { Typevelger, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
 type Type = { id: string; klasse: string; navn: string; tykkelse: number | null };
@@ -46,31 +47,47 @@ declare global {
 const mm = (m?: number | null) => (m == null ? "" : String(Math.round(m * 1000)));
 const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: number }[] = [
   { id: "velg", navn: "Velg", tast: "V", ikon: "M5 3l13 7-6 1.6L9 18z", gruppe: 0 },
+  // Design
   { id: "vegg", navn: "Vegg", tast: "W", ikon: "M3 9h18v6H3z M7 9v6 M12 9v6 M17 9v6", gruppe: 1 },
-  { id: "dekke", navn: "Dekke", tast: "S", ikon: "M3 15l9-5 9 5-9 5z M3 15v2l9 5 9-5v-2", gruppe: 1 },
-  { id: "tak", navn: "Tak", tast: "T", ikon: "M2 13l10-8 10 8 M5 11v8h14v-8", gruppe: 1 },
+  { id: "glassfasade", navn: "Glassfasade", tast: "", ikon: "M3 4h18v16H3z M9 4v16 M15 4v16 M3 12h18", gruppe: 1 },
   { id: "soyle", navn: "Søyle", tast: "C", ikon: "M9 3h6v18H9z M7 3h10 M7 21h10", gruppe: 1 },
   { id: "bjelke", navn: "Bjelke", tast: "B", ikon: "M3 9h18v5H3z M3 9l3-3h18l-3 3 M21 14l3-3V6", gruppe: 1 },
-  { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 2 },
-  { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 2 },
-  { id: "trapp", navn: "Trapp", tast: "A", ikon: "M3 20h4v-4h4v-4h4V8h4V4h2", gruppe: 2 },
-  { id: "rekkverk", navn: "Rekkverk", tast: "L", ikon: "M3 7h18 M3 19h18 M5 7v12 M9 7v12 M13 7v12 M17 7v12 M21 7v12", gruppe: 2 },
-  { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 3 },
-  { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 3 },
+  { id: "dekke", navn: "Dekke", tast: "S", ikon: "M3 15l9-5 9 5-9 5z M3 15v2l9 5 9-5v-2", gruppe: 1 },
+  { id: "tak", navn: "Tak", tast: "T", ikon: "M2 13l10-8 10 8 M5 11v8h14v-8", gruppe: 1 },
+  { id: "trapp", navn: "Trapp", tast: "A", ikon: "M3 20h4v-4h4v-4h4V8h4V4h2", gruppe: 1 },
+  { id: "rekkverk", navn: "Rekkverk", tast: "L", ikon: "M3 7h18 M3 19h18 M5 7v12 M9 7v12 M13 7v12 M17 7v12 M21 7v12", gruppe: 1 },
+  { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 1 },
+  { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 1 },
+  { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
+  { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 1 },
+  { id: "sone", navn: "Tilgjengelighet", tast: "", ikon: "M12 3a9 9 0 1 0 0.01 0 M12 7a1 1 0 1 0 .01 0 M9 11h6 M12 11v6", gruppe: 1 },
+  // Tekniske fag
+  { id: "elektro", navn: "Elektro", tast: "P", ikon: "M5 13a7 7 0 0 1 14 0z M5 13h14 M12 6V2 M9 13v4 M15 13v4", gruppe: 2 },
+  { id: "kabel", navn: "Kabel", tast: "G", ikon: "M3 18c4 0 4-12 9-12s5 12 9 12 M3 18h2 M19 18h2", gruppe: 2 },
+  { id: "kanal", navn: "Kanal", tast: "U", ikon: "M3 9h12v6H3z M15 9l6 0v6h-6 M18 15v6", gruppe: 2 },
+  { id: "ror", navn: "Rør", tast: "I", ikon: "M3 11h14a3 3 0 0 1 3 3v7 M3 14h14 M17 14v7", gruppe: 2 },
+  { id: "ventil", navn: "Ventil", tast: "Z", ikon: "M4 8h16 M7 8v3a5 5 0 0 0 10 0V8 M12 3v5", gruppe: 2 },
+  { id: "aggregat", navn: "Aggregat", tast: "F", ikon: "M3 6h18v12H3z M8 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M17 9v6", gruppe: 2 },
+  // Dokument
+  { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 3 },
+  { id: "kote", navn: "Kotemål", tast: "", ikon: "M4 14l4 6 4-6z M8 14h12", gruppe: 3 },
+  { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 3 },
+  { id: "etikett", navn: "Etikett", tast: "", ikon: "M4 20l6-6 M10 14h10v-6H10z", gruppe: 3 },
+  { id: "linje", navn: "Linje", tast: "", ikon: "M4 20L20 4 M4 20h2 M18 4h2", gruppe: 3 },
+  { id: "bue", navn: "Bue", tast: "", ikon: "M4 18a10 10 0 0 1 16 0", gruppe: 3 },
+  { id: "skravur", navn: "Skravur", tast: "", ikon: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8", gruppe: 3 },
+  { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
+  { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
+  { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
+  { id: "nordpil", navn: "Nordpil", tast: "", ikon: "M12 2l4 14-4-3-4 3z M12 21v1", gruppe: 3 },
+  // Rediger
   { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3", gruppe: 4 },
   { id: "kopier", navn: "Kopier", tast: "K", ikon: "M8 8h12v12H8z M4 16V4h12", gruppe: 4 },
   { id: "roter", navn: "Roter", tast: "E", ikon: "M20 12a8 8 0 1 1-3-6.2 M20 4v5h-5", gruppe: 4 },
-  { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M6 16l-3 0 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 5 },
-  { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 5 },
-  { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 5 },
-  { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 5 },
-  { id: "elektro", navn: "Elektro", tast: "P", ikon: "M5 13a7 7 0 0 1 14 0z M5 13h14 M12 6V2 M9 13v4 M15 13v4", gruppe: 6 },
-  { id: "kabel", navn: "Kabel", tast: "G", ikon: "M3 18c4 0 4-12 9-12s5 12 9 12 M3 18h2 M19 18h2", gruppe: 6 },
-  { id: "kanal", navn: "Kanal", tast: "U", ikon: "M3 9h12v6H3z M15 9l6 0v6h-6 M18 15v6", gruppe: 7 },
-  { id: "ror", navn: "Rør", tast: "I", ikon: "M3 11h14a3 3 0 0 1 3 3v7 M3 14h14 M17 14v7", gruppe: 7 },
-  { id: "ventil", navn: "Ventil", tast: "Z", ikon: "M4 8h16 M7 8v3a5 5 0 0 0 10 0V8 M12 3v5", gruppe: 7 },
-  { id: "aggregat", navn: "Aggregat", tast: "F", ikon: "M3 6h18v12H3z M8 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M17 9v6", gruppe: 7 },
+  { id: "speil", navn: "Speil", tast: "", ikon: "M12 2v20 M9 6L3 18h6z M15 6l6 12h-6z", gruppe: 4 },
+  { id: "forleng", navn: "Forleng/kutt", tast: "", ikon: "M3 12h12 M15 6v12 M18 9l3 3-3 3", gruppe: 4 },
 ];
+const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
 const VVS_SYSTEMER = ["Tilluft", "Avtrekk", "Kaldtvann", "Varmtvann", "Spillvann", "Varme tur", "Varme retur", "Sprinkler"];
 const ELSYMBOLER = ["stikkontakt", "dobbel stikkontakt", "datauttak", "bryter", "dimmer", "lampe", "spot", "røykvarsler", "koblingsboks", "tavle"];
 const Ikon = ({ d }: { d: string }) => (
@@ -104,7 +121,17 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, skravur: "Betong", nordVinkel: 0, kopiAntall: 1,
   });
+  const [faner, settFaner] = useState<Fane[]>([]);
+  const [aktivFane, settAktivFane] = useState("");
+  const [favoritter, settFavoritter] = useState<Record<string, Favoritt[]>>({});
+  const [tegningsListe, settTegningsListe] = useState<{ id: string; navn: string; type: string }[]>([]);
+  const [startTegning, settStartTegning] = useState<string | null>(null);
+  const [innstillinger, settInnstillinger] = useState(false);
+  const [lagKomb, settLagKomb] = useState("alle");
+  const [kuttHoyde, settKuttHoyde] = useState(1.2);
+  const [sporing, settSporing] = useState(true);
   const [sam, settSam] = useState<any>({ aktiv: false });
   const [samDialog, settSamDialog] = useState(false);
   const [samSkjema, settSamSkjema] = useState({ mappe: "", bruker: "", melding: "" });
@@ -147,8 +174,16 @@ export default function App() {
       ...p,
       veggType: s.typer.find((x) => x.id === p.veggType) ? p.veggType : s.typer.find((x) => x.klasse === "IfcWallType")?.id || "",
       dekkeType: s.typer.find((x) => x.id === p.dekkeType) ? p.dekkeType : s.typer.find((x) => x.klasse === "IfcSlabType")?.id || "",
-      dorType: s.typer.find((x) => x.id === p.dorType) ? p.dorType : s.typer.find((x) => x.klasse === "IfcDoorType")?.id || "",
-      vinduType: s.typer.find((x) => x.id === p.vinduType) ? p.vinduType : s.typer.find((x) => x.klasse === "IfcWindowType")?.id || "",
+      ...(() => {
+        // standard dør og vindu fra malen, med målene fra typen
+        if (s.typer.find((x) => x.id === p.dorType) && s.typer.find((x) => x.id === p.vinduType)) return {};
+        const d = (s.typer.find((x) => x.navn === "Innerdør 9×21") || s.typer.find((x) => x.klasse === "IfcDoorType")) as any;
+        const v = (s.typer.find((x) => x.navn === "Vindu 12×12") || s.typer.find((x) => x.klasse === "IfcWindowType")) as any;
+        return {
+          dorType: s.typer.find((x) => x.id === p.dorType) ? p.dorType : d?.id || "", ...(d?.bredde && !s.typer.find((x) => x.id === p.dorType) ? { dorB: d.bredde, dorH: d.hoyde || p.dorH } : {}),
+          vinduType: s.typer.find((x) => x.id === p.vinduType) ? p.vinduType : v?.id || "", ...(v?.bredde && !s.typer.find((x) => x.id === p.vinduType) ? { vinduB: v.bredde, vinduH: v.hoyde || p.vinduH, brystning: v.brystning ?? p.brystning } : {}),
+        };
+      })(),
     }));
   };
   const kjor = useCallback(async (cmd: string, args?: unknown) => {
@@ -191,7 +226,7 @@ export default function App() {
       hint: () => settOmtegn((x) => x + 1),
       koordinat: (x, y) => settKoord([x, y]),
       lengdeBuffer: (s) => settBuffer(s),
-      vegg: async (p1, p2) => { const p = paramRef.current; await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null }); },
+      vegg: async (p1, p2) => { const p = paramRef.current; await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); },
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
@@ -210,6 +245,7 @@ export default function App() {
         else if (v === "ror") await kjor("kanal", { punkter: pkt, etasje, system: p.rorSystem, form: "rund", d: p.rorD, hoyde: p.rorZ, art: "ror" });
         else if (v === "ventil") await kjor("ventil", { punkt: pkt[0], etasje, system: p.ventilSystem, luftmengde: p.ventilQ, d: p.ventilD });
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
+        else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
         else if (v === "kabel") { await kjor("kabel", { punkter: pkt, etasje, art: p.kabelArt, hoyde: p.kabelH, kurs: p.kurs || null, tillegg: p.kabelTillegg }); motor("elektro").then(settElektro).catch(() => {}); }
         else if (v === "rom") {
           try { const r = await motor("finnRom", { punkt: pkt[0], etasje }); await kjor("rom", { punkter: r.punkter, etasje, navn: p.romNavn }); }
@@ -221,11 +257,32 @@ export default function App() {
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
           brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false });
       },
-      flytt: async (ids, dx, dy, kopi) => { await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
+      flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
+      speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
+      forleng: async (vegg, mal) => { await kjor("veggTilVegg", { id: vegg, mal }); },
       roter: async (ids, vinkel, senter) => { await kjor("roter", { ids, vinkel, senter }); },
       annotasjon: async (art, punkter) => {
         if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
+        else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse"].includes(art)) {
+          const p = paramRef.current; const etasje = etasjeRef.current; const et = statusRef.current?.etasjer.find((x) => x.id === etasje);
+          let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
+          if (art === "skravur") tekst = p.skravur;
+          if (art === "nordpil") tekst = String(p.nordVinkel);
+          if (art === "kote") hoyde = et?.kote ?? 0;
+          if (art === "sone") {
+            if (p.soneType === "snusirkel") tekst = "Ø1500";
+            else if (p.soneType === "snurektangel") { const [c] = punkter; const [w, h] = p.soneVinkel === 90 ? [1.8, 1.3] : [1.3, 1.8]; pts = [[c[0] - w / 2, c[1] - h / 2], [c[0] + w / 2, c[1] + h / 2]]; tekst = `${Math.round(w * 1000)} × ${Math.round(h * 1000)}`; }
+            else { const [a2, b2] = punkter; tekst = `${Math.round(Math.abs(b2[0] - a2[0]) * 1000)} × ${Math.round(Math.abs(b2[1] - a2[1]) * 1000)}`; }
+          }
+          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje }); tekst = r.tekst || ""; } catch { tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
+          if (art === "akse") {
+            const [a2, b2] = punkter; const loddrett = Math.abs(b2[1] - a2[1]) > Math.abs(b2[0] - a2[0]);
+            let navn = loddrett ? "1" : "A"; try { navn = (await motor("nesteAkse", { retning: loddrett ? "tall" : "bokstav" })).tekst; } catch { /* */ }
+            const r = await kjor("akse", { p1: a2, p2: b2, tekst: navn, etasje }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); return;
+          }
+          const r = await kjor("annotasjon", { etasje, art, punkter: pts, tekst, hoyde }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
+        }
         else if (art === "sky") { let rev = "A"; try { const r = await motor("revisjoner"); rev = r.revisjoner.at(-1)?.rev || "A"; } catch { /* */ } settTekstDialog({ art: "sky", punkter, verdi: rev }); }
         else { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "snitt", punkter, verdi: `Snitt ${String.fromCharCode(65 + n)}-${String.fromCharCode(65 + n)}` }); }
       },
@@ -243,6 +300,7 @@ export default function App() {
       const pr = await window.vidde.profil();
       if (pr.sprak) { settSprak(pr.sprak); }
       if (pr.samBruker) settSamSkjema((x) => ({ ...x, bruker: pr.samBruker }));
+      if (pr.favoritter) settFavoritter(pr.favoritter);
       if (pr.tema === "lys") settMork(false);
       const info = await window.vidde.motorKlar();
       try { const b = await motor("bibliotek"); settBibliotek(b.objekter); settParam((p) => ({ ...p, objekt: p.objekt || b.objekter[0] || "" })); } catch { /* */ }
@@ -274,6 +332,63 @@ export default function App() {
     } catch (e) { settMelding(""); settFeil(String((e as Error).message)); return null; }
   };
   useEffect(() => { if (verktoy === "elektro" || verktoy === "kabel" || valgt.length) motor("elektro").then(settElektro).catch(() => {}); }, [verktoy, valgt, status?.sti, motor]);
+  // ---------- tegnehjelp og visning til tegneflaten ----------
+  const veggTypeInfo = (status?.typer || []).find((x) => x.id === param.veggType) as TypeInfo | undefined;
+  useEffect(() => {
+    const f = tf.current; if (!f) return;
+    f.veggTykkelse = veggTypeInfo?.tykkelse || 0.2; f.veggRef = param.veggRef as any; f.tegnemaate = param.tegnemaate as any;
+    f.soneForm = param.soneType === "fri" ? "rektangel" : "sirkel"; f.sporing = sporing;
+  }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.soneType, sporing]);
+  useEffect(() => { tf.current?.settKuttHoyde(kuttHoyde); }, [kuttHoyde]);
+  useEffect(() => {
+    const grupper: Record<string, (k: string) => boolean> = {
+      alle: () => true,
+      arkitekt: (k) => !/Outlet|Switching|LightFixture|Alarm|JunctionBox|Distribution|Cable|Duct|Pipe|AirTerminal|UnitaryEquipment|Flow/.test(k),
+      konstruksjon: (k) => /Wall|Slab|Column|Beam|Roof|Footing|Member|Stair|Pile/.test(k),
+      elektro: (k) => /Outlet|Switching|LightFixture|Alarm|JunctionBox|Distribution|Cable|Wall|Slab/.test(k),
+      vvs: (k) => /Duct|Pipe|AirTerminal|UnitaryEquipment|Flow|Sanitary|Wall|Slab/.test(k),
+      utenInventar: (k) => !/Furniture|Furnishing/.test(k),
+    };
+    tf.current?.settLagFilter(lagKomb === "alle" ? null : grupper[lagKomb]);
+  }, [lagKomb]);
+  useEffect(() => { motor("tegninger").then((r) => settTegningsListe(r.tegninger)).catch(() => {}); }, [motor, (status as any)?.antallSnitt, status?.sti, status?.antall]);
+  // faner: én for etasjen som er åpen, pluss det du åpner fra navigatoren
+  const apneFane = useCallback((f: Fane) => {
+    settFaner((l) => (l.find((x) => x.id === f.id) ? l : [...l, f]));
+    settAktivFane(f.id);
+    if (f.etasje) settEtasjeId(f.etasje);
+    if (f.tegning) settStartTegning(f.tegning);
+    settModus(f.modus);
+  }, []);
+  const lukkFane = (f: Fane) => {
+    settFaner((l) => { const ny = l.filter((x) => x.id !== f.id); if (aktivFane === f.id && ny.length) setTimeout(() => apneFane(ny[ny.length - 1]), 0); return ny; });
+  };
+  useEffect(() => {
+    if (!status) return;
+    const e = status.etasjer.find((x) => x.id === etasjeId);
+    if (e && !faner.length) { settFaner([{ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, { id: "3d", navn: t("3D-vindu"), modus: "3d" }]); settAktivFane("plan:" + e.id); }
+    // navnet på etasjefanene følger etasjene
+    settFaner((l) => l.filter((f) => !f.etasje || status.etasjer.find((x) => x.id === f.etasje)).map((f) => (f.etasje ? { ...f, navn: status.etasjer.find((x) => x.id === f.etasje)!.navn } : f)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status?.etasjer, etasjeId]);
+  const velgType = (klasse: string, id: string, ti?: TypeInfo) => {
+    if (klasse === "IfcWallType") settParam((p) => ({ ...p, veggType: id }));
+    else if (klasse === "IfcSlabType") settParam((p) => ({ ...p, dekkeType: id }));
+    else if (klasse === "IfcDoorType") settParam((p) => ({ ...p, dorType: id, ...(ti?.bredde ? { dorB: ti.bredde, dorH: ti.hoyde || p.dorH } : {}), ...(ti?.slag && /SWING/.test(ti.slag) ? { slag: ti.slag } : {}) }));
+    else settParam((p) => ({ ...p, vinduType: id, ...(ti?.bredde ? { vinduB: ti.bredde, vinduH: ti.hoyde || p.vinduH, brystning: ti.brystning ?? p.brystning } : {}) }));
+  };
+  const lagreFavoritt = async (navn: string) => {
+    const nokler: Record<string, string[]> = {
+      vegg: ["veggType", "hoyde", "veggRef", "tegnemaate"], dekke: ["dekkeType"], dor: ["dorType", "dorB", "dorH", "slag"], vindu: ["vinduType", "vinduB", "vinduH", "brystning"],
+      tak: ["taktype", "takvinkel", "taktykkelse", "utstikk"], soyle: ["soyleForm", "soyleB", "soyleD", "soyleMat"], bjelke: ["bjelkeB", "bjelkeH", "bjelkeMat"],
+      kanal: ["kanalSystem", "kanalForm", "kanalD", "kanalB", "kanalH", "kanalZ"], ror: ["rorSystem", "rorD", "rorZ"], ventil: ["ventilSystem", "ventilQ", "ventilD"], glassfasade: ["glassRute", "glassLosholt", "hoyde"],
+    };
+    const fp: Record<string, unknown> = {}; for (const k of nokler[verktoy] || []) fp[k] = (param as any)[k];
+    const ny = { ...favoritter, [verktoy]: [...(favoritter[verktoy] || []), { navn, param: fp }] };
+    settFavoritter(ny); await window.vidde.settProfil({ favoritter: ny });
+  };
+  const slettFavoritt = async (i: number) => { const ny = { ...favoritter, [verktoy]: (favoritter[verktoy] || []).filter((_, j) => j !== i) }; settFavoritter(ny); await window.vidde.settProfil({ favoritter: ny }); };
+
   const visDel = useCallback((id: string) => { settModus("3d"); setTimeout(() => { tf.current?.settValgt([id]); }, 50); }, []);
   const hentAnnotasjoner = useCallback(async () => {
     if (!etasjeRef.current || !tf.current) return;
@@ -418,14 +533,6 @@ export default function App() {
           <button onClick={() => kommando("angre")} disabled={!status?.kanAngre} title={t("Angre") + " (Ctrl+Z)"}>{t("Angre")}</button>
           <button onClick={() => kommando("gjorOm")} disabled={!status?.kanGjorOm} title={t("Gjør om") + " (Ctrl+Shift+Z)"}>{t("Gjør om")}</button>
         </div>
-        <div className="va-segment">
-          <button className={modus === "plan" ? "på" : ""} onClick={() => settModus("plan")} title="F2">{t("Plan")}</button>
-          <button className={modus === "3d" ? "på" : ""} onClick={() => settModus("3d")} title="F3">{t("3D")}</button>
-          <button className={modus === "tegning" ? "på" : ""} onClick={() => settModus("tegning")} title="F4">{t("Tegninger")}</button>
-          <button className={modus === "lister" ? "på" : ""} onClick={() => settModus("lister")} title="F5">{t("Lister")}</button>
-          <button className={modus === "kontroll" ? "på" : ""} onClick={() => settModus("kontroll")} title="F6">{t("Kontroll")}</button>
-          <button className={modus === "render" ? "på" : ""} onClick={() => settModus("render")} title="F7">{t("Render")}</button>
-        </div>
         <button onClick={() => kommando("tilpass")} title={t("Vis alt")}>{t("Vis alt")}</button>
         <button className={sam.aktiv ? "va-sam på" : "va-sam"} onClick={() => { settSamDialog(true); hentSam(); }} title={t("Flere redigerer samme modell")}>
           {t("Samarbeid")}{sam.aktiv ? ` · v${sam.versjon}${sam.fjernVersjon > sam.versjon ? " ↓" : ""}` : ""}</button>
@@ -435,35 +542,50 @@ export default function App() {
         </select>
         <button onClick={() => kommando("tema")} title={mork ? t("Lys") : t("Mørk")}>{mork ? t("Lys") : t("Mørk")}</button>
       </header>
+      <Faner faner={faner} aktiv={aktivFane} velg={apneFane} lukk={lukkFane} />
 
       <div className="va-info">
-        <span className="va-verktoynavn">{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
+        <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
+        {verktoy !== "velg" && <Favoritter verktoy={VERKTOY.find((v) => v.id === verktoy)!.navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
-          <label>{t("Veggtype")}<select value={param.veggType} onChange={(e) => settParam({ ...param, veggType: e.target.value })}>
-            {typerAv("IfcWallType").map((x) => <option key={x.id} value={x.id}>{x.navn}{x.tykkelse ? ` · ${mm(x.tykkelse)}` : ""}</option>)}</select></label>
-          <label>{t("Høyde")}<input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <button onClick={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })}>{t("Ny type")}</button>
+          <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"]]} /></Felt>
+          <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
+          <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
+          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
         </>}
         {verktoy === "dekke" && <>
-          <label>{t("Dekketype")}<select value={param.dekkeType} onChange={(e) => settParam({ ...param, dekkeType: e.target.value })}>
-            {typerAv("IfcSlabType").map((x) => <option key={x.id} value={x.id}>{x.navn}{x.tykkelse ? ` · ${mm(x.tykkelse)}` : ""}</option>)}</select></label>
-          <button onClick={() => settNyType({ klasse: "IfcSlabType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })}>{t("Ny type")}</button>
+          <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcSlabType") as TypeInfo[]} verdi={param.dekkeType} sett={(id, ti) => velgType("IfcSlabType", id, ti)} onNy={() => settNyType({ klasse: "IfcSlabType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
         </>}
         {verktoy === "dor" && <>
-          <label>{t("Type")}<select value={param.dorType} onChange={(e) => settParam({ ...param, dorType: e.target.value })}>
-            <option value="">{t("Uten type")}</option>{typerAv("IfcDoorType").map((x) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></label>
-          <label>{t("Bredde")}<input type="number" step="10" value={mm(param.dorB)} onChange={(e) => settParam({ ...param, dorB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Høyde")}<input type="number" step="10" value={mm(param.dorH)} onChange={(e) => settParam({ ...param, dorH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Slagretning")}<select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
-            <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option></select></label>
+          <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcDoorType") as TypeInfo[]} verdi={param.dorType} sett={(id, ti) => velgType("IfcDoorType", id, ti)} /></Felt>
+          <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.dorB)} onChange={(e) => settParam({ ...param, dorB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.dorH)} onChange={(e) => settParam({ ...param, dorH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Slagretning")}><select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
+            <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option></select></Felt>
         </>}
         {verktoy === "vindu" && <>
-          <label>{t("Type")}<select value={param.vinduType} onChange={(e) => settParam({ ...param, vinduType: e.target.value })}>
-            <option value="">{t("Uten type")}</option>{typerAv("IfcWindowType").map((x) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></label>
-          <label>{t("Bredde")}<input type="number" step="10" value={mm(param.vinduB)} onChange={(e) => settParam({ ...param, vinduB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Høyde")}<input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Brystning")}<input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcWindowType") as TypeInfo[]} verdi={param.vinduType} sett={(id, ti) => velgType("IfcWindowType", id, ti)} /></Felt>
+          <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.vinduB)} onChange={(e) => settParam({ ...param, vinduB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Brystning")}><input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
         </>}
+        {verktoy === "glassfasade" && <>
+          <Felt tittel={t("Feltbredde")}><input type="number" step="50" value={mm(param.glassRute)} onChange={(e) => settParam({ ...param, glassRute: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Losholt i høyde")}><input type="number" step="50" value={param.glassLosholt > 0 ? mm(param.glassLosholt) : ""} placeholder={t("ingen")} onChange={(e) => settParam({ ...param, glassLosholt: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+        </>}
+        {verktoy === "sone" && <>
+          <Felt tittel={t("Sone")}><select value={param.soneType} onChange={(e) => settParam({ ...param, soneType: e.target.value })}>
+            <option value="snusirkel">{t("Snusirkel Ø1500")}</option><option value="snurektangel">{t("Snurektangel 1300 × 1800")}</option><option value="fri">{t("Fri sone (to hjørner)")}</option></select></Felt>
+          {param.soneType === "snurektangel" && <Felt tittel={t("Retning")}><select value={param.soneVinkel} onChange={(e) => settParam({ ...param, soneVinkel: +e.target.value })}><option value={0}>{t("Langs y")}</option><option value={90}>{t("Langs x")}</option></select></Felt>}
+          <span className="va-tom">{t("Mål etter TEK17-veiledningen. Sjekk gjeldende krav for bygget.")}</span>
+        </>}
+        {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
+          {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+        {verktoy === "nordpil" && <Felt tittel={t("Vinkel fra opp")}><input type="number" step="1" value={param.nordVinkel} onChange={(e) => settParam({ ...param, nordVinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></Felt>}
+        {(verktoy === "kopier") && <Felt tittel={t("Antall kopier")}><input type="number" min="1" step="1" value={param.kopiAntall} onChange={(e) => settParam({ ...param, kopiAntall: Math.max(1, parseInt(e.target.value) || 1) })} /></Felt>}
+        {verktoy === "speil" && <label className="va-hake"><input type="checkbox" defaultChecked={false} onChange={(e) => { (window as any).__speilKopi = e.target.checked; }} />{t("Lag kopi")}</label>}
+        {["vegg", "dekke", "dor", "vindu"].includes(verktoy) && <button className="va-innst" onClick={() => settInnstillinger(true)} title={t("Innstillinger for verktøyet")}>⚙ {t("Innstillinger")}</button>}
         {verktoy === "tak" && <>
           <label>{t("Taktype")}<select value={param.taktype} onChange={(e) => settParam({ ...param, taktype: e.target.value })}>
             <option value="saltak">{t("Saltak")}</option><option value="valm">{t("Valmtak")}</option><option value="pult">{t("Pulttak")}</option><option value="flatt">{t("Flatt tak")}</option></select></label>
@@ -530,19 +652,18 @@ export default function App() {
         {sam.aktiv && <label className="va-hake"><input type="checkbox" checked={visRes} onChange={(e) => settVisRes(e.target.checked)} />{t("Vis reservasjoner")}</label>}
         {modus === "3d" && <label className="va-hake"><input type="checkbox" checked={visRom3d} onChange={(e) => settVisRom3d(e.target.checked)} />{t("Vis rom")}</label>}
         {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}
-        <label className="va-hake"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Fest til rutenett")}</label>
       </div>
 
       <div className="va-midt">
         <nav className="va-verktoy">
           {VERKTOY.map((v, i) => (<Fragment key={v.id}>
-            {i > 0 && VERKTOY[i - 1].gruppe !== v.gruppe && <span className="va-verktoy-skille" />}
-            <button className={verktoy === v.id ? "på" : ""} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)} (${v.tast})`}>
+            {(i === 0 || VERKTOY[i - 1].gruppe !== v.gruppe) && SEKSJONER[v.gruppe] && <span className="va-verktoy-seksjon">{t(SEKSJONER[v.gruppe])}</span>}
+            <button className={verktoy === v.id ? "på" : ""} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)}${v.tast ? ` (${v.tast})` : ""}`}>
               <Ikon d={v.ikon} /><span>{t(v.navn)}</span>
             </button>
           </Fragment>))}
         </nav>
-        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} />}
+        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} />}
         {modus === "lister" && <Lister motor={motor} kjor={kjor} status={status} visDel={visDel} />}
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
@@ -551,15 +672,8 @@ export default function App() {
         </main>
         {modus === "kontroll" && <Kontroll motor={motor} tf={() => tf.current} status={status} />}
         <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
-          <section>
-            <h3>{t("Etasjer")}</h3>
-            <ul className="va-liste">
-              {[...(status?.etasjer || [])].reverse().map((e) => (
-                <li key={e.id} className={e.id === etasjeId ? "på" : ""} onClick={() => settEtasjeId(e.id)}>
-                  <span>{e.navn}</span><small>{mm(e.kote)}</small>
-                </li>
-              ))}
-            </ul>
+          <section className="va-nav-seksjon">
+            <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane} />
             {nyEtasje ? (
               <div className="va-skjema">
                 <input autoFocus value={nyEtasje.navn} placeholder={t("Navn")} onChange={(e) => settNyEtasje({ ...nyEtasje, navn: e.target.value })} />
@@ -571,8 +685,8 @@ export default function App() {
               </div>
             ) : (
               <button className="va-lenke" onClick={() => {
-                const s = status?.etasjer || []; const top = s[s.length - 1];
-                settNyEtasje({ navn: `Plan ${s.length + 1}`, kote: mm(top ? top.kote + top.hoyde : 0) });
+                const s2 = status?.etasjer || []; const top = s2[s2.length - 1];
+                settNyEtasje({ navn: `Plan ${s2.length + 1}`, kote: mm(top ? top.kote + top.hoyde : 0) });
               }}>+ {t("Ny etasje")}</button>
             )}
           </section>
@@ -595,12 +709,61 @@ export default function App() {
         <span className="va-hint">{hint}</span>
         {buffer && <span className="va-buffer">{buffer} mm</span>}
         <div className="va-fyll" />
+        <label className="va-hv" title={t("Lagkombinasjon")}>{t("Lag")}<select value={lagKomb} onChange={(e) => settLagKomb(e.target.value)}>
+          <option value="alle">{t("Alle")}</option><option value="arkitekt">{t("Arkitekt")}</option><option value="konstruksjon">{t("Konstruksjon")}</option>
+          <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select></label>
+        <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<input type="number" step="50" value={Math.round(kuttHoyde * 1000)} onChange={(e) => settKuttHoyde(Math.max(0.1, (parseFloat(e.target.value) || 1200) / 1000))} /><i>mm</i></label>
+        <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
+        <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
         <span>X {mm(koord[0])} · Y {mm(koord[1])} mm</span>
         <span>{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
-        <span>{motorInfo}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
       </footer>
+
+      {innstillinger && (
+        <div className="va-dialog-bak" onClick={() => settInnstillinger(false)}>
+          <div className="va-dialog va-innst-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3>{t("Innstillinger")} – {t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</h3>
+            <div className="va-innst-kropp">
+              <div className="va-innst-forhand">
+                {verktoy === "vegg" && <VeggForhand lag={(veggTypeInfo?.lag || []) as any} ref_={param.veggRef} hoyde={param.hoyde > 0 ? param.hoyde : (etasje?.hoyde || 3)} />}
+                {verktoy === "dekke" && (() => { const ti = (status?.typer || []).find((x) => x.id === param.dekkeType) as TypeInfo | undefined; return ti?.lag ? <><LagSnitt lag={ti.lag} bredde={60} hoyde={200} vertikal /><ul className="va-laglinjer">{ti.lag.map((l, i) => <li key={i}>{mm(l.tykkelse)} {l.materiale}</li>)}</ul></> : null; })()}
+                {verktoy === "dor" && <AapningForhand b={param.dorB} h={param.dorH} brystning={0} dor slag={param.slag} />}
+                {verktoy === "vindu" && <AapningForhand b={param.vinduB} h={param.vinduH} brystning={param.brystning} dor={false} slag="" />}
+              </div>
+              <div className="va-innst-felt">
+                <h4>{t("Geometri og plassering")}</h4>
+                {verktoy === "vegg" && <>
+                  <label>{t("Struktur")}<Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} /></label>
+                  <label>{t("Høyde")}<input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                  <label>{t("Referanselinje")}<Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></label>
+                  <label>{t("Geometrimetode")}<Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"]]} /></label>
+                </>}
+                {verktoy === "dekke" && <label>{t("Struktur")}<Typevelger typer={typerAv("IfcSlabType") as TypeInfo[]} verdi={param.dekkeType} sett={(id, ti) => velgType("IfcSlabType", id, ti)} /></label>}
+                {verktoy === "dor" && <>
+                  <label>{t("Type")}<Typevelger typer={typerAv("IfcDoorType") as TypeInfo[]} verdi={param.dorType} sett={(id, ti) => velgType("IfcDoorType", id, ti)} /></label>
+                  <label>{t("Bredde")}<input type="number" step="10" value={mm(param.dorB)} onChange={(e) => settParam({ ...param, dorB: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                  <label>{t("Høyde")}<input type="number" step="10" value={mm(param.dorH)} onChange={(e) => settParam({ ...param, dorH: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                  <label>{t("Slagretning")}<select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}><option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option></select></label>
+                </>}
+                {verktoy === "vindu" && <>
+                  <label>{t("Type")}<Typevelger typer={typerAv("IfcWindowType") as TypeInfo[]} verdi={param.vinduType} sett={(id, ti) => velgType("IfcWindowType", id, ti)} /></label>
+                  <label>{t("Bredde")}<input type="number" step="10" value={mm(param.vinduB)} onChange={(e) => settParam({ ...param, vinduB: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                  <label>{t("Høyde")}<input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                  <label>{t("Brystning")}<input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /></label>
+                </>}
+                <h4>{t("Klassifisering")}</h4>
+                <p className="va-tom">{(() => { const id = verktoy === "vegg" ? param.veggType : verktoy === "dekke" ? param.dekkeType : verktoy === "dor" ? param.dorType : param.vinduType; const ti = (status?.typer || []).find((x) => x.id === id) as TypeInfo | undefined; return ti ? `${t("Gruppe")}: ${t(ti.gruppe || "–")}. ${t("NS 3451 foreslås ut fra delen og kan skrives inn i IFC-fila fra Lister.")}` : t("Uten type"); })()}</p>
+              </div>
+            </div>
+            <div className="va-rad va-slutt">
+              <button onClick={() => { const n = prompt(t("Navn på favoritten")); if (n) lagreFavoritt(n); }}>★ {t("Lagre som favoritt")}</button>
+              <button className="hoved" onClick={() => settInnstillinger(false)}>{t("OK")}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {nyType && (
         <div className="va-dialog-bak" onClick={() => settNyType(null)}>
@@ -807,9 +970,10 @@ type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string;
 const SKALAER = [20, 50, 100, 200, 500];
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
-function Tegninger({ motor, kjor, status }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null }) {
+function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null }) {
   const [liste, settListe] = useState<TegningDef[]>([]);
-  const [valgt, settValgt] = useState<string | null>(null);
+  const [valgt, settValgt] = useState<string | null>(start ?? null);
+  useEffect(() => { if (start) settValgt(start); }, [start]);
   const [svg, settSvg] = useState("");
   const [skala, settSkala] = useState(100);
   const [ark, settArk] = useState("A3");

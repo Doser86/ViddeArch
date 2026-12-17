@@ -1,0 +1,221 @@
+// ViddeArch – deler av brukergrensesnittet som ligner ArchiCAD: typevelger med snitt av oppbyggingen,
+// innstillingsvindu per verktøy, favoritter, navigator (prosjektkart og tegningsbok), faner og hurtigvalg.
+// Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "./i18n";
+
+export type Lag = { materiale: string; tykkelse: number; farge: number[] | null };
+export type TypeInfo = { id: string; klasse: string; navn: string; tykkelse: number | null; gruppe?: string; lag?: Lag[]; bredde?: number | null; hoyde?: number | null; brystning?: number | null; slag?: string | null; type?: string | null };
+
+const rgb = (f: number[] | null | undefined, standard = "#ccc") => (f ? `rgb(${Math.round(f[0] * 255)},${Math.round(f[1] * 255)},${Math.round(f[2] * 255)})` : standard);
+const isolasjon = (m: string) => /isolasjon|mineralull|eps|stendere|bjelkelag|sperrer/i.test(m);
+const mm = (m?: number | null) => (m == null ? "" : String(Math.round(m * 1000 * 10) / 10).replace(".", ","));
+
+/** Snitt gjennom oppbyggingen: lagene side om side med farge og skravur for isolasjon. */
+export function LagSnitt({ lag, bredde = 120, hoyde = 36, vertikal = false, merk = false }: { lag: Lag[]; bredde?: number; hoyde?: number; vertikal?: boolean; merk?: boolean }) {
+  const sum = lag.reduce((s, l) => s + l.tykkelse, 0) || 1;
+  const min = 1.2; // tynne lag (folier) får en strek
+  let pos = 0;
+  const L = vertikal ? hoyde : bredde, B = vertikal ? bredde : hoyde;
+  const deler = lag.map((l, i) => {
+    const w = Math.max(min, (l.tykkelse / sum) * L); const x = pos; pos += w;
+    const id = `sk${i}${Math.round(Math.random() * 1e6)}`;
+    const r = vertikal ? { x: 0, y: x, width: B, height: w } : { x, y: 0, width: w, height: B };
+    return (
+      <g key={i}>
+        {isolasjon(l.materiale) && <defs><pattern id={id} width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3 L1.5 0 L4.5 6 L6 3" fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="0.6" /></pattern></defs>}
+        <rect {...r} fill={rgb(l.farge)} stroke="rgba(0,0,0,.45)" strokeWidth="0.4"><title>{`${mm(l.tykkelse)} mm ${l.materiale}`}</title></rect>
+        {isolasjon(l.materiale) && <rect {...r} fill={`url(#${id})`} />}
+      </g>
+    );
+  });
+  const skala = L / pos;
+  return (
+    <svg className="va-lagsnitt" width={vertikal ? B : L} height={vertikal ? L : B + (merk ? 0 : 0)} viewBox={vertikal ? `0 0 ${B} ${pos}` : `0 0 ${pos} ${B}`} preserveAspectRatio="none" style={{ display: "block" }}>
+      <g transform={`scale(${skala === Infinity ? 1 : 1})`}>{deler}</g>
+    </svg>
+  );
+}
+
+/** Nedtrekk for type (vegg, dekke, dør, vindu) med snitt av oppbyggingen og gruppering som i ArchiCAD. */
+export function Typevelger({ typer, verdi, sett, onNy }: { typer: TypeInfo[]; verdi: string; sett: (id: string, t?: TypeInfo) => void; onNy?: () => void }) {
+  const [apen, settApen] = useState(false);
+  const [sok, settSok] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, settPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const apne = () => { const r = ref.current?.getBoundingClientRect(); if (r) settPos({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 460) }); settApen(!apen); };
+  useEffect(() => { const lukk = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) settApen(false); }; document.addEventListener("mousedown", lukk); return () => document.removeEventListener("mousedown", lukk); }, []);
+  const valgt = typer.find((x) => x.id === verdi);
+  const grupper = useMemo(() => {
+    const m = new Map<string, TypeInfo[]>();
+    for (const x of typer.filter((x) => !sok || x.navn.toLowerCase().includes(sok.toLowerCase()))) { const g = x.gruppe || t("Andre"); m.set(g, [...(m.get(g) || []), x]); }
+    return [...m.entries()];
+  }, [typer, sok]);
+  return (
+    <div className="va-typevelger" ref={ref}>
+      <button className="va-typeknapp" onClick={apne} title={valgt?.navn}>
+        {valgt?.lag?.length ? <LagSnitt lag={valgt.lag} bredde={44} hoyde={16} /> : <span className="va-typeikon" />}
+        <span className="va-typenavn">{valgt?.navn || t("Uten type")}</span>
+        {valgt?.tykkelse ? <small>{mm(valgt.tykkelse)}</small> : null}
+        <i>▾</i>
+      </button>
+      {apen && (
+        <div className="va-typeliste" style={{ position: "fixed", top: pos.top, left: pos.left }}>
+          <input autoFocus placeholder={t("Søk")} value={sok} onChange={(e) => settSok(e.target.value)} />
+          <div className="va-typeliste-rull">
+            {grupper.map(([g, liste]) => (
+              <div key={g}>
+                <h5>{t(g)}</h5>
+                {liste.map((x) => (
+                  <button key={x.id} className={x.id === verdi ? "på" : ""} onClick={() => { sett(x.id, x); settApen(false); }}>
+                    {x.lag?.length ? <LagSnitt lag={x.lag} bredde={90} hoyde={18} /> : <span className="va-typeikon" />}
+                    <span>{x.navn}</span>
+                    <small>{x.tykkelse ? `${mm(x.tykkelse)} mm` : x.bredde ? `${mm(x.bredde)} × ${mm(x.hoyde)}` : ""}</small>
+                  </button>
+                ))}
+              </div>
+            ))}
+            {!grupper.length && <p className="va-tom">{t("Ingen treff")}</p>}
+          </div>
+          {onNy && <button className="va-lenke" onClick={() => { settApen(false); onNy(); }}>+ {t("Ny type")}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Liten seksjon i infoboksen med overskrift, som i ArchiCAD. */
+export function Felt({ tittel, children }: { tittel: string; children: React.ReactNode }) {
+  return <div className="va-felt-ib"><small>{tittel}</small><div>{children}</div></div>;
+}
+
+/** Knapperad der bare én kan være valgt. */
+export function Valg<T extends string>({ verdi, sett, valg }: { verdi: T; sett: (v: T) => void; valg: [T, string, string][] }) {
+  return (
+    <div className="va-valg">
+      {valg.map(([v, tittel, ikon]) => (
+        <button key={v} className={verdi === v ? "på" : ""} title={tittel} onClick={() => sett(v)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ikon} /></svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export type Favoritt = { navn: string; param: Record<string, unknown> };
+/** Favoritter per verktøy: lagrede innstillinger du henter med ett klikk. */
+export function Favoritter({ verktoy, liste, bruk, lagre, slett }: { verktoy: string; liste: Favoritt[]; bruk: (f: Favoritt) => void; lagre: (navn: string) => void; slett: (i: number) => void }) {
+  const [apen, settApen] = useState(false);
+  const [navn, settNavn] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, settPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  useEffect(() => { const lukk = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) settApen(false); }; document.addEventListener("mousedown", lukk); return () => document.removeEventListener("mousedown", lukk); }, []);
+  return (
+    <div className="va-typevelger" ref={ref}>
+      <button className="va-favknapp" onClick={() => { const r = ref.current?.getBoundingClientRect(); if (r) settPos({ top: r.bottom + 4, left: r.left }); settApen(!apen); }} title={t("Favoritter")}>★ <i>▾</i></button>
+      {apen && (
+        <div className="va-typeliste va-favliste" style={{ position: "fixed", top: pos.top, left: pos.left }}>
+          <h5>{t("Favoritter")} – {t(verktoy)}</h5>
+          {!liste.length && <p className="va-tom">{t("Ingen favoritter ennå. Lagre innstillingene du bruker ofte.")}</p>}
+          {liste.map((f, i) => (
+            <div key={i} className="va-favrad"><button onClick={() => { bruk(f); settApen(false); }}>{f.navn}</button><button className="va-lenke" onClick={() => slett(i)}>×</button></div>
+          ))}
+          <div className="va-rad"><input value={navn} placeholder={t("Navn på favoritten")} onChange={(e) => settNavn(e.target.value)} />
+            <button disabled={!navn} onClick={() => { lagre(navn); settNavn(""); }}>{t("Lagre")}</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Forhåndsvisning av en vegg sett ovenfra med lagene og referanselinjen markert. */
+export function VeggForhand({ lag, ref_, hoyde }: { lag: Lag[]; ref_: string; hoyde: number }) {
+  const T = lag.reduce((s, l) => s + l.tykkelse, 0) || 0.2;
+  const H = 240; const k = H / Math.max(T, 0.12);
+  const ys: number[] = []; let y = 0;
+  for (const l of lag) { ys.push(y); y += Math.max(1, l.tykkelse * k); }
+  const tot = y;
+  // etiketter spres så de ikke overlapper
+  const ety: number[] = []; let sist = -99;
+  lag.forEach((l, i) => { const midt = ys[i] + Math.max(1, l.tykkelse * k) / 2; const e = Math.max(midt, sist + 13); ety.push(e); sist = e; });
+  const forskyv = Math.max(0, sist - tot + 6);
+  const refY = ref_ === "ute" ? 0 : ref_ === "senter" ? tot / 2 : tot;
+  return (
+    <svg viewBox={`-10 -14 420 ${Math.max(tot, sist) + 44}`} className="va-forhand">
+      {lag.map((l, i) => { const h = Math.max(1, l.tykkelse * k); return <g key={i}>
+        <rect x={0} y={ys[i]} width={170} height={h} fill={rgb(l.farge)} stroke="#333" strokeWidth={0.5} />
+        {isolasjon(l.materiale) && h > 6 && <path d={Array.from({ length: 17 }, (_, j) => `${j ? "L" : "M"}${j * 10} ${ys[i] + (j % 2 ? 2 : h - 2)}`).join(" ")} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth={0.8} />}
+        <path d={`M172 ${ys[i] + h / 2} L190 ${ety[i] - forskyv * (i / Math.max(1, lag.length - 1))} L198 ${ety[i] - forskyv * (i / Math.max(1, lag.length - 1))}`} fill="none" stroke="currentColor" strokeWidth={0.5} opacity={0.6} />
+        <text x={202} y={ety[i] - forskyv * (i / Math.max(1, lag.length - 1)) + 3.5} fontSize={10} fill="currentColor">{mm(l.tykkelse)} {l.materiale}</text>
+      </g>; })}
+      <line x1={-8} x2={180} y1={refY} y2={refY} stroke="#ef4444" strokeWidth={1.6} strokeDasharray="6 3" />
+      <text x={0} y={Math.max(tot, sist) + 22} fontSize={10.5} fill="currentColor">{t("Rød linje = referanselinjen")} · {t("Total")} {mm(T)} mm · {t("Høyde")} {mm(hoyde)} mm</text>
+    </svg>
+  );
+}
+
+/** Dør eller vindu sett forfra. */
+export function AapningForhand({ b, h, brystning, dor, slag }: { b: number; h: number; brystning: number; dor: boolean; slag: string }) {
+  const k = 160 / Math.max(b, h + brystning, 1);
+  const W = b * k, H = h * k, B = brystning * k, gulv = 200;
+  const y0 = gulv - B - H;
+  const venstre = /LEFT/.test(slag);
+  return (
+    <svg viewBox="-30 -10 260 240" className="va-forhand">
+      <line x1={-20} x2={220} y1={gulv} y2={gulv} stroke="currentColor" strokeWidth={1} />
+      <rect x={20} y={y0} width={W} height={H} fill={dor ? "rgba(176,120,80,.35)" : "rgba(120,180,230,.35)"} stroke="currentColor" strokeWidth={1.4} />
+      {dor ? <path d={venstre ? `M${20 + W} ${y0} L20 ${y0 + H / 2} L${20 + W} ${y0 + H}` : `M20 ${y0} L${20 + W} ${y0 + H / 2} L20 ${y0 + H}`} fill="none" stroke="currentColor" strokeDasharray="4 3" />
+        : <><line x1={20 + W / 2} x2={20 + W / 2} y1={y0} y2={y0 + H} stroke="currentColor" /><line x1={20} x2={20 + W} y1={y0 + H / 2} y2={y0 + H / 2} stroke="currentColor" /></>}
+      <text x={20} y={gulv + 16} fontSize={10} fill="currentColor">{mm(b)} × {mm(h)} mm{!dor ? ` · ${t("brystning")} ${mm(brystning)}` : ""}</text>
+    </svg>
+  );
+}
+
+/** Navigator: prosjektkart og tegningsbok. */
+export function Navigator({ status, tegninger, apne, aktiv }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string }) {
+  const [fane, settFane] = useState<"kart" | "bok">("kart");
+  const [lukket, settLukket] = useState<Record<string, boolean>>({});
+  const gren = (id: string, tittel: string, barn: React.ReactNode) => (
+    <li className="va-gren"><button className="va-gren-tittel" onClick={() => settLukket({ ...lukket, [id]: !lukket[id] })}>{lukket[id] ? "▸" : "▾"} {tittel}</button>{!lukket[id] && <ul>{barn}</ul>}</li>
+  );
+  const blad = (f: Fane, ikon: string) => <li key={f.id} className={aktiv === f.id ? "på" : ""} onClick={() => apne(f)}><span className="va-blad-ikon">{ikon}</span>{f.navn}</li>;
+  const etasjer = [...(status?.etasjer || [])].reverse();
+  return (
+    <div className="va-navigator">
+      <div className="va-segment va-full"><button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")}>{t("Prosjektkart")}</button><button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")}>{t("Tegningsbok")}</button></div>
+      {fane === "kart" ? (
+        <ul className="va-tre">
+          {gren("p", status?.navn || t("Prosjekt"), <>
+            {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}
+            {gren("s", t("Snitt"), tegninger.filter((x) => x.type === "snitt").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
+            {gren("f", t("Fasader"), tegninger.filter((x) => x.type === "fasade").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊡")))}
+            {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
+            {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}
+            {gren("k", t("Kontroll"), <>{blad({ id: "kontroll", navn: t("Kontroll"), modus: "kontroll" }, "✓")}{blad({ id: "render", navn: t("Render"), modus: "render" }, "☀")}</>)}
+          </>)}
+        </ul>
+      ) : (
+        <ul className="va-tre">
+          {tegninger.map((x, i) => blad({ id: "tegning:" + x.id, navn: `A${String(i + 1).padStart(2, "0")} ${x.navn}`, modus: "tegning", tegning: x.id }, "▤"))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export type Fane = { id: string; navn: string; modus: "plan" | "3d" | "tegning" | "lister" | "kontroll" | "render"; etasje?: string; tegning?: string };
+
+/** Faner for åpne vinduer, som i ArchiCAD. */
+export function Faner({ faner, aktiv, velg, lukk }: { faner: Fane[]; aktiv: string; velg: (f: Fane) => void; lukk: (f: Fane) => void }) {
+  const ikon = (m: string) => ({ plan: "▭", "3d": "◈", tegning: "▤", lister: "☰", kontroll: "✓", render: "☀" } as Record<string, string>)[m] || "";
+  return (
+    <div className="va-faner">
+      {faner.map((f) => (
+        <div key={f.id} className={"va-fane" + (f.id === aktiv ? " på" : "")} onClick={() => velg(f)} onAuxClick={(e) => { if (e.button === 1) lukk(f); }}>
+          <span className="va-fane-ikon">{ikon(f.modus)}</span><span>{f.navn}</span>
+          {faner.length > 1 && <button onClick={(e) => { e.stopPropagation(); lukk(f); }} title={t("Lukk")}>×</button>}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -37,6 +37,7 @@ from kontroll import Kontroll  # noqa: E402
 from vvs import VVS  # noqa: E402
 from energi import Energi  # noqa: E402
 from samarbeid import Samarbeid  # noqa: E402
+from tegneverktoy import Tegneverktoy, Tilleggsverktoy  # noqa: E402
 
 VERSJON = "0.6.0"
 API = ifcopenshell.api.run
@@ -61,7 +62,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -239,35 +240,41 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         return t
 
     def _standardtyper(self):
-        gips = ("Gips", "gypsum", (0.93, 0.93, 0.91), 0.0125)
-        self._lagtype("IfcWallType", "Yttervegg bindingsverk 198", [
-            ("Kledning tre", "wood", (0.80, 0.68, 0.50), 0.019),
-            ("Lufting", "air", (0.85, 0.88, 0.95), 0.023),
-            ("Vindsperre", "membrane", (0.55, 0.62, 0.70), 0.009),
-            ("Stendere og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.198),
-            ("Dampsperre", "membrane", (0.70, 0.70, 0.70), 0.0002),
-            gips,
-        ])
-        self._lagtype("IfcWallType", "Innervegg 98", [gips, ("Stendere og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.098), gips])
-        self._lagtype("IfcWallType", "Betongvegg 200", [("Betong", "concrete", (0.72, 0.72, 0.72), 0.200)])
-        self._lagtype("IfcSlabType", "Dekke betong 250", [("Betong", "concrete", (0.72, 0.72, 0.72), 0.250)])
-        self._lagtype("IfcSlabType", "Trebjelkelag 250", [
-            ("Gulvbelegg", "wood", (0.78, 0.62, 0.42), 0.022),
-            ("Bjelkelag og isolasjon", "insulation", (0.96, 0.86, 0.55), 0.223),
-            gips,
-        ])
-        for klasse, navn in (("IfcDoorType", "Innerdør"), ("IfcDoorType", "Ytterdør"), ("IfcWindowType", "Vindu")):
-            API("root.create_entity", self.f, ifc_class=klasse, name=navn)
-        # Felles egenskaper på typene, så skjema og NS 3451 vet hva som er ute og bærende (det vi vet om våre egne typer)
-        kjent = {"Yttervegg bindingsverk 198": ("Pset_WallCommon", {"IsExternal": True, "LoadBearing": True}),
-                 "Innervegg 98": ("Pset_WallCommon", {"IsExternal": False, "LoadBearing": False}),
-                 "Ytterdør": ("Pset_DoorCommon", {"IsExternal": True}), "Innerdør": ("Pset_DoorCommon", {"IsExternal": False}),
-                 "Vindu": ("Pset_WindowCommon", {"IsExternal": True})}
-        for t in self.f.by_type("IfcTypeObject"):
-            if t.Name in kjent:
-                navn, verdier = kjent[t.Name]
+        """Prosjektmalen: norske standardtyper for vegger, dekker, tak, dører og vinduer (se mal.py)."""
+        import mal
+
+        def lag(liste):
+            return [(m, mal.MAT.get(m, ("", (0.8, 0.8, 0.8)))[0], mal.MAT.get(m, ("", (0.8, 0.8, 0.8)))[1], t) for m, t in liste]
+
+        def egenskaper(t, navn, verdier):
+            if verdier:
                 ps = API("pset.add_pset", self.f, product=t, name=navn)
                 API("pset.edit_pset", self.f, pset=ps, properties=verdier)
+
+        for navn, (gruppe, lagliste, felles) in mal.VEGGER.items():
+            t = self._lagtype("IfcWallType", navn, lag(lagliste))
+            egenskaper(t, "Pset_WallCommon", felles)
+            egenskaper(t, "ViddeArch_Type", {"Gruppe": gruppe})
+        for navn, (gruppe, lagliste, pt) in list(mal.DEKKER.items()) + list(mal.TAK.items()):
+            t = self._lagtype("IfcSlabType", navn, lag(lagliste))
+            try:
+                t.PredefinedType = pt
+            except Exception:
+                pass
+            egenskaper(t, "ViddeArch_Type", {"Gruppe": gruppe})
+        for navn, (b, h, slag, ute) in mal.DORER.items():
+            t = API("root.create_entity", self.f, ifc_class="IfcDoorType", name=navn)
+            try:
+                t.OperationType = slag
+                t.PredefinedType = "DOOR"
+            except Exception:
+                pass
+            egenskaper(t, "Pset_DoorCommon", {"IsExternal": ute})
+            egenskaper(t, "ViddeArch_Type", {"Gruppe": "Ytterdør" if ute else "Innerdør", "Bredde": b, "Hoyde": h})
+        for navn, (b, h, br) in mal.VINDUER.items():
+            t = API("root.create_entity", self.f, ifc_class="IfcWindowType", name=navn)
+            egenskaper(t, "Pset_WindowCommon", {"IsExternal": True})
+            egenskaper(t, "ViddeArch_Type", {"Gruppe": "Vindu", "Bredde": b, "Hoyde": h, "Brystning": br})
 
     def alle(self, klasse):
         try:
@@ -279,8 +286,32 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         ut = []
         for klasse in ("IfcWallType", "IfcSlabType", "IfcDoorType", "IfcWindowType", "IfcDoorStyle", "IfcWindowStyle"):
             for t in self.alle(klasse):
-                ut.append({"id": t.GlobalId, "klasse": {"IfcDoorStyle": "IfcDoorType", "IfcWindowStyle": "IfcWindowType"}.get(klasse, klasse), "navn": t.Name or "", "tykkelse": self.type_tykkelse(t)})
+                d = uel.get_pset(t, "ViddeArch_Type") or {}
+                mat = uel.get_material(t)
+                lag = []
+                if mat is not None and mat.is_a("IfcMaterialLayerSet"):
+                    for l in mat.MaterialLayers:
+                        lag.append({"materiale": l.Material.Name if l.Material else "", "tykkelse": self.tilm(l.LayerThickness or 0),
+                                    "farge": self._mat_farge(l.Material) if l.Material else None})
+                ut.append({"id": t.GlobalId, "klasse": {"IfcDoorStyle": "IfcDoorType", "IfcWindowStyle": "IfcWindowType"}.get(klasse, klasse),
+                           "navn": t.Name or "", "tykkelse": self.type_tykkelse(t), "gruppe": d.get("Gruppe") or "", "lag": lag,
+                           "bredde": d.get("Bredde"), "hoyde": d.get("Hoyde"), "brystning": d.get("Brystning"),
+                           "slag": getattr(t, "OperationType", None), "type": getattr(t, "PredefinedType", None)})
         return ut
+
+    def _mat_farge(self, m):
+        try:
+            for rep in getattr(m, "HasRepresentation", []) or []:
+                for r in rep.Representations:
+                    for it in r.Items:
+                        for st in it.Styles:
+                            for s_ in getattr(st, "Styles", None) or [st]:
+                                c = getattr(s_, "SurfaceColour", None)
+                                if c is not None:
+                                    return [c.Red, c.Green, c.Blue]
+        except Exception:
+            pass
+        return None
 
     def type_tykkelse(self, t):
         mat = uel.get_material(t)
@@ -362,7 +393,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             return None
 
     # ---------- elementer ----------
-    def vegg(self, p1, p2, etasje_id, type_id=None, hoyde=None):
+    def vegg(self, p1, p2, etasje_id, type_id=None, hoyde=None, ref="ute"):
         e = self.etasje(etasje_id)
         kote = self.etasje_kote(e)
         t = self.f.by_guid(type_id) if type_id else None
@@ -384,6 +415,13 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("material.assign_material", self.f, products=[v], type="IfcMaterialLayerSetUsage", material=sett)
             self._plasser_vegg(v, p1, p2, kote)
             API("spatial.assign_container", self.f, relating_structure=e, products=[v])
+            # referanselinje: ute = lagene til venstre for linjen, inne = til høyre, senter = midt på
+            if ref in ("senter", "inne"):
+                for rel in v.HasAssociations or []:
+                    if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
+                        u = rel.RelatingMaterial
+                        T = sum(l.LayerThickness or 0 for l in u.ForLayerSet.MaterialLayers)
+                        u.OffsetFromReferenceLine = -T / 2 if ref == "senter" else -T
             API("geometry.regenerate_wall_representation", self.f, wall=v, length=lengde, height=float(hoyde))
             berort = {v.GlobalId}
             berort |= self._koble_hjorner(v)
@@ -820,7 +858,7 @@ KOMMANDOER = {
     "lagre": lambda a: {"sti": M.lagre(a.get("sti")), **M.status()},
     "status": h_status,
     "geometri": lambda a: M.geometri(a.get("ids"), strom=a.get("strom", False)),
-    "vegg": lambda a: med_geometri(M.vegg(a["p1"], a["p2"], a["etasje"], a.get("type"), a.get("hoyde"))),
+    "vegg": lambda a: med_geometri(M.vegg(a["p1"], a["p2"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
     "dekke": lambda a: med_geometri(M.dekke(a["punkter"], a["etasje"], a.get("type"))),
     "aapning": lambda a: med_geometri(M.aapning(a["vegg"], a["avstand"], a["bredde"], a["hoyde"], a.get("brystning", 0.0),
                                                  a.get("art", "dor"), a.get("type"), a.get("slag", "SINGLE_SWING_LEFT"), a.get("speil", False))),
@@ -895,6 +933,13 @@ KOMMANDOER = {
     "samReserver": lambda a: {**M.samarbeid_reserver(a["ids"]), **M.samarbeid_status()},
     "revisjoner": lambda a: {"revisjoner": M.revisjoner()},
     "settRevisjoner": lambda a: {**M.sett_revisjoner(a["liste"]), "status": M.status()},
+    "akse": lambda a: {**M.lagre_akse(a["p1"], a["p2"], a["tekst"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "nesteAkse": lambda a: {"tekst": M.neste_akse(a.get("retning", "tall"))},
+    "speil": lambda a: med_geometri(M.speil(a["ids"], a["p1"], a["p2"], a.get("kopi", False))),
+    "flerkopi": lambda a: med_geometri(M.flerkopi(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
+    "veggTilVegg": lambda a: med_geometri(M.vegg_til_vegg(a["id"], a["mal"])),
+    "glassfasade": lambda a: med_geometri(M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15))),
+    "etikettTekst": lambda a: dict(zip(("id", "tekst"), M.etikett_tekst(a["punkt"], a["etasje"]))),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }

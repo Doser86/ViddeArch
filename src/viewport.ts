@@ -12,7 +12,8 @@ export type ElementPakke = {
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky";
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -23,7 +24,11 @@ export type Hendelser = {
   aapning: (vegg: string, avstand: number, speil: boolean) => Promise<void>;
   flytt: (ids: string[], dx: number, dy: number, kopi: boolean) => Promise<void>;
   roter: (ids: string[], vinkel: number, senter: [number, number]) => Promise<void>;
-  annotasjon: (art: "maal" | "tekst" | "snitt" | "sky", punkter: [number, number][]) => Promise<void>;
+  annotasjon: (art: string, punkter: [number, number][]) => Promise<void>;
+  /** Speil valgte deler om linjen p1–p2. */
+  speil: (ids: string[], p1: [number, number], p2: [number, number]) => Promise<void>;
+  /** Forleng eller kutt veggen mot målveggen. */
+  forleng: (vegg: string, mal: string) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
 };
 
@@ -172,7 +177,7 @@ export class Tegneflate {
   private tegn() {
     const kam = this.kamera();
     if (this.modus === "plan" && this.etasje) {
-      this.kutt.constant = this.etasje.kote + 1.2;
+      this.kutt.constant = this.etasje.kote + this.kuttHoyde;
       this.renderer.clippingPlanes = [this.kutt];
     } else this.renderer.clippingPlanes = [];
     this.renderer.render(this.scene, kam);
@@ -183,13 +188,14 @@ export class Tegneflate {
   // ---------- modus og etasje ----------
   settModus(m: "plan" | "3d") {
     this.modus = m;
+    if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
     this.kontrollPlan.enabled = m === "plan";
     this.oppdaterSynlighet();
     this.rendre();
   }
   settEtasje(e: { id: string; kote: number; hoyde: number } | null) {
-    this.etasje = e;
+    this.etasje = e; this.fangCache = null; this.spor = [];
     this.rutenett.position.z = e ? e.kote : 0;
     this.avsluttTegning();
     this.oppdaterSynlighet();
@@ -200,6 +206,7 @@ export class Tegneflate {
       const rom = el.pakke.klasse === "IfcSpace";
       el.gruppe.visible = this.modus === "3d" ? (!rom || this.visRom3d) : (!this.etasje || el.pakke.etasje === this.etasje.id);
       if (el.pakke.ref && this.skjulteRef.has(el.pakke.ref)) el.gruppe.visible = false;
+      if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
     }
     this.rutenett.visible = this.modus === "plan";
     this.annoGruppe.visible = this.modus === "plan";
@@ -222,6 +229,7 @@ export class Tegneflate {
   }
 
   leggTil(liste: ElementPakke[]) {
+    this.fangCache = null;
     for (const p of liste) {
       this.fjern([p.id], false);
       const v = fraB64(p.v, Float32Array), f = fraB64(p.f, Uint32Array), mi = fraB64(p.m, Int32Array);
@@ -263,6 +271,7 @@ export class Tegneflate {
   }
 
   fjern(ids: string[], rendre = true) {
+    this.fangCache = null;
     for (const id of ids) {
       const el = this.elementer.get(id); if (!el) continue;
       this.modell.remove(el.gruppe);
@@ -405,6 +414,23 @@ export class Tegneflate {
         const p2 = [p[0] + nx * off, p[1] + ny * off], q2 = [q[0] + nx * off, q[1] + ny * off];
         linje(p2, q2); linje(p, p2); linje(q, q2);
         this.annoTekster.push({ p: new THREE.Vector3((p2[0] + q2[0]) / 2, (p2[1] + q2[1]) / 2, z), tekst: String(Math.round(L * 1000)) });
+      } else if (a.art === "linje" || a.art === "skravur") {
+        for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
+        if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
+      } else if (a.art === "bue" && a.punkter.length === 3) {
+        const bp = buePunkter(a.punkter[0], a.punkter[1], a.punkter[2]); for (let i = 0; i + 1 < bp.length; i++) linje(bp[i], bp[i + 1]);
+      } else if (a.art === "akse" && a.punkter.length === 2) {
+        linje(a.punkter[0], a.punkter[1]); this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "◯ " + a.tekst }, { p: new THREE.Vector3(a.punkter[1][0], a.punkter[1][1], z), tekst: "◯ " + a.tekst });
+      } else if (a.art === "sone" && a.punkter.length >= 1) {
+        if (a.tekst.startsWith("Ø")) { const r = parseFloat(a.tekst.slice(1)) / 2000; const c = a.punkter[0]; for (let i = 0; i < 48; i++) { const v0 = (i / 48) * Math.PI * 2, v1 = ((i + 1) / 48) * Math.PI * 2; if (i % 2 === 0) linje([c[0] + r * Math.cos(v0), c[1] + r * Math.sin(v0)], [c[0] + r * Math.cos(v1), c[1] + r * Math.sin(v1)]); } }
+        else if (a.punkter.length >= 2) { const [p, q] = a.punkter; linje(p, [q[0], p[1]]); linje([q[0], p[1]], q); linje(q, [p[0], q[1]]); linje([p[0], q[1]], p); }
+        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: a.tekst });
+      } else if (a.art === "kote" && a.punkter.length) {
+        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "▼ " + ((a as any).hoyde ?? 0).toFixed(3).replace(".", ",") });
+      } else if (a.art === "nordpil" && a.punkter.length) {
+        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "↑N" });
+      } else if (a.art === "etikett" && a.punkter.length === 2) {
+        linje(a.punkter[0], a.punkter[1]); this.annoTekster.push({ p: new THREE.Vector3(a.punkter[1][0], a.punkter[1][1], z), tekst: a.tekst.split("\n")[0] });
       } else if (a.art === "sky" && a.punkter.length >= 3) {
         for (let i = 0; i < a.punkter.length; i++) linjeRod(a.punkter[i], a.punkter[(i + 1) % a.punkter.length]);
         this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "△ " + a.tekst });
@@ -462,11 +488,12 @@ export class Tegneflate {
     this.h.hint(v);
   }
   private avsluttTegning() {
-    this.punkter = []; this.lengdeTekst = ""; this.h.lengdeBuffer("");
+    this.punkter = []; this.lengdeTekst = ""; this.vinkelTekst = ""; this.aktivtFelt = "lengde"; this.h.lengdeBuffer("");
     this.settForhand(null); this.aapningForslag = null; this.festMerke.visible = false;
     this.merkelapp.style.display = "none";
     this.rendre(); this.h.hint(this.verktoy);
   }
+  nullstillSpor() { this.spor = []; this.sisteFang = { art: "", linjer: [] }; this.visHjelpelinjer(); this.rendre(); }
   private settForhand(o: THREE.Object3D | null) {
     if (this.forhand) { this.hjelp.remove(this.forhand); this.forhand.traverse((x) => { const g = (x as THREE.Mesh).geometry; if (g) g.dispose(); }); }
     this.forhand = o; if (o) this.hjelp.add(o);
@@ -487,60 +514,228 @@ export class Tegneflate {
     if (this.modus === "plan") return ((this.orto.top - this.orto.bottom) / this.orto.zoom) / (this.vert.clientHeight || 1);
     return this.perspektiv.position.distanceTo(this.kontroll3d.target) * 0.0015;
   }
-  private festepunkter(): THREE.Vector3[] {
-    const z = this.etasje ? this.etasje.kote : 0; const ut: THREE.Vector3[] = [];
+  // ---------- tegnehjelp: fangpunkter, hjelpelinjer og sporing ----------
+  veggTykkelse = 0.2;
+  kuttHoyde = 1.2;
+  /** Lagkombinasjon: hvilke klasser som vises. null = alle. */
+  lagFilter: ((klasse: string) => boolean) | null = null;
+  settKuttHoyde(h: number) { this.kuttHoyde = h; this.fangCache = null; this.rendre(); }
+  settLagFilter(f: ((klasse: string) => boolean) | null) { this.lagFilter = f; this.oppdaterSynlighet(); this.rendre(); }
+  private forlengVegg: string | null = null;
+  /** Veggen nærmest punktet (innenfor 12 skjermpunkter fra veggkroppen). */
+  private veggVed(P: THREE.Vector3) {
+    let best: string | null = null, bd = 12 * this.meterPerPx();
     for (const el of this.elementer.values()) {
       const a = el.pakke.akse; if (!a || (this.etasje && el.pakke.etasje !== this.etasje.id)) continue;
-      ut.push(new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(a[2], a[3], z), new THREE.Vector3((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, z));
+      const q = narmestPaaSeg(new THREE.Vector2(P.x, P.y), new THREE.Vector2(a[0], a[1]), new THREE.Vector2(a[2], a[3]));
+      const d = Math.max(0, q.distanceTo(new THREE.Vector2(P.x, P.y)) - (el.pakke.tykkelse ?? 0.2));
+      if (d < bd) { bd = d; best = el.pakke.id; }
     }
-    for (const p of this.punkter) ut.push(p.clone());
-    return ut;
+    return best;
   }
-  private fest(p: THREE.Vector3): { p: THREE.Vector3; festet: boolean } {
-    const tol = 12 * this.meterPerPx();
-    let best: THREE.Vector3 | null = null, bestD = tol;
-    for (const q of this.festepunkter()) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bestD) { bestD = d; best = q; } }
-    if (best) return { p: best.clone(), festet: true };
-    const ut = p.clone();
-    // Vinkellås: Shift låser til 45°-trinn; ellers myk lås til 0/90° innenfor 2°
-    if (this.punkter.length) {
-      const a = this.punkter[this.punkter.length - 1]; const dx = ut.x - a.x, dy = ut.y - a.y; const L = Math.hypot(dx, dy);
-      if (L > 1e-6) {
-        let vinkel = Math.atan2(dy, dx); const trinn = this.shift ? Math.PI / 4 : Math.PI / 2;
-        const runnet = Math.round(vinkel / trinn) * trinn;
-        if (this.shift || Math.abs(runnet - vinkel) < (2 * Math.PI) / 180) vinkel = runnet;
-        ut.x = a.x + Math.cos(vinkel) * L; ut.y = a.y + Math.sin(vinkel) * L;
+  veggRef: "ute" | "senter" | "inne" = "ute";
+  tegnemaate: "enkel" | "kjede" | "rektangel" = "kjede";
+  sporing = true;
+  soneForm: "sirkel" | "rektangel" = "sirkel";
+  private spor: THREE.Vector3[] = [];
+  private fangCache: { punkter: { p: THREE.Vector2; art: string }[]; kanter: { a: THREE.Vector2; b: THREE.Vector2 }[] } | null = null;
+  private hjelpLinjer = new THREE.Group();
+  private fangLapp!: HTMLDivElement;
+  private vinkelTekst = "";
+  private aktivtFelt: "lengde" | "vinkel" = "lengde";
+  private sisteFang: { art: string; linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] } = { art: "", linjer: [] };
+  ugyldigFang() { this.fangCache = null; }
+
+  private byggFang() {
+    const z0 = this.etasje ? this.etasje.kote : 0; const zc = z0 + this.kuttHoyde + 1e-3;
+    const punkter: { p: THREE.Vector2; art: string }[] = []; const kanter: { a: THREE.Vector2; b: THREE.Vector2 }[] = [];
+    const nokler = new Set<string>();
+    const leggP = (x: number, y: number, art: string) => { const k = `${x.toFixed(3)},${y.toFixed(3)}`; if (nokler.has(k)) return; nokler.add(k); punkter.push({ p: new THREE.Vector2(x, y), art }); };
+    for (const el of this.elementer.values()) {
+      if (this.etasje && el.pakke.etasje !== this.etasje.id) continue;
+      if (/IfcSpace|IfcAnnotation/.test(el.pakke.klasse)) continue;
+      const a = el.pakke.akse;
+      if (a) {
+        const dx = a[2] - a[0], dy = a[3] - a[1]; const L = Math.hypot(dx, dy); if (L < 1e-6) continue;
+        const ux = dx / L, uy = dy / L, nx = -uy, ny = ux; const T = el.pakke.tykkelse ?? 0.2; const y0 = el.pakke.y0 ?? 0;
+        leggP(a[0], a[1], "Endepunkt"); leggP(a[2], a[3], "Endepunkt"); leggP((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, "Midtpunkt");
+        for (const off of [y0, y0 + T]) {
+          const p1 = new THREE.Vector2(a[0] + nx * off, a[1] + ny * off), p2 = new THREE.Vector2(a[2] + nx * off, a[3] + ny * off);
+          kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne"); leggP((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, "Midtpunkt");
+        }
+        continue;
+      }
+      // andre deler: kantlinjene som ligger i planet under kuttet
+      const k = el.kanter; if (!k) continue;
+      const pos = k.geometry.getAttribute("position") as THREE.BufferAttribute; if (!pos || pos.count > 6000) continue;
+      for (let i = 0; i < pos.count; i += 2) {
+        const az = pos.getZ(i), bz = pos.getZ(i + 1);
+        if (Math.abs(az - bz) > 1e-3 || az > zc || az < z0 - 0.5) continue;
+        const p1 = new THREE.Vector2(pos.getX(i), pos.getY(i)), p2 = new THREE.Vector2(pos.getX(i + 1), pos.getY(i + 1));
+        if (p1.distanceTo(p2) < 1e-3) continue;
+        kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne");
       }
     }
-    if (this.festRutenett) { ut.x = Math.round(ut.x * 10) / 10; ut.y = Math.round(ut.y * 10) / 10; }
-    return { p: ut, festet: false };
+    // kryss mellom kantlinjer (bare når det ikke er altfor mange)
+    if (kanter.length < 1500) {
+      for (let i = 0; i < kanter.length; i++) for (let j = i + 1; j < kanter.length; j++) {
+        const x = kryssSeg(kanter[i].a, kanter[i].b, kanter[j].a, kanter[j].b); if (x) leggP(x.x, x.y, "Kryss");
+      }
+    }
+    this.fangCache = { punkter, kanter };
+    return this.fangCache;
+  }
+
+  private fest(p: THREE.Vector3): { p: THREE.Vector3; festet: boolean } {
+    const mpp = this.meterPerPx(); const tol = 10 * mpp;
+    const z = p.z; const P = new THREE.Vector2(p.x, p.y);
+    const c = this.fangCache || this.byggFang();
+    const sist = this.punkter.length ? new THREE.Vector2(this.punkter[this.punkter.length - 1].x, this.punkter[this.punkter.length - 1].y) : null;
+    const ut = (q: THREE.Vector2, art: string, linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] = []) => { this.sisteFang = { art, linjer }; return { p: new THREE.Vector3(q.x, q.y, z), festet: art !== "" }; };
+    // Shift: bare 45°-retninger fra forrige punkt
+    if (sist && this.shift) {
+      const d = P.clone().sub(sist); const v = Math.round(Math.atan2(d.y, d.x) / (Math.PI / 4)) * (Math.PI / 4);
+      const r = new THREE.Vector2(Math.cos(v), Math.sin(v)); return ut(sist.clone().addScaledVector(r, d.dot(r)), `${Math.round((v * 180) / Math.PI + 360) % 360}°`, [{ o: sist, d: r }]);
+    }
+    // 1. punkter
+    let best: { p: THREE.Vector2; art: string } | null = null, bd = tol;
+    for (const q of c.punkter) { const d = q.p.distanceTo(P); if (d < bd) { bd = d; best = q; } }
+    for (const q of this.punkter) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; best = { p: new THREE.Vector2(q.x, q.y), art: "Tegnet punkt" }; } }
+    if (best) { this.leggSpor(best.p, z); return ut(best.p, best.art); }
+    // 2. hjelpelinjer: fra sporpunkter (vannrett/loddrett), vinkler fra forrige punkt, parallell/vinkelrett med kanter
+    const linjer: { o: THREE.Vector2; d: THREE.Vector2; art: string }[] = [];
+    if (this.sporing) for (const s of this.spor) { const o = new THREE.Vector2(s.x, s.y); linjer.push({ o, d: new THREE.Vector2(1, 0), art: "Spor" }, { o, d: new THREE.Vector2(0, 1), art: "Spor" }); }
+    if (sist) {
+      const d = P.clone().sub(sist); const L = d.length();
+      if (L > 1e-6) {
+        const v = Math.atan2(d.y, d.x); const trinn = Math.PI / 12; const rv = Math.round(v / trinn) * trinn;
+        if (Math.abs(rv - v) < (3 * Math.PI) / 180) linjer.push({ o: sist, d: new THREE.Vector2(Math.cos(rv), Math.sin(rv)), art: `${Math.round((rv * 180) / Math.PI + 360) % 360}°` });
+        const dn = d.clone().normalize();
+        for (const k of c.kanter) {
+          const kd = k.b.clone().sub(k.a).normalize(); const cos = Math.abs(kd.dot(dn));
+          if (cos > Math.cos((1.5 * Math.PI) / 180) && Math.abs(kd.x) > 1e-6 && Math.abs(kd.y) > 1e-6) linjer.push({ o: sist, d: kd, art: "Parallell" });
+          else if (cos < Math.sin((1.5 * Math.PI) / 180) && Math.abs(kd.x) > 1e-6 && Math.abs(kd.y) > 1e-6) linjer.push({ o: sist, d: new THREE.Vector2(-kd.y, kd.x), art: "Vinkelrett" });
+        }
+        // vinkelrett fotpunkt fra forrige punkt ned på en kant
+        for (const k of c.kanter) {
+          const f = fotpunkt(sist, k.a, k.b); if (f && f.distanceTo(P) < tol && f.distanceTo(sist) > 1e-4) { this.leggSpor(f, z); return ut(f, "Vinkelrett", [{ o: sist, d: f.clone().sub(sist).normalize() }]); }
+        }
+      }
+    }
+    if (this.sporing) for (const s of this.spor) {
+      const o = new THREE.Vector2(s.x, s.y);
+      for (const k of c.kanter) if (k.a.distanceTo(o) < 1e-4 || k.b.distanceTo(o) < 1e-4) linjer.push({ o, d: k.b.clone().sub(k.a).normalize(), art: "Forlengelse" });
+    }
+    const naer = linjer.map((l) => ({ ...l, dist: linjeAvstand(P, l.o, l.d) })).filter((l) => l.dist < tol).sort((a, b) => a.dist - b.dist);
+    for (let i = 0; i < naer.length; i++) for (let j = i + 1; j < naer.length; j++) {
+      if (Math.abs(naer[i].d.x * naer[j].d.y - naer[i].d.y * naer[j].d.x) < 0.05) continue;
+      const x = kryssLinje(naer[i].o, naer[i].d, naer[j].o, naer[j].d); if (x && x.distanceTo(P) < tol * 1.5) return ut(x, "Kryss av hjelpelinjer", [naer[i], naer[j]]);
+    }
+    // 3. på en kant
+    let kb: THREE.Vector2 | null = null, kd = tol * 0.7;
+    for (const k of c.kanter) { const q = narmestPaaSeg(P, k.a, k.b); const d = q.distanceTo(P); if (d < kd) { kd = d; kb = q; } }
+    if (naer.length) {
+      const l = naer[0]; const q = l.o.clone().addScaledVector(l.d, P.clone().sub(l.o).dot(l.d));
+      if (kb) { const x = kryssLinjeSeg(l.o, l.d, P, c.kanter); if (x) return ut(x, "Kryss", [l]); }
+      return ut(this.festRutenett ? rundAvLangs(q, l) : q, l.art, [l]);
+    }
+    if (kb) return ut(kb, "På kant");
+    // 4. rutenett
+    if (this.festRutenett) return ut(new THREE.Vector2(Math.round(P.x * 10) / 10, Math.round(P.y * 10) / 10), "Rutenett");
+    return ut(P, "");
+  }
+  private leggSpor(q: THREE.Vector2, z: number) {
+    if (!this.sporing) return;
+    if (this.spor.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < 1e-4)) return;
+    this.spor.push(new THREE.Vector3(q.x, q.y, z)); if (this.spor.length > 4) this.spor.shift();
+  }
+  private visHjelpelinjer() {
+    this.hjelp.remove(this.hjelpLinjer); this.hjelpLinjer.traverse((o) => { const g = (o as THREE.Line).geometry; if (g) g.dispose(); });
+    this.hjelpLinjer = new THREE.Group();
+    const z = (this.etasje?.kote ?? 0) + 0.03;
+    const mat = new THREE.LineDashedMaterial({ color: 0x22d3ee, dashSize: 6 * this.meterPerPx(), gapSize: 4 * this.meterPerPx(), depthTest: false, transparent: true, opacity: 0.9 });
+    for (const l of this.sisteFang.linjer) {
+      const a = l.o.clone().addScaledVector(l.d, -200), b = l.o.clone().addScaledVector(l.d, 200);
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, a.y, z), new THREE.Vector3(b.x, b.y, z)]);
+      const li = new THREE.Line(g, mat); li.computeLineDistances(); li.renderOrder = 7; this.hjelpLinjer.add(li);
+    }
+    // sporpunkter som små kryss
+    const sm = new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false }); const r = 4 * this.meterPerPx();
+    for (const s of this.spor) {
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(s.x - r, s.y, z), new THREE.Vector3(s.x + r, s.y, z), new THREE.Vector3(s.x, s.y - r, z), new THREE.Vector3(s.x, s.y + r, z)]);
+      const li = new THREE.LineSegments(g, sm); li.renderOrder = 7; this.hjelpLinjer.add(li);
+    }
+    this.hjelpLinjer.visible = this.modus === "plan" && this.verktoy !== "velg";
+    this.hjelp.add(this.hjelpLinjer);
+    // navnet på fangpunktet ved markøren
+    if (!this.fangLapp) { this.fangLapp = document.createElement("div"); this.fangLapp.className = "va-fanglapp"; this.vert.appendChild(this.fangLapp); }
+    const art = this.verktoy === "velg" ? "" : this.sisteFang.art;
+    this.fangLapp.textContent = art; this.fangLapp.style.display = art ? "block" : "none";
+    if (art) { const v = this.markor.clone().project(this.kamera()); this.fangLapp.style.left = ((v.x + 1) / 2) * this.vert.clientWidth + 14 + "px"; this.fangLapp.style.top = ((1 - v.y) / 2) * this.vert.clientHeight - 26 + "px"; }
   }
 
   private peker(e: PointerEvent) {
     this.shift = e.shiftKey;
     const p0 = this.planPunkt(e); if (!p0) return;
     this.h.koordinat(p0.x, p0.y);
-    if (this.verktoy === "velg") return;
+    if (this.verktoy === "velg") { if (this.fangLapp) this.fangLapp.style.display = "none"; return; }
     const { p, festet } = this.fest(p0);
     this.markor.copy(p);
-    this.festMerke.visible = festet; if (festet) { this.festMerke.position.copy(p); this.festMerke.position.z += 0.01; const s = this.meterPerPx() * 8; this.festMerke.scale.set(s / 0.1, s / 0.1, 1); }
+    this.festMerke.visible = festet && !!this.sisteFang.art && !/Spor|°|Parallell|Forlengelse/.test(this.sisteFang.art);
+    if (this.festMerke.visible) { this.festMerke.position.copy(p); this.festMerke.position.z += 0.01; const s = this.meterPerPx() * 8; this.festMerke.scale.set(s / 0.1, s / 0.1, 1); }
     if (this.verktoy === "dor" || this.verktoy === "vindu") this.forhandAapning(p0);
     else this.forhandTegning();
+    this.visHjelpelinjer();
     this.rendre();
+  }
+
+  /** Veggkroppen for et strekk a–b slik veggen blir med valgt tykkelse og referanselinje. */
+  private veggOmriss(a: THREE.Vector3, b: THREE.Vector3) {
+    const dx = b.x - a.x, dy = b.y - a.y; const L = Math.hypot(dx, dy); if (L < 1e-6) return null;
+    const nx = -dy / L, ny = dx / L; const T = this.veggTykkelse;
+    const y0 = this.veggRef === "ute" ? 0 : this.veggRef === "senter" ? -T / 2 : -T;
+    return [[a.x + nx * y0, a.y + ny * y0], [b.x + nx * y0, b.y + ny * y0], [b.x + nx * (y0 + T), b.y + ny * (y0 + T)], [a.x + nx * (y0 + T), a.y + ny * (y0 + T)]];
   }
 
   private forhandTegning() {
     if (!this.punkter.length) { this.settForhand(null); this.merkelapp.style.display = "none"; return; }
     const z = (this.etasje?.kote ?? 0) + 0.02;
-    const pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-    if ((this.verktoy === "dekke" || this.verktoy === "tak" || this.verktoy === "sky") && this.punkter.length >= 2) pts.push(pts[0].clone());
-    const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const linje = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
-    linje.renderOrder = 9; this.settForhand(linje);
+    const gruppe = new THREE.Group();
+    const strek = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
+    let pts: THREE.Vector3[];
+    if (this.verktoy === "vegg" && this.tegnemaate === "rektangel") {
+      const a = this.punkter[0], b = this.markor;
+      pts = [new THREE.Vector3(a.x, a.y, z), new THREE.Vector3(b.x, a.y, z), new THREE.Vector3(b.x, b.y, z), new THREE.Vector3(a.x, b.y, z), new THREE.Vector3(a.x, a.y, z)];
+    } else {
+      pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
+      if (["dekke", "tak", "sky", "skravur"].includes(this.verktoy) && this.punkter.length >= 2) pts.push(pts[0].clone());
+    }
+    const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
+    if (this.verktoy === "vegg") {
+      // hele veggtykkelsen, fylt som i planen
+      const fyll = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.35, depthTest: false, side: THREE.DoubleSide });
+      const segs: [THREE.Vector3, THREE.Vector3][] = [];
+      if (this.tegnemaate === "rektangel") { const r = rektangelHjorner(this.punkter[0], this.markor); for (let i = 0; i < 4; i++) segs.push([r[i], r[(i + 1) % 4]]); }
+      else segs.push([this.punkter[this.punkter.length - 1], this.markor]);
+      for (const [a, b] of segs) {
+        const o = this.veggOmriss(a, b); if (!o) continue;
+        const s = new THREE.Shape(o.map(([x, y]) => new THREE.Vector2(x, y)));
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(s), fyll); m.position.z = z; m.renderOrder = 8; gruppe.add(m);
+      }
+    }
+    this.settForhand(gruppe);
     const a = this.punkter[this.punkter.length - 1];
     const L = Math.hypot(this.markor.x - a.x, this.markor.y - a.y);
-    this.merkelapp.textContent = this.lengdeTekst ? `${this.lengdeTekst} mm` : `${Math.round(L * 1000)} mm`;
-    this.merkelapp.style.display = "block";
+    const vinkel = ((Math.atan2(this.markor.y - a.y, this.markor.x - a.x) * 180) / Math.PI + 360) % 360;
+    const felt = (navn: string, verdi: string, aktiv: boolean, enhet: string) => `<span class="${aktiv ? "på" : ""}"><i>${navn}</i>${verdi}<i>${enhet}</i></span>`;
+    if (this.verktoy === "vegg" && this.tegnemaate === "rektangel") {
+      const b = this.markor; const p0 = this.punkter[0];
+      this.merkelapp.innerHTML = felt("B", String(Math.round(Math.abs(b.x - p0.x) * 1000)), false, "") + felt("D", String(Math.round(Math.abs(b.y - p0.y) * 1000)), false, "mm");
+    } else {
+      this.merkelapp.innerHTML = felt("L", this.lengdeTekst || String(Math.round(L * 1000)), this.aktivtFelt === "lengde", "mm")
+        + felt("∠", this.vinkelTekst || vinkel.toFixed(1).replace(".", ","), this.aktivtFelt === "vinkel", "°");
+    }
+    this.merkelapp.style.display = "flex";
   }
 
   private oppdaterMerkelapp() {
@@ -601,8 +796,39 @@ export class Tegneflate {
       if (this.punkter.length) {
         const a = this.punkter[this.punkter.length - 1];
         if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
+        if (this.tegnemaate === "rektangel") {
+          const r = rektangelHjorner(a, p); this.avsluttTegning();
+          if (Math.abs(r[0].x - r[2].x) > 0.01 && Math.abs(r[0].y - r[2].y) > 0.01) for (let i = 0; i < 4; i++) await this.h.vegg(xy(r[i]), xy(r[(i + 1) % 4]));
+          return;
+        }
         await this.h.vegg(xy(a), xy(p));
+        if (this.tegnemaate === "enkel") { this.avsluttTegning(); return; }
+        // lukket kjede: klikk på startpunktet avslutter
+        if (this.punkter.length > 1 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { this.avsluttTegning(); return; }
       }
+      this.punkter.push(p);
+    } else if (v === "forleng") {
+      const w = this.veggVed(p); if (!w) return;
+      if (!this.forlengVegg) { this.forlengVegg = w; this.settValgt([w]); this.h.hint(v); return; }
+      const a = this.forlengVegg; this.forlengVegg = null; this.settValgt([]); if (a !== w) await this.h.forleng(a, w); this.h.hint(v); return;
+    } else if (v === "speil") {
+      if (!this.valgt.size) return;
+      if (!this.punkter.length) this.punkter.push(p);
+      else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.speil(ids, xy(a), xy(p)); return; }
+    } else if (v === "glassfasade" || v === "akse" || v === "etikett" || (v === "sone" && this.soneForm === "rektangel")) {
+      if (!this.punkter.length) this.punkter.push(p);
+      else {
+        const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
+        if (v === "glassfasade") await this.h.ferdig(v, [xy(a), xy(p)]); else await this.h.annotasjon(v, [xy(a), xy(p)]);
+        return;
+      }
+    } else if (v === "bue") {
+      this.punkter.push(p);
+      if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("bue", pts); return; }
+    } else if (v === "kote" || v === "nordpil" || v === "sone") {
+      this.avsluttTegning(); await this.h.annotasjon(v, [xy(p)]); return;
+    } else if (v === "linje" || v === "skravur") {
+      if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "dekke" || v === "tak" || v === "sky") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
@@ -641,10 +867,10 @@ export class Tegneflate {
   antallPunkter() { return this.punkter.length; }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = ["rekkverk", "kabel", "kanal", "ror"].includes(v) ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror", "linje"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
-    if (v === "sky") { await this.h.annotasjon("sky", pts); return; }
+    if (v === "sky" || v === "linje" || v === "skravur") { await this.h.annotasjon(v, pts); return; }
     await this.h.ferdig(v, pts);
   }
 
@@ -652,7 +878,7 @@ export class Tegneflate {
     this.ray.setFromCamera(this.ndc(e), this.kamera());
     const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).flatMap((el) => el.masker);
     let treff = this.ray.intersectObjects(synlige, false);
-    if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + 1.2 + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
+    if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + this.kuttHoyde + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
     // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)
     const prio = (id: string) => (/Slab|Covering|Roof/.test(this.elementer.get(id)?.pakke.klasse || "") ? 1 : 0);
     let id: string | undefined;
@@ -670,21 +896,68 @@ export class Tegneflate {
     this.shift = e.shiftKey;
     if (e.key === "Escape") { if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
     if (!this.punkter.length || this.verktoy === "velg") return;
-    if (/^[0-9]$/.test(e.key) || (e.key === "," && !this.lengdeTekst.includes(","))) {
-      this.lengdeTekst += e.key; this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return;
+    if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }
+    const felt = this.aktivtFelt === "lengde" ? "lengdeTekst" : "vinkelTekst";
+    if (/^[0-9]$/.test(e.key) || ((e.key === "," || e.key === ".") && !this[felt].includes(",")) || (e.key === "-" && felt === "vinkelTekst" && !this[felt])) {
+      this[felt] += e.key === "." ? "," : e.key; if (felt === "lengdeTekst") this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return;
     }
-    if (e.key === "Backspace" && this.lengdeTekst) { this.lengdeTekst = this.lengdeTekst.slice(0, -1); this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return; }
+    if (e.key === "Backspace" && this[felt]) { this[felt] = this[felt].slice(0, -1); this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return; }
     if (e.key === "Enter") {
       e.preventDefault();
-      if (this.lengdeTekst) {
-        const L = parseFloat(this.lengdeTekst.replace(",", ".")) / 1000;
+      if (this.lengdeTekst || this.vinkelTekst) {
         const a = this.punkter[this.punkter.length - 1];
-        let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
-        if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
-        this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky"].includes(this.verktoy)) this.lukkForm();
+        let dx = this.markor.x - a.x, dy = this.markor.y - a.y; if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
+        const L = this.lengdeTekst ? parseFloat(this.lengdeTekst.replace(",", ".")) / 1000 : Math.hypot(dx, dy);
+        const v = this.vinkelTekst ? (parseFloat(this.vinkelTekst.replace(",", ".")) * Math.PI) / 180 : Math.atan2(dy, dx);
+        this.vinkelTekst = ""; this.aktivtFelt = "lengde";
+        this.settPunkt(new THREE.Vector3(a.x + Math.cos(v) * L, a.y + Math.sin(v) * L, a.z));
+      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky", "linje", "skravur"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };
   private tastOpp = (e: KeyboardEvent) => { this.shift = e.shiftKey; };
+}
+
+// ---------- geometri for tegnehjelpen ----------
+function linjeAvstand(p: THREE.Vector2, o: THREE.Vector2, d: THREE.Vector2) { const v = p.clone().sub(o); return Math.abs(v.x * d.y - v.y * d.x); }
+function kryssLinje(o1: THREE.Vector2, d1: THREE.Vector2, o2: THREE.Vector2, d2: THREE.Vector2) {
+  const n = d1.x * d2.y - d1.y * d2.x; if (Math.abs(n) < 1e-9) return null;
+  const t = ((o2.x - o1.x) * d2.y - (o2.y - o1.y) * d2.x) / n; return o1.clone().addScaledVector(d1, t);
+}
+function kryssSeg(a: THREE.Vector2, b: THREE.Vector2, c: THREE.Vector2, d: THREE.Vector2) {
+  const r = b.clone().sub(a), s = d.clone().sub(c); const n = r.x * s.y - r.y * s.x; if (Math.abs(n) < 1e-9) return null;
+  const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / n, u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / n;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 ? a.clone().addScaledVector(r, t) : null;
+}
+function narmestPaaSeg(p: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2) {
+  const ab = b.clone().sub(a); const L2 = ab.lengthSq(); if (L2 < 1e-12) return a.clone();
+  const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / L2)); return a.clone().addScaledVector(ab, t);
+}
+function fotpunkt(p: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2) {
+  const ab = b.clone().sub(a); const L2 = ab.lengthSq(); if (L2 < 1e-12) return null;
+  const t = p.clone().sub(a).dot(ab) / L2; return t > 1e-4 && t < 1 - 1e-4 ? a.clone().addScaledVector(ab, t) : null;
+}
+function kryssLinjeSeg(o: THREE.Vector2, d: THREE.Vector2, p: THREE.Vector2, kanter: { a: THREE.Vector2; b: THREE.Vector2 }[]) {
+  let best: THREE.Vector2 | null = null, bd = Infinity;
+  for (const k of kanter) {
+    const x = kryssLinje(o, d, k.a, k.b.clone().sub(k.a).normalize()); if (!x) continue;
+    const q = narmestPaaSeg(x, k.a, k.b); if (q.distanceTo(x) > 1e-6) continue;
+    const dd = x.distanceTo(p); if (dd < bd) { bd = dd; best = x; }
+  }
+  return best && bd < 0.3 ? best : null;
+}
+function rundAvLangs(q: THREE.Vector2, l: { o: THREE.Vector2; d: THREE.Vector2 }) { const t = Math.round(q.clone().sub(l.o).dot(l.d) * 10) / 10; return l.o.clone().addScaledVector(l.d, t); }
+/** Hjørnene i et rektangel mot klokka, så ytterkanten havner ute med referanselinje «ute». */
+function rektangelHjorner(a: THREE.Vector3, b: THREE.Vector3) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), z = a.z;
+  return [new THREE.Vector3(x0, y0, z), new THREE.Vector3(x1, y0, z), new THREE.Vector3(x1, y1, z), new THREE.Vector3(x0, y1, z)];
+}
+
+function buePunkter(a: number[], b: number[], c: number[], n = 32): number[][] {
+  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1])); if (Math.abs(d) < 1e-12) return [a, c];
+  const ux = ((a[0] ** 2 + a[1] ** 2) * (b[1] - c[1]) + (b[0] ** 2 + b[1] ** 2) * (c[1] - a[1]) + (c[0] ** 2 + c[1] ** 2) * (a[1] - b[1])) / d;
+  const uy = ((a[0] ** 2 + a[1] ** 2) * (c[0] - b[0]) + (b[0] ** 2 + b[1] ** 2) * (a[0] - c[0]) + (c[0] ** 2 + c[1] ** 2) * (b[0] - a[0])) / d;
+  const r = Math.hypot(a[0] - ux, a[1] - uy); const T = 2 * Math.PI; const va = Math.atan2(a[1] - uy, a[0] - ux), vb = Math.atan2(b[1] - uy, b[0] - ux), vc = Math.atan2(c[1] - uy, c[0] - ux);
+  const mod = (x: number) => ((x % T) + T) % T; const span = mod(vb - va) <= mod(vc - va) ? mod(vc - va) : -mod(va - vc);
+  return Array.from({ length: n + 1 }, (_, i) => [ux + r * Math.cos(va + (span * i) / n), uy + r * Math.sin(va + (span * i) / n)]);
 }
