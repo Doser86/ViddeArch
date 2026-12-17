@@ -11,7 +11,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 export type ElementPakke = {
-  id: string; klasse: string; navn: string; etasje: string | null;
+  id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string;
   v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
@@ -300,6 +300,7 @@ export class Tegneflate {
       el.gruppe.visible = this.modus === "3d" ? (!rom || this.visRom3d) : (!this.etasje || el.pakke.etasje === this.etasje.id);
       if (el.pakke.ref && this.skjulteRef.has(el.pakke.ref)) el.gruppe.visible = false;
       if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
+      if (el.pakke.ifcLag && this.skjulteLag.has(el.pakke.ifcLag)) el.gruppe.visible = false;
       // Plan med 2D-tegning: modellen tegnes som plansymboler; 3D-formene blir usynlige, men kan fortsatt velges
       const skjul2d = this.modus === "plan" && !!this.planGruppe && !rom && !el.pakke.ref && !this.valgt.has(el.pakke.id) && !this.farger?.has(el.pakke.id);
       el.masker.forEach((m) => { m.visible = !skjul2d; });
@@ -715,6 +716,10 @@ export class Tegneflate {
   /** Lagkombinasjon: hvilke klasser som vises. null = alle. */
   lagFilter: ((klasse: string) => boolean) | null = null;
   settKuttHoyde(h: number) { this.kuttHoyde = h; this.fangCache = null; this.rendre(); }
+  /** lag (IfcPresentationLayer) som er slått av, og lag som er låst (kan ses, men ikke velges eller endres) */
+  skjulteLag = new Set<string>(); lasteLag = new Set<string>();
+  settLagTilstand(skjult: string[], last: string[]) { this.skjulteLag = new Set(skjult); this.lasteLag = new Set(last); this.oppdaterSynlighet(); this.rendre(); }
+  lagAv(id: string) { return this.elementer.get(id)?.pakke.ifcLag || ""; }
   settLagFilter(f: ((klasse: string) => boolean) | null) { this.lagFilter = f; this.oppdaterSynlighet(); this.rendre(); }
   private forlengVegg: string | null = null;
   /** Veggen nærmest punktet (innenfor 12 skjermpunkter fra veggkroppen). */
@@ -1180,7 +1185,7 @@ export class Tegneflate {
     const ut: string[] = [];
     const kutt = this.modus === "plan" && this.etasje ? this.etasje.kote + this.kuttHoyde : Infinity;
     for (const el of this.elementer.values()) {
-      if (!el.gruppe.visible || el.pakke.ref) continue;
+      if (!el.gruppe.visible || el.pakke.ref || (el.pakke.ifcLag && this.lasteLag.has(el.pakke.ifcLag))) continue;
       const bb = new THREE.Box3();
       for (const m of el.masker) { m.geometry.computeBoundingBox(); if (m.geometry.boundingBox) bb.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
       if (bb.isEmpty() || bb.min.z > kutt) continue;
@@ -1198,7 +1203,7 @@ export class Tegneflate {
 
   private treffId(e: PointerEvent): string | undefined {
     this.ray.setFromCamera(this.ndc(e), this.kamera());
-    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).flatMap((el) => el.masker);
+    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && !(el.pakke.ifcLag && this.lasteLag.has(el.pakke.ifcLag))).flatMap((el) => el.masker);
     let treff = this.ray.intersectObjects(synlige, false);
     if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + this.kuttHoyde + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
     // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)

@@ -54,8 +54,9 @@ from soner import Soner  # noqa: E402
 from veileder import Veileder  # noqa: E402
 from tittelfelt import Tittelfelt  # noqa: E402
 from situasjon import Situasjon  # noqa: E402
+from lag import Lag  # noqa: E402
 
-VERSJON = "0.11.0"
+VERSJON = "0.12.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -78,7 +79,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -139,6 +140,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         sti = sti or self.sti
         if not sti:
             raise ValueError("Mangler filnavn")
+        try:
+            self.tildel_standardlag()  # alle deler får et IFC-lag, så andre program kan slå lag av og på
+        except Exception:
+            pass
         self.f.write(sti)
         self.sti = sti
         self.endret = False
@@ -772,7 +777,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         ut = {
             "id": gid, "klasse": el.is_a(), "navn": el.Name or "", "beskrivelse": getattr(el, "Description", None) or "",
             "type": t.Name if t else None, "typeId": t.GlobalId if t else None,
-            "etasje": beh.Name if beh else None, "lag": lag, "psets": psets,
+            "etasje": beh.Name if beh else None, "lag": lag, "ifcLag": self.lag_av(el), "psets": psets,
             "parametrisk": False,
         }
         if el.is_a("IfcWall"):
@@ -849,7 +854,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None,
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1093,6 +1098,10 @@ KOMMANDOER = {
     "situasjonselement": lambda a: {**M.situasjonselement(a["art"], a["punkter"], a.get("navn"), a.get("hoyde")), "status": M.status()},
     "situasjon": lambda a: M.situasjon(),
     "grenseavstander": lambda a: M.grenseavstander(),
+    "lagliste": lambda a: M.lagliste(),
+    "settLaginnstilling": lambda a: M.sett_laginnstilling(a["navn"], a.get("synlig"), a.get("last"), a.get("nyttNavn")),
+    "flyttTilLag": lambda a: med_geometri(M.flytt_til_lag(a["ids"], a["navn"])),
+    "lagreLagkombinasjon": lambda a: M.lagre_lagkombinasjon(a["navn"], a.get("lag")),
     "tittelfeltmaler": lambda a: M.tittelfeltmaler(),
     "settTittelfeltmaler": lambda a: {**M.sett_tittelfeltmaler(a["egne"], a["aktiv"]), "status": M.status()},
     "tittelfeltForhandsvis": lambda a: {"svg": (lambda r: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-2} {-2} {r[1] + 4} {r[2] + 4}" font-family="Inter, DejaVu Sans, sans-serif">' + r[0] + "</svg>")(

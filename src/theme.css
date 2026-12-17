@@ -400,3 +400,13 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-tfb-rad i { font-style: normal; opacity: .6; font-size: 12px; }
 .va-vhint b { color: var(--text); } .va-vhint-innhold span { color: var(--muted); opacity: 1 !important; }
 .va-bmat-rader { overflow-x: hidden !important; } .va-bmat-navn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Laginnstillinger */
+.va-lagdialog { width: min(760px, 94vw); }
+.va-lagliste { max-height: 52vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; }
+.va-lagrad { display: grid; grid-template-columns: 28px 28px 1.2fr 1.6fr 56px; gap: 6px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.va-lagrad:hover { background: var(--hover); }
+.va-laghode { position: sticky; top: 0; background: var(--surface); font-weight: 600; z-index: 1; }
+.va-lag-av span { opacity: .5; }
+.va-dempet { opacity: .7; }
+.va-ikonknapp { margin-left: 4px; padding: 0 6px; min-width: 0; }

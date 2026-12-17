@@ -104,6 +104,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
 ];
 import pakke from "../package.json";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
+import { Laginnstillinger } from "./lag";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, type FeilInfo } from "./feil";
 import { Veileder, type Hint } from "./veileder";
@@ -169,6 +170,8 @@ export default function App() {
   const [omDialog, settOmDialog] = useState(false);
   const [prosjektDialog, settProsjektDialog] = useState(false);
   const [bmatDialog, settBmatDialog] = useState(false);
+  const [lagDialog, settLagDialog] = useState(false);
+  const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
   const [importDialog, settImportDialog] = useState<null | { sti?: string | null }>(null);
   const [modulDialog, settModulDialog] = useState(false);
   const [etasjeDialog, settEtasjeDialog] = useState(false);
@@ -457,6 +460,7 @@ export default function App() {
     f.trappPunkter = param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB; f.romMetode = param.romMetode as any;
   }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.soneType, sporing, param.trappForm, param.trappB]);
   useEffect(() => { tf.current?.settKuttHoyde(kuttHoyde); }, [kuttHoyde]);
+  useEffect(() => { motor("lagliste").then((r) => brukLag(r.lag)).catch(() => {}); }, [motor, status?.sti, (status as any)?.antall]);
   useEffect(() => {
     const grupper: Record<string, (k: string) => boolean> = {
       alle: () => true,
@@ -681,6 +685,7 @@ export default function App() {
       { skille: true, navn: "" },
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
+      { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Importer møbler og utstyr …"), gjor: () => settImportDialog({}) },
       { navn: t("Tegninger til byggesøknad …"), gjor: () => settSoknadDialog(true) },
       { skille: true, navn: "" },
@@ -1008,7 +1013,8 @@ export default function App() {
         <div className="va-fyll" />
         <label className="va-hv" title={t("Lagkombinasjon")}>{t("Lag")}<select value={lagKomb} onChange={(e) => settLagKomb(e.target.value)}>
           <option value="alle">{t("Alle")}</option><option value="arkitekt">{t("Arkitekt")}</option><option value="konstruksjon">{t("Konstruksjon")}</option>
-          <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select></label>
+          <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select>
+          <button className="va-ikonknapp" title={t("Laginnstillinger …")} onClick={() => settLagDialog(true)}>☰</button></label>
         <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<input type="number" step="50" value={Math.round(kuttHoyde * 1000)} onChange={(e) => settKuttHoyde(Math.max(0.1, (parseFloat(e.target.value) || 1200) / 1000))} /><i>mm</i></label>
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
@@ -1106,6 +1112,7 @@ export default function App() {
       {modulDialog && <Moduler motor={motor} kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} lukk={() => settModulDialog(false)} melding={settMelding} />}
       {etasjeDialog && <KopierEtasjer kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} aktiv={etasjeId} lukk={() => settEtasjeDialog(false)} />}
       {prosjektDialog && <Prosjektinfo motor={motor} kjor={kjor} lukk={() => settProsjektDialog(false)} />}
+      {lagDialog && <Laginnstillinger motor={motor} kjor={kjor} valgt={valgt} lukk={() => settLagDialog(false)} endret={brukLag} />}
       {bmatDialog && <Bygningsmaterialer motor={motor} kjor={kjor} lukk={() => settBmatDialog(false)} />}
       {soknadDialog && <Byggesoknad motor={motor} lukk={() => settSoknadDialog(false)} />}
       {kontekst && <Kontekstmeny x={kontekst.x} y={kontekst.y} punkter={kontekstPunkter()} lukk={() => settKontekst(null)} />}
