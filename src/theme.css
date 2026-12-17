@@ -45,7 +45,9 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-verktoynavn { font-weight: 600; color: var(--accent-text); min-width: 52px; }
 .va-hake { gap: 6px; }
 
-.va-midt { display: grid; grid-template-columns: 64px 1fr 300px; min-height: 0; }
+.va-midt { display: grid; grid-template-columns: 64px 1fr auto; min-height: 0; }
+.va-midt > .va-side { width: 300px; }
+.va-midt > .va-side.va-kontroll { width: 340px; }
 .va-verktoy { display: flex; flex-direction: column; gap: 2px; padding: 6px 5px; background: var(--surface); border-right: 1px solid var(--border); }
 .va-verktoy button { height: auto; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid transparent; background: transparent; font-size: 10.5px; color: var(--muted); }
 .va-verktoy button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
@@ -128,3 +130,23 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-sentrert { text-align: center; margin-top: 40px; }
 .va-lister > .va-info { overflow-x: auto; }
 .va-lister > .va-info > * { flex-shrink: 0; white-space: nowrap; }
+
+/* ---------- Kontroll (steg 5) ---------- */
+.va-kontroll { display: flex; flex-direction: column; overflow: hidden; }
+.va-kontroll section { min-width: 0; }
+.va-kontroll-hoved { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.va-kontroll .va-tf select, .va-kontroll .va-tf input { flex: 1; min-width: 0; }
+.va-segment.va-full { margin-left: 0; }
+.va-segment.va-full button { flex: 1; }
+.va-sakliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.va-sakliste li { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; display: grid; gap: 2px; background: var(--surface); }
+.va-sakliste li:hover { background: var(--hover); }
+.va-sakliste li.på { border-color: var(--accent, #6366f1); background: var(--active); }
+.va-sakliste li b { font-weight: 500; font-size: 12px; }
+.va-sakliste li b i { color: var(--subtle); font-style: normal; }
+.va-sakliste li small { color: var(--subtle); font-size: 11px; }
+.va-sakliste li p { margin: 2px 0 0; font-size: 11px; color: var(--muted); white-space: pre-wrap; }
+.va-sakliste li img { width: 100%; border-radius: 4px; border: 1px solid var(--border); }
+.va-kommentar small { display: block; }
+.va-ok { color: #22c55e; }
+.va-feil-tekst { color: #ef4444; }

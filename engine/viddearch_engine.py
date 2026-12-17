@@ -33,8 +33,9 @@ from del2 import Del2, TakTilpasning, BIBLIOTEK  # noqa: E402
 from tegning import Tegning, Underlag  # noqa: E402
 from elektro import Elektro  # noqa: E402
 from lister import Lister  # noqa: E402
+from kontroll import Kontroll  # noqa: E402
 
-VERSJON = "0.4.0"
+VERSJON = "0.5.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -57,7 +58,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -82,6 +83,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister):
     def ny(self, etasjer=2, etasjehoyde=3.0, navn="Nytt prosjekt"):
         f = API("project.create_file", version="IFC4")
         self.f = f
+        self.ref = {}
         API("root.create_entity", f, ifc_class="IfcProject", name=navn)
         # Norsk praksis: millimeter
         mm = API("unit.add_si_unit", f, unit_type="LENGTHUNIT", prefix="MILLI")
@@ -109,6 +111,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister):
 
     def aapne(self, sti):
         self.f = ifcopenshell.open(sti)
+        self.ref = {}
         self.sti = sti
         self._etter_lasting()
 
@@ -861,6 +864,16 @@ KOMMANDOER = {
     "endreKurs": lambda a: {**M.endre_kurs(a["id"], a.get("navn"), a.get("tavle"), a.get("sikring"), a.get("kabeltype"), a.get("beskrivelse")), "elektro": M.elektroliste(), "status": M.status()},
     "tilKurs": lambda a: {**M.tilordne_kurs(a["ids"], a.get("kurs")), "elektro": M.elektroliste(), "status": M.status()},
     "slettKurs": lambda a: {**M.slett_kurs(a["id"]), "elektro": M.elektroliste(), "status": M.status()},
+    # steg 5: kontroll
+    "referanser": lambda a: {"referanser": M.referanser()},
+    "leggTilReferanse": lambda a: {**M.legg_til_referanse(a["sti"], send), "referanser": M.referanser()},
+    "fjernReferanse": lambda a: {**M.fjern_referanse(a["id"]), "referanser": M.referanser()},
+    "kollisjoner": lambda a: M.kollisjoner(a.get("a", "bygg"), a.get("b", "alle"), a.get("toleranse", 0.01), a.get("modus", "kryss"), a.get("avstand", 0.05)),
+    "bcfUt": lambda a: M.bcf_ut(a["sti"], a["saker"], a.get("prosjekt", "")),
+    "bcfInn": lambda a: M.bcf_inn(a["sti"]),
+    "ids": lambda a: M.ids_kontroll(a["sti"]),
+    "idsHtml": lambda a: M.ids_html(a["sti"], a["html"]),
+    "sammenlign": lambda a: M.sammenlign(a["sti"]),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }
@@ -881,7 +894,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

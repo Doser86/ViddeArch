@@ -10,6 +10,7 @@ export type ElementPakke = {
   v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
+  ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel";
 export type Hendelser = {
@@ -198,6 +199,7 @@ export class Tegneflate {
     for (const el of this.elementer.values()) {
       const rom = el.pakke.klasse === "IfcSpace";
       el.gruppe.visible = this.modus === "3d" ? (!rom || this.visRom3d) : (!this.etasje || el.pakke.etasje === this.etasje.id);
+      if (el.pakke.ref && this.skjulteRef.has(el.pakke.ref)) el.gruppe.visible = false;
     }
     this.rutenett.visible = this.modus === "plan";
     this.annoGruppe.visible = this.modus === "plan";
@@ -239,19 +241,22 @@ export class Tegneflate {
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const erRom = p.klasse === "IfcSpace";
-      const mats = erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
+      const mats = p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
       const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
-      const mesh = new THREE.Mesh(geo, erRom ? this.romMat : mats); mesh.userData.id = p.id;
+      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(geo, erRom ? this.romMat : mats); mesh.userData.id = p.id;
       const masker: THREE.Mesh[] = [mesh];
       gruppe.add(mesh);
-      if (!erRom) { const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1; gruppe.add(bak); masker.push(bak); }
+      if (p.ref) { geo.clearGroups(); mesh.material = this.refMat; }
+      if (!erRom && !p.ref) { const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1; gruppe.add(bak); masker.push(bak); }
       else mesh.renderOrder = 2;
       let kanter: THREE.LineSegments | null = null;
-      if (antall < 60000 && !erRom) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), this.kantMat); gruppe.add(kanter); }
+      if (antall < 60000 && !erRom) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), p.ref ? this.refKant : this.kantMat); gruppe.add(kanter); }
+      mesh.userData.base = mesh.material;
       this.modell.add(gruppe);
       const el: Element = { pakke: p, gruppe, masker, kanter };
       this.elementer.set(p.id, el);
       if (this.valgt.has(p.id)) this.markerValgt(el, true);
+      else if (this.farger) this.brukFarge(el);
     }
     this.oppdaterSynlighet();
     this.rendre();
@@ -275,6 +280,7 @@ export class Tegneflate {
       if (ja) { if (!m.userData.orig) m.userData.orig = m.material; m.material = i === 0 ? this.valgtMat : this.valgtBak; }
       else if (m.userData.orig) { m.material = m.userData.orig; delete m.userData.orig; }
     });
+    if (!ja && this.farger) this.brukFarge(el);
   }
   settValgt(ids: string[]) {
     for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, false); }
@@ -282,6 +288,63 @@ export class Tegneflate {
     for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, true); }
     this.h.velg([...this.valgt]);
     this.rendre();
+  }
+
+  // ---------- kontroll (steg 5) ----------
+  private refMat = new THREE.MeshLambertMaterial({ color: 0x9ca3c9, transparent: true, opacity: 0.28, depthWrite: false });
+  private refKant = new THREE.LineBasicMaterial({ color: 0x6b7194, transparent: true, opacity: 0.5 });
+  private skjulteRef = new Set<string>();
+  private farger: Map<string, THREE.Material> | null = null;
+  private spokelse = false;
+  private spokMat = new THREE.MeshLambertMaterial({ color: 0xc7cbe0, transparent: true, opacity: 0.12, depthWrite: false });
+  private fargeCache = new Map<number, THREE.Material>();
+  private brukFarge(el: Element) {
+    const m = el.masker[0]; if (!m || el.pakke.ref && !this.farger?.has(el.pakke.id)) return;
+    const f = this.farger?.get(el.pakke.id);
+    m.material = f || (this.spokelse && !el.pakke.ref ? this.spokMat : m.userData.base);
+    el.masker.slice(1).forEach((b) => { b.visible = !(this.spokelse && !f); });
+    if (el.kanter) el.kanter.visible = !(this.spokelse && !f);
+  }
+  /** Farger deler (id -> farge). spokelse: alt annet vises nesten gjennomsiktig. null tilbakestiller. */
+  settFarger(farger: Record<string, number> | null, spokelse = false) {
+    this.farger = farger ? new Map(Object.entries(farger).map(([id, c]) => {
+      if (!this.fargeCache.has(c)) this.fargeCache.set(c, new THREE.MeshLambertMaterial({ color: c }));
+      return [id, this.fargeCache.get(c)!];
+    })) : null;
+    this.spokelse = !!farger && spokelse;
+    for (const el of this.elementer.values()) {
+      if (this.valgt.has(el.pakke.id)) continue;
+      if (this.farger) this.brukFarge(el);
+      else { const m = el.masker[0]; if (m?.userData.base) m.material = m.userData.base; el.masker.slice(1).forEach((b) => { b.visible = true; }); if (el.kanter) el.kanter.visible = true; }
+    }
+    this.rendre();
+  }
+  settRefSynlig(rid: string, synlig: boolean) { synlig ? this.skjulteRef.delete(rid) : this.skjulteRef.add(rid); this.oppdaterSynlighet(); this.rendre(); }
+  fjernRef(rid: string) { this.fjern([...this.elementer.keys()].filter((id) => id.startsWith(`ref:${rid}:`))); }
+  kameraInfo() {
+    const k = this.perspektiv; const dir = new THREE.Vector3(); k.getWorldDirection(dir);
+    return { pos: k.position.toArray(), dir: dir.toArray(), up: k.up.toArray(), fov: k.fov };
+  }
+  settKamera(k: { pos: number[]; dir: number[]; up?: number[]; fov?: number }) {
+    if (this.modus !== "3d") this.settModus("3d");
+    const p = new THREE.Vector3().fromArray(k.pos); const d = new THREE.Vector3().fromArray(k.dir).normalize();
+    this.perspektiv.position.copy(p); if (k.fov) this.perspektiv.fov = k.fov;
+    this.perspektiv.near = 0.05; this.perspektiv.far = 5000; this.perspektiv.updateProjectionMatrix();
+    this.kontroll3d.target.copy(p.clone().addScaledVector(d, 5)); this.kontroll3d.update(); this.rendre();
+  }
+  /** Ser på et punkt fra skrått over, i 3D. */
+  visPunkt(pt: number[], avstand = 6) {
+    if (this.modus !== "3d") this.settModus("3d");
+    const m = new THREE.Vector3().fromArray(pt); const r = new THREE.Vector3(0.75, -1, 0.7).normalize();
+    this.perspektiv.position.copy(m).addScaledVector(r, avstand); this.perspektiv.near = 0.05; this.perspektiv.far = 5000; this.perspektiv.updateProjectionMatrix();
+    this.kontroll3d.target.copy(m); this.kontroll3d.update(); this.rendre();
+  }
+  /** Bilde av det som vises nå (PNG som data-URL). */
+  bilde(): string { this.tegn(); return this.renderer.domElement.toDataURL("image/png"); }
+  /** Midtpunktet av delene (for å se på dem). */
+  midtAv(ids: string[]): number[] | null {
+    const b = new THREE.Box3(); for (const id of ids) { const el = this.elementer.get(id); if (el) b.union(new THREE.Box3().setFromObject(el.gruppe)); }
+    return b.isEmpty() ? null : b.getCenter(new THREE.Vector3()).toArray();
   }
 
   tilpass() {
@@ -571,7 +634,7 @@ export class Tegneflate {
 
   private velgVed(e: PointerEvent) {
     this.ray.setFromCamera(this.ndc(e), this.kamera());
-    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible).flatMap((el) => el.masker);
+    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).flatMap((el) => el.masker);
     let treff = this.ray.intersectObjects(synlige, false);
     if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + 1.2 + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
     // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)

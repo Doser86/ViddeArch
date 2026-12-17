@@ -116,6 +116,7 @@ ipcMain.handle("velg-mappe", async () => {
   const r = await dialog.showOpenDialog(mainWin, { properties: ["openDirectory", "createDirectory"], defaultPath: profil().sistMappe || app.getPath("documents") });
   return r.canceled ? null : r.filePaths[0];
 });
+ipcMain.handle("aapne-sti", (_e, sti) => { const p = String(sti || ""); if (/\.(html?|pdf|xlsx|bcf|xml)$/i.test(p) && fs.existsSync(p)) shell.openPath(p); return true; });
 ipcMain.handle("ekstern", (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); return true; });
 
 ipcMain.handle("update.check", async (_e, manual) => { try { const u = await updater.check(); if (u && (manual || profil().updateSkip !== u.version)) return u; } catch (e) { console.log("update-check", e.message); } return null; });

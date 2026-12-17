@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Tegneflate, type ElementPakke, type Verktoy } from "./viewport";
 import { SPRAK, settSprak, sprak, t, klasseNavn, type Sprak } from "./i18n";
 import Lister from "./Lister";
+import Kontroll from "./Kontroll";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
 type Type = { id: string; klasse: string; navn: string; tykkelse: number | null };
@@ -33,6 +34,7 @@ declare global {
       velgLagre: (filtre: { name: string; extensions: string[] }[], forslag?: string) => Promise<string | null>;
       velgMappe: () => Promise<string | null>;
       velgFil: (filtre: { name: string; extensions: string[] }[]) => Promise<string | null>;
+      aapneSti: (sti: string) => Promise<boolean>;
       update: { check: (m?: boolean) => Promise<any>; install: () => Promise<any>; skip: (v: string) => Promise<boolean>; onAvailable: (cb: (i: any) => void) => void; onProgress: (cb: (p: number) => void) => void };
     };
     viddeMeny: { status: (s: { sprak: string; kommandoer: string[] }) => void; onKommando: (cb: (id: string) => void) => void };
@@ -75,7 +77,7 @@ export default function App() {
   const [motorInfo, settMotorInfo] = useState<string>("");
   const [melding, settMelding] = useState<string>(t("Starter tegnemotoren …"));
   const [feil, settFeil] = useState<string>("");
-  const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister">("plan");
+  const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll">("plan");
   const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
   const [verktoy, settVerktoy] = useState<Verktoy>("velg");
@@ -233,7 +235,7 @@ export default function App() {
   }, []);
 
   useEffect(() => { document.documentElement.dataset.theme = mork ? "dark" : "light"; tf.current?.settTema(mork); }, [mork]);
-  useEffect(() => { if (tf.current && modus !== "tegning" && modus !== "lister") { tf.current.settModus(modus); tf.current.tilpass(); } }, [modus]);
+  useEffect(() => { if (tf.current && modus !== "tegning" && modus !== "lister") { tf.current.settModus(modus === "kontroll" ? "3d" : modus); tf.current.tilpass(); } }, [modus]);
   useEffect(() => { if (verktoy === "elektro" || verktoy === "kabel" || valgt.length) motor("elektro").then(settElektro).catch(() => {}); }, [verktoy, valgt, status?.sti, motor]);
   const visDel = useCallback((id: string) => { settModus("3d"); setTimeout(() => { tf.current?.settValgt([id]); }, 50); }, []);
   const hentAnnotasjoner = useCallback(async () => {
@@ -301,7 +303,7 @@ export default function App() {
       case "3d": settModus("3d"); break;
       case "tilpass": tf.current?.tilpass(); break;
       case "tema": settMork((m) => { window.vidde.settProfil({ tema: m ? "lys" : "mork" }); return !m; }); break;
-      case "slett": { const ids = tf.current ? [...tf.current.valgt] : []; if (ids.length) { await kjor("slett", { ids }); tf.current?.settValgt([]); } break; }
+      case "slett": { const ids = tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []; if (ids.length) { await kjor("slett", { ids }); tf.current?.settValgt([]); } break; }
     }
   }, [nyModell, aapne, lagre, kjor]);
   const kommandoRef = useRef(kommando); kommandoRef.current = kommando;
@@ -323,6 +325,7 @@ export default function App() {
       if (e.key === "F3") { e.preventDefault(); settModus("3d"); return; }
       if (e.key === "F4") { e.preventDefault(); settModus("tegning"); return; }
       if (e.key === "F5") { e.preventDefault(); settModus("lister"); return; }
+      if (e.key === "F6") { e.preventDefault(); settModus("kontroll"); return; }
       if (mod || e.altKey) return;
       if ((e.key === "Delete" || (e.key === "Backspace" && tf.current?.verktoy === "velg")) && tf.current?.valgt.size) { e.preventDefault(); kommandoRef.current("slett"); return; }
       if (tf.current && tf.current.verktoy !== "velg" && /^[0-9,]$/.test(e.key)) return; // lengde skrives inn
@@ -378,6 +381,7 @@ export default function App() {
           <button className={modus === "3d" ? "på" : ""} onClick={() => settModus("3d")} title="F3">{t("3D")}</button>
           <button className={modus === "tegning" ? "på" : ""} onClick={() => settModus("tegning")} title="F4">{t("Tegninger")}</button>
           <button className={modus === "lister" ? "på" : ""} onClick={() => settModus("lister")} title="F5">{t("Lister")}</button>
+          <button className={modus === "kontroll" ? "på" : ""} onClick={() => settModus("kontroll")} title="F6">{t("Kontroll")}</button>
         </div>
         <button onClick={() => kommando("tilpass")} title={t("Vis alt")}>{t("Vis alt")}</button>
         <div className="va-fyll" />
@@ -480,7 +484,8 @@ export default function App() {
           {melding && <div className="va-melding">{melding}</div>}
           {feil && <div className="va-feil" onClick={() => settFeil("")}>{feil}</div>}
         </main>
-        <aside className="va-side">
+        {modus === "kontroll" && <Kontroll motor={motor} tf={() => tf.current} status={status} />}
+        <aside className="va-side" style={modus === "kontroll" ? { display: "none" } : undefined}>
           <section>
             <h3>{t("Etasjer")}</h3>
             <ul className="va-liste">
@@ -529,7 +534,7 @@ export default function App() {
         <span>{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span>{motorInfo}</span>
-        <span className="va-utvikling">{t("Under utvikling – steg 4")}</span>
+        <span className="va-utvikling">{t("Under utvikling – steg 5")}</span>
       </footer>
 
       {nyType && (

@@ -86,4 +86,27 @@ M.excel(os.path.join(d, "l.xlsx"), [{"navn": "Mengder", "kolonner": ["A", "B"], 
 pl = M.plan_xml(os.path.join(d, "p.xml"))
 assert pl["aktiviteter"] >= 3, pl
 print("Steg 4 ok:", r, pl["aktiviteter"], "aktiviteter")
+# steg 5: referanse, kollisjoner, BCF, IDS, revisjoner
+rf = M.legg_til_referanse(sti, None)
+assert rf["antall"] > 5
+k = M.kollisjoner("elektro", "alle", 0.002)
+assert isinstance(k["kollisjoner"], list)
+k2 = M.kollisjoner("alle", "ref:" + rf["id"], 0.002)
+assert k2["kollisjoner"] and any(c["b"].startswith("ref:") or c["a"].startswith("ref:") for c in k2["kollisjoner"])
+b = os.path.join(d, "k.bcf")
+M.bcf_ut(b, [{"tittel": "Test", "ider": [v[0]], "punkt": [1, 1, 1]}])
+assert M.bcf_inn(b)["saker"][0]["visninger"][0]["ider"] == [v[0]]
+from ifctester import ids as _ids
+spec = _ids.Ids(title="Krav"); sp = _ids.Specification(name="Dører har merke", ifcVersion=["IFC4"])
+sp.applicability.append(_ids.Entity(name="IFCDOOR")); sp.requirements.append(_ids.Attribute(name="Tag", cardinality="required")); spec.specifications.append(sp)
+spec.to_xml(os.path.join(d, "t.ids"))
+r5 = M.ids_kontroll(os.path.join(d, "t.ids"))
+assert r5["spesifikasjoner"][0]["gjelder"] == 1 and r5["spesifikasjoner"][0]["ok"], r5  # døren fikk merket YD-01 over
+M.ids_html(os.path.join(d, "t.ids"), os.path.join(d, "r.html"))
+M.lagre(os.path.join(d, "gammel.ifc"))
+M.sett_navn(v[1], "Endret vegg")
+M.elpunkt("stikkontakt", (5, 3), e)
+df = M.sammenlign(os.path.join(d, "gammel.ifc"))
+assert len(df["lagtTil"]) == 1 and any(x["id"] == v[1] for x in df["endret"]), df
+print("Steg 5 ok:", len(k2["kollisjoner"]), "kollisjoner mot referansen")
 print("OK – motoren virker")
