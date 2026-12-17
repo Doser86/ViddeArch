@@ -5,7 +5,7 @@ import { t, klasseNavn } from "./i18n";
 import type { Tegneflate } from "./viewport";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "kollisjon" | "bcf" | "ids" | "revisjon";
+type Fane = "kollisjon" | "tilgjengelighet" | "bcf" | "ids" | "revisjon";
 const GRUPPER = [["alle", "Alle deler"], ["bygg", "Bygg"], ["baering", "Bærende"], ["elektro", "Elektro"], ["vvs", "VVS og ventilasjon"], ["inventar", "Inventar og sanitær"]];
 const RØD = 0xef4444, GUL = 0xf59e0b, GRØNN = 0x22c55e, ORANSJE = 0xfb923c, BLÅ = 0x38bdf8;
 
@@ -26,6 +26,8 @@ export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () =
   const [idsSti, settIdsSti] = useState("");
   // revisjon
   const [rev, settRev] = useState<any>(null);
+  const [soner, settSoner] = useState<any[] | null>(null);
+  const sjekkSoner = async () => { settOpptatt(t("Sjekker …")); try { const r = await motor("sjekkSoner"); settSoner(r.soner); const f: Record<string, number> = {}; for (const z of r.soner) for (const h of z.hinder) f[h.id] = RØD; tf()?.settFarger(Object.keys(f).length ? f : null, false); } catch (e) { settMelding(String((e as Error).message)); } settOpptatt(""); };
 
   useEffect(() => { motor("referanser").then((r) => settRefs(r.referanser)).catch(() => {}); }, [motor, status?.sti]);
   useEffect(() => () => { tf()?.settFarger(null); }, []);
@@ -143,7 +145,7 @@ export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () =
       </section>
       <section className="va-kontroll-hoved">
         <div className="va-segment va-full">
-          {([["kollisjon", "Kollisjoner"], ["bcf", "BCF"], ["ids", "IDS"], ["revisjon", "Revisjoner"]] as [Fane, string][]).map(([k, n]) =>
+          {([["kollisjon", "Kollisjoner"], ["tilgjengelighet", "Tilgjengelighet"], ["bcf", "BCF"], ["ids", "IDS"], ["revisjon", "Revisjoner"]] as [Fane, string][]).map(([k, n]) =>
             <button key={k} className={fane === k ? "på" : ""} onClick={() => { settFane(k); tf()?.settFarger(null); }}>{t(n)}</button>)}
         </div>
         {opptatt && <p className="va-tom">{opptatt}</p>}
@@ -190,6 +192,18 @@ export default function Kontroll({ motor, tf, status }: { motor: Motor; tf: () =
               <b><span className={s.ok ? "va-ok" : "va-feil-tekst"}>{s.ok ? "✓" : "✕"}</span> {s.navn}</b>
               <small>{t("{0} av {1} deler bestått", s.bestatt, s.gjelder)}</small>
               {s.krav.filter((k: any) => !k.ok).map((k: any, j: number) => <p key={j}>{k.tekst} – {k.feil.length} {t("feil")}</p>)}
+            </li>)}
+          </ul>}
+        </>}
+
+        {fane === "tilgjengelighet" && <>
+          <p className="va-tom">{t("Sjekker at snusirkler, snurektangler og frie soner ikke har vegger, søyler eller innredning som står på gulvet inni seg. Deler som henger over gulvet (servant, overskap) regnes ikke som hinder.")}</p>
+          <button className="hoved" onClick={sjekkSoner}>{t("Sjekk sonene")}</button>
+          {soner && !soner.length && <p className="va-tom">{t("Ingen soner i modellen. Legg dem inn med Tilgjengelighet-verktøyet.")}</p>}
+          {soner && soner.length > 0 && <ul className="va-sakliste">
+            {soner.map((z) => <li key={z.id} className={z.ok ? "" : "feil"}>
+              <b>{z.ok ? "✓" : "✕"} {z.sone}</b> <small>{z.etasje}</small>
+              {z.hinder.map((h: any) => <div key={h.id}><button className="va-lenke" onClick={() => { const f = tf(); if (f) { f.settFarger({ [h.id]: RØD }, true); f.settValgt([h.id]); } }}>{h.navn}</button> <small>{t("{0} m² inne i sonen", (Math.round(h.areal * 1000) / 1000).toString().replace(".", ","))}</small></div>)}
             </li>)}
           </ul>}
         </>}

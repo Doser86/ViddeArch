@@ -238,3 +238,58 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-verktoy { width: 84px; overflow-x: hidden; }
 .va-verktoy button span { font-size: 9.5px; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .va-midt { grid-template-columns: 84px 1fr auto; }
+
+/* biblioteksvelger */
+.va-bibl { z-index: 60; width: 600px; height: 430px; display: grid; grid-template-columns: 190px 1fr; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.35); overflow: hidden; }
+.va-bibl-kat { border-right: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.va-bibl-kat input { margin-bottom: 6px; }
+.va-bibl-kat button { display: flex; justify-content: space-between; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 5px; color: inherit; cursor: pointer; }
+.va-bibl-kat button:hover { background: var(--hover); }
+.va-bibl-kat button.på { background: var(--accent); color: #fff; }
+.va-bibl-kat small { opacity: .6; }
+.va-bibl-rutenett { padding: 8px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; align-content: start; }
+.va-bibl-rutenett button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; cursor: pointer; font-size: 11.5px; text-align: center; }
+.va-bibl-rutenett button:hover { border-color: var(--border); }
+.va-bibl-rutenett button.på { border-color: var(--accent); }
+.va-bibl-rutenett small { opacity: .55; font-size: 10px; }
+.va-objsym { color: var(--muted); flex: none; }
+.va-bibl-rutenett button, .va-bibl-kat button { height: auto; min-height: 0; }
+.va-bibl-kat input { width: 100%; box-sizing: border-box; flex: none; }
+.va-etiketter div.merke { font-size: 10px; font-weight: 600; padding: 0 4px; border: 1px solid var(--text); border-radius: 3px; background: var(--sunken); text-shadow: none; }
+
+/* menylinje og hurtigmeny */
+.va-menylinje { display: flex; align-items: center; gap: 0; margin-left: 6px; }
+.va-meny { position: relative; }
+.va-meny > button { height: 28px; padding: 0 10px; border: 0; background: none; border-radius: 5px; color: var(--muted); font-size: 13px; }
+.va-meny > button:hover, .va-meny > button.på { background: var(--hover); color: var(--text); }
+.va-meny > .va-meny-liste { position: absolute; top: 32px; left: 0; }
+.va-meny-liste { z-index: 90; min-width: 240px; padding: 5px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+.va-meny-rad { position: relative; }
+.va-meny-liste button { width: 100%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; border: 0; background: none; border-radius: 5px; color: var(--text); font-size: 13px; text-align: left; }
+.va-meny-liste button:hover:not(:disabled) { background: var(--accent); color: #fff; border: 0; }
+.va-meny-liste button:hover:not(:disabled) kbd { color: rgba(255,255,255,.8); }
+.va-meny-liste button:disabled { color: var(--subtle); }
+.va-meny-hake { width: 16px; text-align: center; font-size: 12px; }
+.va-meny-navn { flex: 1; }
+.va-meny-liste kbd { font: 11px/1 inherit; font-family: inherit; color: var(--subtle); background: none; border: 0; }
+.va-meny-pil { color: var(--subtle); }
+.va-meny-skille { height: 1px; margin: 4px 6px; background: var(--border); }
+.va-meny-under { position: absolute; top: -6px; left: 100%; }
+.va-kontekst { position: fixed; z-index: 95; }
+.va-ikonknapp { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--muted); border-radius: 6px; }
+.va-ikonknapp:hover:not(:disabled) { background: var(--hover); color: var(--text); border: 0; }
+.va-ikonknapp:disabled { opacity: .35; }
+.va-topp .va-skille { width: 1px; height: 18px; background: var(--border); margin: 0 6px; }
+/* verktøykassen: tynn rullefelt */
+.va-verktoykasse, .va-verktoy { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.va-verktoykasse::-webkit-scrollbar, .va-verktoy::-webkit-scrollbar { width: 6px; }
+.va-verktoykasse::-webkit-scrollbar-thumb, .va-verktoy::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+.va-verktoykasse::-webkit-scrollbar-track, .va-verktoy::-webkit-scrollbar-track { background: transparent; }
+/* hurtigtaster */
+.va-taster { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; max-height: 60vh; overflow: auto; }
+.va-taster div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.va-taster kbd { font-family: inherit; font-size: 12px; color: var(--muted); }
+.va-dialog-knapper { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.va-meny-hake { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.va-meny-liste button:hover:not(:disabled) .va-meny-hake { color: #fff; }
+.va-melding { cursor: pointer; }

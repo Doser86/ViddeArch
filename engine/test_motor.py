@@ -147,4 +147,43 @@ pl = M.tegn(M.tegninger()[0])
 assert sum(1 for p in pl["prim"] if p.get("lag") == "rev") > 8
 assert "Første" in M.svg_ark(pl, 50, "A3", {})
 print("Steg 6 ok")
+
+# ---- Steg 7: interiør, trapper, dokumentasjon, renovering, arealer, tilgjengelighet ----
+M.ny()
+e = M.etasjer()[0]["id"]
+ty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+vv = [M.vegg(a, b, e, ty["Yttervegg bindingsverk 198"])[0]["id"] for a, b in [((0, 0), (5, 0)), ((5, 0), (5, 4)), ((5, 4), (0, 4)), ((0, 4), (0, 0))]]
+M.aapning(vv[0], 1.0, 0.9, 2.1, 0, "dor", ty["Innerdør 9×21"])
+M.aapning(vv[1], 1.5, 1.2, 1.2, 0.9, "vindu", ty["Vindu 12×12"])
+rid = M.rom(M.finn_rom((2, 2), e), e, "Kjøkken", "101")[0]["id"]
+M.sett_overflater([rid], {"gulv": "Parkett eik 14", "vegg": "Malt hvit", "himling": "Gips malt hvit", "list": "Gulvlist hvit 12 × 58"})
+q = M.overflateliste()["rader"][0]["mengde"]
+assert abs(q["gulv"] - 15.5) < 0.05 and abs(q["lister"] - (q["omkrets"] - 0.9)) < 0.01
+assert abs(q["veggNetto"] - (q["veggBrutto"] - 0.9 * 2.1 - 1.2 * 1.2)) < 0.01
+assert len(M.lag_belegg([rid])[0]["nye"]) == 2
+opp = [d for d in M.tegninger() if d["type"] == "oppriss"]
+assert len(opp) == 4 and M.tegn(opp[0])["prim"]
+for b in __import__("bibliotek").BIBLIOTEK:
+    pass
+for pts, form in [([(0.5, 0.5), (3.5, 0.5)], "STRAIGHT_RUN_STAIR"), ([(0.5, 0.5), (3, 0.5), (3, 3)], "QUARTER_TURN_STAIR"), ([(0.5, 0.5), (3, 0.5), (3, 1.7), (0.5, 1.7)], "HALF_TURN_STAIR")]:
+    r = M.trapp_lop(pts, e, 1.0)[0]
+    assert r["form"] == form and abs(r["trinn"] * r["opptrinn"] - 3.0) < 1e-6
+pl = M.tegn({"type": "plan", "etasje": e})
+assert sum(1 for p in pl["prim"] if p.get("t") == "tekst" and "×" in str(p.get("tekst"))) >= 3
+M.dekke([(0, 0), (5, 0), (5, 4), (0, 4)], e, None)
+M.hull([(3.5, 2.5), (4.5, 2.5), (4.5, 3.5), (3.5, 3.5)], e)
+assert M.nummerer("dor")["antall"] == 1 and M.alle("IfcDoor")[0].Tag == "D101"
+M.sett_status([vv[3]], "DEMOLISH")
+ny_plan = M.tegn({"type": "plan", "etasje": e, "renovering": "ny"})
+assert not any(p.get("el") == vv[3] for p in ny_plan["prim"])
+ar = M.arealer()
+assert abs(ar["sum"]["BTA"] - 20.0) < 0.05 and abs(ar["sum"]["BRA"] - (5 - 2 * 0.2657) * (4 - 2 * 0.2657)) < 0.1
+assert M.pipette(vv[0])["verktoy"] == "vegg"
+M.ny_etasje("Plan 2", 3.0)
+M.endre_etasje(M.etasjer()[1]["id"], kote=2.8)
+assert abs(M._vegg_hoyde(M.f.by_guid(vv[0])) - 2.8) < 1e-6
+M.lagre_annotasjon(e, "sone", [(2.5, 2.0)], "Ø1500")
+M.objekt("Kjøleskap", (2.3, 1.8), e)
+assert not M.sjekk_soner()["soner"][0]["ok"]
+print("Steg 7 ok")
 print("OK – motoren virker")

@@ -38,8 +38,11 @@ from vvs import VVS  # noqa: E402
 from energi import Energi  # noqa: E402
 from samarbeid import Samarbeid  # noqa: E402
 from tegneverktoy import Tegneverktoy, Tilleggsverktoy  # noqa: E402
+from interior import Interior  # noqa: E402
+from trapper import Trapper  # noqa: E402
+from dokument import Dokument, Tilgjengelighet, Planvisning  # noqa: E402
 
-VERSJON = "0.6.0"
+VERSJON = "0.8.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -62,7 +65,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -397,6 +400,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         e = self.etasje(etasje_id)
         kote = self.etasje_kote(e)
         t = self.f.by_guid(type_id) if type_id else None
+        auto_hoyde = hoyde is None
         if hoyde is None:
             hoyde = next((s["hoyde"] for s in self.etasjer() if s["id"] == etasje_id), 3.0)
         lengde = math.dist(p1, p2)
@@ -423,6 +427,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                         T = sum(l.LayerThickness or 0 for l in u.ForLayerSet.MaterialLayers)
                         u.OffsetFromReferenceLine = -T / 2 if ref == "senter" else -T
             API("geometry.regenerate_wall_representation", self.f, wall=v, length=lengde, height=float(hoyde))
+            if auto_hoyde:
+                self._pset(v, "ViddeArch_Topp", {"TilEtasjenOver": True})
             berort = {v.GlobalId}
             berort |= self._koble_hjorner(v)
             return {"id": v.GlobalId}, berort
@@ -667,6 +673,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 m[2][3] = self.tilp(float(kote))
                 API("geometry.edit_object_placement", self.f, product=e, matrix=m, is_si=False)
             berort = {x.GlobalId for x in uel.get_decomposition(e) if x.is_a("IfcProduct")} if kote is not None else set()
+            if kote is not None:
+                berort |= self._oppdater_toppkobling()
             return {"id": gid}, berort
         return self.kjor(fn)[0]
 
@@ -874,6 +882,7 @@ KOMMANDOER = {
     "bjelke": lambda a: med_geometri(M.bjelke(a["p1"], a["p2"], a["etasje"], a.get("bredde", 0.115), a.get("hoyde", 0.36), a.get("overkant"), a.get("materiale", "tre"))),
     "tak": lambda a: med_geometri(M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"))),
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
+    "trappLop": lambda a: med_geometri(M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
     "rekkverk": lambda a: med_geometri(M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0))),
     "finnRom": lambda a: {"punkter": M.finn_rom(a["punkt"], a["etasje"])},
     "rom": lambda a: med_geometri(M.rom(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("hoyde"))),
@@ -889,7 +898,7 @@ KOMMANDOER = {
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
     "underlag": lambda a: M.underlag(a["sti"]),
     "kanDwg": lambda a: {"dwg": M.dxf2dwg_sti() is not None},
-    "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys())},
+    "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys()), "kategorier": {k: [{"navn": n, "deler": v[2], "farge": v[3]} for n, v in o.items()] for k, o in __import__("bibliotek").KATEGORIER.items()}},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
     # steg 4: skjema, mengder, elektro
@@ -940,6 +949,18 @@ KOMMANDOER = {
     "veggTilVegg": lambda a: med_geometri(M.vegg_til_vegg(a["id"], a["mal"])),
     "glassfasade": lambda a: med_geometri(M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15))),
     "etikettTekst": lambda a: dict(zip(("id", "tekst"), M.etikett_tekst(a["punkt"], a["etasje"]))),
+    "overflater": lambda a: M.overflateliste(),
+    "hull": lambda a: med_geometri(M.hull(a["punkter"], a["etasje"])),
+    "toppkobling": lambda a: {**M.sett_toppkobling(a["ids"], a.get("kobling", True)), "status": M.status()},
+    "nummerer": lambda a: {**M.nummerer(a.get("art", "dor"), a.get("prefiks"), a.get("perEtasje", True), a.get("start", 1), a.get("bareUten", False)), "status": M.status()},
+    "settStatus": lambda a: {**M.sett_status(a["ids"], a["status"]), "status": M.status()},
+    "arealer": lambda a: M.arealer(),
+    "sjekkSoner": lambda a: M.sjekk_soner(),
+    "planvisning": lambda a: M.planvisning(a["etasje"], a.get("kutt", 1.2)),
+    "pipette": lambda a: M.pipette(a["id"]),
+    "sammeType": lambda a: M.samme_type(a["id"]),
+    "settOverflater": lambda a: {**M.sett_overflater(a["ids"], a["verdier"]), "status": M.status()},
+    "lagBelegg": lambda a: med_geometri(M.lag_belegg(a["ids"], a.get("gulv", True), a.get("himling", True))),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }

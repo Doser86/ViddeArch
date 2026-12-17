@@ -5,7 +5,7 @@
 BIM drawing program for architects and builders – draw, edit and document buildings with IFC as the native file format.
 Open models from other programs (ArchiCAD, Revit and others) and keep drawing on them.
 
-**Status:** under development (step 6 – version 1 complete, in testing). Linux first (.deb and AppImage).
+**Status:** under development (version 1 complete, in testing). Linux first (.deb and AppImage).
 
 Step 1 includes:
 - Open and save IFC (IFC2X3, IFC4, IFC4X3) – the file you open is the file you edit
@@ -35,6 +35,16 @@ Step 1 includes:
 - Energy basis from the model: areas and U-values per part and orientation, sum U·A, window share, simplified gbXML export (not an NS 3031 calculation)
 - Photorealistic rendering with GPU path tracing (three-gpu-pathtracer), sun and sky, PNG export
 - Teamwork: several people edit the same model through a shared project folder, with automatic element reservations, send/fetch and element-level merging
+- Interior: finishes per room (floor, wall, ceiling, skirting) with quantities (floor and ceiling m², net wall m², skirting lm minus doors), floor and ceiling coverings as their own elements, and interior elevations of every wall in a room
+- Stairs: straight, L and U with landings, going set by the stair rule; plan symbol with treads, break line, walking arrow and riser/going label
+- Openings in slabs and roofs, shown crossed in plans
+- Door and window marks in plans with automatic numbering per storey (D101, V101 …)
+- Renovation status (existing, demolish, new, temporary) with before/after plans
+- Areas BTA, BRA and BYA per storey (simplified NS 3940)
+- Accessibility zones (turning circle, turning rectangle, free space at WC, doors and passages) and a check that they are free of obstacles
+- Wall tops linked to the storey above, eyedropper, select all of the same type
+- Library browser with 75 objects in 11 categories and plan previews
+- Floor plan on screen drawn with the same symbols as the printed plan; menu bar, right-click menu and keyboard shortcut list
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

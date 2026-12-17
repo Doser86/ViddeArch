@@ -12,21 +12,7 @@ from ifcopenshell.util.shape_builder import ShapeBuilder
 
 API = ifcopenshell.api.run
 
-# Biblioteket: navn -> (IFC-klasse, predefinert type, bokser [x, y, z, b, d, h] i meter, farge)
-BIBLIOTEK = {
-    "Seng 90": ("IfcFurniture", "BED", [[0, 0, 0, 0.9, 2.0, 0.45], [0, 1.9, 0, 0.9, 0.1, 0.8]], (0.85, 0.82, 0.75)),
-    "Dobbeltseng 180": ("IfcFurniture", "BED", [[0, 0, 0, 1.8, 2.0, 0.45], [0, 1.9, 0, 1.8, 0.1, 0.8]], (0.85, 0.82, 0.75)),
-    "Sofa": ("IfcFurniture", "SOFA", [[0, 0, 0, 2.2, 0.9, 0.42], [0, 0.7, 0, 2.2, 0.2, 0.8], [0, 0, 0, 0.2, 0.9, 0.6], [2.0, 0, 0, 0.2, 0.9, 0.6]], (0.55, 0.58, 0.66)),
-    "Spisebord": ("IfcFurniture", "TABLE", [[0, 0, 0.7, 1.8, 0.9, 0.04], [0.05, 0.05, 0, 0.06, 0.06, 0.7], [1.69, 0.05, 0, 0.06, 0.06, 0.7], [0.05, 0.79, 0, 0.06, 0.06, 0.7], [1.69, 0.79, 0, 0.06, 0.06, 0.7]], (0.74, 0.58, 0.40)),
-    "Stol": ("IfcFurniture", "CHAIR", [[0, 0, 0.42, 0.45, 0.45, 0.04], [0, 0.41, 0.42, 0.45, 0.04, 0.45], [0.02, 0.02, 0, 0.04, 0.04, 0.42], [0.39, 0.02, 0, 0.04, 0.04, 0.42], [0.02, 0.39, 0, 0.04, 0.04, 0.42], [0.39, 0.39, 0, 0.04, 0.04, 0.42]], (0.74, 0.58, 0.40)),
-    "Kjøkkenbenk 60": ("IfcFurniture", "USERDEFINED", [[0, 0, 0, 0.6, 0.6, 0.87], [0, 0, 0.87, 0.6, 0.62, 0.03]], (0.93, 0.93, 0.91)),
-    "Overskap 60": ("IfcFurniture", "USERDEFINED", [[0, 0.25, 1.45, 0.6, 0.35, 0.7]], (0.93, 0.93, 0.91)),
-    "Kjøleskap": ("IfcFurniture", "USERDEFINED", [[0, 0, 0, 0.6, 0.6, 1.85]], (0.9, 0.9, 0.92)),
-    "WC": ("IfcSanitaryTerminal", "TOILETPAN", [[0.02, 0.15, 0, 0.36, 0.5, 0.4], [0, 0, 0.4, 0.4, 0.2, 0.4]], (0.97, 0.97, 0.97)),
-    "Servant": ("IfcSanitaryTerminal", "WASHHANDBASIN", [[0, 0, 0.7, 0.6, 0.45, 0.15]], (0.97, 0.97, 0.97)),
-    "Dusj 90": ("IfcSanitaryTerminal", "SHOWER", [[0, 0, 0, 0.9, 0.9, 0.03]], (0.85, 0.9, 0.95)),
-    "Badekar": ("IfcSanitaryTerminal", "BATH", [[0, 0, 0, 1.7, 0.75, 0.55]], (0.97, 0.97, 0.97)),
-}
+from bibliotek import BIBLIOTEK, KATEGORIER, KATEGORI_AV  # noqa: E402
 
 TAKTYPER = ("flatt", "pult", "saltak", "valm")
 
@@ -203,49 +189,9 @@ class Del2:
     # ---------- trapp ----------
     def trapp(self, p1, p2, etasje_id, bredde=1.0, hoyde=None, maks_opptrinn=0.19):
         """Rett trapp fra p1 (nederst) mot p2 (øverst). Antall trinn regnes ut fra høyden."""
-        e, kote, eh = self._etasje_info(etasje_id)
-        H = float(hoyde or eh)
-        L = math.dist(p1, p2)
-        if L < 0.5:
+        if math.dist(p1, p2) < 0.5:
             raise ValueError("Trappen er for kort")
-        n = max(2, math.ceil(H / float(maks_opptrinn)))
-        r = H / n
-        g = L / (n - 1)
-
-        def fn():
-            P = self.tilp
-            sb = self._sb()
-            pts = [(0.0, 0.0)]
-            for i in range(n - 1):
-                pts += [(i * g, (i + 1) * r), ((i + 1) * g, (i + 1) * r)]
-            # Siste opptrinn er kanten av dekket over, så profilen stopper på øverste inntrinn
-            tykk = 0.18
-            vinkel = math.atan2(H, L)
-            dz = tykk / math.cos(vinkel)
-            pts += [(L, (n - 1) * r - dz), (dz / math.tan(vinkel), 0.0)]
-            # fjern like punkter etter hverandre
-            ren = [pts[0]]
-            for q in pts[1:]:
-                if math.dist(q, ren[-1]) > 1e-6:
-                    ren.append(q)
-            profil = sb.profile(sb.polyline([(P(x), P(z)) for x, z in ren], closed=True))
-            solid = sb.extrude(profil, magnitude=P(bredde), position_z_axis=(0.0, -1.0, 0.0), position_x_axis=(1.0, 0.0, 0.0))
-            el = API("root.create_entity", self.f, ifc_class="IfcStair", name="Trapp")
-            if hasattr(el, "PredefinedType"):
-                el.PredefinedType = "STRAIGHT_RUN_STAIR"
-            elif hasattr(el, "ShapeType"):
-                el.ShapeType = "STRAIGHT_RUN_STAIR"
-            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [solid]))
-            ret = np.array(p2, float) - np.array(p1, float)
-            ret /= np.linalg.norm(ret)
-            venstre = np.array([-ret[1], ret[0]])
-            o = np.array(p1, float) + venstre * (bredde / 2)
-            self._plasser_si(el, self._ramme((o[0], o[1], kote), ret))
-            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
-            self._sett_materiale(el, "Tre trapp", "wood", (0.80, 0.66, 0.46))
-            self._pset(el, "Pset_StairCommon", {"NumberOfRiser": n, "NumberOfTreads": n - 1, "RiserHeight": P(r), "TreadLength": P(g)})
-            return {"id": el.GlobalId, "trinn": n, "opptrinn": r, "inntrinn": g}, {el.GlobalId}
-        return self.kjor(fn)
+        return self.trapp_lop([p1, p2], etasje_id, bredde, hoyde, maks_opptrinn)
 
     # ---------- rekkverk ----------
     def rekkverk(self, punkter, etasje_id, hoyde=1.0):
@@ -405,10 +351,21 @@ class Del2:
             P = self.tilp
             sb = self._sb()
             items = []
-            for x, y, z, b, d, h in bokser:
-                prof = sb.profile(sb.rectangle(size=(P(b), P(d)), position=(P(x), P(y))))
-                items.append(sb.extrude(prof, magnitude=P(h), position=(0.0, 0.0, P(z))))
-            el = API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+            for del_ in bokser:
+                if del_[0] == "c":
+                    _, cx, cy, z, r, h = del_
+                    prof = sb.profile(sb.circle(radius=P(r)))
+                    items.append(sb.extrude(prof, magnitude=P(h), position=(P(cx), P(cy), P(z))))
+                else:
+                    x, y, z, b, d, h = del_
+                    prof = sb.profile(sb.rectangle(size=(P(b), P(d)), position=(P(x), P(y))))
+                    items.append(sb.extrude(prof, magnitude=P(h), position=(0.0, 0.0, P(z))))
+            try:
+                el = API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+            except Exception:
+                # klassen finnes ikke i denne IFC-versjonen (f.eks. IFC2X3)
+                el = API("root.create_entity", self.f, ifc_class="IfcFurnishingElement" if klasse == "IfcFurniture" else "IfcBuildingElementProxy", name=navn)
+                el.ObjectType = navn
             if hasattr(el, "PredefinedType"):
                 try:
                     el.PredefinedType = ptype
@@ -419,6 +376,7 @@ class Del2:
             self._plasser_si(el, self._ramme((punkt[0], punkt[1], kote), (math.cos(v), math.sin(v))))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, navn, "", farge)
+            self._pset(el, "ViddeArch_Objekt", {"Bibliotek": navn, "Kategori": KATEGORI_AV.get(navn, "")})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 

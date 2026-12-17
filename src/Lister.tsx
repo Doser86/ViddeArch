@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "mengder" | "elektro" | "vvs" | "energi";
+type Fane = "dorvindu" | "mangler" | "rom" | "overflater" | "arealer" | "mengder" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -20,6 +20,9 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [el, settEl] = useState<any>(null);
   const [vvs, settVvs] = useState<any>(null);
   const [en, settEn] = useState<any>(null);
+  const [of, settOf] = useState<any>(null);
+  const [ar, settAr] = useState<any>(null);
+  const [valgte, settValgte] = useState<string[]>([]);
   const [etasje, settEtasje] = useState("");
   const [netto, settNetto] = useState(true);
   const [grupper, settGrupper] = useState<"type" | "ns" | "klasse">("ns");
@@ -32,8 +35,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const hent = useCallback(async () => {
     settLaster(true);
     try {
-      const [a, b, c, d, e, f] = await Promise.all([motor("dorvindu"), motor("romliste"), motor("mengder"), motor("elektro"), motor("vvs"), motor("energi")]);
-      settDv(a); settRom(b); settMg(c); settEl(d); settVvs(e); settEn(f);
+      const [a, b, c, d, e, f, g, h] = await Promise.all([motor("dorvindu"), motor("romliste"), motor("mengder"), motor("elektro"), motor("vvs"), motor("energi"), motor("overflater"), motor("arealer")]);
+      settDv(a); settRom(b); settMg(c); settEl(d); settVvs(e); settEn(f); settOf(g); settAr(h);
     } catch (e) { settMelding(String((e as Error).message)); }
     settLaster(false);
   }, [motor]);
@@ -67,6 +70,9 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     if (dv) ark.push({ navn: t("Dører og vinduer"), kolonner: [t("Merke"), t("Art"), t("Type"), t("Etasje"), t("Bredde") + " mm", t("Høyde") + " mm", t("Utvendig"), t("Brannklasse"), t("Lydklasse"), "U-verdi", t("Slagretning"), t("Vegg"), "GlobalId"],
       rader: filt(dv.rader).map((r: any) => [r.merke, t(r.art === "dør" ? "Dør" : "Vindu"), r.type, r.etasje, mm(r.bredde), mm(r.hoyde), jaNei(r.utvendig), r.brann, r.lyd, r.uverdi, t(SLAG[r.slag] || r.slag), r.vegg, r.id]) });
     if (dv) ark.push({ navn: t("Mangelliste"), kolonner: [t("Del"), t("Felt"), t("Mangel"), "GlobalId"], rader: filt(dv.mangler.map((m: any) => ({ ...m, etasje: (dv.rader.find((r: any) => r.id === m.id) || {}).etasje }))).map((m: any) => [m.del, t(m.felt), m.feil, m.id]) });
+    if (ar) ark.push({ navn: t("Arealer"), kolonner: [t("Etasje"), "BTA m²", "BRA m²", t("Kilde")], tall: [1, 2], rader: ar.rader.map((r: any) => [r.etasje, r.BTA, r.BRA, t(r.kilde)]) });
+    if (of) ark.push({ navn: t("Overflater"), kolonner: [t("Nummer"), t("Navn"), t("Etasje"), t("Gulv"), t("Vegg"), t("Himling"), t("List"), t("Gulv") + " m²", t("Himling") + " m²", t("Vegg netto") + " m²", t("Gulvlister") + " m"], tall: [7, 8, 9, 10],
+      rader: filt(of.rader).map((r: any) => [r.nummer, r.navn, r.etasje, r.overflater.gulv, r.overflater.vegg, r.overflater.himling, r.overflater.list, r.mengde?.gulv, r.mengde?.himling, r.mengde?.veggNetto, r.mengde?.lister]) });
     if (rom) ark.push({ navn: t("Romskjema"), kolonner: [t("Nummer"), t("Navn"), t("Etasje"), t("Areal") + " m²", t("Omkrets") + " m", t("Høyde") + " m", t("Volum") + " m³", t("Kilde")], tall: [3, 4, 5, 6],
       rader: filt(rom.rader).map((r: any) => [r.nummer, r.navn, r.etasje, r.areal, r.omkrets, r.hoyde, r.volum, t(r.kilde)]) });
     if (mg) {
@@ -118,7 +124,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["mengder", "Mengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -128,6 +134,16 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           <label>{t("Grupper etter")}<select value={grupper} onChange={(e) => settGrupper(e.target.value as any)}>
             <option value="ns">NS 3451</option><option value="type">{t("Type")}</option><option value="klasse">{t("Klasse")}</option></select></label>
           <label className="va-hake"><input type="checkbox" checked={alleDeler} onChange={(e) => settAlleDeler(e.target.checked)} />{t("Vis alle deler")}</label>
+        </>}
+        {fane === "dorvindu" && dv && <>
+          <button onClick={async () => { const r = await kjor("nummerer", { art: "dor" }); const r2 = await kjor("nummerer", { art: "vindu" }); settMelding(t("Nummererte {0} dører og vinduer", (r?.antall || 0) + (r2?.antall || 0))); }}
+            title={t("Gir alle dører og vinduer merker etasje for etasje: D101, D102 … og V101, V102 …")}>{t("Nummerer alle")}</button>
+          <button onClick={async () => { const r = await kjor("nummerer", { art: "dor", bareUten: true }); const r2 = await kjor("nummerer", { art: "vindu", bareUten: true }); settMelding(t("Nummererte {0} dører og vinduer", (r?.antall || 0) + (r2?.antall || 0))); }}
+            title={t("Gir merke bare til dører og vinduer som mangler det")}>{t("Nummerer de uten merke")}</button>
+        </>}
+        {fane === "overflater" && of && <>
+          <button disabled={!valgte.length} onClick={async () => { const r = await kjor("lagBelegg", { ids: valgte }); settMelding(t("Laget {0} gulv og himlinger", (r?.nye || []).length)); }}
+            title={t("Lager gulvbelegg og himling som egne deler i de valgte rommene")}>{t("Lag gulv og himling")}</button>
         </>}
         <div className="va-fyll" />
         {laster && <span className="va-tom">{t("Regner …")}</span>}
@@ -168,6 +184,38 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           </Rad>)}</tbody>
           <tfoot><tr><td colSpan={3}>{t("Sum")}</td><td className="tall">{n1(filt(rom.rader as any[]).reduce((s, r) => s + (r.areal || 0), 0), 1)}</td><td colSpan={4} /></tr></tfoot>
         </table>}
+
+        {fane === "arealer" && ar && <>
+          <table className="va-tabell">
+            <thead><tr><th>{t("Etasje")}</th><th className="tall">BTA m²</th><th className="tall">BRA m²</th><th>{t("Kilde")}</th></tr></thead>
+            <tbody>{(ar.rader as any[]).filter((r) => !etasje || r.etasje === etasje).map((r) => <tr key={r.id}><td>{r.etasje}</td><td className="tall">{n1(r.BTA, 1)}</td><td className="tall">{n1(r.BRA, 1)}</td><td>{t(r.kilde)}</td></tr>)}</tbody>
+            <tfoot><tr><td>{t("Sum")}</td><td className="tall">{n1(ar.sum.BTA, 1)}</td><td className="tall">{n1(ar.sum.BRA, 1)}</td><td /></tr>
+              {ar.BYA != null && <tr><td>BYA</td><td className="tall">{n1(ar.BYA, 1)}</td><td colSpan={2}><small>{t("Fotavtrykk av laveste etasje, uten utstikk og overbygg")}</small></td></tr>}</tfoot>
+          </table>
+          <p className="va-tom">{t(ar.merknad)}</p>
+        </>}
+        {fane === "overflater" && of && (() => {
+          const rader = filt(of.rader as any[]);
+          const sum = (k: string) => rader.reduce((s, r) => s + (r.mengde?.[k] || 0), 0);
+          const velgOf = (art: string, r: any) => (
+            <select value={r.overflater[art] || ""} onChange={(e) => kjor("settOverflater", { ids: valgte.includes(r.id) ? valgte : [r.id], verdier: { [art]: e.target.value } })}>
+              <option value="">–</option>
+              {[...new Set([...(of.bibliotek[art] || []), r.overflater[art]].filter(Boolean))].map((x: string) => <option key={x} value={x}>{t(x)}</option>)}
+            </select>);
+          return <table className="va-tabell">
+            <thead><tr><th><input type="checkbox" checked={!!rader.length && valgte.length === rader.length} onChange={(e) => settValgte(e.target.checked ? rader.map((r) => r.id) : [])} /></th>
+              <th>{t("Nummer")}</th><th>{t("Navn")}</th><th>{t("Etasje")}</th><th>{t("Gulv")}</th><th>{t("Vegg")}</th><th>{t("Himling")}</th><th>{t("List")}</th>
+              <th className="tall">{t("Gulv")} m²</th><th className="tall">{t("Himling")} m²</th><th className="tall">{t("Vegg netto")} m²</th><th className="tall">{t("Gulvlister")} m</th></tr></thead>
+            <tbody>{rader.map((r) => <Rad key={r.id} id={r.id}>
+              <td><input type="checkbox" checked={valgte.includes(r.id)} onChange={(e) => settValgte(e.target.checked ? [...valgte, r.id] : valgte.filter((x) => x !== r.id))} /></td>
+              <td>{r.nummer}</td><td>{r.navn}</td><td>{r.etasje}</td>
+              <td>{velgOf("gulv", r)}</td><td>{velgOf("vegg", r)}</td><td>{velgOf("himling", r)}</td><td>{velgOf("list", r)}</td>
+              <td className="tall">{n1(r.mengde?.gulv, 1)}</td><td className="tall">{n1(r.mengde?.himling, 1)}</td><td className="tall">{n1(r.mengde?.veggNetto, 1)}</td><td className="tall">{n1(r.mengde?.lister, 1)}</td>
+            </Rad>)}</tbody>
+            <tfoot><tr><td colSpan={8}>{t("Sum")}</td><td className="tall">{n1(sum("gulv"), 1)}</td><td className="tall">{n1(sum("himling"), 1)}</td><td className="tall">{n1(sum("veggNetto"), 1)}</td><td className="tall">{n1(sum("lister"), 1)}</td></tr></tfoot>
+          </table>;
+        })()}
+        {fane === "overflater" && of && !of.rader.length && <p className="va-tom va-sentrert">{t("Ingen rom ennå. Tegn rom med Rom-verktøyet.")}</p>}
 
         {fane === "mengder" && mg && <>
           <div className="va-kort">

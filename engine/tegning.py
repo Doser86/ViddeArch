@@ -144,7 +144,13 @@ class Tegning:
         return ut
 
     # ---------------------------------------------------------------- plan
-    def tegn_plan(self, etasje_id, kutt=1.2, automaal=True):
+    def tegn_plan(self, etasje_id, kutt=1.2, automaal=True, renovering=""):
+        t = self._tegn_plan(etasje_id, kutt, automaal)
+        if renovering:
+            t["prim"] = self._renover_prim(t["prim"], renovering)
+        return t
+
+    def _tegn_plan(self, etasje_id, kutt=1.2, automaal=True, uten_anno=False):
         from shapely.geometry import LineString, Polygon
         from shapely.ops import unary_union
         e = self.etasje(etasje_id)
@@ -156,7 +162,7 @@ class Tegning:
         nett = self._nett(elementer)
         kuttfelt = []
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el):
+            if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
             zmin, zmax = v[:, 2].min(), v[:, 2].max()
             if zmin < zc < zmax:
@@ -170,7 +176,7 @@ class Tegning:
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # Projeksjon: det som ligger under kuttet, sett ovenfra
         for eid, (klasse, v, f, el) in nett.items():
-            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el):
+            if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
             if v[:, 2].min() >= zc:
                 continue
@@ -189,16 +195,23 @@ class Tegning:
                 for g in getattr(ls, "geoms", [ls]):
                     if g.length > 1e-4 and g.geom_type == "LineString":
                         c = list(g.coords)
-                        prim.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "projeksjon"})
+                        prim.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "projeksjon", "el": el.GlobalId})
         # Dørsymboler (slagbue og dørblad) – bare når modellen sier hvilken vei døren slår
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
-            prim += self._dorsymbol(d)
+            prim += [{**q, "el": d.GlobalId} for q in self._dorsymbol(d)]
+        prim += self._hull_plan(elementer)
+        for d in [x for x in elementer if x.is_a("IfcDoor") or x.is_a("IfcWindow")]:
+            prim += self._merke_plan(d)
         # Elektro: symboler i stedet for selve boksene. VVS: omriss sett ovenfra, stiplet over kuttet
         for x in elementer:
             if self.er_elektro(x):
                 prim += self._elplan_symbol(x)
             elif self.er_vvs(x):
                 prim += self._vvs_plan(x, zc)
+            elif self.er_trapp_lop(x):
+                prim += self._trapp_plan(x, kote, zc)
+        if uten_anno:
+            return {"prim": prim, "navn": f"Plan – {e.Name or ''}", "type": "plan"}
         # Rom: omriss og navn med areal
         for r in [x for x in uel.get_decomposition(e) if x.is_a("IfcSpace")]:
             prim += self._romsymbol(r, kote)
@@ -412,7 +425,7 @@ class Tegning:
         return ut + self.akser()
 
     # ---------------------------------------------------------------- snitt og fasade
-    def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt"):
+    def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt", klipp=False):
         """Snitt (kutt=True) eller fasade langs linjen p1–p2, sett mot venstre side av linjen."""
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
@@ -452,8 +465,12 @@ class Tegning:
             if len(f) == 0:
                 continue
             dd = dyp(v)
-            if dd.max() <= (0 if kutt else -1e9) or dd.min() > dybde:
+            if dd.max() <= (0 if (kutt or klipp) else -1e9) or dd.min() > dybde:
                 continue
+            if klipp:
+                lx = (v - o) @ u
+                if lx.max() < 0.01 or lx.min() > L - 0.01 or dd.min() < -0.01:
+                    continue
             p = v[f]
             n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
             foran = (n @ se) < -1e-9
@@ -500,7 +517,53 @@ class Tegning:
                 prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x0 - 0.6, y), "lag": "maal"})
                 prim.append({"t": "kotemerke", "p": (x0 - 2.0, y), "lag": "maal"})
                 prim.append({"t": "tekst", "p": (x0 - 2.6, y), "tekst": f"{s['navn']}  {('+' if y >= 0 else '')}{y:.3f}".replace(".", ","), "h": 2.5, "lag": "maal", "anker": "end", "dy": -1.0})
-        return {"prim": prim, "navn": navn, "type": "snitt" if kutt else "fasade"}
+        if klipp:
+            prim = self._klipp_x(prim, 0.0, float(L))
+            prim += self._oppriss_ramme(float(L), klipp)
+        return {"prim": prim, "navn": navn, "type": "snitt" if kutt else ("oppriss" if klipp else "fasade")}
+
+    def _oppriss_ramme(self, L, info):
+        """Romrammen (snittet av vegger, gulv og himling) med mål og overflatene til rommet."""
+        if not isinstance(info, dict):
+            return []
+        z0, H = info["kote"], info["hoyde"]
+        ramme = [((0, z0), (L, z0)), ((L, z0), (L, z0 + H)), ((L, z0 + H), (0, z0 + H)), ((0, z0 + H), (0, z0))]
+        prim = [{"t": "linje", "a": a, "b": b, "lag": "kutt"} for a, b in ramme]
+        prim += self._maallinje((0, z0), (L, z0), (0, z0 - 0.45))
+        prim += self._maallinje((L, z0), (L, z0 + H), (L + 0.45, z0))
+        o = info.get("overflater") or {}
+        tekst = [f"{t}: {o[k]}" for k, t in (("vegg", "Vegg"), ("gulv", "Gulv"), ("himling", "Himling"), ("list", "List")) if o.get(k)]
+        for i, t in enumerate(tekst):
+            prim.append({"t": "tekst", "p": (0.0, z0 - 0.9 - i * 0.28), "tekst": t, "h": 2.2, "lag": "tekst", "anker": "start"})
+        return prim
+
+    @staticmethod
+    def _klipp_x(prim, x0, x1):
+        """Klipper tegningen til bredden x0–x1 (brukes for interiøroppriss)."""
+        from shapely.geometry import box, LineString, Polygon
+        b = box(x0, -1e6, x1, 1e6)
+        ut = []
+        for p in prim:
+            try:
+                if p["t"] == "linje":
+                    g = LineString([p["a"], p["b"]]).intersection(b)
+                    for s in getattr(g, "geoms", [g]):
+                        if s.geom_type == "LineString" and s.length > 1e-6:
+                            c = list(s.coords)
+                            ut.append({**p, "a": c[0], "b": c[-1]})
+                elif p["t"] == "flate":
+                    g = Polygon(p["ytre"], p.get("hull") or []).intersection(b)
+                    for s in getattr(g, "geoms", [g]):
+                        if s.geom_type == "Polygon" and s.area > 1e-8:
+                            ut.append({**p, "ytre": list(s.exterior.coords), "hull": [list(h.coords) for h in s.interiors]})
+                elif "p" in p and isinstance(p["p"], (list, tuple)) and len(p["p"]) == 2 and not isinstance(p["p"][0], (list, tuple)):
+                    if x0 - 1 <= p["p"][0] <= x1 + 1:
+                        ut.append(p)
+                else:
+                    ut.append(p)
+            except Exception:
+                ut.append(p)
+        return ut
 
     def fasader(self):
         """De fire fasadene ut fra modellens utstrekning (sett fra nord, sør, øst og vest)."""
@@ -548,11 +611,20 @@ class Tegning:
         ut = [{"id": "plan-" + s["id"], "type": "plan", "navn": f"Plan – {s['navn']}", "etasje": s["id"]} for s in self.etasjer()]
         ut += [{**x, "type": "fasade"} for x in self.fasader()]
         ut += [{**x, "id": "snitt-" + x["id"], "snittId": x["id"], "type": "snitt"} for x in self.snitt()]
+        try:
+            ut += self.oppriss_defs()
+        except Exception:
+            pass
         return ut
 
     def tegn(self, def_):
         if def_["type"] == "plan":
-            return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True))
+            return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""))
+        if def_["type"] == "oppriss":
+            sp = self.f.by_guid(def_["rom"])
+            _, kote, H = self._rom_polygon(sp)
+            info = {"kote": kote, "hoyde": H, "overflater": self.overflater(sp)}
+            return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info)
         return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""))
 
     # ---------------------------------------------------------------- SVG
@@ -586,7 +658,8 @@ class Tegning:
                     d += "M" + "L".join(f"{X(x):.3f},{Y(y):.3f}" for x, y in h) + "Z"
                 fyll = p.get("fyll") or "none"
                 strek = "none" if p.get("strek0") else farge
-                ut.append(f'<path d="{d}" fill="{fyll}" fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"/>')
+                st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
+                ut.append(f'<path d="{d}" fill="{fyll}" fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"{st}/>')
             elif p["t"] == "linje":
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
                 ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"{st}/>')
@@ -613,6 +686,11 @@ class Tegning:
                 x, y = X(p["p"][0]), Y(p["p"][1]) + float(p.get("dy", 0))
                 anker = {"start": "start", "end": "end"}.get(p.get("anker"), "middle")
                 rot = f' transform="rotate({-p.get("vinkel", 0):.2f} {x:.3f} {Y(p["p"][1]):.3f})"' if p.get("vinkel") else ""
+                if p.get("ramme"):
+                    h = float(p.get("h", 2.5)); bw = len(str(p["tekst"])) * h * 0.62 + 1.6
+                    ut.append(f'<rect x="{x - bw / 2:.3f}" y="{y - h * 0.75:.3f}" width="{bw:.3f}" height="{h * 1.5:.3f}" rx="0.4" fill="#fff" stroke="{farge}" stroke-width="0.18"/>')
+                    ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{h}" text-anchor="middle" dominant-baseline="central" fill="{farge}">{html.escape(str(p["tekst"]))}</text>')
+                    continue
                 ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
         return "\n".join(ut)
 

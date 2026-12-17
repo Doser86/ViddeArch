@@ -228,6 +228,14 @@ class Tilleggsverktoy:
                 r = float(tekst[1:]) / 2000.0
                 prim.append({"t": "sirkel", "p": c[:2], "r": r, "lag": "sone", "stiplet": True})
                 prim.append({"t": "tekst", "p": (c[0], c[1]), "tekst": tekst, "h": 2.2, "lag": "tekst", "dy": 0.8})
+            elif len(pts) >= 3:
+                # fritt omriss (f.eks. et bånd med fast bredde langs en linje)
+                ring = [tuple(p[:2]) for p in pts] + [tuple(pts[0][:2])]
+                for a, b in zip(ring, ring[1:]):
+                    prim.append({"t": "linje", "a": a, "b": b, "lag": "sone", "stiplet": True})
+                cx = sum(p[0] for p in pts) / len(pts)
+                cy = sum(p[1] for p in pts) / len(pts)
+                prim.append({"t": "tekst", "p": (cx, cy), "tekst": tekst, "h": 2.2, "lag": "tekst", "dy": 0.8})
             elif len(pts) >= 2:
                 (x0, y0), (x1, y1) = pts[0][:2], pts[1][:2]
                 ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]

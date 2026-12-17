@@ -189,6 +189,7 @@ export function Navigator({ status, tegninger, apne, aktiv }: { status: any; teg
             {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}
             {gren("s", t("Snitt"), tegninger.filter((x) => x.type === "snitt").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
             {gren("f", t("Fasader"), tegninger.filter((x) => x.type === "fasade").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊡")))}
+            {tegninger.some((x) => x.type === "oppriss") && gren("i", t("Interiøroppriss"), tegninger.filter((x) => x.type === "oppriss").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
             {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}
             {gren("k", t("Kontroll"), <>{blad({ id: "kontroll", navn: t("Kontroll"), modus: "kontroll" }, "✓")}{blad({ id: "render", navn: t("Render"), modus: "render" }, "☀")}</>)}
@@ -218,4 +219,130 @@ export function Faner({ faner, aktiv, velg, lukk }: { faner: Fane[]; aktiv: stri
       ))}
     </div>
   );
+}
+
+export type BiblObjekt = { navn: string; deler: any[]; farge: number[] };
+
+/** Plansymbol for et biblioteksobjekt: delene sett ovenfra (bokser som rektangler, sylindre som sirkler). */
+export function ObjektSymbol({ o, str = 64 }: { o: BiblObjekt; str?: number }) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const d of o.deler) {
+    if (d[0] === "c") { x0 = Math.min(x0, d[1] - d[4]); x1 = Math.max(x1, d[1] + d[4]); y0 = Math.min(y0, d[2] - d[4]); y1 = Math.max(y1, d[2] + d[4]); }
+    else { x0 = Math.min(x0, d[0]); x1 = Math.max(x1, d[0] + d[3]); y0 = Math.min(y0, d[1]); y1 = Math.max(y1, d[1] + d[4]); }
+  }
+  const w = Math.max(x1 - x0, 0.05), h = Math.max(y1 - y0, 0.05);
+  const k = (str - 8) / Math.max(w, h);
+  const ox = (str - w * k) / 2, oy = (str - h * k) / 2;
+  const fyll = `rgb(${o.farge.map((c) => Math.round(c * 255)).join(",")})`;
+  // høyeste del tegnes sist, så det som er øverst ligger over
+  const deler = [...o.deler].sort((a, b) => (a[0] === "c" ? a[3] + a[5] : a[2] + a[5]) - (b[0] === "c" ? b[3] + b[5] : b[2] + b[5]));
+  return (
+    <svg width={str} height={str} viewBox={`0 0 ${str} ${str}`} className="va-objsym">
+      {deler.map((d, i) => d[0] === "c"
+        ? <circle key={i} cx={ox + (d[1] - x0) * k} cy={str - oy - (d[2] - y0) * k} r={d[4] * k} fill={fyll} stroke="currentColor" strokeWidth="0.8" />
+        : <rect key={i} x={ox + (d[0] - x0) * k} y={str - oy - (d[1] - y0 + d[4]) * k} width={d[3] * k} height={d[4] * k} fill={fyll} stroke="currentColor" strokeWidth="0.8" />)}
+    </svg>
+  );
+}
+
+/** Biblioteksvelger som i ArchiCAD: pakker til venstre, søk, og objektene som plansymboler med mål. */
+export function Objektvelger({ kategorier, verdi, sett }: { kategorier: Record<string, BiblObjekt[]>; verdi: string; sett: (navn: string) => void }) {
+  const [apen, settApen] = useState(false);
+  const [sok, settSok] = useState("");
+  const alle = Object.keys(kategorier);
+  const [kat, settKat] = useState<string>("");
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, settPos] = useState({ top: 0, left: 0 });
+  useEffect(() => { const lukk = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) settApen(false); }; document.addEventListener("mousedown", lukk); return () => document.removeEventListener("mousedown", lukk); }, []);
+  const valgt = useMemo(() => { for (const k of alle) { const o = kategorier[k].find((x) => x.navn === verdi); if (o) return { k, o }; } return null; }, [kategorier, verdi]);
+  const apne = () => { const r = ref.current?.getBoundingClientRect(); if (r) settPos({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 620) }); settKat(kat || valgt?.k || alle[0] || ""); settApen(!apen); };
+  const treff = sok ? alle.flatMap((k) => kategorier[k].filter((o) => (t(o.navn) + " " + o.navn).toLowerCase().includes(sok.toLowerCase()))) : (kategorier[kat] || []);
+  const maal = (o: BiblObjekt) => {
+    let x1 = 0, y1 = 0, z1 = 0;
+    for (const d of o.deler) { if (d[0] === "c") { x1 = Math.max(x1, d[1] + d[4]); y1 = Math.max(y1, d[2] + d[4]); z1 = Math.max(z1, d[3] + d[5]); } else { x1 = Math.max(x1, d[0] + d[3]); y1 = Math.max(y1, d[1] + d[4]); z1 = Math.max(z1, d[2] + d[5]); } }
+    return `${mm(x1)} × ${mm(y1)} × ${mm(z1)}`;
+  };
+  return (
+    <div className="va-typevelger" ref={ref}>
+      <button className="va-typeknapp" onClick={apne} title={verdi}>
+        {valgt ? <ObjektSymbol o={valgt.o} str={20} /> : <span className="va-typeikon" />}
+        <span className="va-typenavn">{t(verdi) || t("Velg objekt")}</span><i>▾</i>
+      </button>
+      {apen && (
+        <div className="va-bibl" style={{ position: "fixed", top: pos.top, left: pos.left }}>
+          <div className="va-bibl-kat">
+            <input autoFocus placeholder={t("Søk i biblioteket")} value={sok} onChange={(e) => settSok(e.target.value)} />
+            {alle.map((k) => <button key={k} className={!sok && k === kat ? "på" : ""} onClick={() => { settKat(k); settSok(""); }}>{t(k)}<small>{kategorier[k].length}</small></button>)}
+          </div>
+          <div className="va-bibl-rutenett">
+            {treff.map((o) => (
+              <button key={o.navn} className={o.navn === verdi ? "på" : ""} onClick={() => { sett(o.navn); settApen(false); }} title={maal(o) + " mm"}>
+                <ObjektSymbol o={o} />
+                <span>{t(o.navn)}</span><small>{maal(o)}</small>
+              </button>
+            ))}
+            {!treff.length && <p className="va-tom">{t("Ingen treff")}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type MenyPunkt = { navn: string; ikon?: string; tast?: string; gjor?: () => void; av?: boolean; haket?: boolean; skille?: boolean; under?: MenyPunkt[] };
+
+function MenyListe({ punkter, lukk }: { punkter: MenyPunkt[]; lukk: () => void }) {
+  const [under, settUnder] = useState<number | null>(null);
+  return (
+    <div className="va-meny-liste" onMouseDown={(e) => e.stopPropagation()}>
+      {punkter.map((p, i) => p.skille ? <div key={i} className="va-meny-skille" /> : (
+        <div key={i} className="va-meny-rad" onMouseEnter={() => settUnder(p.under ? i : null)}>
+          <button disabled={p.av} onClick={() => { if (p.under) return; lukk(); p.gjor?.(); }}>
+            <span className="va-meny-hake">{p.haket ? "✓" : p.ikon ? <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={p.ikon} /></svg> : ""}</span>
+            <span className="va-meny-navn">{p.navn}</span>
+            {p.tast && <kbd>{p.tast}</kbd>}{p.under && <span className="va-meny-pil">›</span>}
+          </button>
+          {p.under && under === i && <div className="va-meny-under"><MenyListe punkter={p.under} lukk={lukk} /></div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Menylinje som i et vanlig skrivebordsprogram: klikk åpner, flytt musen for å bytte meny, Esc lukker. */
+export function Menylinje({ menyer }: { menyer: { navn: string; punkter: MenyPunkt[] }[] }) {
+  const [apen, settApen] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (apen == null) return;
+    const lukk = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) settApen(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") settApen(null); };
+    document.addEventListener("mousedown", lukk); window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", lukk); window.removeEventListener("keydown", esc); };
+  }, [apen]);
+  return (
+    <nav className="va-menylinje" ref={ref}>
+      {menyer.map((m, i) => (
+        <div key={m.navn} className="va-meny">
+          <button className={apen === i ? "på" : ""} onClick={() => settApen(apen === i ? null : i)} onMouseEnter={() => apen != null && settApen(i)}>{m.navn}</button>
+          {apen === i && <MenyListe punkter={m.punkter} lukk={() => settApen(null)} />}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** Hurtigmeny ved høyreklikk. Holdes innenfor vinduet. */
+export function Kontekstmeny({ x, y, punkter, lukk }: { x: number; y: number; punkter: MenyPunkt[]; lukk: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, settPos] = useState({ x, y });
+  useEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r) settPos({ x: Math.min(x, window.innerWidth - r.width - 6), y: Math.min(y, window.innerHeight - r.height - 6) });
+    const ut = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) lukk(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") lukk(); };
+    document.addEventListener("mousedown", ut); window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", ut); window.removeEventListener("keydown", esc); };
+  }, [x, y, lukk]);
+  return <div ref={ref} className="va-kontekst" style={{ left: pos.x, top: pos.y }}><MenyListe punkter={punkter} lukk={lukk} /></div>;
 }
