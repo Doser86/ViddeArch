@@ -25,8 +25,11 @@ function settProfil(p) { profilMinne = { ...profil(), ...p }; fs.mkdirSync(path.
 function motorSti() {
   if (app.isPackaged) {
     const res = process.resourcesPath;
-    const bin = path.join(res, "python", "bin");
-    const python = ["python3", "python3.12", "python"].map((n) => path.join(bin, n)).find((p) => fs.existsSync(p)) || path.join(bin, "python3");
+    // Linux: python/bin/python3 – Windows: python/python.exe (python-build-standalone)
+    const kandidater = process.platform === "win32"
+      ? [path.join(res, "python", "python.exe")]
+      : ["python3", "python3.12", "python"].map((n) => path.join(res, "python", "bin", n));
+    const python = kandidater.find((p) => fs.existsSync(p)) || kandidater[0];
     return { python, skript: path.join(res, "engine", "viddearch_engine.py") };
   }
   return { python: process.env.VIDDEARCH_PYTHON || "python3", skript: path.join(__dirname, "..", "engine", "viddearch_engine.py") };
@@ -41,7 +44,7 @@ function startMotor() {
       let m; try { m = JSON.parse(l); } catch { return; }
       if (m.event) { if (m.event === "klar") res(m.data); if (mainWin) mainWin.webContents.send("motor-hendelse", m); return; }
       const v = venter.get(m.id); if (!v) return; venter.delete(m.id);
-      if (m.ok) v.res(m.result); else v.rej(Object.assign(new Error(m.error), { spor: m.spor }));
+      if (m.ok) v.res(m.result); else v.rej(Object.assign(new Error(m.error), { spor: m.spor, art: m.art, type: m.type }));
     });
   });
   motor.stderr.on("data", (d) => { if (process.env.VIDDEARCH_LOGG) process.stderr.write(d); });
@@ -52,6 +55,9 @@ function startMotor() {
   });
   motor.on("error", (e) => { if (mainWin) mainWin.webContents.send("motor-hendelse", { event: "feil", data: { melding: String(e.message) } }); });
 }
+// De siste kommandoene (bare navn, tid og om de gikk bra) – tas med i en feilrapport så feilen kan gjenskapes
+const sisteKommandoer = [];
+function loggKommando(cmd, ok, ms) { sisteKommandoer.push({ cmd, ok, ms, t: new Date().toISOString() }); if (sisteKommandoer.length > 40) sisteKommandoer.shift(); }
 function tilMotor(cmd, args) {
   return new Promise((res, rej) => {
     if (!motor || motor.exitCode !== null) { rej(new Error("Tegnemotoren kjører ikke")); return; }
@@ -60,8 +66,58 @@ function tilMotor(cmd, args) {
   });
 }
 ipcMain.handle("motor", async (_e, cmd, args) => {
-  try { return { ok: true, result: await tilMotor(String(cmd), args) }; }
-  catch (e) { return { ok: false, error: String(e.message || e) }; }
+  const t0 = Date.now();
+  try { const r = await tilMotor(String(cmd), args); loggKommando(String(cmd), true, Date.now() - t0); return { ok: true, result: r }; }
+  catch (e) {
+    loggKommando(String(cmd), false, Date.now() - t0);
+    const stoppet = !motor || motor.exitCode !== null;
+    return { ok: false, error: String(e.message || e), art: stoppet ? "uventet" : (e.art || "uventet"), type: e.type || "", spor: e.spor || "", cmd: String(cmd) };
+  }
+});
+
+// ---------- feilrapport ----------
+// Samler skjermbilde og teknisk informasjon (ingen modellfil, ingen personopplysninger) når noe uventet skjer.
+// Rapporten lagres alltid lokalt. Sendes den, går den til en mottaker i MTN-regs Backend-side som oppretter saken på GitHub
+// (nøkkelen til GitHub skal aldri ligge i programmet). Uten mottaker åpnes en ferdig utfylt sak på GitHub i nettleseren.
+const FEIL_MOTTAKER = process.env.VIDDEARCH_FEIL_URL || "";
+ipcMain.handle("feilrapport-lag", async (_e, info) => {
+  const dir = path.join(app.getPath("userData"), "feilrapporter", new Date().toISOString().replace(/[:.]/g, "-"));
+  fs.mkdirSync(dir, { recursive: true });
+  let bilde = null;
+  try { const img = await mainWin.webContents.capturePage(); bilde = path.join(dir, "skjermbilde.png"); fs.writeFileSync(bilde, img.toPNG()); } catch { /* */ }
+  const os = require("node:os");
+  const rapport = {
+    versjon: app.getVersion(), electron: process.versions.electron, plattform: `${process.platform} ${os.release()} ${process.arch}`,
+    pakke: process.env.APPIMAGE ? "AppImage" : process.platform === "win32" ? "Windows" : "deb", sprak: profil().sprak || "nb",
+    skjerm: (() => { try { const d = require("electron").screen.getPrimaryDisplay(); return `${d.size.width}×${d.size.height} @${d.scaleFactor}`; } catch { return ""; } })(),
+    minne: `${Math.round(os.totalmem() / 1e9)} GB`, motorKjorer: !!motor && motor.exitCode === null, tid: new Date().toISOString(),
+    sisteKommandoer: sisteKommandoer.slice(-25), ...info,
+  };
+  fs.writeFileSync(path.join(dir, "rapport.json"), JSON.stringify(rapport, null, 2));
+  return { mappe: dir, bilde, rapport };
+});
+ipcMain.handle("feilrapport-send", async (_e, { mappe, rapport, beskrivelse }) => {
+  const tittel = `[Feilrapport ${rapport.versjon}] ${String(rapport.feil || "").slice(0, 80)}`;
+  const tekst = [
+    beskrivelse ? `**Hva brukeren gjorde:**\n${beskrivelse}\n` : "",
+    `**Feil:** ${rapport.feil}`, `**Kommando:** ${rapport.kommando || "–"}  ·  **Type:** ${rapport.type || "–"}`,
+    `**Versjon:** ${rapport.versjon} (${rapport.pakke}) · Electron ${rapport.electron} · ${rapport.plattform} · ${rapport.skjerm} · ${rapport.minne} · språk ${rapport.sprak}`,
+    `**Modell:** ${rapport.modell || "–"}`,
+    "", "**Siste kommandoer:**", "```", ...(rapport.sisteKommandoer || []).map((k) => `${k.t.slice(11, 19)} ${k.ok ? "ok " : "FEIL"} ${k.cmd} (${k.ms} ms)`), "```",
+    "", "<details><summary>Teknisk spor</summary>", "", "```", String(rapport.spor || "").slice(-2500), "```", "</details>",
+  ].join("\n");
+  if (FEIL_MOTTAKER) {
+    try {
+      const bilde = path.join(mappe, "skjermbilde.png");
+      const r = await net.fetch(FEIL_MOTTAKER, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tittel, tekst, rapport, skjermbilde: fs.existsSync(bilde) ? fs.readFileSync(bilde).toString("base64") : null }) });
+      if (r.ok) { const d = await r.json().catch(() => ({})); return { sendt: true, lenke: d.lenke || null }; }
+    } catch { /* faller tilbake til GitHub i nettleseren */ }
+  }
+  const url = `https://github.com/Doser86/ViddeArch/issues/new?labels=feilrapport&title=${encodeURIComponent(tittel)}&body=${encodeURIComponent(tekst.slice(0, 6000) + "\n\n_Skjermbildet ligger i mappen som ble åpnet – dra det inn her._")}`;
+  await shell.openExternal(url);
+  shell.showItemInFolder(path.join(mappe, "skjermbilde.png"));
+  return { sendt: false, nettleser: true };
 });
 ipcMain.handle("motor-klar", async () => motorKlar);
 
@@ -144,6 +200,8 @@ const ORD_LUKK = {
 function lagVindu() {
   const w = new BrowserWindow({
     width: 1600, height: 960, backgroundColor: "#161925", title: "ViddeArch",
+    // Programmet har egen menylinje i vinduet; den innebygde skjules (tastene virker fortsatt).
+    autoHideMenuBar: true,
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
   });
@@ -164,8 +222,14 @@ function lagVindu() {
   ipcMain.removeHandler("lukk-etter-lagring");
   ipcMain.handle("lukk-etter-lagring", () => { endret = false; w.close(); return true; });
   mainWin = w;
-  const sjekk = () => updater.check().then((u) => { if (u && profil().updateSkip !== u.version) w.webContents.send("update", u); }).catch((e) => console.log("upd", e.message));
-  if ((!process.env.VIDDEARCH_SHOT || process.env.VIDDEARCH_TEST_UPDATE) && !process.env.VIDDEARCH_NOUPDATE) { setTimeout(sjekk, 8000); setInterval(sjekk, 6 * 3600 * 1000); }
+  w.setMenuBarVisibility(false);
+  // Ser etter ny versjon ved oppstart, hvert 30. minutt mens programmet står åpent, og når vinduet får fokus igjen (høyst hvert 10. minutt).
+  let sistSjekk = 0;
+  const sjekk = () => { sistSjekk = Date.now(); return updater.check().then((u) => { if (u && profil().updateSkip !== u.version) w.webContents.send("update", u); }).catch((e) => console.log("upd", e.message)); };
+  if ((!process.env.VIDDEARCH_SHOT || process.env.VIDDEARCH_TEST_UPDATE) && !process.env.VIDDEARCH_NOUPDATE) {
+    setTimeout(sjekk, 8000); setInterval(sjekk, 30 * 60 * 1000);
+    w.on("focus", () => { if (Date.now() - sistSjekk > 10 * 60 * 1000) sjekk(); });
+  }
   return w;
 }
 

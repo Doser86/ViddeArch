@@ -68,7 +68,8 @@ export class Tegneflate {
   private matCache = new Map<string, THREE.Material>();
   private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
-  private kantMat = new THREE.LineBasicMaterial({ color: 0x1b1e2b });
+  // tynne, dempede kanter i 3D (som ArchiCADs konturer), så materialene og lyset bærer bildet
+  private kantMat = new THREE.LineBasicMaterial({ color: 0x1b1e2b, transparent: true, opacity: 0.28 });
   private kutt = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.2);
   private rutenett: THREE.GridHelper;
   private ray = new THREE.Raycaster();
@@ -93,6 +94,14 @@ export class Tegneflate {
   private etiketter: HTMLDivElement;
   visRom3d = false;
   private romMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  private romMatFor = new Map<string, THREE.MeshBasicMaterial>();
+  /** Rom farges etter kategori (som soner i ArchiCAD); uten kategori: standard lilla. */
+  private romMateriale(farge?: string | null) {
+    if (!farge) return this.romMat;
+    let m = this.romMatFor.get(farge);
+    if (!m) { m = new THREE.MeshBasicMaterial({ color: new THREE.Color(farge), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }); this.romMatFor.set(farge, m); }
+    return m;
+  }
   private shift = false;
   private sol!: THREE.DirectionalLight;
   private himmel!: THREE.Texture;
@@ -212,7 +221,7 @@ export class Tegneflate {
     this.renderer.setClearColor(mork ? 0x131521 : 0xf8fafc);
     this.himmel = this.lagHimmel(mork); if (this.modus === "3d") this.scene.background = this.himmel;
     (this.bakke.material as THREE.MeshStandardMaterial).color.set(mork ? 0x6f746c : 0xc9ccc2);
-    this.kantMat.color.set(mork ? 0x0b0d14 : 0x1b1e2b);
+    this.kantMat.color.set(mork ? 0x05060a : 0x1b1e2b); this.kantMat.opacity = mork ? 0.45 : 0.28;
     this.bakMat.color.set(mork ? 0x4a4f6e : 0x3b3f58);
     this.rendre();
   }
@@ -341,7 +350,7 @@ export class Tegneflate {
       const erRom = p.klasse === "IfcSpace";
       const mats = p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
       const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
-      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(geo, erRom ? this.romMat : mats); mesh.userData.id = p.id;
+      const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(geo, erRom ? this.romMateriale((p as any).rom?.farge) : mats); mesh.userData.id = p.id;
       const masker: THREE.Mesh[] = [mesh];
       gruppe.add(mesh);
       if (p.ref) { geo.clearGroups(); mesh.material = this.refMat; }
@@ -724,6 +733,8 @@ export class Tegneflate {
   trappPunkter = 2;
   trappBredde = 1.0;
   tegnemaate: "enkel" | "kjede" | "rektangel" | "bue" = "kjede";
+  /** Rom: innerkant/referanselinje = klikk inni (automatisk), rektangel = to hjørner, polygon = klikk hjørnene. */
+  romMetode: "innerkant" | "referanselinje" | "rektangel" | "polygon" = "innerkant";
   sporing = true;
   soneForm: "sirkel" | "rektangel" = "sirkel";
   private spor: THREE.Vector3[] = [];
@@ -902,14 +913,14 @@ export class Tegneflate {
     const gruppe = new THREE.Group();
     const strek = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
     let pts: THREE.Vector3[];
-    if (this.verktoy === "vegg" && this.tegnemaate === "rektangel") {
+    if ((this.verktoy === "vegg" && this.tegnemaate === "rektangel") || (this.verktoy === "rom" && this.romMetode === "rektangel")) {
       const a = this.punkter[0], b = this.markor;
       pts = [new THREE.Vector3(a.x, a.y, z), new THREE.Vector3(b.x, a.y, z), new THREE.Vector3(b.x, b.y, z), new THREE.Vector3(a.x, b.y, z), new THREE.Vector3(a.x, a.y, z)];
     } else if (this.verktoy === "vegg" && this.tegnemaate === "bue" && this.punkter.length === 2) {
       pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-      if (["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng"].includes(this.verktoy) && this.punkter.length >= 2) pts.push(pts[0].clone());
+      if ((["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
     }
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
     if (this.verktoy === "vegg" && this.tegnemaate !== "bue") {
@@ -1085,6 +1096,12 @@ export class Tegneflate {
     } else if (v === "snitt") {
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; this.avsluttTegning(); await this.h.annotasjon("snitt", [xy(a), xy(p)]); return; }
+    } else if (v === "rom" && this.romMetode === "polygon") {
+      if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
+      this.punkter.push(p);
+    } else if (v === "rom" && this.romMetode === "rektangel") {
+      if (!this.punkter.length) { this.punkter.push(p); }
+      else { const r = rektangelHjorner(this.punkter[0], p); this.avsluttTegning(); await this.h.ferdig("rom", r.map((q) => [q.x, q.y] as [number, number])); return; }
     } else if (v === "soyle" || v === "objekt" || v === "rom" || v === "elektro" || v === "ventil" || v === "aggregat") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "trapp") {

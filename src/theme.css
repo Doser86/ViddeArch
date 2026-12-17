@@ -320,3 +320,47 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-render-panel input[type=range] { width: 100%; accent-color: var(--accent); }
 .va-render-fremdrift { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
 .va-render-fremdrift div { height: 100%; background: var(--accent); transition: width .2s; }
+
+/* Bygningsmaterialer */
+.va-bmat { width: min(1100px, 94vw); max-height: 90vh; display: flex; flex-direction: column; }
+.va-bmat-hoved { display: grid; grid-template-columns: 340px 1fr; gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
+.va-bmat-liste { display: flex; flex-direction: column; gap: 6px; min-height: 0; border-right: 1px solid var(--va-kant, #e3e5ec); padding-right: 12px; }
+.va-bmat-valg { font-size: 12px; }
+.va-bmat-hode { display: grid; grid-template-columns: 1fr 70px; }
+.va-bmat-hode button { height: 26px; font-size: 12px; background: transparent; border: 0; text-align: left; opacity: .7; }
+.va-bmat-hode button.på { opacity: 1; font-weight: 600; }
+.va-bmat-rader { overflow: auto; flex: 1; min-height: 260px; }
+.va-bmat-rad { display: grid; grid-template-columns: 18px 1fr 44px; gap: 8px; align-items: center; width: 100%; height: auto !important; padding: 5px 6px; background: transparent; border: 0; border-radius: 6px; text-align: left; font-size: 12.5px; }
+.va-bmat-rad:hover { background: var(--va-hover, rgba(99,102,241,.07)); }
+.va-bmat-rad.på { background: var(--va-valgt, rgba(99,102,241,.16)); }
+.va-bmat-prøve { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); }
+.va-bmat-navn em { opacity: .55; font-style: normal; }
+.va-bmat-pri { text-align: right; opacity: .65; font-variant-numeric: tabular-nums; }
+.va-bmat-egenskaper { overflow: auto; padding-right: 6px; }
+.va-bmat-egenskaper h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.va-bmat-pri-rad { display: grid; grid-template-columns: 1fr 70px; gap: 8px; align-items: center; }
+.va-tre-kol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
+.va-tre-kol label, .va-to-kol label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.va-hake { flex-direction: row !important; align-items: center; gap: 6px !important; }
+.va-ok { color: #15803d; font-size: 12.5px; }
+.va-oppbygging { font-size: 12px; opacity: .7; align-self: center; white-space: nowrap; cursor: help; }
+.va-metoder { display: inline-flex; gap: 2px; }
+.va-metoder button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
+.va-metoder button.på { background: var(--va-valgt, rgba(99,102,241,.18)); color: var(--va-aksent, #4f46e5); }
+.va-katrad { display: inline-flex; align-items: center; gap: 6px; }
+.va-katprøve { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); display: inline-block; }
+.va-nedtrekk { position: relative; }
+.va-nedtrekk-panel { position: absolute; top: 34px; left: 0; z-index: 50; min-width: 240px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--va-flate, #fff); border: 1px solid var(--va-kant, #e3e5ec); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.va-nedtrekk-panel label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.va-nedtrekk-panel hr { border: 0; border-top: 1px solid var(--va-kant, #e3e5ec); width: 100%; }
+
+/* feilvisning */
+.va-feil-rik { display: flex; gap: 10px; align-items: flex-start; max-width: 620px; cursor: default; text-align: left; }
+.va-feil-tekst { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.4; }
+.va-feil-tekst em { font-style: normal; opacity: .75; font-weight: 600; }
+.va-feil-lukk { background: transparent !important; border: 0 !important; font-size: 18px; line-height: 1; padding: 0 2px; height: auto !important; color: inherit; cursor: pointer; }
+.va-feilrapport { width: min(620px, 92vw); }
+.va-feilrapport textarea { width: 100%; resize: vertical; font: inherit; }
+.va-feil-detalj { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: rgba(220,38,38,.08); margin: 8px 0; }
+.va-feil-bilde { max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid var(--va-kant, #e3e5ec); margin: 6px 0; object-fit: contain; }

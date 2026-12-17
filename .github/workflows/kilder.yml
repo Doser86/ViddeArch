@@ -56,3 +56,44 @@ jobs:
         run: |
           gh release view "${{ steps.k.outputs.tag }}" >/dev/null 2>&1 || gh release create "${{ steps.k.outputs.tag }}" --title "Kopierte kilder ${{ steps.k.outputs.tag }}" --notes "Alt ViddeArch bygges av, kopiert inn hit. Byggingen bruker bare denne." --prerelease
           gh release upload "${{ steps.k.outputs.tag }}" ut/* --clobber
+
+  # Samme kopi for Windows: Python, Python-pakker, Node og npm-/Electron-buffer for Windows-bygget
+  kopier-windows:
+    runs-on: windows-latest
+    needs: kopier
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Navn på kopien
+        id: k
+        run: echo "tag=$(head -n 3 kilder/KILDER.txt | grep -m1 '^kilder-')" >> "$GITHUB_OUTPUT"
+      - name: Python for Windows
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p ut
+          gh release download -R astral-sh/python-build-standalone -p 'cpython-3.12.*-x86_64-pc-windows-msvc-install_only.tar.gz' -D ut
+          mv ut/cpython-*.tar.gz ut/win-python.tar.gz
+          tar -xzf ut/win-python.tar.gz
+      - name: Python-pakker for Windows
+        run: |
+          gh release download "${{ steps.k.outputs.tag }}" -R "${{ github.repository }}" -p pip-frys.txt -D ut
+          ./python/python.exe -m pip wheel -q -w hjul -r ut/pip-frys.txt
+          tar -czf ut/win-hjul.tar.gz hjul
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Node for Windows
+        run: |
+          V=$(node -v)
+          curl -fsSL "https://nodejs.org/dist/$V/node-$V-win-x64.zip" -o ut/win-node.zip
+      - name: npm-pakker og Electron for Windows
+        run: |
+          export ELECTRON_CACHE="$(cygpath -w "$PWD/cache/electron")" electron_config_cache="$(cygpath -w "$PWD/cache/electron")" ELECTRON_BUILDER_CACHE="$(cygpath -w "$PWD/cache/electron-builder")"
+          npm ci --cache "$(cygpath -w "$PWD/cache/npm")"
+          npm run build
+          ./python/python.exe -m pip install -q --no-index --find-links hjul -r ut/pip-frys.txt
+          mkdir -p lisenser && npx electron-builder --win --publish never || true
+          tar -czf ut/win-npm-cache.tar.gz cache
+      - name: Legg ut i vår egen utgivelse
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload "${{ steps.k.outputs.tag }}" ut/win-python.tar.gz ut/win-hjul.tar.gz ut/win-node.zip ut/win-npm-cache.tar.gz --clobber

@@ -36,6 +36,27 @@ class Del2:
         m = self._materiale(navn, kategori, farge)
         API("material.assign_material", self.f, products=[el], type="IfcMaterial", material=m)
 
+    @staticmethod
+    def _sjekk_omriss(punkter, hva="Flaten", minste=0.01):
+        """Felles kontroll av et omriss før det bygges: nok ulike punkter, ingen kanter som krysser og et areal som gir mening.
+        Gir en melding som sier hva som er galt, så tegneren kan rette det."""
+        from shapely.geometry import Polygon
+        rene = []
+        for p in punkter or []:
+            q = (float(p[0]), float(p[1]))
+            if not rene or abs(q[0] - rene[-1][0]) > 1e-6 or abs(q[1] - rene[-1][1]) > 1e-6:
+                rene.append(q)
+        if len(rene) > 1 and abs(rene[0][0] - rene[-1][0]) < 1e-6 and abs(rene[0][1] - rene[-1][1]) < 1e-6:
+            rene.pop()
+        if len(rene) < 3:
+            raise ValueError(f"{hva} trenger minst tre ulike hjørner")
+        poly = Polygon(rene)
+        if not poly.is_valid:
+            raise ValueError(f"{hva} har kanter som krysser hverandre")
+        if poly.area < minste:
+            raise ValueError(f"{hva}: arealet er for lite")
+        return rene
+
     def _pset(self, el, navn, verdier):
         ps = API("pset.add_pset", self.f, product=el, name=navn)
         API("pset.edit_pset", self.f, pset=ps, properties=verdier)
@@ -99,8 +120,7 @@ class Del2:
         """Tak over et omriss. Første kant er takfoten (gesimsen). fot = høyde over etasjen (standard: etasjehøyden)."""
         if taktype not in TAKTYPER:
             raise ValueError("Ukjent taktype")
-        if len(punkter) < 3:
-            raise ValueError("Taket trenger minst tre punkter")
+        punkter = self._sjekk_omriss(punkter, "Taket", 0.1)
         e, kote, eh = self._etasje_info(etasje_id)
         z0 = kote + float(fot if fot is not None else eh)
         a = np.radians(float(vinkel))
@@ -338,7 +358,10 @@ class Del2:
 
     def rom_info(self, el):
         q = uel.get_pset(el, "Qto_SpaceBaseQuantities") or {}
-        return {"rom": {"nummer": el.Name or "", "navn": getattr(el, "LongName", None) or "", "areal": q.get("NetFloorArea")}}
+        si = self.sone_info(el) if hasattr(self, "sone_info") else {}
+        return {"rom": {"nummer": el.Name or "", "navn": getattr(el, "LongName", None) or "", "areal": q.get("NetFloorArea"),
+                        "kategori": si.get("kategori", ""), "kategoriNavn": si.get("kategoriNavn", ""), "farge": si.get("farge"),
+                        "arealtype": si.get("arealtype", ""), "stempel": si.get("stempel", ["nummer", "navn", "areal"])}}
 
     # ---------- objekter ----------
     def objekt(self, navn, punkt, etasje_id, vinkel=0.0):

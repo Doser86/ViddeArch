@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("viddeMeny", {
 contextBridge.exposeInMainWorld("vidde", {
   motor: (cmd, args) => ipcRenderer.invoke("motor", cmd, args),
   motorKlar: () => ipcRenderer.invoke("motor-klar"),
+  feilrapportLag: (info) => ipcRenderer.invoke("feilrapport-lag", info),
+  feilrapportSend: (d) => ipcRenderer.invoke("feilrapport-send", d),
   onMotor: (cb) => ipcRenderer.on("motor-hendelse", (_e, m) => cb(m)),
   aapneDialog: () => ipcRenderer.invoke("fil-aapne"),
   lagreSomDialog: (forslag) => ipcRenderer.invoke("fil-lagre-som", forslag),

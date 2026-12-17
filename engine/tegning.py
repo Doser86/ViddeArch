@@ -290,14 +290,37 @@ class Tegning:
         poly = self._polygoner([(a[:2], b[:2]) for a, b in seg])
         if poly is None:
             return prim
+        si = self.sone_info(r)
+        farge = si["farge"] if getattr(self, "_romfarger", False) else None
         for g in getattr(poly, "geoms", [poly]):
-            prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [], "fyll": None, "lag": "rom"})
+            prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [], "fyll": farge, "lag": "rom", "el": r.GlobalId, "romfarge": si["farge"]})
         info = self.rom_info(r)["rom"]
         c = poly.representative_point()
-        tekst = f"{info['nummer']} {info['navn']}".strip()
-        prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": tekst, "h": 3.0, "lag": "tekst"})
-        if info["areal"]:
-            prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": f"{info['areal']:.1f} m²".replace(".", ","), "h": 2.5, "lag": "tekst", "dy": 4.0})
+        # romstempel: innholdet velges per rom (nummer, navn, areal, høyde, kategori, arealtype, gulv)
+        st = si["stempel"]
+        hode = " ".join(x for x in ((info["nummer"] if "nummer" in st else ""), (info["navn"] if "navn" in st else "")) if x)
+        linjer = []
+        if "areal" in st and info["areal"]:
+            linjer.append(f"{info['areal']:.1f} m²".replace(".", ","))
+        if "hoyde" in st:
+            q = uel.get_pset(r, "Qto_SpaceBaseQuantities") or {}
+            if q.get("Height"):
+                linjer.append(f"RH {self.tilm(q['Height']) * 1000:.0f}")
+        if "kategori" in st and si["kategoriNavn"]:
+            linjer.append(si["kategoriNavn"])
+        if "arealtype" in st:
+            linjer.append(si["arealtype"])
+        if "gulv" in st:
+            try:
+                o = self.overflater(r)
+                if o.get("gulv"):
+                    linjer.append(o["gulv"])
+            except Exception:
+                pass
+        if hode:
+            prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": hode, "h": 3.0, "lag": "tekst"})
+        for i, l in enumerate(linjer):
+            prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": l, "h": 2.5, "lag": "tekst", "dy": 4.0 + 3.6 * i})
         return prim
 
     # ---------------------------------------------------------------- mål og tekst

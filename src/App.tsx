@@ -101,6 +101,8 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
 ];
 import pakke from "../package.json";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
+import { Bygningsmaterialer } from "./materialer";
+import { Feilboks, type FeilInfo } from "./feil";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
 const VERSJON: string = (pakke as any).version;
 const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
@@ -118,6 +120,7 @@ export default function App() {
   const [motorInfo, settMotorInfo] = useState<string>("");
   const [melding, settMelding] = useState<string>(t("Starter tegnemotoren …"));
   const [feil, settFeil] = useState<string>("");
+  const feilInfo = useRef<FeilInfo>(null);
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
@@ -133,8 +136,11 @@ export default function App() {
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
     soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips malt hvit", terrengZ: 0,
-    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", objekt: "", objektVinkel: 0,
+    bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
+    soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
+    romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
@@ -155,6 +161,7 @@ export default function App() {
   const [taster, settTaster] = useState(false);
   const [omDialog, settOmDialog] = useState(false);
   const [prosjektDialog, settProsjektDialog] = useState(false);
+  const [bmatDialog, settBmatDialog] = useState(false);
   const [importDialog, settImportDialog] = useState<null | { sti?: string | null }>(null);
   const [modulDialog, settModulDialog] = useState(false);
   const [etasjeDialog, settEtasjeDialog] = useState(false);
@@ -190,8 +197,12 @@ export default function App() {
 
   // ---------- motor ----------
   const motor = useCallback(async (cmd: string, args?: unknown) => {
-    const r = await window.vidde.motor(cmd, args);
-    if (!r.ok) throw new Error(r.error || "Feil");
+    const r: any = await window.vidde.motor(cmd, args);
+    if (!r.ok) {
+      const e = Object.assign(new Error(r.error || "Feil"), { art: r.art, spor: r.spor, cmd: r.cmd || cmd, type: r.type });
+      feilInfo.current = { melding: e.message, art: r.art, spor: r.spor, cmd: r.cmd || cmd, type: r.type };
+      throw e;
+    }
     return r.result;
   }, []);
   const hentMittBibl = useCallback(async () => { try { const m = await window.vidde.bibliotekMappe(); const r = await motor("mittBibliotek", { mappe: m }); settMittBibl(r.objekter); } catch { /* */ } }, [motor]);
@@ -271,8 +282,9 @@ export default function App() {
           // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
           if (r?.id && p.taktype !== "flatt") { try { await kjor("tilpassTilTak", { vegger: [], tak: r.id }); settMelding(t("Veggene er ført opp til taket. Angre for å oppheve.")); } catch { /* */ } }
         }
-        else if (v === "soyle") await kjor("soyle", { punkt: pkt[0], etasje, form: p.soyleForm, bredde: p.soyleB, dybde: p.soyleD, materiale: p.soyleMat });
-        else if (v === "bjelke") await kjor("bjelke", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.bjelkeB, hoyde: p.bjelkeH, materiale: p.bjelkeMat });
+        else if (v === "soyle") await kjor("profilsoyle", { punkt: pkt[0], etasje, system: p.soSystem, dim: p.soDim, hoyde: p.soH === "" ? null : Number(p.soH) / 1000, vinkel: Number(p.soVinkel) || 0, baerende: p.soBaer, utvendig: p.soUte });
+        else if (v === "bjelke") await kjor("profilbjelke", { p1: pkt[0], p2: pkt[1], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
+          overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, sluttkant: p.bjSk === "" ? null : Number(p.bjSk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte });
         else if (v === "trapp") {
           const r = await kjor("trappLop", { punkter: pkt, etasje, bredde: p.trappB });
           if (r?.formel) settMelding(t("Trapp: {0} opptrinn à {1} mm, inntrinn {2} mm. 2 × opptrinn + inntrinn = {3} mm (vanlig anbefaling er 600–630).", r.trinn, Math.round(r.opptrinn * 1000), Math.round(r.inntrinn * 1000), Math.round(r.formel * 1000)));
@@ -291,15 +303,20 @@ export default function App() {
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
         else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
-        else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat });
+        else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
         else if (v === "kabel") { await kjor("kabel", { punkter: pkt, etasje, art: p.kabelArt, hoyde: p.kabelH, kurs: p.kurs || null, tillegg: p.kabelTillegg }); motor("elektro").then(settElektro).catch(() => {}); }
         else if (v === "rom") {
-          try { const r = await motor("finnRom", { punkt: pkt[0], etasje }); await kjor("rom", { punkter: r.punkter, etasje, navn: p.romNavn }); }
-          catch (e) { settFeil(String((e as Error).message)); }
+          try {
+            const punkter = p.romMetode === "innerkant" ? (await motor("finnRom", { punkt: pkt[0], etasje })).punkter
+              : p.romMetode === "referanselinje" ? (await motor("finnRomRef", { punkt: pkt[0], etasje })).punkter : pkt;
+            await kjor("sone", { punkter, etasje, navn: p.romNavn, nummer: p.romNr || null, kategori: p.romKat, topp: p.romTopp, hoyde: p.romH,
+              stempel: p.romStempel, gulv: p.romGulv || null, vegg: p.romVegg || null, himling: p.romHimling || null });
+            if (p.romNr) settParam({ ...p, romNr: "" });
+          } catch (e) { settFeil(String((e as Error).message)); }
         }
       },
       aapning: async (vegg, avstand, speil) => {
@@ -368,6 +385,7 @@ export default function App() {
     });
     tf.current = flate;
     (window as any).__vaFlate = flate;
+    (window as any).__vaModellInfo = () => { const st: any = statusRef.current; return st ? `${st.skjema || "IFC"} · ${st.antall ?? "?"} deler · ${st.etasjer?.length ?? 0} etasjer` : "ingen modell"; };
     window.vidde.onMotor((m) => {
       if (m.event === "meshes") flate.leggTil(m.data.elementer);
       if (m.event === "stoppet") settFeil(t("Tegnemotoren stoppet. Start programmet på nytt."));
@@ -417,7 +435,7 @@ export default function App() {
     const f = tf.current; if (!f) return;
     f.veggTykkelse = veggTypeInfo?.tykkelse || 0.2; f.veggRef = param.veggRef as any; f.tegnemaate = param.tegnemaate as any;
     f.soneForm = param.soneType === "fri" || param.soneType.startsWith("band") ? "rektangel" : "sirkel"; f.sporing = sporing;
-    f.trappPunkter = param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB;
+    f.trappPunkter = param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB; f.romMetode = param.romMetode as any;
   }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.soneType, sporing, param.trappForm, param.trappB]);
   useEffect(() => { tf.current?.settKuttHoyde(kuttHoyde); }, [kuttHoyde]);
   useEffect(() => {
@@ -460,7 +478,7 @@ export default function App() {
   const lagreFavoritt = async (navn: string) => {
     const nokler: Record<string, string[]> = {
       vegg: ["veggType", "hoyde", "veggRef", "tegnemaate"], dekke: ["dekkeType"], dor: ["dorType", "dorB", "dorH", "slag"], vindu: ["vinduType", "vinduB", "vinduH", "brystning"],
-      tak: ["taktype", "takvinkel", "taktykkelse", "utstikk"], soyle: ["soyleForm", "soyleB", "soyleD", "soyleMat"], bjelke: ["bjelkeB", "bjelkeH", "bjelkeMat"],
+      tak: ["taktype", "takvinkel", "taktykkelse", "utstikk"], soyle: ["soSystem", "soDim", "soH", "soVinkel", "soBaer", "soUte"], bjelke: ["bjSystem", "bjDim", "bjPos", "bjOk", "bjSk", "bjBaer", "bjUte"],
       kanal: ["kanalSystem", "kanalForm", "kanalD", "kanalB", "kanalH", "kanalZ"], ror: ["rorSystem", "rorD", "rorZ"], ventil: ["ventilSystem", "ventilQ", "ventilD"], glassfasade: ["glassRute", "glassLosholt", "hoyde"],
     };
     const fp: Record<string, unknown> = {}; for (const k of nokler[verktoy] || []) fp[k] = (param as any)[k];
@@ -640,6 +658,7 @@ export default function App() {
       { navn: t("Lagre som …"), tast: "Ctrl+Shift+S", gjor: () => kommando("lagreSom") },
       { skille: true, navn: "" },
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
+      { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
       { navn: t("Importer møbler og utstyr …"), gjor: () => settImportDialog({}) },
       { navn: t("Tegninger til byggesøknad …"), gjor: () => settSoknadDialog(true) },
       { skille: true, navn: "" },
@@ -806,16 +825,20 @@ export default function App() {
           <label>{t("Utstikk")}<input type="number" step="10" value={mm(param.utstikk)} onChange={(e) => settParam({ ...param, utstikk: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
         </>}
         {verktoy === "soyle" && <>
-          <label>{t("Form")}<select value={param.soyleForm} onChange={(e) => settParam({ ...param, soyleForm: e.target.value })}>
-            <option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></label>
-          <label>{param.soyleForm === "rund" ? t("Diameter") : t("Bredde")}<input type="number" step="10" value={mm(param.soyleB)} onChange={(e) => settParam({ ...param, soyleB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          {param.soyleForm !== "rund" && <label>{t("Dybde")}<input type="number" step="10" value={mm(param.soyleD)} onChange={(e) => settParam({ ...param, soyleD: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
-          <Materialvalg verdi={param.soyleMat} sett={(v) => settParam({ ...param, soyleMat: v })} />
+          <Profilvalg motor={motor} system={param.soSystem} dim={param.soDim} sett={(sy, d) => settParam({ ...param, soSystem: sy, soDim: d })} />
+          <label>{t("Høyde")}<input type="number" step="10" placeholder={t("Etasje")} value={param.soH} onChange={(e) => settParam({ ...param, soH: e.target.value })} /><i>mm</i></label>
+          <label>{t("Vinkel")}<input type="number" step="5" value={param.soVinkel} onChange={(e) => settParam({ ...param, soVinkel: e.target.value })} /><i>°</i></label>
+          <label className="va-hake"><input type="checkbox" checked={param.soBaer} onChange={(e) => settParam({ ...param, soBaer: e.target.checked })} />{t("Bærende")}</label>
+          <label className="va-hake"><input type="checkbox" checked={param.soUte} onChange={(e) => settParam({ ...param, soUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
         {verktoy === "bjelke" && <>
-          <label>{t("Bredde")}<input type="number" step="5" value={mm(param.bjelkeB)} onChange={(e) => settParam({ ...param, bjelkeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Høyde")}<input type="number" step="5" value={mm(param.bjelkeH)} onChange={(e) => settParam({ ...param, bjelkeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <Materialvalg verdi={param.bjelkeMat} sett={(v) => settParam({ ...param, bjelkeMat: v })} />
+          <Profilvalg motor={motor} system={param.bjSystem} dim={param.bjDim} sett={(sy, d) => settParam({ ...param, bjSystem: sy, bjDim: d })} />
+          <label>{t("Ankerpunkt")}<select value={param.bjPos} onChange={(e) => settParam({ ...param, bjPos: e.target.value })}>
+            <option value="overkant">{t("Overkant")}</option><option value="senter">{t("Senter")}</option><option value="underkant">{t("Underkant")}</option></select></label>
+          <label>{t("Høyde start")}<input type="number" step="10" placeholder={t("Etasje")} value={param.bjOk} onChange={(e) => settParam({ ...param, bjOk: e.target.value })} /><i>mm</i></label>
+          <label title={t("Annen høyde i sluttpunktet gir skrå bjelke")}>{t("Høyde slutt")}<input type="number" step="10" placeholder={t("Som start")} value={param.bjSk} onChange={(e) => settParam({ ...param, bjSk: e.target.value })} /><i>mm</i></label>
+          <label className="va-hake"><input type="checkbox" checked={param.bjBaer} onChange={(e) => settParam({ ...param, bjBaer: e.target.checked })} />{t("Bærende")}</label>
+          <label className="va-hake"><input type="checkbox" checked={param.bjUte} onChange={(e) => settParam({ ...param, bjUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
         {verktoy === "etikett" && <Felt tittel={t("Innhold")}><select value={param.etikettInnhold} onChange={(e) => settParam({ ...param, etikettInnhold: e.target.value })}>
           <option value="oppbygging">{t("Type og oppbygging")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
@@ -826,7 +849,8 @@ export default function App() {
         </>}
         {verktoy === "himling" && <>
           <label>{t("Høyde over gulv")}<input type="number" step="10" value={mm(param.himlingH)} onChange={(e) => settParam({ ...param, himlingH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Materiale")}<select value={param.himlingMat} onChange={(e) => settParam({ ...param, himlingMat: e.target.value })}>{["Gips malt hvit", "Himlingsplater 600 × 600", "Panel furu", "Våtromsplater", "Malt betong"].map((x) => <option key={x}>{x}</option>)}</select></label>
+          <Himlingsvalg motor={motor} verdi={param.himlingMat} sett={(v) => settParam({ ...param, himlingMat: v })} />
+          <label title={t("Avstand fra underkant himling til konstruksjonen over. Tomt = opp til etasjen over.")}>{t("Nedheng")}<input type="number" step="10" placeholder={t("Auto")} value={param.himlingHeng} onChange={(e) => settParam({ ...param, himlingHeng: e.target.value })} /><i>mm</i></label>
         </>}
         {verktoy === "terrengpunkt" && <label>{t("Kote")}<input type="number" step="10" value={mm(param.terrengZ)} onChange={(e) => settParam({ ...param, terrengZ: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
         {verktoy === "trapp" && <>
@@ -837,7 +861,7 @@ export default function App() {
           <label>{t("Bredde")}<input type="number" step="10" value={mm(param.trappB)} onChange={(e) => settParam({ ...param, trappB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
         </>}
         {verktoy === "rekkverk" && <label>{t("Høyde")}<input type="number" step="10" value={mm(param.rekkverkH)} onChange={(e) => settParam({ ...param, rekkverkH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
-        {verktoy === "rom" && <label>{t("Navn")}<input value={param.romNavn} onChange={(e) => settParam({ ...param, romNavn: e.target.value })} /></label>}
+        {verktoy === "rom" && <Romvalg motor={motor} p={param} sett={(x) => settParam({ ...param, ...x })} />}
         {verktoy === "objekt" && <>
           <Felt tittel={t("Bibliotek")}><Objektvelger kategorier={{ ...biblKat, ...(mittBibl.length ? { [t("Mitt bibliotek")]: mittBibl.map((o) => ({ navn: o.navn, farge: [0.8, 0.8, 0.82], deler: o.storrelse ? [[0, 0, 0, o.storrelse[0] * o.enhet, (o.opp === "y" ? o.storrelse[2] : o.storrelse[1]) * o.enhet, (o.opp === "y" ? o.storrelse[1] : o.storrelse[2]) * o.enhet]] : [[0, 0, 0, 0.6, 0.6, 0.6]] })) } : {}) }}
             verdi={forslagImport.current ? forslagImport.current.navn || "" : param.objekt}
@@ -900,7 +924,7 @@ export default function App() {
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
           {melding && <div className="va-melding" onClick={() => settMelding("")} title={t("Klikk for å lukke")}>{melding}</div>}
-          {feil && <div className="va-feil" onClick={() => settFeil("")}>{feil}</div>}
+          {feil && <Feilboks info={feilInfo.current && feilInfo.current.melding === feil ? feilInfo.current : { melding: feil, art: "bruker" }} lukk={() => settFeil("")} />}
         </main>
         {modus === "kontroll" && <Kontroll motor={motor} kjor={kjor} tf={() => tf.current} status={status} />}
         <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
@@ -1042,6 +1066,7 @@ export default function App() {
       {modulDialog && <Moduler motor={motor} kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} lukk={() => settModulDialog(false)} melding={settMelding} />}
       {etasjeDialog && <KopierEtasjer kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} aktiv={etasjeId} lukk={() => settEtasjeDialog(false)} />}
       {prosjektDialog && <Prosjektinfo motor={motor} kjor={kjor} lukk={() => settProsjektDialog(false)} />}
+      {bmatDialog && <Bygningsmaterialer motor={motor} kjor={kjor} lukk={() => settBmatDialog(false)} />}
       {soknadDialog && <Byggesoknad motor={motor} lukk={() => settSoknadDialog(false)} />}
       {kontekst && <Kontekstmeny x={kontekst.x} y={kontekst.y} punkter={kontekstPunkter()} lukk={() => settKontekst(null)} />}
       {taster && (
@@ -1429,4 +1454,76 @@ function Revisjoner({ motor, kjor, status }: { motor: (c: string, a?: unknown) =
     <button className="va-lenke" onClick={() => lagre([...liste, { rev: neste(liste.at(-1)?.rev), dato: new Date().toLocaleDateString("nb-NO"), tekst: "", sign: "" }])}>+ {t("Ny revisjon")}</button>
     <p className="va-tom">{t("Revisjonene står over tittelfeltet på alle ark. Tegn skyer med Revisjonssky i planen.")}</p>
   </>);
+}
+
+
+let profilCache: any[] | null = null;
+/** Profilsystem og dimensjon (tre, stål, betong) – som ArchiCADs profiler, med ekte IFC-profiler. */
+function Profilvalg({ motor, system, dim, sett }: { motor: (c: string, a?: unknown) => Promise<any>; system: string; dim: string; sett: (system: string, dim: string) => void }) {
+  const [sys, settSys] = useState<any[]>(profilCache || []);
+  useEffect(() => { if (!profilCache) motor("profilsystemer").then((r) => { profilCache = r.systemer; settSys(r.systemer); }).catch(() => {}); }, [motor]);
+  const valgt = sys.find((x) => x.navn === system);
+  const grupper = Array.from(new Set(sys.map((x) => x.gruppe)));
+  const fri = valgt?.fri && !valgt.dimensjoner.includes(dim);
+  return <>
+    <label>{t("Profil")}<select value={system} onChange={(e) => { const n = sys.find((x) => x.navn === e.target.value); sett(e.target.value, n?.dimensjoner[0] || dim); }}>
+      {grupper.map((g) => <optgroup key={g} label={t(g)}>{sys.filter((x) => x.gruppe === g).map((x) => <option key={x.navn} value={x.navn}>{t(x.navn)}</option>)}</optgroup>)}</select></label>
+    <label>{t("Dimensjon")}<select value={fri ? "__fri" : dim} onChange={(e) => sett(system, e.target.value === "__fri" ? (valgt?.form === "sirkel" ? "Ø350" : "350×350") : e.target.value)}>
+      {(valgt?.dimensjoner || [dim]).map((d: string) => <option key={d} value={d}>{d}</option>)}
+      {valgt?.fri && <option value="__fri">{t("Egen størrelse …")}</option>}</select></label>
+    {fri && <label>{valgt.form === "sirkel" ? t("Diameter") : t("B×H")}<input value={dim} onChange={(e) => sett(system, e.target.value)} /><i>mm</i></label>}
+  </>;
+}
+
+let himlingCache: any[] | null = null;
+/** Himlingssystem med sjikt (som en sammensatt struktur i ArchiCAD), med oppbyggingen vist som strek. */
+function Himlingsvalg({ motor, verdi, sett }: { motor: (c: string, a?: unknown) => Promise<any>; verdi: string; sett: (v: string) => void }) {
+  const [sys, settSys] = useState<any[]>(himlingCache || []);
+  useEffect(() => { if (!himlingCache) motor("himlingssystemer").then((r) => { himlingCache = r.systemer; settSys(r.systemer); }).catch(() => {}); }, [motor]);
+  const v = sys.find((x) => x.navn === verdi);
+  const grupper = Array.from(new Set(sys.map((x) => x.gruppe)));
+  return <>
+    <label>{t("System")}<select value={verdi} onChange={(e) => sett(e.target.value)}>
+      {grupper.map((g) => <optgroup key={g} label={t(g)}>{sys.filter((x) => x.gruppe === g).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</optgroup>)}</select></label>
+    {v && <span className="va-oppbygging" title={v.lag.map((l: any) => `${Math.round(l.tykkelse * 1000 * 10) / 10} ${l.materiale}`).join("\n")}>
+      {Math.round(v.tykkelse * 1000)} mm · {v.lag.length} {t("sjikt")}</span>}
+  </>;
+}
+
+let romkatCache: any[] | null = null;
+let overflateCache: any = null;
+/** Rom-verktøyet (som ArchiCADs sone-verktøy): metode, kategori med farge, navn, nummer, høyde, stempelinnhold og overflater. */
+function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promise<any>; p: any; sett: (x: any) => void }) {
+  const [kat, settKat] = useState<any[]>(romkatCache || []);
+  const [ovf, settOvf] = useState<any>(overflateCache);
+  const [stempelApen, settStempelApen] = useState(false);
+  useEffect(() => {
+    if (!romkatCache) motor("romkategorier").then((r) => { romkatCache = r.kategorier; settKat(r.kategorier); }).catch(() => {});
+    if (!overflateCache) motor("overflater").then((r) => { overflateCache = r; settOvf(r); }).catch(() => {});
+  }, [motor]);
+  const k = kat.find((x) => x.kode === p.romKat);
+  const METODER: [string, string, string][] = [["innerkant", "Innerkant (klikk inni)", "M4 4h16v16H4z M8 8h8v8H8z"], ["referanselinje", "Referanselinje (klikk inni)", "M4 4h16v16H4z M4 12h16 M12 4v16"],
+    ["rektangel", "Rektangel", "M5 6h14v12H5z"], ["polygon", "Polygon", "M4 18L7 5l10 2 3 11z"]];
+  const STEMPEL: [string, string][] = [["nummer", "Nummer"], ["navn", "Navn"], ["areal", "Areal"], ["hoyde", "Romhøyde"], ["kategori", "Kategori"], ["arealtype", "Arealtype (NS 3940)"], ["gulv", "Gulvbelegg"]];
+  const liste = (n: string) => (ovf?.[n] || ovf?.bibliotek?.[n] || []).map((x: any) => (typeof x === "string" ? x : x.navn));
+  return <>
+    <span className="va-metoder">{METODER.map(([id, n, ikon]) => <button key={id} title={t(n)} className={p.romMetode === id ? "på" : ""} onClick={() => sett({ romMetode: id })}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6"><path d={ikon} /></svg></button>)}</span>
+    <label>{t("Kategori")}<span className="va-katrad"><i className="va-katprøve" style={{ background: k?.farge || "#ddd" }} />
+      <select value={p.romKat} onChange={(e) => { const nk = kat.find((x) => x.kode === e.target.value); sett({ romKat: e.target.value, romNavn: p.romNavn === "Rom" || kat.some((x) => x.navn === p.romNavn) ? (nk?.navn.split(" (")[0].split("/")[0] || p.romNavn) : p.romNavn }); }}>
+        {kat.map((x) => <option key={x.kode} value={x.kode}>{t(x.navn)} · {x.arealtype}</option>)}</select></span></label>
+    <label>{t("Navn")}<input value={p.romNavn} onChange={(e) => sett({ romNavn: e.target.value })} /></label>
+    <label>{t("Nummer")}<input value={p.romNr} placeholder={t("Neste ledige")} style={{ width: 80 }} onChange={(e) => sett({ romNr: e.target.value })} /></label>
+    <label className="va-hake"><input type="checkbox" checked={p.romTopp} onChange={(e) => sett({ romTopp: e.target.checked })} />{t("Til etasjen over")}</label>
+    {!p.romTopp && <label>{t("Høyde")}<input type="number" step="10" value={Math.round(p.romH * 1000)} onChange={(e) => sett({ romH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+    <span className="va-nedtrekk"><button onClick={() => settStempelApen(!stempelApen)}>{t("Romstempel")} ▾</button>
+      {stempelApen && <div className="va-nedtrekk-panel" onMouseLeave={() => settStempelApen(false)}>
+        {STEMPEL.map(([id, n]) => <label key={id} className="va-hake"><input type="checkbox" checked={p.romStempel.includes(id)}
+          onChange={(e) => sett({ romStempel: e.target.checked ? [...p.romStempel, id] : p.romStempel.filter((x: string) => x !== id) })} />{t(n)}</label>)}
+        <hr />
+        <label>{t("Gulv")}<select value={p.romGulv} onChange={(e) => sett({ romGulv: e.target.value })}><option value="">—</option>{liste("gulv").map((x: string) => <option key={x}>{x}</option>)}</select></label>
+        <label>{t("Vegg")}<select value={p.romVegg} onChange={(e) => sett({ romVegg: e.target.value })}><option value="">—</option>{liste("vegg").map((x: string) => <option key={x}>{x}</option>)}</select></label>
+        <label>{t("Himling")}<select value={p.romHimling} onChange={(e) => sett({ romHimling: e.target.value })}><option value="">—</option>{liste("himling").map((x: string) => <option key={x}>{x}</option>)}</select></label>
+      </div>}</span>
+  </>;
 }

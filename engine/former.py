@@ -21,6 +21,18 @@ def _sirkel3(a, b, c):
     return np.array([ux, uy]), math.hypot(ax - ux, ay - uy)
 
 
+
+# Himlingssystemer: navn -> (gruppe, sjikt ovenfra og ned [(materiale, tykkelse m)])
+HIMLINGER = {
+    "Gips på stålprofiler (nedforet)": ("Nedforet", [("Stålprofiler CD 60×27 c/c 600", 0.027), ("Gips 12,5", 0.0125)]),
+    "2 × gips på stålprofiler": ("Nedforet", [("Stålprofiler CD 60×27 c/c 600", 0.027), ("Gips 12,5", 0.0125), ("Gips 12,5", 0.0125)]),
+    "Brannhimling 2 × 15 på stålprofiler": ("Nedforet", [("Stålprofiler CD 60×27 c/c 600", 0.027), ("Brannplate 15", 0.015), ("Brannplate 15", 0.015)]),
+    "Systemhimling 600×600 akustikk": ("Systemhimling", [("T-profilsystem 24", 0.038), ("Akustikkplate 20", 0.020)]),
+    "Gips på lekter": ("Lektet", [("Lekter 23×48 c/c 600 + luft", 0.023), ("Gips 12,5", 0.0125)]),
+    "Trepanel på lekter": ("Lektet", [("Lekter 23×48 c/c 600 + luft", 0.023), ("Trepanel", 0.014)]),
+    "Våtromshimling på lekter": ("Lektet", [("Lekter 23×48 c/c 600 + luft", 0.023), ("Våtromsplate", 0.012)]),
+}
+
 class Former:
     def _bue(self, p1, p2, p3, n=None):
         """Punkter langs buen fra p1 til p2 gjennom p3 (p3 et punkt på buen)."""
@@ -105,24 +117,53 @@ class Former:
             return {"id": el.GlobalId, "stigning": stig, "forhold": f"1:{(1 / stig):.0f}" if stig > 0 else "flat", "for_bratt": stig > 1 / 12 + 1e-6}, {el.GlobalId}
         return self.kjor(fn)
 
-    def himling(self, punkter, etasje_id, hoyde=2.4, materiale="Gips malt hvit"):
-        """Himling (nedforet tak) som eget element i gitt høyde over gulvet, f.eks. 2400 mm i bad og gang."""
+    def himlingssystemer(self):
+        return {"systemer": [{"navn": k, "gruppe": v[0], "lag": [{"materiale": m, "tykkelse": t} for m, t in v[1]], "tykkelse": sum(t for _, t in v[1])}
+                             for k, v in HIMLINGER.items()]}
+
+    def _himlingstype(self, navn):
+        for t in self.alle("IfcCoveringType"):
+            if t.Name == navn:
+                return t
+        import materialer as _mb
+        gruppe, lag = HIMLINGER[navn]
+        t = self._lagtype("IfcCoveringType", navn, [(m, (_mb.oppslag(m) or {"k": ""})["k"], (_mb.oppslag(m) or {"f": (0.9, 0.9, 0.9)})["f"], tk) for m, tk in lag])
+        t.PredefinedType = "CEILING"
+        self._pset(t, "ViddeArch_Type", {"Gruppe": gruppe})
+        return t
+
+    def himling(self, punkter, etasje_id, hoyde=2.4, materiale="Gips på stålprofiler (nedforet)", nedheng=None):
+        """Himling som sammensatt system (sjikt med egne bygningsmaterialer), underkant i gitt høyde over gulvet.
+        nedheng = avstand fra underkant himling til konstruksjonen over (for hengere/kalkyle); tomt = opp til etasjen over."""
         e, kote, eh = self._etasje_info(etasje_id)
-        from interior import OVERFLATER
-        t, farge = OVERFLATER["himling"].get(materiale, (0.0125, (0.96, 0.96, 0.96)))
-        t = max(t, 0.0125)
+        if materiale not in HIMLINGER:
+            materiale = "Gips på stålprofiler (nedforet)"
+        T = sum(t for _, t in HIMLINGER[materiale][1])
+        from shapely.geometry import Polygon
+        punkter = self._sjekk_omriss(punkter, "Himlingen", 0.05)
+        poly = Polygon(punkter)
 
         def fn():
             P = self.tilp
             sb = self._sb()
             prof = sb.profile(sb.polyline([(P(x), P(y)) for x, y in punkter], closed=True))
-            el = API("root.create_entity", self.f, ifc_class="IfcCovering", name=f"Himling – {materiale}")
+            t = self._himlingstype(materiale)
+            el = API("root.create_entity", self.f, ifc_class="IfcCovering", name=materiale)
             el.PredefinedType = "CEILING"
-            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [sb.extrude(prof, magnitude=P(t))]))
+            API("type.assign_type", self.f, related_objects=[el], relating_type=t)
+            bruk = uel.get_material(el)
+            if bruk is not None and bruk.is_a("IfcMaterialLayerSetUsage"):
+                bruk.LayerSetDirection, bruk.DirectionSense, bruk.OffsetFromReferenceLine = "AXIS3", "NEGATIVE", P(T)
+            for r in list(getattr(el.Representation, "Representations", None) or []):
+                API("geometry.unassign_representation", self.f, product=el, representation=r)
+                API("geometry.remove_representation", self.f, representation=r)
+            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [sb.extrude(prof, magnitude=P(T))]))
             self._plasser_si(el, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote + float(hoyde)], [0, 0, 0, 1]], float))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
-            self._sett_materiale(el, materiale, "finish", farge)
-            self._pset(el, "ViddeArch_Himling", {"Hoyde": float(hoyde)})
+            heng = float(nedheng) if nedheng not in (None, "") else max(0.0, eh - float(hoyde) - T)
+            self._pset(el, "ViddeArch_Himling", {"Hoyde": float(hoyde), "System": materiale, "Nedheng": heng})
+            q = API("pset.add_qto", self.f, product=el, name="Qto_CoveringBaseQuantities")
+            API("pset.edit_qto", self.f, qto=q, properties={"Width": P(T), "NetArea": poly.area / (self._enheter()[1]), "GrossArea": poly.area / (self._enheter()[1])})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 

@@ -47,7 +47,10 @@ from sjikt import Sjikt  # noqa: E402
 from moduler import Moduler  # noqa: E402
 from importer import Import  # noqa: E402
 from former import Former  # noqa: E402
-from layoutbok import Layoutbok  # noqa: E402
+from layoutbok import Layoutbok
+from materialer import Materialer  # noqa: E402
+from profiler import Profiler  # noqa: E402
+from soner import Soner  # noqa: E402
 
 VERSJON = "0.10.0"
 API = ifcopenshell.api.run
@@ -72,7 +75,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -232,7 +235,15 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         for m in self.f.by_type("IfcMaterial"):
             if m.Name == navn:
                 return m
+        import materialer as _mb
+        d = _mb.oppslag(navn)
+        if d:
+            kategori, farge = d["k"], d["f"]
         m = API("material.add_material", self.f, name=navn, category=kategori)
+        try:
+            self._mat_egenskaper(m)
+        except Exception:
+            pass
         stil = API("style.add_style", self.f, name=navn)
         API("style.add_surface_style", self.f, style=stil, ifc_class="IfcSurfaceStyleShading",
             attributes={"SurfaceColour": {"Name": None, "Red": farge[0], "Green": farge[1], "Blue": farge[2]}})
@@ -253,8 +264,16 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         """Prosjektmalen: norske standardtyper for vegger, dekker, tak, dører og vinduer (se mal.py)."""
         import mal
 
+        import materialer as _mb
+
         def lag(liste):
-            return [(m, mal.MAT.get(m, ("", (0.8, 0.8, 0.8)))[0], mal.MAT.get(m, ("", (0.8, 0.8, 0.8)))[1], t) for m, t in liste]
+            ut = []
+            for m, t in liste:
+                m = _mb.ALIAS.get(m, m)
+                d = _mb.oppslag(m)
+                k, f = (d["k"], d["f"]) if d else mal.MAT.get(m, ("", (0.8, 0.8, 0.8)))
+                ut.append((m, k, f, t))
+            return ut
 
         def egenskaper(t, navn, verdier):
             if verdier:
@@ -406,7 +425,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
     def vegg(self, p1, p2, etasje_id, type_id=None, hoyde=None, ref="ute"):
         e = self.etasje(etasje_id)
         kote = self.etasje_kote(e)
-        t = self.f.by_guid(type_id) if type_id else None
+        t = self._type_eller_feil(type_id, "Veggtypen")
         auto_hoyde = hoyde is None
         if hoyde is None:
             hoyde = next((s["hoyde"] for s in self.etasjer() if s["id"] == etasje_id), 3.0)
@@ -491,13 +510,20 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         q = uel.get_pset(w, "Qto_WallBaseQuantities") or {}
         return self.tilm(q.get("Height") or self.tilp(3.0))
 
+    def _type_eller_feil(self, type_id, hva="Typen"):
+        if not type_id:
+            return None
+        try:
+            return self.f.by_guid(type_id)
+        except RuntimeError:
+            raise ValueError(f"{hva} finnes ikke i prosjektet lenger") from None
+
     def dekke(self, punkter, etasje_id, type_id=None):
         e = self.etasje(etasje_id)
         kote = self.etasje_kote(e)
-        t = self.f.by_guid(type_id) if type_id else None
+        t = self._type_eller_feil(type_id, "Dekketypen")
         tykkelse = (self.type_tykkelse(t) if t else None) or 0.25
-        if len(punkter) < 3:
-            raise ValueError("Et dekke trenger minst tre punkter")
+        punkter = self._sjekk_omriss(punkter, "Dekket")
 
         def fn():
             s = API("root.create_entity", self.f, ifc_class="IfcSlab", name="Dekke", predefined_type="FLOOR")
@@ -526,7 +552,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         venstre = avstand - bredde / 2
         vm = upl.get_local_placement(v.ObjectPlacement)
         y0 = self._vegg_y0(v)
-        t = self.f.by_guid(type_id) if type_id else None
+        t = self._type_eller_feil(type_id, "Veggtypen")
 
         def fn():
             from ifcopenshell.util.shape_builder import ShapeBuilder
@@ -757,6 +783,12 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 tr = 0.0
             rgb = [float(x) if math.isfinite(float(x)) else 0.8 for x in rgb]
             mats.append({"farge": rgb, "gjennomsiktig": max(0.0, min(1.0, tr)), "navn": m.name})
+        try:
+            ny = self._sjiktfarger(el, v, fc)
+            if ny:
+                mats, mid = ny
+        except Exception:
+            pass
         beh = self._beholder(el)
         ekstra = {}
         if el.is_a("IfcWall"):
@@ -776,9 +808,46 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
+    def _sjiktfarger(self, el, v, fc):
+        """3D-visning av sjiktede vegger: ytterste sjikt vises på den ene siden, innerste på den andre og kjernen
+        (tykkeste sjikt) på toppen og endene – slik man ser en ferdig vegg i ArchiCAD. Bare visning; IFC-en er uendret."""
+        if not el.is_a("IfcWall"):
+            return None
+        bruk = uel.get_material(el)
+        if bruk is None or not bruk.is_a("IfcMaterialLayerSetUsage"):
+            return None
+        lag = [l for l in bruk.ForLayerSet.MaterialLayers if l.Material is not None]
+        if len(lag) < 2:
+            return None
+        V = v.reshape(-1, 3)
+        F = fc.reshape(-1, 3)
+        if not len(F):
+            return None
+        mat = np.array(upl.get_local_placement(el.ObjectPlacement), float)
+        y = mat[:3, 1] / (np.linalg.norm(mat[:3, 1]) or 1)
+        if (bruk.DirectionSense or "POSITIVE") == "NEGATIVE":
+            y = -y
+        n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        d = n @ y
+        kjerne = max(lag, key=lambda l: l.LayerThickness or 0)
+
+        def farge(l):
+            f = self._mat_farge(l.Material) or [0.8, 0.8, 0.8]
+            return {"farge": [float(x) for x in f], "gjennomsiktig": 0.0, "navn": l.Material.Name}
+        mats = [farge(lag[0]), farge(lag[-1]), farge(kjerne)]
+        mid = np.full(len(F), 2, dtype=np.int32)
+        mid[d < -0.7] = 0
+        mid[d > 0.7] = 1
+        return mats, mid
+
+    def _visning_innstillinger(self):
+        """Som _innstillinger, men vegger, dekker og tak deles i sjikt med hvert sitt bygningsmateriale (kledning ute, gips inne) i 3D."""
+        return self._innstillinger()
+
     def geometri(self, ids=None, strom=False):
         """Lager trekantnett. ids=None: alle elementer (strømmes i biter som hendelser). Ellers bare de oppgitte."""
-        s = self._innstillinger()
+        s = self._visning_innstillinger()
         if ids is not None:
             finnes, borte = [], []
             for gid in ids:
@@ -915,7 +984,7 @@ KOMMANDOER = {
     "dorvindu": lambda a: M.dorvindu(),
     "romliste": lambda a: M.romliste(),
     "settFelt": lambda a: {**M.sett_felt(a["id"], a["felt"], a.get("verdi")), "status": M.status()},
-    "skrivMengder": lambda a: {**M.skriv_mengder(a.get("ns", False)), "status": M.status()},
+    "skrivMengder": lambda a: {**M.skriv_mengder(a.get("ns", False)), **M.skriv_materialmengder(), "status": M.status()},
     "excel": lambda a: {"sti": M.excel(a["sti"], a["ark"])},
     "planXml": lambda a: M.plan_xml(a["sti"], a.get("rekkefolge", "etasjevis"), a.get("start")),
     "elpunkt": lambda a: med_geometri(M.elpunkt(a["symbol"], a["punkt"], a["etasje"], a.get("hoyde"), a.get("vinkel", 0))),
@@ -971,9 +1040,22 @@ KOMMANDOER = {
     "nyLayout": lambda a: M.ny_layout(a["navn"], a.get("ark", "A3"), a.get("tegninger")),
     "leggPaaLayout": lambda a: M.legg_paa_layout(a["layout"], a["tegning"], a.get("skala", 100)),
     "svgLayout": lambda a: M.svg_layout(a["layout"], a.get("felt")),
+    "materialer": lambda a: {"materialer": M.materialer()},
+    "profilsystemer": lambda a: M.profilsystemer(),
+    "himlingssystemer": lambda a: M.himlingssystemer(),
+    "romkategorier": lambda a: M.romkategorier(),
+    "sone": lambda a: med_geometri(M.sone(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("kategori", "OPP"), a.get("hoyde"), a.get("topp", True), a.get("stempel"), a.get("gulv"), a.get("vegg"), a.get("himling"))),
+    "endreSone": lambda a: med_geometri(M.endre_sone(a["id"], a["felt"])),
+    "finnRomRef": lambda a: {"punkter": M.finn_rom_ref(a["punkt"], a["etasje"])},
+    "arealerNs3940": lambda a: M.arealer_ns3940(),
+    "profilbjelke": lambda a: med_geometri(M.profilbjelke(a["p1"], a["p2"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"), a.get("overkant"), a.get("sluttkant"), a.get("posisjon", "overkant"), a.get("forskyvning", 0.0), a.get("baerende", True), a.get("utvendig", False))),
+    "profilsoyle": lambda a: med_geometri(M.profilsoyle(a["punkt"], a["etasje"], a.get("system", "Betong rektangulær"), a.get("dim", "300×300"), a.get("hoyde"), a.get("vinkel", 0.0), a.get("baerende", True), a.get("utvendig", False))),
+    "settMaterialegenskaper": lambda a: med_geometri(M.sett_materialegenskaper(a["navn"], a["felt"])),
+    "materialliste": lambda a: M.materialliste(),
+    "skrivMaterialmengder": lambda a: {**M.skriv_materialmengder(), "status": M.status()},
     "buetVegg": lambda a: med_geometri(M.buet_vegg(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
     "rampe": lambda a: med_geometri(M.rampe(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.2), a.get("hoyde"))),
-    "himling": lambda a: med_geometri(M.himling(a["punkter"], a["etasje"], a.get("hoyde", 2.4), a.get("materiale", "Gips malt hvit"))),
+    "himling": lambda a: med_geometri(M.himling(a["punkter"], a["etasje"], a.get("hoyde", 2.4), a.get("materiale", "Gips på stålprofiler (nedforet)"), a.get("nedheng"))),
     "terreng": lambda a: med_geometri(M.terreng(a["omriss"], a.get("punkter"))),
     "terrengpunkt": lambda a: med_geometri(M.terrengpunkt(a["x"], a["y"], a["z"])),
     "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
@@ -1031,8 +1113,15 @@ def main():
             if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
+        except RuntimeError as e:
+            if "not found" in str(e):
+                e = ValueError("Delen finnes ikke lenger")
+            send({"id": mid, "ok": False, "error": str(e), "art": "bruker" if isinstance(e, ValueError) else "uventet",
+                  "type": type(e).__name__, "spor": traceback.format_exc()[-3000:]})
         except Exception as e:
-            send({"id": mid, "ok": False, "error": str(e), "spor": traceback.format_exc()[-1500:]})
+            # ValueError = forventet melding til brukeren (med årsak og hva man gjør); alt annet er en feil i programmet
+            send({"id": mid, "ok": False, "error": str(e), "art": "bruker" if isinstance(e, ValueError) else "uventet",
+                  "type": type(e).__name__, "spor": traceback.format_exc()[-3000:]})
 
 
 if __name__ == "__main__":

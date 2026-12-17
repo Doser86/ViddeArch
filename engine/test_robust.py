@@ -1,0 +1,101 @@
+# ViddeArch – robusthetstest: hver tegnekommando kjøres med vanlige og vanskelige verdier.
+# Kravet: enten virker kommandoen, eller den gir en forståelig melding (ValueError). Alt annet er en feil i programmet.
+import sys
+import os
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import viddearch_engine as ve  # noqa: E402
+
+M = ve.M
+K = ve.KOMMANDOER
+M.ny()
+st = M.status()
+E = st["etasjer"][0]["id"]
+TY = {t["navn"]: t["id"] for t in st["typer"]}
+VEGG = next(v for k, v in TY.items() if "bindingsverk 198" in k)
+
+firkant = [[0, 0], [6, 0], [6, 4], [0, 4]]
+sloyfe = [[0, 0], [4, 4], [4, 0], [0, 4]]          # krysser seg selv
+punkt = [[1, 1], [1, 1], [1, 1]]                  # alle punkter like
+tom = []
+bitte = [[0, 0], [0.001, 0], [0.001, 0.001]]
+stor = [[0, 0], [1e5, 0], [1e5, 1e5], [0, 1e5]]
+
+TILFELLER = [
+    ("vegg", {"p1": [0, 0], "p2": [0, 0], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [0, 0], "p2": [0.0005, 0], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [0, 0], "p2": [6, 0], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [6, 0], "p2": [6, 4], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [6, 4], "p2": [0, 4], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [0, 4], "p2": [0, 0], "etasje": E, "type": VEGG}),
+    ("vegg", {"p1": [0, 0], "p2": [3, 0], "etasje": E, "type": "finnes-ikke"}),
+    ("dekke", {"punkter": firkant, "etasje": E}),
+    ("dekke", {"punkter": sloyfe, "etasje": E}),
+    ("dekke", {"punkter": punkt, "etasje": E}),
+    ("dekke", {"punkter": tom, "etasje": E}),
+    ("dekke", {"punkter": bitte, "etasje": E}),
+    ("himling", {"punkter": firkant, "etasje": E, "hoyde": 2.4, "materiale": "Gips på stålprofiler (nedforet)"}),
+    ("himling", {"punkter": sloyfe, "etasje": E}),
+    ("himling", {"punkter": punkt, "etasje": E}),
+    ("himling", {"punkter": firkant, "etasje": E, "materiale": "ukjent system"}),
+    ("finnRom", {"punkt": [3, 2], "etasje": E}),
+    ("finnRom", {"punkt": [50, 50], "etasje": E}),
+    ("finnRomRef", {"punkt": [3, 2], "etasje": E}),
+    ("finnRomRef", {"punkt": [50, 50], "etasje": E}),
+    ("sone", {"punkter": firkant, "etasje": E, "navn": "Stue", "kategori": "OPP"}),
+    ("sone", {"punkter": firkant, "etasje": E, "navn": "Dobbel"}),
+    ("sone", {"punkter": sloyfe, "etasje": E, "navn": "Sløyfe"}),
+    ("sone", {"punkter": punkt, "etasje": E}),
+    ("sone", {"punkter": [[10, 0], [12, 0], [12, 2], [10, 2]], "etasje": E, "kategori": "FINNES-IKKE"}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [0, 0], "etasje": E}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [5, 0], "etasje": E, "system": "Stål HEB", "dim": "HEB 200"}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [5, 0], "etasje": E, "system": "Stål HEB", "dim": "HEB 999"}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [5, 0], "etasje": E, "system": "Finnes ikke", "dim": "1×1"}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [5, 0], "etasje": E, "system": "Betong rektangulær", "dim": "abc"}),
+    ("profilbjelke", {"p1": [0, 0], "p2": [0, 0.0001], "etasje": E, "system": "Limtre GL30c", "dim": "115×360", "overkant": 2, "sluttkant": 2}),
+    ("profilsoyle", {"punkt": [1, 1], "etasje": E, "system": "Betong rund", "dim": "Ø300"}),
+    ("profilsoyle", {"punkt": [1, 1], "etasje": E, "system": "Betong rund", "dim": "Ø0"}),
+    ("profilsoyle", {"punkt": [1, 1], "etasje": E, "system": "Stål KFHR (firkantrør)", "dim": "KFHR 100×100×5", "hoyde": 0}),
+    ("profilsoyle", {"punkt": [1, 1], "etasje": E, "system": "Stål KFHR (firkantrør)", "dim": "KFHR 100×100×5", "hoyde": -3}),
+    ("settMaterialegenskaper", {"navn": "Finnes ikke", "felt": {}}),
+    ("settMaterialegenskaper", {"navn": "Gips 12,5", "felt": {"lambda": None, "tetthet": "", "prioritet": 5000}}),
+    ("materialer", {}), ("materialliste", {}), ("skrivMaterialmengder", {}), ("arealerNs3940", {}), ("romkategorier", {}),
+    ("profilsystemer", {}), ("himlingssystemer", {}),
+    ("tak", {"punkter": sloyfe, "etasje": E}),
+    ("tak", {"punkter": firkant, "etasje": E}),
+    ("hull", {"punkter": punkt, "etasje": E}),
+    ("profilsoyle", {"punkt": [1, 1], "etasje": E, "system": "Stål IPE", "dim": "IPE 7"}),
+    ("vegg", {"p1": [0, 0], "p2": [1e5, 0], "etasje": E, "type": VEGG}),
+    ("endreSone", {"id": "finnes-ikke", "felt": {"navn": "x"}}),
+    ("slett", {"ids": ["finnes-ikke"]}),
+]
+
+
+def kjor(cmd, a):
+    fn = K.get(cmd)
+    if fn is None:
+        return "mangler", "kommandoen finnes ikke"
+    try:
+        fn(a)
+        return "ok", ""
+    except ValueError as e:
+        return "melding", str(e)
+    except RuntimeError as e:  # samme omgjøring som i motorens hovedløkke
+        if "not found" in str(e):
+            return "melding", "Delen finnes ikke lenger"
+        return "FEIL", f"{type(e).__name__}: {e}\n{traceback.format_exc()[-600:]}"
+    except Exception as e:  # noqa: BLE001 – dette er feilene vi leter etter
+        return "FEIL", f"{type(e).__name__}: {e}\n{traceback.format_exc()[-600:]}"
+
+
+feil = 0
+for cmd, a in TILFELLER:
+    res, txt = kjor(cmd, a)
+    if res in ("FEIL", "mangler"):
+        feil += 1
+    print(f"{res:8s} {cmd:24s} {txt.splitlines()[0] if txt else ''}")
+    if res == "FEIL":
+        print("        " + txt.replace("\n", "\n        "))
+print(f"\n{feil} uventede feil")
+sys.exit(1 if feil else 0)

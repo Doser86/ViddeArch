@@ -1,10 +1,11 @@
 // ViddeArch – steg 4: skjema og mengder (dør- og vindusskjema, mangelliste, romskjema, mengder, elektro).
 // Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import { Materialmengder } from "./materialer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "overflater" | "arealer" | "mengder" | "elektro" | "vvs" | "energi";
+type Fane = "dorvindu" | "mangler" | "rom" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -124,7 +125,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -177,6 +178,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
             <Rad key={m.id + i} id={m.id}><td>{m.del}</td><td>{t(m.felt)}</td><td>{m.feil}</td></Rad>)}</tbody>
         </table> : <p className="va-tom va-sentrert">{t("Ingen mangler funnet i dører og vinduer.")}</p>)}
 
+        {fane === "materialer" && <Materialmengder motor={motor} />}
         {fane === "rom" && rom && <table className="va-tabell">
           <thead><tr><th>{t("Nummer")}</th><th>{t("Navn")}</th><th>{t("Etasje")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Omkrets")} m</th><th className="tall">{t("Høyde")} m</th><th className="tall">{t("Volum")} m³</th><th>{t("Kilde")}</th></tr></thead>
           <tbody>{filt(rom.rader as any[]).map((r) => <Rad key={r.id} id={r.id}>

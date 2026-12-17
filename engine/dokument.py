@@ -19,6 +19,7 @@ class Dokument:
     # ---------- hull ----------
     def hull(self, punkter, etasje_id):
         """Hull i dekket eller taket som ligger under punktene (f.eks. trappeåpning eller sjakt)."""
+        punkter = self._sjekk_omriss(punkter, "Hullet", 0.0004)
         from shapely.geometry import Polygon
         poly = Polygon(punkter)
         if not poly.is_valid or poly.area < 1e-4:

@@ -35,7 +35,10 @@ jobs:
           rm -rf python/lib/python3.12/test python/lib/python3.12/idlelib python/lib/python3.12/tkinter python/lib/python3.12/ensurepip python/share
           find python -name '__pycache__' -prune -exec rm -rf {} +
       - name: Test av tegnemotoren
-        run: ./python/bin/python3 -I engine/test_motor.py
+        run: |
+          ./python/bin/python3 -I engine/test_motor.py
+          ./python/bin/python3 -I engine/test_robust.py
+          python3 kilder/sjekk_sprak.py
       - run: ELECTRON_CACHE="$PWD/cache/electron" electron_config_cache="$PWD/cache/electron" ELECTRON_BUILDER_CACHE="$PWD/cache/electron-builder" npx electron-builder --linux --publish never
       - id: v
         run: echo "ver=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
@@ -46,3 +49,39 @@ jobs:
           printf 'ViddeArch %s for Linux.\nInstaller .deb-fila (Ubuntu, Zorin, Debian) eller kjør AppImage-fila direkte.\n' "$V" > /tmp/notat.txt
           gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "ViddeArch $V" --notes-file /tmp/notat.txt
           gh release upload "v$V" release/*.deb release/*.AppImage --clobber
+
+  windows:
+    # Windows-versjonen bygges fra den samme kopien (win-filene i kilder-N). Mangler de, hoppes Windows over uten feil.
+    runs-on: windows-latest
+    needs: linux
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hent vår kopi for Windows
+        id: k
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          K=$(grep -m1 '^kilder-' kilder/KILDER.txt)
+          if ! gh release view "$K" -R "${{ github.repository }}" --json assets -q '.assets[].name' | grep -q '^win-npm-cache.tar.gz$'; then
+            echo "Windows-kopien finnes ikke ennå – kjør «Kopier kilder» først. Hopper over Windows."; echo "hopp=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh release download "$K" -R "${{ github.repository }}" -p 'win-*' -p 'pip-frys.txt' -p 'lisenser.txt' -D kopi
+          mkdir -p node && unzip -q kopi/win-node.zip -d node && cygpath -w "$PWD/node/$(ls node)" >> "$GITHUB_PATH"
+          tar -xzf kopi/win-python.tar.gz
+          mkdir -p kopi/h && tar -xzf kopi/win-hjul.tar.gz -C kopi/h
+          tar -xzf kopi/win-npm-cache.tar.gz
+          mkdir -p lisenser && cp kopi/lisenser.txt lisenser/ && cp TREDJEPART.md lisenser/
+      - name: Bygg for Windows
+        if: steps.k.outputs.hopp != '1'
+        run: |
+          export ELECTRON_CACHE="$(cygpath -w "$PWD/cache/electron")" electron_config_cache="$(cygpath -w "$PWD/cache/electron")" ELECTRON_BUILDER_CACHE="$(cygpath -w "$PWD/cache/electron-builder")"
+          npm ci --offline --cache "$(cygpath -w "$PWD/cache/npm")"
+          npm run build
+          ./python/python.exe -m pip install --no-index --find-links kopi/h/hjul -r kopi/pip-frys.txt
+          ./python/python.exe -I engine/test_motor.py
+          npx electron-builder --win --publish never
+      - name: Legg ut Windows-versjonen
+        if: steps.k.outputs.hopp != '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release upload "v$V" release/*.exe --clobber
