@@ -49,16 +49,7 @@ jobs:
           tar -czf ut/npm-cache.tar.gz cache
       - name: Lisenstekster
         run: |
-          {
-            echo "Tredjepartskode kopiert inn i ViddeArch ($(date -u +%F))"; echo
-            for d in node_modules/*/ node_modules/@*/*/; do
-              f=$(ls "$d" 2>/dev/null | grep -im1 '^licen[cs]e\|^copying'); [ -n "$f" ] || continue
-              echo "=================== ${d#node_modules/} ==================="; cat "$d$f"; echo
-            done
-            for f in python/lib/python3.12/site-packages/*.dist-info/{LICENSE*,COPYING*,licenses/*}; do
-              [ -f "$f" ] || continue; echo "=================== $f ==================="; cat "$f"; echo
-            done
-          } > ut/lisenser.txt
+          bash kilder/lisenser.sh python/lib/python3.12/site-packages > ut/lisenser.txt
           tar -czf ut/kildekode.tar.gz kildekode
       - name: Legg ut i vår egen utgivelse
         env: { GH_TOKEN: "${{ github.token }}" }
