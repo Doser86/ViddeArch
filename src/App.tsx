@@ -62,6 +62,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "roter", navn: "Roter", tast: "E", ikon: "M20 12a8 8 0 1 1-3-6.2 M20 4v5h-5", gruppe: 4 },
   { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M6 16l-3 0 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 5 },
   { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 5 },
+  { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 5 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 5 },
   { id: "elektro", navn: "Elektro", tast: "P", ikon: "M5 13a7 7 0 0 1 14 0z M5 13h14 M12 6V2 M9 13v4 M15 13v4", gruppe: 6 },
   { id: "kabel", navn: "Kabel", tast: "G", ikon: "M3 18c4 0 4-12 9-12s5 12 9 12 M3 18h2 M19 18h2", gruppe: 6 },
@@ -85,7 +86,7 @@ export default function App() {
   const [melding, settMelding] = useState<string>(t("Starter tegnemotoren …"));
   const [feil, settFeil] = useState<string>("");
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
-  const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt"; punkter: [number, number][]; verdi: string } | null>(null);
+  const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
   const [verktoy, settVerktoy] = useState<Verktoy>("velg");
   const [valgt, settValgt] = useState<string[]>([]);
@@ -225,6 +226,7 @@ export default function App() {
       annotasjon: async (art, punkter) => {
         if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
+        else if (art === "sky") { let rev = "A"; try { const r = await motor("revisjoner"); rev = r.revisjoner.at(-1)?.rev || "A"; } catch { /* */ } settTekstDialog({ art: "sky", punkter, verdi: rev }); }
         else { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "snitt", punkter, verdi: `Snitt ${String.fromCharCode(65 + n)}-${String.fromCharCode(65 + n)}` }); }
       },
     });
@@ -390,6 +392,7 @@ export default function App() {
       case "flytt": case "kopier": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
       case "maal": return [t("Klikk første punkt."), t("Klikk andre punkt."), t("Klikk der målelinjen skal ligge.")][np] || "";
       case "tekst": return t("Klikk der teksten skal stå.");
+      case "sky": return t("Klikk hjørnene rundt det som er endret. Enter lukker skyen.");
       case "snitt": return np ? t("Klikk sluttpunktet. Snittet ser mot venstre side av linjen.") : t("Klikk startpunktet for snittlinjen.");
       case "elektro": return t("Klikk der punktet skal sitte. Høyden er over gulvet.");
       case "kabel": return t("Klikk punktene langs kabelføringen. Enter avslutter.");
@@ -713,14 +716,14 @@ export default function App() {
       {tekstDialog && (
         <div className="va-dialog-bak" onClick={() => settTekstDialog(null)}>
           <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>{tekstDialog.art === "tekst" ? t("Tekst") : t("Nytt snitt")}</h3>
-            <label>{tekstDialog.art === "tekst" ? t("Tekst") : t("Navn")}<input autoFocus value={tekstDialog.verdi} onChange={(e) => settTekstDialog({ ...tekstDialog, verdi: e.target.value })}
+            <h3>{tekstDialog.art === "tekst" ? t("Tekst") : tekstDialog.art === "sky" ? t("Revisjonssky") : t("Nytt snitt")}</h3>
+            <label>{tekstDialog.art === "tekst" ? t("Tekst") : tekstDialog.art === "sky" ? t("Revisjon") : t("Navn")}<input autoFocus value={tekstDialog.verdi} onChange={(e) => settTekstDialog({ ...tekstDialog, verdi: e.target.value })}
               onKeyDown={(e) => { if (e.key === "Enter") (document.querySelector(".va-dialog .hoved") as HTMLButtonElement)?.click(); }} /></label>
             <div className="va-rad va-slutt">
               <button onClick={() => settTekstDialog(null)}>{t("Avbryt")}</button>
               <button className="hoved" disabled={!tekstDialog.verdi} onClick={async () => {
                 const d = tekstDialog; settTekstDialog(null);
-                if (d.art === "tekst") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "tekst", punkter: d.punkter, tekst: d.verdi }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
+                if (d.art === "tekst" || d.art === "sky") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: d.art, punkter: d.punkter, tekst: d.verdi }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
                 else await kjor("nyttSnitt", { navn: d.verdi, p1: d.punkter[0], p2: d.punkter[1] });
               }}>{t("Opprett")}</button>
             </div>
@@ -867,6 +870,7 @@ function Tegninger({ motor, kjor, status }: { motor: (c: string, a?: unknown) =>
             {d.type === "snitt" && <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); kjor("slett", { ids: [(d as any).snittId] }); }}>×</button>}</li>)}
         </ul>
         <p className="va-tom">{t("Lag nye snitt med Snitt-verktøyet i planen.")}</p>
+        <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
         {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
           <label key={k} className="va-tf"><span>{t(n)}</span><input value={felt[k] || ""} placeholder={k === "prosjekt" ? status?.navn : ""} onChange={(e) => { const f = { ...felt, [k]: e.target.value }; settFelt(f); lagre({ tittelfelt: f }); }} /></label>
@@ -899,4 +903,25 @@ function Tegninger({ motor, kjor, status }: { motor: (c: string, a?: unknown) =>
       </div>
     </main>
   );
+}
+
+function Revisjoner({ motor, kjor, status }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null }) {
+  const [liste, settListe] = useState<{ rev: string; dato: string; tekst: string; sign: string }[]>([]);
+  useEffect(() => { motor("revisjoner").then((r) => settListe(r.revisjoner)).catch(() => {}); }, [motor, status?.sti, status?.kanAngre]);
+  const lagre = async (l: typeof liste) => { settListe(l); await kjor("settRevisjoner", { liste: l }); };
+  const neste = (r?: string) => (!r ? "A" : /^[A-Y]$/.test(r) ? String.fromCharCode(r.charCodeAt(0) + 1) : /^\d+$/.test(r) ? String(+r + 1) : r + "1");
+  return (<>
+    <h3>{t("Revisjoner")}</h3>
+    {liste.map((r, i) => (
+      <div key={i} className="va-rev">
+        <input value={r.rev} onChange={(e) => { const l = [...liste]; l[i] = { ...r, rev: e.target.value }; settListe(l); }} onBlur={() => lagre(liste)} />
+        <input value={r.dato} onChange={(e) => { const l = [...liste]; l[i] = { ...r, dato: e.target.value }; settListe(l); }} onBlur={() => lagre(liste)} />
+        <input className="va-fyll" value={r.tekst} placeholder={t("Beskrivelse")} onChange={(e) => { const l = [...liste]; l[i] = { ...r, tekst: e.target.value }; settListe(l); }} onBlur={() => lagre(liste)} />
+        <input value={r.sign} placeholder={t("Sign.")} onChange={(e) => { const l = [...liste]; l[i] = { ...r, sign: e.target.value }; settListe(l); }} onBlur={() => lagre(liste)} />
+        <button className="va-lenke" onClick={() => lagre(liste.filter((_, j) => j !== i))}>×</button>
+      </div>
+    ))}
+    <button className="va-lenke" onClick={() => lagre([...liste, { rev: neste(liste.at(-1)?.rev), dato: new Date().toLocaleDateString("nb-NO"), tekst: "", sign: "" }])}>+ {t("Ny revisjon")}</button>
+    <p className="va-tom">{t("Revisjonene står over tittelfeltet på alle ark. Tegn skyer med Revisjonssky i planen.")}</p>
+  </>);
 }

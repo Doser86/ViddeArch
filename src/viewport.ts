@@ -12,7 +12,7 @@ export type ElementPakke = {
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat";
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -23,7 +23,7 @@ export type Hendelser = {
   aapning: (vegg: string, avstand: number, speil: boolean) => Promise<void>;
   flytt: (ids: string[], dx: number, dy: number, kopi: boolean) => Promise<void>;
   roter: (ids: string[], vinkel: number, senter: [number, number]) => Promise<void>;
-  annotasjon: (art: "maal" | "tekst" | "snitt", punkter: [number, number][]) => Promise<void>;
+  annotasjon: (art: "maal" | "tekst" | "snitt" | "sky", punkter: [number, number][]) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
 };
 
@@ -395,6 +395,8 @@ export class Tegneflate {
     this.annoGruppe.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
     this.annoGruppe = new THREE.Group(); this.annoTekster = [];
     const z = (this.etasje?.kote ?? 0) + 0.05; const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
+    const rodMat = new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false });
+    const linjeRod = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), rodMat); l.renderOrder = 8; this.annoGruppe.add(l); };
     const linje = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), mat); l.renderOrder = 8; this.annoGruppe.add(l); };
     for (const a of liste) {
       if (a.art === "maal" && a.punkter.length === 3) {
@@ -403,6 +405,9 @@ export class Tegneflate {
         const p2 = [p[0] + nx * off, p[1] + ny * off], q2 = [q[0] + nx * off, q[1] + ny * off];
         linje(p2, q2); linje(p, p2); linje(q, q2);
         this.annoTekster.push({ p: new THREE.Vector3((p2[0] + q2[0]) / 2, (p2[1] + q2[1]) / 2, z), tekst: String(Math.round(L * 1000)) });
+      } else if (a.art === "sky" && a.punkter.length >= 3) {
+        for (let i = 0; i < a.punkter.length; i++) linjeRod(a.punkter[i], a.punkter[(i + 1) % a.punkter.length]);
+        this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "△ " + a.tekst });
       } else if (a.art === "tekst" && a.punkter.length) this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: a.tekst });
     }
     this.hjelp.add(this.annoGruppe); this.oppdaterSynlighet(); this.rendre();
@@ -528,7 +533,7 @@ export class Tegneflate {
     if (!this.punkter.length) { this.settForhand(null); this.merkelapp.style.display = "none"; return; }
     const z = (this.etasje?.kote ?? 0) + 0.02;
     const pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-    if ((this.verktoy === "dekke" || this.verktoy === "tak") && this.punkter.length >= 2) pts.push(pts[0].clone());
+    if ((this.verktoy === "dekke" || this.verktoy === "tak" || this.verktoy === "sky") && this.punkter.length >= 2) pts.push(pts[0].clone());
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     const linje = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
     linje.renderOrder = 9; this.settForhand(linje);
@@ -599,7 +604,7 @@ export class Tegneflate {
         await this.h.vegg(xy(a), xy(p));
       }
       this.punkter.push(p);
-    } else if (v === "dekke" || v === "tak") {
+    } else if (v === "dekke" || v === "tak" || v === "sky") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror") {
@@ -639,6 +644,7 @@ export class Tegneflate {
     const min = ["rekkverk", "kabel", "kanal", "ror"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
+    if (v === "sky") { await this.h.annotasjon("sky", pts); return; }
     await this.h.ferdig(v, pts);
   }
 
@@ -676,7 +682,7 @@ export class Tegneflate {
         let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
         if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
         this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror"].includes(this.verktoy)) this.lukkForm();
+      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };

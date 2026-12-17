@@ -26,7 +26,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25}
+STREK = {"kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -278,7 +278,59 @@ class Tegning:
                 prim += self._maallinje(pts[0], pts[1], pts[2])
             elif art == "tekst" and pts:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
+            elif art == "sky" and len(pts) >= 3:
+                prim += self._revisjonssky(pts, d.get("Tekst") or "")
         return prim
+
+    @staticmethod
+    def _revisjonssky(pts, rev, bue=0.35):
+        """Revisjonssky: buer utover langs omrisset, og en trekant med revisjonsbokstaven ved første hjørne."""
+        P = np.array([p[:2] for p in pts], float)
+        midt = P.mean(axis=0)
+        prim = []
+        for i in range(len(P)):
+            a, b = P[i], P[(i + 1) % len(P)]
+            L = float(np.linalg.norm(b - a))
+            if L < 1e-6:
+                continue
+            n = max(1, int(round(L / bue)))
+            u = (b - a) / L
+            nv = np.array([-u[1], u[0]])
+            if np.dot((a + b) / 2 - midt, nv) < 0:
+                nv = -nv
+            for k in range(n):
+                p0 = a + (b - a) * (k / n)
+                p1 = a + (b - a) * ((k + 1) / n)
+                m = (p0 + p1) / 2 + nv * (L / n) * 0.38
+                prim.append({"t": "bue3", "p": [tuple(p0), tuple(m), tuple(p1)], "lag": "rev"})
+        if rev:
+            c = P[0] + (P[0] - midt) / max(np.linalg.norm(P[0] - midt), 1e-9) * 0.45
+            s = 0.32
+            tri = [(c[0] - s, c[1] - s * 0.6), (c[0] + s, c[1] - s * 0.6), (c[0], c[1] + s * 0.9)]
+            prim.append({"t": "flate", "ytre": tri, "hull": [], "fyll": "#fff", "lag": "rev"})
+            prim.append({"t": "tekst", "p": (c[0], c[1] - s * 0.15), "tekst": rev, "h": 2.2, "lag": "tekst", "dy": 0.8})
+        return prim
+
+    # ---------- revisjonsliste (lagres i prosjektet i IFC-fila) ----------
+    def revisjoner(self):
+        import json as _json
+        p = (self.f.by_type("IfcProject") or [None])[0]
+        d = uel.get_pset(p, "ViddeArch_Revisjoner") if p else None
+        try:
+            return _json.loads((d or {}).get("Liste") or "[]")
+        except Exception:
+            return []
+
+    def sett_revisjoner(self, liste):
+        import json as _json
+
+        def fn():
+            p = self.f.by_type("IfcProject")[0]
+            d = uel.get_pset(p, "ViddeArch_Revisjoner")
+            ps = self.f.by_id(d["id"]) if d else API("pset.add_pset", self.f, product=p, name="ViddeArch_Revisjoner")
+            API("pset.edit_pset", self.f, pset=ps, properties={"Liste": _json.dumps(liste, ensure_ascii=False)})
+            return {"revisjoner": liste}, set()
+        return self.kjor(fn)[0]
 
     def _maallinje(self, a, b, plass):
         """Målelinje mellom a og b, forskjøvet til punktet plass. Teksten i mm."""
@@ -334,8 +386,8 @@ class Tegning:
         e = self.etasje(etasje_id)
 
         def fn():
-            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name="Mål" if art == "maal" else "Tekst")
-            a.ObjectType = "DIMENSION" if art == "maal" else "TEXT"
+            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky"}.get(art, "Tekst"))
+            a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
                                                    "Tekst": tekst or "", "Hoyde": float(hoyde)})
@@ -562,7 +614,11 @@ class Tegning:
         k = 1000.0 / skala
         tb_w, tb_h = 180, 42
         venstre, marg = 20, 10
-        fri_w, fri_h = W - venstre - marg, H - 2 * marg - tb_h - 4
+        _revs = felt.get("revisjoner")
+        if _revs is None and self.f is not None:
+            _revs = self.revisjoner()
+        rev_h = (4.5 * (min(4, len(_revs)) + 1) + 1) if _revs else 0
+        fri_w, fri_h = W - venstre - marg, H - 2 * marg - tb_h - 4 - rev_h
         tw, th = (x1 - x0) * k, (y1 - y0) * k
         ox = venstre + (fri_w - tw) / 2 - x0 * k
         oy = marg + (fri_h - th) / 2 + y1 * k
@@ -571,7 +627,7 @@ class Tegning:
             ("Prosjekt", felt.get("prosjekt") or (self.f.by_type("IfcProject")[0].Name or "")),
             ("Tegning", felt.get("tegning") or tegning.get("navn", "")),
             ("Tegningsnr.", felt.get("nummer") or ""), ("Målestokk", f"1:{int(skala)} ({format})"),
-            ("Dato", dato), ("Rev.", felt.get("revisjon") or ""), ("Tegnet", felt.get("tegnet") or ""),
+            ("Dato", dato), ("Rev.", felt.get("revisjon") or ((self.revisjoner() or [{}])[-1].get("rev", "") if self.f is not None else "")), ("Tegnet", felt.get("tegnet") or ""),
             ("Firma", felt.get("firma") or ""),
         ]
         tx, ty = W - marg - tb_w, H - marg - tb_h
@@ -583,6 +639,18 @@ class Tegning:
             tb.append(f'<rect x="{x}" y="{y}" width="90" height="{tb_h / 4}" fill="none" stroke="#111" stroke-width="0.18"/>')
             tb.append(f'<text x="{x + 1.5}" y="{y + 3}" font-size="1.8" fill="#555">{html.escape(k_)}</text>')
             tb.append(f'<text x="{x + 1.5}" y="{y + 8.2}" font-size="3.2" fill="#111">{html.escape(str(v_))}</text>')
+        if _revs:
+            vis = _revs[-4:]
+            rh = 4.5
+            ry = ty - rh * (len(vis) + 1) - 1
+            tb.append(f'<rect x="{tx}" y="{ry}" width="{tb_w}" height="{rh * (len(vis) + 1)}" fill="#fff" stroke="#111" stroke-width="0.25"/>')
+            for k_, x_ in (("Rev.", 1.5), ("Dato", 14), ("Beskrivelse", 38), ("Sign.", 160)):
+                tb.append(f'<text x="{tx + x_}" y="{ry + 3.2}" font-size="1.8" fill="#555">{k_}</text>')
+            for i, r in enumerate(reversed(vis)):
+                y = ry + rh * (i + 1)
+                tb.append(f'<line x1="{tx}" y1="{y}" x2="{tx + tb_w}" y2="{y}" stroke="#111" stroke-width="0.15"/>')
+                for v_, x_ in ((r.get("rev", ""), 1.5), (r.get("dato", ""), 14), (r.get("tekst", ""), 38), (r.get("sign", ""), 160)):
+                    tb.append(f'<text x="{tx + x_}" y="{y + 3.3}" font-size="2.4" fill="#111">{html.escape(str(v_))[:70]}</text>')
         if felt.get("logo"):
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
         innhold = self.svg_tegning(prim, skala, ox, oy)
@@ -606,7 +674,7 @@ class Tegning:
         import ezdxf
         doc = ezdxf.new("R2000", setup=True)
         doc.units = 4  # millimeter
-        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140}.items():
+        for navn, farge in {"KUTT": 7, "PROJEKSJON": 8, "ROM": 5, "SYMBOL": 3, "MAAL": 1, "TEKST": 7, "ELEKTRO": 4, "VVS": 140, "REV": 1}.items():
             if navn not in doc.layers:
                 doc.layers.add(navn, color=farge)
         msp = doc.modelspace()

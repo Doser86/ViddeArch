@@ -893,6 +893,8 @@ KOMMANDOER = {
     "samHent": lambda a: {**M.samarbeid_hent(), "status": M.status()},
     "samFrigi": lambda a: {**M.samarbeid_frigi(a.get("ids")), **M.samarbeid_status()},
     "samReserver": lambda a: {**M.samarbeid_reserver(a["ids"]), **M.samarbeid_status()},
+    "revisjoner": lambda a: {"revisjoner": M.revisjoner()},
+    "settRevisjoner": lambda a: {**M.sett_revisjoner(a["liste"]), "status": M.status()},
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }

@@ -141,5 +141,10 @@ M.samarbeid_send("vegg")
 gs = {x.GlobalId for x in M.f.by_type("IfcProduct")}
 assert dB in gs and nyv in gs
 M.samarbeid_frakoble()
+M.sett_revisjoner([{"rev": "A", "dato": "1.12.2026", "tekst": "Første", "sign": "MH"}])
+M.lagre_annotasjon(e, "sky", [(1, 1), (3, 1), (3, 2), (1, 2)], "A")
+pl = M.tegn(M.tegninger()[0])
+assert sum(1 for p in pl["prim"] if p.get("lag") == "rev") > 8
+assert "Første" in M.svg_ark(pl, 50, "A3", {})
 print("Steg 6 ok")
 print("OK – motoren virker")
