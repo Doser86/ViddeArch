@@ -47,8 +47,9 @@ from sjikt import Sjikt  # noqa: E402
 from moduler import Moduler  # noqa: E402
 from importer import Import  # noqa: E402
 from former import Former  # noqa: E402
+from layoutbok import Layoutbok  # noqa: E402
 
-VERSJON = "0.9.1"
+VERSJON = "0.10.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -71,7 +72,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -900,7 +901,7 @@ KOMMANDOER = {
     "tegninger": lambda a: {"tegninger": M.tegninger()},
     "tegnSvg": lambda a: h_tegn_svg(a),
     "eksporter": lambda a: h_eksporter(a),
-    "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde", 3.0)), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde", 3.0), a.get("ekstra")), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "annotasjoner": lambda a: {"annotasjoner": M.annotasjoner(a["etasje"])},
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
@@ -956,7 +957,7 @@ KOMMANDOER = {
     "flerkopi": lambda a: med_geometri(M.flerkopi(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
     "veggTilVegg": lambda a: med_geometri(M.vegg_til_vegg(a["id"], a["mal"])),
     "glassfasade": lambda a: med_geometri(M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15))),
-    "etikettTekst": lambda a: dict(zip(("id", "tekst"), M.etikett_tekst(a["punkt"], a["etasje"]))),
+    "etikettTekst": lambda a: dict(zip(("id", "tekst"), M.etikett_tekst(a["punkt"], a["etasje"], a.get("innhold", "oppbygging")))),
     "overflater": lambda a: M.overflateliste(),
     "hull": lambda a: med_geometri(M.hull(a["punkter"], a["etasje"])),
     "toppkobling": lambda a: {**M.sett_toppkobling(a["ids"], a.get("kobling", True)), "status": M.status()},
@@ -965,6 +966,11 @@ KOMMANDOER = {
     "arealer": lambda a: M.arealer(),
     "sjekkSoner": lambda a: M.sjekk_soner(),
     "prosjektinfo": lambda a: M.prosjektinfo(),
+    "layouter": lambda a: M.layouter(),
+    "settLayouter": lambda a: M.sett_layouter(a["liste"]),
+    "nyLayout": lambda a: M.ny_layout(a["navn"], a.get("ark", "A3"), a.get("tegninger")),
+    "leggPaaLayout": lambda a: M.legg_paa_layout(a["layout"], a["tegning"], a.get("skala", 100)),
+    "svgLayout": lambda a: M.svg_layout(a["layout"], a.get("felt")),
     "buetVegg": lambda a: med_geometri(M.buet_vegg(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
     "rampe": lambda a: med_geometri(M.rampe(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.2), a.get("hoyde"))),
     "himling": lambda a: med_geometri(M.himling(a["punkter"], a["etasje"], a.get("hoyde", 2.4), a.get("materiale", "Gips malt hvit"))),

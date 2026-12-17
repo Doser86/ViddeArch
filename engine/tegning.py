@@ -316,7 +316,7 @@ class Tegning:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
                 prim += self._revisjonssky(pts, d.get("Tekst") or "")
-            elif art in ("linje", "bue", "kote", "nordpil"):
+            elif art in ("linje", "bue", "kote", "nordpil", "vinkel", "radius"):
                 prim += self._anno_prim(art, pts, d)
             elif art in ("sone", "skravur", "etikett"):
                 prim += self._tillegg_prim(art, pts, d)
@@ -425,7 +425,7 @@ class Tegning:
                         prim += self._maallinje((kant, p), (kant, q), (kant + fortegn * off, p))
         return prim
 
-    def lagre_annotasjon(self, etasje_id, art, punkter, tekst=None, hoyde=3.0):
+    def lagre_annotasjon(self, etasje_id, art, punkter, tekst=None, hoyde=3.0, ekstra=None):
         e = self.etasje(etasje_id)
 
         def fn():
@@ -433,7 +433,7 @@ class Tegning:
             a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD", "linje": "DRAWING", "bue": "DRAWING", "kote": "LEVEL", "nordpil": "NORTHARROW"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
-                                                   "Tekst": tekst or "", "Hoyde": float(hoyde)})
+                                                   "Tekst": tekst or "", "Hoyde": float(hoyde), **{k: str(v) for k, v in (ekstra or {}).items()}})
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 

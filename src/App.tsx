@@ -78,6 +78,8 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "aggregat", navn: "Aggregat", tast: "F", ikon: "M3 6h18v12H3z M8 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M17 9v6", gruppe: 2 },
   // Dokument
   { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 3 },
+  { id: "vinkelmaal", navn: "Vinkelmål", tast: "", ikon: "M4 20h16 M4 20L16 6 M10 20a6 6 0 0 0-1.6-4.2", gruppe: 3 },
+  { id: "radiusmaal", navn: "Radiusmål", tast: "", ikon: "M12 12l7-7 M12 12a1 1 0 1 0 .01 0 M3 12a9 9 0 0 1 9-9", gruppe: 3 },
   { id: "kote", navn: "Kotemål", tast: "", ikon: "M4 14l4 6 4-6z M8 14h12", gruppe: 3 },
   { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 3 },
   { id: "etikett", navn: "Etikett", tast: "", ikon: "M4 20l6-6 M10 14h10v-6H10z", gruppe: 3 },
@@ -131,7 +133,7 @@ export default function App() {
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
     soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
-    rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips malt hvit", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips malt hvit", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
@@ -333,7 +335,7 @@ export default function App() {
       annotasjon: async (art, punkter) => {
         if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
-        else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse"].includes(art)) {
+        else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse", "vinkel", "radius"].includes(art)) {
           const p = paramRef.current; const etasje = etasjeRef.current; const et = statusRef.current?.etasjer.find((x) => x.id === etasje);
           let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
           if (art === "skravur") tekst = p.skravur;
@@ -351,13 +353,14 @@ export default function App() {
             }
             else { const [a2, b2] = punkter; tekst = `${Math.round(Math.abs(b2[0] - a2[0]) * 1000)} × ${Math.round(Math.abs(b2[1] - a2[1]) * 1000)}`; }
           }
-          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje }); tekst = r.tekst || ""; } catch { tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
+          let ekstra: Record<string, string> | undefined;
+          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold }; } catch { tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
           if (art === "akse") {
             const [a2, b2] = punkter; const loddrett = Math.abs(b2[1] - a2[1]) > Math.abs(b2[0] - a2[0]);
             let navn = loddrett ? "1" : "A"; try { navn = (await motor("nesteAkse", { retning: loddrett ? "tall" : "bokstav" })).tekst; } catch { /* */ }
             const r = await kjor("akse", { p1: a2, p2: b2, tekst: navn, etasje }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); return;
           }
-          const r = await kjor("annotasjon", { etasje, art, punkter: pts, tekst, hoyde }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
+          const r = await kjor("annotasjon", { etasje, art, punkter: pts, tekst, hoyde, ekstra }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
         }
         else if (art === "sky") { let rev = "A"; try { const r = await motor("revisjoner"); rev = r.revisjoner.at(-1)?.rev || "A"; } catch { /* */ } settTekstDialog({ art: "sky", punkter, verdi: rev }); }
         else { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "snitt", punkter, verdi: `Snitt ${String.fromCharCode(65 + n)}-${String.fromCharCode(65 + n)}` }); }
@@ -590,6 +593,8 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
+      case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
+      case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
       case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "terreng": return t("Klikk hjørnene i tomten/terrenget. Legg til høydepunkter etterpå med Høydepunkt.");
@@ -750,7 +755,7 @@ export default function App() {
       </header>
       <Faner faner={faner} aktiv={aktivFane} velg={apneFane} lukk={lukkFane} />
 
-      <div className="va-info">
+      <div className="va-info" style={modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
         <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
         {verktoy !== "velg" && <Favoritter verktoy={VERKTOY.find((v) => v.id === verktoy)!.navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
@@ -812,6 +817,9 @@ export default function App() {
           <label>{t("Høyde")}<input type="number" step="5" value={mm(param.bjelkeH)} onChange={(e) => settParam({ ...param, bjelkeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
           <Materialvalg verdi={param.bjelkeMat} sett={(v) => settParam({ ...param, bjelkeMat: v })} />
         </>}
+        {verktoy === "etikett" && <Felt tittel={t("Innhold")}><select value={param.etikettInnhold} onChange={(e) => settParam({ ...param, etikettInnhold: e.target.value })}>
+          <option value="oppbygging">{t("Type og oppbygging")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
+          <option value="overflater">{t("Overflater (rom)")}</option><option value="uverdi">{t("U-verdi")}</option><option value="brann">{t("Brannklasse")}</option></select></Felt>}
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
           <label>{t("Stigning opp")}<input type="number" step="10" value={param.rampeH > 0 ? mm(param.rampeH) : ""} placeholder={t("til etasjen over")} onChange={(e) => settParam({ ...param, rampeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
@@ -1247,6 +1255,15 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const [valgt, settValgt] = useState<string | null>(start ?? null);
   useEffect(() => { if (start) settValgt(start); }, [start]);
   const [svg, settSvg] = useState("");
+  // layoutbok: ark med flere tegninger
+  const [layouter, settLayouter] = useState<any[]>([]);
+  const [layout, settLayout] = useState<string | null>(null);
+  const [nyTegning, settNyTegning] = useState({ tegning: "", skala: 100 });
+  const hentLayouter = useCallback(() => motor("layouter").then((r) => settLayouter(r.layouter)).catch(() => {}), [motor]);
+  useEffect(() => { hentLayouter(); }, [hentLayouter, status?.sti]);
+  const lay = layouter.find((l) => l.id === layout) || null;
+  const lagreLayouter = async (l: any[]) => { settLayouter(l); await kjor("settLayouter", { liste: l }); };
+  const dragLay = useRef<null | { id: string; mx: number; my: number; x: number; y: number; mmPerPx: number }>(null);
   const [skala, settSkala] = useState(100);
   const [ark, settArk] = useState("A3");
   const [felt, settFelt] = useState<Record<string, string>>({});
@@ -1267,6 +1284,11 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const def = liste.find((x) => x.id === valgt) || null;
   const lagre = (p: Record<string, unknown>) => window.vidde.settProfil(p);
   useEffect(() => {
+    if (lay) {
+      let aktiv = true; settLaster(true);
+      motor("svgLayout", { layout: lay.id, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } }).then((r) => { if (aktiv) { settSvg(r.svg); settArk(r.ark); } }).catch((e) => aktiv && settMelding(String(e.message))).finally(() => aktiv && settLaster(false));
+      return () => { aktiv = false; };
+    }
     if (!def) { settSvg(""); return; }
     let aktiv = true; settLaster(true);
     motor("tegnSvg", { tegning: { ...def, renovering, sjikt }, ark: true, skala, format: ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } })
@@ -1275,7 +1297,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
       .finally(() => aktiv && settLaster(false));
     return () => { aktiv = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [def?.id, skala, ark, JSON.stringify(felt), status, renovering, sjikt]);
+  }, [def?.id, skala, lay ? JSON.stringify(lay) : ark, JSON.stringify(felt), status, renovering, sjikt, layout]);
 
   const [w, h] = ARK_MM[ark] || ARK_MM.A3;
   const eksporterPdf = async (alle: boolean) => {
@@ -1308,6 +1330,13 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
             {d.type === "snitt" && <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); kjor("slett", { ids: [(d as any).snittId] }); }}>×</button>}</li>)}
         </ul>
         <p className="va-tom">{t("Lag nye snitt med Snitt-verktøyet i planen.")}</p>
+        <h3>{t("Ark (layoutbok)")}</h3>
+        <ul className="va-liste">
+          {layouter.map((l) => <li key={l.id} className={l.id === layout ? "på" : ""} onClick={() => settLayout(l.id)}><span>{l.nummer ? `${l.nummer} · ` : ""}{l.navn}</span>
+            <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); lagreLayouter(layouter.filter((x) => x.id !== l.id)); if (layout === l.id) settLayout(null); }}>×</button></li>)}
+        </ul>
+        <button className="va-lenke" onClick={async () => { const r = await kjor("nyLayout", { navn: `${t("Ark")} ${layouter.length + 1}`, ark: "A2", tegninger: def ? [{ tegning: def.id, skala }] : [] }); settLayouter(r.layouter); settLayout(r.layouter.at(-1).id); }}>+ {t("Nytt ark")}</button>
+        {layout && <button className="va-lenke" onClick={() => settLayout(null)}>← {t("Tilbake til enkelttegning")}</button>}
         <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
         {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["vedlegg", "Vedleggsnr."], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
@@ -1316,7 +1345,17 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
       </div>
       <div className="va-tegning-midt">
         <div className="va-info">
-          <label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select></label>
+          {lay && <>
+            <label>{t("Navn")}<input value={lay.navn} onChange={(e) => settLayouter(layouter.map((l) => l.id === lay.id ? { ...l, navn: e.target.value } : l))} onBlur={() => lagreLayouter(layouter)} /></label>
+            <label>{t("Nr.")}<input style={{ width: 120 }} value={lay.nummer || ""} onChange={(e) => settLayouter(layouter.map((l) => l.id === lay.id ? { ...l, nummer: e.target.value } : l))} onBlur={() => lagreLayouter(layouter)} /></label>
+            <label>{t("Ark")}<select value={lay.ark} onChange={(e) => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, ark: e.target.value } : l))}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label>{t("Legg til")}<select value={nyTegning.tegning} onChange={(e) => settNyTegning({ ...nyTegning, tegning: e.target.value })}><option value="">{t("Velg tegning …")}</option>{liste.map((d) => <option key={d.id} value={d.id}>{d.navn}</option>)}</select></label>
+            <select value={nyTegning.skala} onChange={(e) => settNyTegning({ ...nyTegning, skala: +e.target.value })}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select>
+            <button disabled={!nyTegning.tegning} onClick={async () => { const r = await kjor("leggPaaLayout", { layout: lay.id, tegning: nyTegning.tegning, skala: nyTegning.skala }); settLayouter(r.layouter); }}>+</button>
+            <span className="va-tom">{t("Dra tegningene på arket for å flytte dem.")}</span>
+            <button className="hoved" onClick={async () => { const r = await motor("svgLayout", { layout: lay.id, felt }); const [w2, h2] = ARK_MM[r.ark] || ARK_MM.A3; const sti = await window.vidde.lagPdf([{ svg: r.svg, w: w2, h: h2 }], `${lay.navn}.pdf`); settMelding(sti ? t("Lagret") + ": " + sti : ""); }}>PDF</button>
+          </>}
+          {!lay && <><label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select></label>
           <label>{t("Ark")}<select value={ark} onChange={(e) => { settArk(e.target.value); lagre({ ark: e.target.value }); }}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
           <label title={t("Som ArchiCAD: forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
@@ -1329,7 +1368,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           <span className="va-skille" />
           <button onClick={() => eksporterPdf(true)} className="hoved">{t("Publiser alle som PDF")}</button>
           <button onClick={() => eksporterCad("dxf", true)}>{t("Alle som DXF")}</button>
-          {kanDwg && <button onClick={() => eksporterCad("dwg", true)}>{t("Alle som DWG")}</button>}
+          {kanDwg && <button onClick={() => eksporterCad("dwg", true)}>{t("Alle som DWG")}</button>}</>}
           <div className="va-fyll" />
           {laster && <span className="va-tom">{t("Tegner …")}</span>}
           {melding && <span className="va-tom" onClick={() => settMelding("")}>{melding}</span>}
@@ -1340,7 +1379,23 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           onPointerMove={(e) => { if (dra.current) { const [x, y, px, py] = dra.current; settPan([px + e.clientX - x, py + e.clientY - y]); } }}
           onPointerUp={() => { dra.current = null; }}
           onDoubleClick={() => { settZoom(1); settPan([0, 0]); }}>
-          <div className="va-ark" style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }} />
+          <div className="va-ark" style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
+            onPointerDown={(e) => {
+              if (!lay) return; const g = (e.target as Element).closest?.("g[data-tegning]"); if (!g) return;
+              e.stopPropagation(); const id = g.getAttribute("data-tegning")!; const p = lay.tegninger.find((x: any) => x.tegning === id); if (!p) return;
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const mmPerPx = w / r.width;
+              dragLay.current = { id, mx: e.clientX, my: e.clientY, x: p.x, y: p.y, mmPerPx }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const d = dragLay.current; if (!d || !lay) return; e.stopPropagation();
+              const g = (e.currentTarget as HTMLElement).querySelector(`g[data-tegning="${d.id}"]`) as SVGGElement | null;
+              if (g) g.setAttribute("transform", `translate(${(e.clientX - d.mx) * d.mmPerPx} ${(e.clientY - d.my) * d.mmPerPx})`);
+            }}
+            onPointerUp={(e) => {
+              const d = dragLay.current; if (!d || !lay) return; e.stopPropagation(); dragLay.current = null;
+              const nx = d.x + (e.clientX - d.mx) * d.mmPerPx, ny = d.y + (e.clientY - d.my) * d.mmPerPx;
+              lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tegninger: l.tegninger.map((x: any) => x.tegning === d.id ? { ...x, x: Math.round(nx), y: Math.round(ny) } : x) } : l));
+            }} />
         </div>
       </div>
     </main>

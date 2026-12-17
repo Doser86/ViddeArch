@@ -46,6 +46,24 @@ class Tegneverktoy:
         if art == "linje" and len(pts) >= 2:
             for a, b in zip(pts, pts[1:]):
                 prim.append({"t": "linje", "a": a[:2], "b": b[:2], "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+        elif art == "vinkel" and len(pts) == 3:
+            # vinkelmål: toppunkt, første arm, andre arm. Buen tegnes i 60 % av korteste arm
+            c, a1, a2 = (np.array(p[:2]) for p in pts)
+            r = 0.6 * min(np.linalg.norm(a1 - c), np.linalg.norm(a2 - c))
+            v1, v2 = math.atan2(*(a1 - c)[::-1]), math.atan2(*(a2 - c)[::-1])
+            dv = (v2 - v1 + math.pi) % (2 * math.pi) - math.pi
+            for p_ in (a1, a2):
+                prim.append({"t": "linje", "a": tuple(c), "b": tuple(p_), "lag": "maal"})
+            bp = [tuple(c + r * np.array([math.cos(v1 + dv * i / 24), math.sin(v1 + dv * i / 24)])) for i in range(25)]
+            for a, b in zip(bp, bp[1:]):
+                prim.append({"t": "linje", "a": a, "b": b, "lag": "maal"})
+            m = v1 + dv / 2
+            prim.append({"t": "tekst", "p": tuple(c + (r + 0.25) * np.array([math.cos(m), math.sin(m)])), "tekst": f"{abs(math.degrees(dv)):.1f}°".replace(".", ","), "h": 2.5, "lag": "maal"})
+        elif art == "radius" and len(pts) == 2:
+            c, p_ = np.array(pts[0][:2]), np.array(pts[1][:2])
+            prim.append({"t": "linje", "a": tuple(c), "b": tuple(p_), "lag": "maal"})
+            prim.append({"t": "kotemerke", "p": tuple(p_), "lag": "maal"})
+            prim.append({"t": "tekst", "p": tuple((c + p_) / 2), "tekst": f"R{np.linalg.norm(p_ - c) * 1000:.0f}", "h": 2.5, "lag": "maal", "dy": -1.2})
         elif art == "bue" and len(pts) == 3:
             bp = bue_punkter(pts[0][:2], pts[1][:2], pts[2][:2])
             for a, b in zip(bp, bp[1:]):
@@ -285,12 +303,52 @@ class Tilleggsverktoy:
             a, b = pts[0][:2], pts[1][:2]
             prim.append({"t": "linje", "a": a, "b": b, "lag": "maal"})
             prim.append({"t": "kotemerke", "p": a, "lag": "maal"})
-            linjer = (d.get("Tekst") or "").split("\n")
+            tekst = d.get("Tekst") or ""
+            if d.get("Element"):
+                try:
+                    tekst = self._etikett_innhold(self.f.by_guid(d["Element"]), d.get("Innhold") or "oppbygging")
+                except Exception:
+                    pass
+            linjer = tekst.split("\n")
             for i, l in enumerate(linjer):
                 prim.append({"t": "tekst", "p": (b[0] + 0.1, b[1]), "tekst": l, "h": 2.5, "lag": "tekst", "anker": "start", "dy": i * 3.4})
         return prim
 
-    def etikett_tekst(self, punkt, etasje_id):
+    def _etikett_innhold(self, el, innhold="oppbygging"):
+        """Teksten til en etikett, regnet ut fra delen hver gang tegningen lages (følger endringer i modellen)."""
+        t = uel.get_type(el)
+        psets = uel.get_psets(el) or {}
+        def egenskap(navn):
+            for d in psets.values():
+                if navn in d and d[navn] not in (None, ""):
+                    return d[navn]
+            return None
+        if innhold == "type":
+            return t.Name if t else (el.Name or el.is_a()[3:])
+        if innhold == "merke":
+            b = f"{round(self.tilm(el.OverallWidth) * 10):g}×{round(self.tilm(el.OverallHeight) * 10):g}" if getattr(el, "OverallWidth", None) else ""
+            return " ".join(x for x in (el.Tag or "", b) if x) or (el.Name or "")
+        if innhold == "brann":
+            return str(egenskap("FireRating") or "–")
+        if innhold == "uverdi":
+            u = egenskap("ThermalTransmittance")
+            return f"U = {float(u):.2f} W/m²K".replace(".", ",") if u is not None else "U = –"
+        if innhold == "overflater" and el.is_a("IfcSpace"):
+            o = self.overflater(el)
+            return "\n".join(f"{k}: {v}" for k, v in (("Gulv", o["gulv"]), ("Vegg", o["vegg"]), ("Himling", o["himling"])) if v) or (el.LongName or "")
+        if innhold.startswith("egenskap:"):
+            v = egenskap(innhold.split(":", 1)[1])
+            return str(v) if v is not None else "–"
+        # oppbygging: type og sjiktene
+        linjer = [t.Name if t else (el.Name or el.is_a()[3:])]
+        mat = uel.get_material(el, should_skip_usage=True)
+        if mat is not None and mat.is_a("IfcMaterialLayerSet"):
+            for l in mat.MaterialLayers:
+                mm_ = round(self.tilm(l.LayerThickness or 0) * 1000, 1)
+                linjer.append(f"{mm_:g}".replace(".", ",") + f" {l.Material.Name if l.Material else ''}")
+        return "\n".join(linjer)
+
+    def etikett_tekst(self, punkt, etasje_id, innhold="oppbygging"):
         """Teksten til en etikett: navn og type på delen ved punktet, og oppbyggingen for vegger og dekker."""
         from shapely.geometry import Point, Polygon
         e = self.etasje(etasje_id)
@@ -312,15 +370,15 @@ class Tilleggsverktoy:
             if d < bd:
                 bd, best = d, el
         if best is None:
+            # rom: punktet ligger inne i et rom
+            for r in [x for x in uel.get_decomposition(e) if x.is_a("IfcSpace")]:
+                mh = self._mesh(r)
+                if mh and Polygon([(mh[0][:, 0].min(), mh[0][:, 1].min()), (mh[0][:, 0].max(), mh[0][:, 1].min()), (mh[0][:, 0].max(), mh[0][:, 1].max()), (mh[0][:, 0].min(), mh[0][:, 1].max())]).contains(P):
+                    best = r
+                    break
+        if best is None:
             return None, ""
-        t = uel.get_type(best)
-        linjer = [t.Name if t else (best.Name or best.is_a()[3:])]
-        mat = uel.get_material(best, should_skip_usage=True)
-        if mat is not None and mat.is_a("IfcMaterialLayerSet"):
-            for l in mat.MaterialLayers:
-                mm_ = round(self.tilm(l.LayerThickness or 0) * 1000, 1)
-                linjer.append(f"{mm_:g}".replace(".", ",") + f" {l.Material.Name if l.Material else ''}")
-        return best.GlobalId, "\n".join(linjer)
+        return best.GlobalId, self._etikett_innhold(best, innhold)
 
     def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15):
         """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og glassfelt (IfcPlate) samlet i IfcCurtainWall."""

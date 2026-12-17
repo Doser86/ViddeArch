@@ -51,6 +51,9 @@ Step 1 includes:
 - Editing: box selection, grips to stretch walls, split, offset, reverse direction, change reference line, groups, select all
 - Modules for identical apartments (update all copies from the original) and copy to storeys, with doors and windows
 - Import furniture and equipment from IFC, OBJ and glTF/GLB, kept in a personal library
+- Curved walls, ramps with slope check (1:12), ceilings at a set height, terrain from an outline and spot levels
+- Layout book: sheets with several drawings at their own scales, drag to place, drawing titles with scale, PDF per sheet
+- Associative labels (type and build-up, mark and size, room finishes, U-value, fire rating), angle and radius dimensions
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

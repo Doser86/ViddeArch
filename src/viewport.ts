@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -547,6 +547,10 @@ export class Tegneflate {
       } else if (a.art === "sky" && a.punkter.length >= 3) {
         for (let i = 0; i < a.punkter.length; i++) linjeRod(a.punkter[i], a.punkter[(i + 1) % a.punkter.length]);
         this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "△ " + a.tekst });
+      } else if ((a.art === "vinkel" || a.art === "radius") && a.punkter.length >= 2) {
+        for (let i = 1; i < a.punkter.length; i++) linje(a.punkter[0], a.punkter[i]);
+        if (a.art === "radius") { const L = Math.hypot(a.punkter[1][0] - a.punkter[0][0], a.punkter[1][1] - a.punkter[0][1]); this.annoTekster.push({ p: new THREE.Vector3((a.punkter[0][0] + a.punkter[1][0]) / 2, (a.punkter[0][1] + a.punkter[1][1]) / 2, z), tekst: "R" + Math.round(L * 1000) }); }
+        else { const [c, p1, p2] = a.punkter; const v = Math.abs(((Math.atan2(p2[1] - c[1], p2[0] - c[0]) - Math.atan2(p1[1] - c[1], p1[0] - c[0]) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); this.annoTekster.push({ p: new THREE.Vector3(c[0], c[1], z), tekst: ((v * 180) / Math.PI).toFixed(1).replace(".", ",") + "°" }); }
       } else if (a.art === "tekst" && a.punkter.length) this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: a.tekst });
     }
     this.hjelp.add(this.annoGruppe); this.oppdaterSynlighet(); this.rendre();
@@ -1053,6 +1057,12 @@ export class Tegneflate {
         if (v === "glassfasade") await this.h.ferdig(v, [xy(a), xy(p)]); else await this.h.annotasjon(v, [xy(a), xy(p)]);
         return;
       }
+    } else if (v === "vinkelmaal") {
+      this.punkter.push(p);
+      if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("vinkel", pts); return; }
+    } else if (v === "radiusmaal") {
+      this.punkter.push(p);
+      if (this.punkter.length === 2) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("radius", pts); return; }
     } else if (v === "bue") {
       this.punkter.push(p);
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("bue", pts); return; }
