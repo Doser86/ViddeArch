@@ -28,6 +28,9 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.unit as uunit
 import ifcopenshell.util.representation as urep
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from del2 import Del2, TakTilpasning, BIBLIOTEK  # noqa: E402
+
 VERSJON = "0.1.0"
 API = ifcopenshell.api.run
 
@@ -46,7 +49,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell:
+class Modell(Del2, TakTilpasning):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -629,6 +632,9 @@ class Modell:
                 ut["lengde"] = a[2]
                 ut["hoyde"] = self._vegg_hoyde(el)
                 ut["tykkelse"] = a[3]
+        if el.is_a("IfcSpace"):
+            ut.update(self.rom_info(el)["rom"])
+            ut["langtNavn"] = getattr(el, "LongName", None) or ""
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
@@ -682,6 +688,9 @@ class Modell:
                               "kote": float(a[0][2])}
             except Exception:
                 pass
+        if el.is_a("IfcSpace"):
+            ekstra.update(self.rom_info(el))
+            beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
             "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None,
@@ -710,7 +719,7 @@ class Modell:
                 except Exception:
                     borte.append(el.GlobalId)
             return {"elementer": ut, "borte": borte}
-        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=self.alle("IfcOpeningElement") + self.alle("IfcSpace"))
+        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=self.alle("IfcOpeningElement"))
         biter, antall = [], 0
         if it.initialize():
             while True:
@@ -764,6 +773,19 @@ KOMMANDOER = {
     "endreEtasje": lambda a: {**M.endre_etasje(a["id"], a.get("navn"), a.get("kote")), "status": M.status()},
     "lagType": lambda a: {**M.lag_type(a["klasse"], a["navn"], a["lag"]), "status": M.status()},
     "egenskaper": lambda a: M.egenskaper(a["id"]),
+    "soyle": lambda a: med_geometri(M.soyle(a["punkt"], a["etasje"], a.get("form", "rektangel"), a.get("bredde", 0.2), a.get("dybde", 0.2), a.get("hoyde"), a.get("materiale", "betong"))),
+    "bjelke": lambda a: med_geometri(M.bjelke(a["p1"], a["p2"], a["etasje"], a.get("bredde", 0.115), a.get("hoyde", 0.36), a.get("overkant"), a.get("materiale", "tre"))),
+    "tak": lambda a: med_geometri(M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"))),
+    "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
+    "rekkverk": lambda a: med_geometri(M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0))),
+    "finnRom": lambda a: {"punkter": M.finn_rom(a["punkt"], a["etasje"])},
+    "rom": lambda a: med_geometri(M.rom(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("hoyde"))),
+    "endreRom": lambda a: med_geometri(M.endre_rom(a["id"], a.get("navn"), a.get("nummer"))),
+    "objekt": lambda a: med_geometri(M.objekt(a["navn"], a["punkt"], a["etasje"], a.get("vinkel", 0))),
+    "tilpassTilTak": lambda a: med_geometri(M.tilpass_til_tak(a["vegger"], a["tak"])),
+    "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys())},
+    "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
+    "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }
@@ -784,7 +806,7 @@ def main():
             fn = KOMMANDOER.get(msg.get("cmd"))
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except Exception as e:

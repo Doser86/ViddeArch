@@ -23,4 +23,19 @@ sti = os.path.join(tempfile.mkdtemp(), "test.ifc")
 M.lagre(sti)
 M.aapne(sti)
 assert len(M.geometri(None)["elementer"]) == 7
+# steg 2
+M.ny(); st = M.status(); e = st["etasjer"][0]["id"]; ty = {t["navn"]: t["id"] for t in st["typer"]}
+pts = [(0, 0), (10, 0), (10, 7), (0, 7), (0, 0)]
+v = [M.vegg(pts[i], pts[i + 1], e, ty["Yttervegg bindingsverk 198"])[0]["id"] for i in range(4)]
+M.vegg((5, 0), (5, 7), e, ty["Innervegg 98"])
+M.soyle((2, 3), e); M.bjelke((0, 3.5), (10, 3.5), e)
+for tt in ("flatt", "pult", "valm"):
+    M.tak([(0, 0), (10, 0), (10, 7), (0, 7)], e, tt)
+tak = M.tak([(0, 0), (10, 0), (10, 7), (0, 7)], e, "saltak")[0]["id"]
+M.tilpass_til_tak(v, tak)
+M.trapp((6, 1), (6, 4.5), e); M.rekkverk([(6.6, 1), (6.6, 4.5)], e)
+M.rom(M.finn_rom((2, 2), e), e, "Stue")
+for n in ve.BIBLIOTEK:
+    M.objekt(n, (1, 1), e, 90)
+assert len(M.geometri(None)["elementer"]) >= 26
 print("OK – motoren virker")

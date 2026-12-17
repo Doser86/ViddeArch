@@ -5,7 +5,7 @@
 BIM drawing program for architects and builders – draw, edit and document buildings with IFC as the native file format.
 Open models from other programs (ArchiCAD, Revit and others) and keep drawing on them.
 
-**Status:** under development (step 1). Linux first (.deb and AppImage).
+**Status:** under development (step 2). Linux first (.deb and AppImage).
 
 Step 1 includes:
 - Open and save IFC (IFC2X3, IFC4, IFC4X3) – the file you open is the file you edit
@@ -14,6 +14,10 @@ Step 1 includes:
 - Floor plan (cut at 1.2 m) and 3D, select, move, delete, undo/redo
 - Snap to wall ends and midpoints, 0°/90° lock (Shift: 45°), length typed in mm
 - Properties: layers, dimensions, property sets
+- Roofs (flat, shed, gable, hip) with pitch and overhang, and walls fitted to the roof
+- Columns, beams, straight stairs (risers calculated from storey height), railings with balusters
+- Rooms found automatically from the walls, with number, name and area
+- Object library (furniture, kitchen, sanitary), copy and rotate
 - Norwegian, English, German and Polish
 
 **Download:** [latest release](https://github.com/Doser86/ViddeArch/releases/latest)

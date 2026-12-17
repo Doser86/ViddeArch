@@ -90,3 +90,9 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-dialog label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
 .va-dialog .va-rad input:first-child { flex: 1; }
 .va-oppdatering { position: fixed; right: 14px; bottom: 36px; display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--bg-raised); border: 1px solid var(--accent); border-radius: 8px; z-index: 11; }
+.va-verktoy-skille { height: 1px; background: var(--border); margin: 3px 6px; }
+.va-verktoy { overflow-y: auto; }
+.va-etiketter { position: absolute; inset: 0; pointer-events: none; }
+.va-etiketter div { position: absolute; transform: translate(-50%, -50%); text-align: center; font-size: 11px; line-height: 1.25; color: var(--text); text-shadow: 0 0 3px var(--sunken), 0 0 3px var(--sunken); white-space: nowrap; }
+.va-etiketter b { display: block; font-weight: 600; }
+.va-etiketter span { color: var(--muted); }

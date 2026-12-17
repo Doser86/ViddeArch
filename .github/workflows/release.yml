@@ -24,7 +24,7 @@ jobs:
           mkdir -p /tmp/py
           gh release download -R astral-sh/python-build-standalone -p 'cpython-3.12.*-x86_64-unknown-linux-gnu-install_only.tar.gz' -D /tmp/py
           tar -xzf /tmp/py/*.tar.gz
-          ./python/bin/python3 -m pip install --no-cache-dir --disable-pip-version-check "ifcopenshell==0.9.0.post1" numpy
+          ./python/bin/python3 -m pip install --no-cache-dir --disable-pip-version-check "ifcopenshell==0.9.0.post1" numpy shapely
           rm -rf python/lib/python3.12/test python/lib/python3.12/idlelib python/lib/python3.12/tkinter python/lib/python3.12/ensurepip python/share
           find python -name '__pycache__' -prune -exec rm -rf {} +
       - name: Test av tegnemotoren

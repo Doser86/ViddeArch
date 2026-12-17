@@ -1,6 +1,6 @@
 {
   "name": "viddearch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ViddeArch – BIM-tegneprogram med IFC som egen filtype",
   "author": "Doser86 <Doser86@users.noreply.github.com>",
   "license": "GPL-3.0-or-later",
@@ -16,7 +16,7 @@
     "productName": "ViddeArch",
     "files": ["dist/**", "electron/**", "build/icon.png"],
     "extraResources": [
-      { "from": "engine", "to": "engine", "filter": ["viddearch_engine.py"] },
+      { "from": "engine", "to": "engine", "filter": ["*.py", "!test_*.py"] },
       { "from": "python", "to": "python" }
     ],
     "linux": {

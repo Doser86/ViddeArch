@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tegneflate, type ElementPakke, type Verktoy } from "./viewport";
 import { SPRAK, settSprak, sprak, t, klasseNavn, type Sprak } from "./i18n";
 
@@ -10,6 +10,7 @@ type Egenskaper = {
   id: string; klasse: string; navn: string; type: string | null; etasje: string | null; parametrisk: boolean;
   lag: { materiale: string; tykkelse: number }[]; psets: Record<string, Record<string, unknown>>;
   lengde?: number; hoyde?: number; tykkelse?: number; bredde?: number;
+  nummer?: string; langtNavn?: string; areal?: number | null;
 };
 type Oppdatering = { version: string; notes: string } | null;
 
@@ -34,13 +35,22 @@ declare global {
 }
 
 const mm = (m?: number | null) => (m == null ? "" : String(Math.round(m * 1000)));
-const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string }[] = [
-  { id: "velg", navn: "Velg", tast: "V", ikon: "M5 3l13 7-6 1.6L9 18z" },
-  { id: "vegg", navn: "Vegg", tast: "W", ikon: "M3 9h18v6H3z M7 9v6 M12 9v6 M17 9v6" },
-  { id: "dekke", navn: "Dekke", tast: "S", ikon: "M3 15l9-5 9 5-9 5z M3 15v2l9 5 9-5v-2" },
-  { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14" },
-  { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14" },
-  { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3" },
+const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: number }[] = [
+  { id: "velg", navn: "Velg", tast: "V", ikon: "M5 3l13 7-6 1.6L9 18z", gruppe: 0 },
+  { id: "vegg", navn: "Vegg", tast: "W", ikon: "M3 9h18v6H3z M7 9v6 M12 9v6 M17 9v6", gruppe: 1 },
+  { id: "dekke", navn: "Dekke", tast: "S", ikon: "M3 15l9-5 9 5-9 5z M3 15v2l9 5 9-5v-2", gruppe: 1 },
+  { id: "tak", navn: "Tak", tast: "T", ikon: "M2 13l10-8 10 8 M5 11v8h14v-8", gruppe: 1 },
+  { id: "soyle", navn: "Søyle", tast: "C", ikon: "M9 3h6v18H9z M7 3h10 M7 21h10", gruppe: 1 },
+  { id: "bjelke", navn: "Bjelke", tast: "B", ikon: "M3 9h18v5H3z M3 9l3-3h18l-3 3 M21 14l3-3V6", gruppe: 1 },
+  { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 2 },
+  { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 2 },
+  { id: "trapp", navn: "Trapp", tast: "A", ikon: "M3 20h4v-4h4v-4h4V8h4V4h2", gruppe: 2 },
+  { id: "rekkverk", navn: "Rekkverk", tast: "L", ikon: "M3 7h18 M3 19h18 M5 7v12 M9 7v12 M13 7v12 M17 7v12 M21 7v12", gruppe: 2 },
+  { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 3 },
+  { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 3 },
+  { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3", gruppe: 4 },
+  { id: "kopier", navn: "Kopier", tast: "K", ikon: "M8 8h12v12H8z M4 16V4h12", gruppe: 4 },
+  { id: "roter", navn: "Roter", tast: "E", ikon: "M20 12a8 8 0 1 1-3-6.2 M20 4v5h-5", gruppe: 4 },
 ];
 const Ikon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -63,7 +73,15 @@ export default function App() {
   const [buffer, settBuffer] = useState("");
   const [mork, settMork] = useState(true);
   const [rutenett, settRutenett] = useState(false);
-  const [param, settParam] = useState({ veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT" });
+  const [param, settParam] = useState({
+    veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
+    taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
+    bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
+    trappB: 1.0, rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", objekt: "", objektVinkel: 0,
+  });
+  const [bibliotek, settBibliotek] = useState<string[]>([]);
+  const [visRom3d, settVisRom3d] = useState(false);
   const [nyEtasje, settNyEtasje] = useState<{ navn: string; kote: string } | null>(null);
   const [nyType, settNyType] = useState<{ klasse: string; navn: string; lag: { materiale: string; tykkelse: string }[] } | null>(null);
   const [oppd, settOppd] = useState<Oppdatering>(null);
@@ -140,13 +158,27 @@ export default function App() {
       koordinat: (x, y) => settKoord([x, y]),
       lengdeBuffer: (s) => settBuffer(s),
       vegg: async (p1, p2) => { const p = paramRef.current; await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null }); },
-      dekke: async (punkter) => { await kjor("dekke", { punkter, etasje: etasjeRef.current, type: paramRef.current.dekkeType || null }); },
+      ferdig: async (v, pkt) => {
+        const p = paramRef.current; const etasje = etasjeRef.current;
+        if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
+        else if (v === "tak") await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk });
+        else if (v === "soyle") await kjor("soyle", { punkt: pkt[0], etasje, form: p.soyleForm, bredde: p.soyleB, dybde: p.soyleD, materiale: p.soyleMat });
+        else if (v === "bjelke") await kjor("bjelke", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.bjelkeB, hoyde: p.bjelkeH, materiale: p.bjelkeMat });
+        else if (v === "trapp") await kjor("trapp", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.trappB });
+        else if (v === "rekkverk") await kjor("rekkverk", { punkter: pkt, etasje, hoyde: p.rekkverkH });
+        else if (v === "objekt" && p.objekt) await kjor("objekt", { navn: p.objekt, punkt: pkt[0], etasje, vinkel: p.objektVinkel });
+        else if (v === "rom") {
+          try { const r = await motor("finnRom", { punkt: pkt[0], etasje }); await kjor("rom", { punkter: r.punkter, etasje, navn: p.romNavn }); }
+          catch (e) { settFeil(String((e as Error).message)); }
+        }
+      },
       aapning: async (vegg, avstand, speil) => {
         const p = paramRef.current; const dor = flate.verktoy === "dor";
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
           brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false });
       },
-      flytt: async (ids, dx, dy) => { await kjor("flytt", { ids, dx, dy }); },
+      flytt: async (ids, dx, dy, kopi) => { await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
+      roter: async (ids, vinkel, senter) => { await kjor("roter", { ids, vinkel, senter }); },
     });
     tf.current = flate;
     (window as any).__vaFlate = flate;
@@ -162,6 +194,7 @@ export default function App() {
       if (pr.sprak) { settSprak(pr.sprak); }
       if (pr.tema === "lys") settMork(false);
       const info = await window.vidde.motorKlar();
+      try { const b = await motor("bibliotek"); settBibliotek(b.objekter); settParam((p) => ({ ...p, objekt: p.objekt || b.objekter[0] || "" })); } catch { /* */ }
       settMotorInfo(`IfcOpenShell ${info?.ifcopenshell ?? ""}`);
       const start = await window.vidde.startfil();
       if (start) await aapneSti(start); else await nyModell();
@@ -174,6 +207,7 @@ export default function App() {
   useEffect(() => { if (tf.current) { tf.current.settModus(modus); tf.current.tilpass(); } }, [modus]);
   useEffect(() => { if (tf.current && etasje) tf.current.settEtasje({ id: etasje.id, kote: etasje.kote, hoyde: etasje.hoyde }); }, [etasje?.id, etasje?.kote]);
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
+  useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
   useEffect(() => { if (tf.current) tf.current.aapningBredde = verktoy === "vindu" ? param.vinduB : param.dorB; }, [verktoy, param.dorB, param.vinduB]);
   useEffect(() => {
@@ -233,13 +267,22 @@ export default function App() {
 
   const byttSprak = async (s: Sprak) => { settSprak(s); await window.vidde.settProfil({ sprak: s }); settOmtegn((x) => x + 1); };
 
+  const np = (tf.current as any)?.antallPunkter?.() ?? 0;
   const hint = (() => {
     switch (verktoy) {
       case "velg": return t("Klikk på et element for å velge det. Shift legger til.");
-      case "vegg": return buffer || (tf.current as any)?.punkter?.length ? t("Klikk neste punkt, eller skriv lengden i mm og trykk Enter. Esc avslutter.") : t("Klikk startpunktet for veggen.");
+      case "vegg": return buffer || np ? t("Klikk neste punkt, eller skriv lengden i mm og trykk Enter. Esc avslutter.") : t("Klikk startpunktet for veggen.");
       case "dekke": return t("Klikk hjørnene i dekket. Klikk det første punktet eller trykk Enter for å lukke.");
+      case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");
+      case "soyle": return t("Klikk der søylen skal stå.");
+      case "bjelke": return np ? t("Klikk sluttpunktet.") : t("Klikk startpunktet.");
+      case "trapp": return np ? t("Klikk der trappen slutter øverst.") : t("Klikk der trappen begynner nederst.");
+      case "rekkverk": return t("Klikk punktene langs rekkverket. Enter avslutter.");
+      case "rom": return t("Klikk inne i et rom omsluttet av vegger.");
+      case "objekt": return t("Klikk der objektet skal stå.");
       case "dor": case "vindu": return t("Pek på en vegg og klikk for å sette inn.");
-      case "flytt": return valgt.length ? ((tf.current as any)?.punkter?.length ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
+      case "flytt": case "kopier": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
+      case "roter": return valgt.length ? [t("Klikk dreiepunktet."), t("Klikk retningen du dreier fra."), t("Klikk retningen du dreier til.")][np] || "" : t("Velg det som skal flyttes først.");
     }
   })();
 
@@ -298,17 +341,46 @@ export default function App() {
           <label>{t("Høyde")}<input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
           <label>{t("Brystning")}<input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
         </>}
+        {verktoy === "tak" && <>
+          <label>{t("Taktype")}<select value={param.taktype} onChange={(e) => settParam({ ...param, taktype: e.target.value })}>
+            <option value="saltak">{t("Saltak")}</option><option value="valm">{t("Valmtak")}</option><option value="pult">{t("Pulttak")}</option><option value="flatt">{t("Flatt tak")}</option></select></label>
+          {param.taktype !== "flatt" && <label>{t("Takvinkel")}<input type="number" step="1" value={param.takvinkel} onChange={(e) => settParam({ ...param, takvinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>}
+          <label>{t("Tykkelse")}<input type="number" step="10" value={mm(param.taktykkelse)} onChange={(e) => settParam({ ...param, taktykkelse: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Utstikk")}<input type="number" step="10" value={mm(param.utstikk)} onChange={(e) => settParam({ ...param, utstikk: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+        </>}
+        {verktoy === "soyle" && <>
+          <label>{t("Form")}<select value={param.soyleForm} onChange={(e) => settParam({ ...param, soyleForm: e.target.value })}>
+            <option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></label>
+          <label>{param.soyleForm === "rund" ? t("Diameter") : t("Bredde")}<input type="number" step="10" value={mm(param.soyleB)} onChange={(e) => settParam({ ...param, soyleB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          {param.soyleForm !== "rund" && <label>{t("Dybde")}<input type="number" step="10" value={mm(param.soyleD)} onChange={(e) => settParam({ ...param, soyleD: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+          <Materialvalg verdi={param.soyleMat} sett={(v) => settParam({ ...param, soyleMat: v })} />
+        </>}
+        {verktoy === "bjelke" && <>
+          <label>{t("Bredde")}<input type="number" step="5" value={mm(param.bjelkeB)} onChange={(e) => settParam({ ...param, bjelkeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Høyde")}<input type="number" step="5" value={mm(param.bjelkeH)} onChange={(e) => settParam({ ...param, bjelkeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <Materialvalg verdi={param.bjelkeMat} sett={(v) => settParam({ ...param, bjelkeMat: v })} />
+        </>}
+        {verktoy === "trapp" && <label>{t("Bredde")}<input type="number" step="10" value={mm(param.trappB)} onChange={(e) => settParam({ ...param, trappB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+        {verktoy === "rekkverk" && <label>{t("Høyde")}<input type="number" step="10" value={mm(param.rekkverkH)} onChange={(e) => settParam({ ...param, rekkverkH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+        {verktoy === "rom" && <label>{t("Navn")}<input value={param.romNavn} onChange={(e) => settParam({ ...param, romNavn: e.target.value })} /></label>}
+        {verktoy === "objekt" && <>
+          <label>{t("Objekt")}<select value={param.objekt} onChange={(e) => settParam({ ...param, objekt: e.target.value })}>
+            {bibliotek.map((b) => <option key={b} value={b}>{t(b)}</option>)}</select></label>
+          <label>{t("Vinkel")}<input type="number" step="90" value={param.objektVinkel} onChange={(e) => settParam({ ...param, objektVinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>
+        </>}
         <div className="va-fyll" />
+        {modus === "3d" && <label className="va-hake"><input type="checkbox" checked={visRom3d} onChange={(e) => settVisRom3d(e.target.checked)} />{t("Vis rom")}</label>}
         <label className="va-hake"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Fest til rutenett")}</label>
       </div>
 
       <div className="va-midt">
         <nav className="va-verktoy">
-          {VERKTOY.map((v) => (
-            <button key={v.id} className={verktoy === v.id ? "på" : ""} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)} (${v.tast})`}>
+          {VERKTOY.map((v, i) => (<Fragment key={v.id}>
+            {i > 0 && VERKTOY[i - 1].gruppe !== v.gruppe && <span className="va-verktoy-skille" />}
+            <button className={verktoy === v.id ? "på" : ""} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)} (${v.tast})`}>
               <Ikon d={v.ikon} /><span>{t(v.navn)}</span>
             </button>
-          ))}
+          </Fragment>))}
         </nav>
         <main className="va-flate" ref={flateRef}>
           {melding && <div className="va-melding">{melding}</div>}
@@ -358,7 +430,7 @@ export default function App() {
         <span>{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span>{motorInfo}</span>
-        <span className="va-utvikling">{t("Under utvikling – steg 1")}</span>
+        <span className="va-utvikling">{t("Under utvikling – steg 2")}</span>
       </footer>
 
       {nyType && (
@@ -420,6 +492,8 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
           onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>
         <div><span></span><small>{e.parametrisk ? t("Parametrisk") : t("Kan ikke endres parametrisk (modellen har fri form).")}</small></div>
       </>}
+      {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <>
         <div><span>{t("Bredde")}</span><b>{mm(e.bredde)} mm</b></div>
         <div><span>{t("Høyde")}</span><b>{mm(e.hoyde)} mm</b></div>
@@ -438,4 +512,22 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       </>}
     </div>
   );
+}
+
+function Materialvalg({ verdi, sett }: { verdi: string; sett: (v: string) => void }) {
+  return (
+    <label>{t("Materiale")}<select value={verdi} onChange={(e) => sett(e.target.value)}>
+      <option value="betong">{t("Betong")}</option><option value="tre">{t("Tre")}</option><option value="stål">{t("Stål")}</option></select></label>
+  );
+}
+
+function Romfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [nr, settNr] = useState(e.nummer || "");
+  const [navn, settNavn] = useState(e.langtNavn || "");
+  useEffect(() => { settNr(e.nummer || ""); settNavn(e.langtNavn || ""); }, [e.id, e.nummer, e.langtNavn]);
+  return <>
+    <label><span>{t("Romnummer")}</span><input value={nr} onChange={(x) => settNr(x.target.value)} onBlur={() => nr !== e.nummer && kjor("endreRom", { id: e.id, nummer: nr })} /></label>
+    <label><span>{t("Romnavn")}</span><input value={navn} onChange={(x) => settNavn(x.target.value)} onBlur={() => navn !== e.langtNavn && kjor("endreRom", { id: e.id, navn })} /></label>
+    <div><span>{t("Areal")}</span><b>{e.areal != null ? e.areal.toFixed(2).replace(".", ",") + " m²" : "–"}</b></div>
+  </>;
 }

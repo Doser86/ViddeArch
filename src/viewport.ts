@@ -9,18 +9,23 @@ export type ElementPakke = {
   id: string; klasse: string; navn: string; etasje: string | null;
   v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
+  rom?: { nummer: string; navn: string; areal: number | null };
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt";
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
   koordinat: (x: number, y: number) => void;
   vegg: (p1: [number, number], p2: [number, number]) => Promise<void>;
-  dekke: (punkter: [number, number][]) => Promise<void>;
+  /** Et verktøy er ferdig med punktene sine (dekke, tak, søyle, trapp, rekkverk, rom, objekt). */
+  ferdig: (verktoy: Verktoy, punkter: [number, number][]) => Promise<void>;
   aapning: (vegg: string, avstand: number, speil: boolean) => Promise<void>;
-  flytt: (ids: string[], dx: number, dy: number) => Promise<void>;
+  flytt: (ids: string[], dx: number, dy: number, kopi: boolean) => Promise<void>;
+  roter: (ids: string[], vinkel: number, senter: [number, number]) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
 };
+
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 function fraB64<T extends Float32Array | Uint32Array | Int32Array>(s: string, C: { new (b: ArrayBuffer): T }): T {
   const bin = atob(s); const u = new Uint8Array(bin.length);
@@ -65,6 +70,9 @@ export class Tegneflate {
   private aapningForslag: { vegg: string; avstand: number; speil: boolean } | null = null;
   aapningBredde = 1.0;
   private merkelapp: HTMLDivElement;
+  private etiketter: HTMLDivElement;
+  visRom3d = false;
+  private romMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
   private shift = false;
 
   constructor(private vert: HTMLElement, private h: Hendelser) {
@@ -75,6 +83,9 @@ export class Tegneflate {
     this.merkelapp = document.createElement("div");
     this.merkelapp.className = "va-merkelapp";
     vert.appendChild(this.merkelapp);
+    this.etiketter = document.createElement("div");
+    this.etiketter.className = "va-etiketter";
+    vert.appendChild(this.etiketter);
 
     this.perspektiv = new THREE.PerspectiveCamera(45, 1, 0.05, 5000);
     this.perspektiv.position.set(25, -30, 20);
@@ -164,6 +175,7 @@ export class Tegneflate {
     } else this.renderer.clippingPlanes = [];
     this.renderer.render(this.scene, kam);
     this.oppdaterMerkelapp();
+    this.oppdaterEtiketter();
   }
 
   // ---------- modus og etasje ----------
@@ -183,7 +195,8 @@ export class Tegneflate {
   }
   private oppdaterSynlighet() {
     for (const el of this.elementer.values()) {
-      el.gruppe.visible = this.modus === "3d" || !this.etasje || el.pakke.etasje === this.etasje.id;
+      const rom = el.pakke.klasse === "IfcSpace";
+      el.gruppe.visible = this.modus === "3d" ? (!rom || this.visRom3d) : (!this.etasje || el.pakke.etasje === this.etasje.id);
     }
     this.rutenett.visible = this.modus === "plan";
   }
@@ -222,15 +235,18 @@ export class Tegneflate {
       geo.setIndex(new THREE.BufferAttribute(rek, 1));
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
-      const mats = p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
+      const erRom = p.klasse === "IfcSpace";
+      const mats = erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
       const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
-      const mesh = new THREE.Mesh(geo, mats); mesh.userData.id = p.id;
-      const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1;
-      gruppe.add(mesh, bak);
+      const mesh = new THREE.Mesh(geo, erRom ? this.romMat : mats); mesh.userData.id = p.id;
+      const masker: THREE.Mesh[] = [mesh];
+      gruppe.add(mesh);
+      if (!erRom) { const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1; gruppe.add(bak); masker.push(bak); }
+      else mesh.renderOrder = 2;
       let kanter: THREE.LineSegments | null = null;
-      if (antall < 60000) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), this.kantMat); gruppe.add(kanter); }
+      if (antall < 60000 && !erRom) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), this.kantMat); gruppe.add(kanter); }
       this.modell.add(gruppe);
-      const el: Element = { pakke: p, gruppe, masker: [mesh, bak], kanter };
+      const el: Element = { pakke: p, gruppe, masker, kanter };
       this.elementer.set(p.id, el);
       if (this.valgt.has(p.id)) this.markerValgt(el, true);
     }
@@ -294,6 +310,22 @@ export class Tegneflate {
       this.kontroll3d.target.copy(midt); this.kontroll3d.update();
     }
     this.rendre();
+  }
+
+  settVisRom3d(v: boolean) { this.visRom3d = v; this.oppdaterSynlighet(); this.rendre(); }
+  private oppdaterEtiketter() {
+    const ut: string[] = [];
+    if (this.modus === "plan") {
+      for (const el of this.elementer.values()) {
+        const r = el.pakke.rom; if (!r || !el.gruppe.visible) continue;
+        const bs = el.masker[0].geometry.boundingSphere; if (!bs) continue;
+        const v = new THREE.Vector3(bs.center.x, bs.center.y, this.etasje?.kote ?? 0).project(this.orto);
+        const x = ((v.x + 1) / 2) * this.vert.clientWidth, y = ((1 - v.y) / 2) * this.vert.clientHeight;
+        const a = r.areal != null ? `${r.areal.toFixed(1).replace(".", ",")} m²` : "";
+        ut.push(`<div style="left:${x}px;top:${y}px"><b>${r.nummer} ${esc(r.navn)}</b><span>${a}</span></div>`);
+      }
+    }
+    this.etiketter.innerHTML = ut.join("");
   }
 
   // ---------- verktøy ----------
@@ -373,7 +405,7 @@ export class Tegneflate {
     if (!this.punkter.length) { this.settForhand(null); this.merkelapp.style.display = "none"; return; }
     const z = (this.etasje?.kote ?? 0) + 0.02;
     const pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-    if (this.verktoy === "dekke" && this.punkter.length >= 2) pts.push(pts[0].clone());
+    if ((this.verktoy === "dekke" || this.verktoy === "tak") && this.punkter.length >= 2) pts.push(pts[0].clone());
     const g = new THREE.BufferGeometry().setFromPoints(pts);
     const linje = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
     linje.renderOrder = 9; this.settForhand(linje);
@@ -435,27 +467,48 @@ export class Tegneflate {
 
   private async settPunkt(p: THREE.Vector3) {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
-    if (this.verktoy === "vegg") {
+    const v = this.verktoy;
+    const xy = (q: THREE.Vector3) => [q.x, q.y] as [number, number];
+    if (v === "vegg") {
       if (this.punkter.length) {
         const a = this.punkter[this.punkter.length - 1];
         if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
-        await this.h.vegg([a.x, a.y], [p.x, p.y]);
+        await this.h.vegg(xy(a), xy(p));
       }
       this.punkter.push(p);
-    } else if (this.verktoy === "dekke") {
-      if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkDekke(); return; }
+    } else if (v === "dekke" || v === "tak") {
+      if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (this.verktoy === "flytt") {
+    } else if (v === "rekkverk") {
+      if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
+      this.punkter.push(p);
+    } else if (v === "soyle" || v === "objekt" || v === "rom") {
+      this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
+    } else if (v === "bjelke" || v === "trapp") {
+      if (!this.punkter.length) this.punkter.push(p);
+      else { const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.ferdig(v, [xy(a), xy(p)]); return; }
+    } else if (v === "flytt" || v === "kopier") {
       if (!this.valgt.size) return;
       if (!this.punkter.length) this.punkter.push(p);
-      else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); await this.h.flytt(ids, p.x - a.x, p.y - a.y); return; }
+      else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); await this.h.flytt(ids, p.x - a.x, p.y - a.y, v === "kopier"); return; }
+    } else if (v === "roter") {
+      if (!this.valgt.size) return;
+      this.punkter.push(p);
+      if (this.punkter.length === 3) {
+        const [c, f, t] = this.punkter; const ids = [...this.valgt];
+        const vinkel = ((Math.atan2(t.y - c.y, t.x - c.x) - Math.atan2(f.y - c.y, f.x - c.x)) * 180) / Math.PI;
+        this.avsluttTegning(); await this.h.roter(ids, vinkel, xy(c)); return;
+      }
     }
     this.forhandTegning(); this.rendre(); this.h.hint(this.verktoy);
   }
-  private async lukkDekke() {
-    if (this.punkter.length < 3) return;
+  antallPunkter() { return this.punkter.length; }
+  private async lukkForm() {
+    const v = this.verktoy;
+    const min = v === "rekkverk" ? 2 : 3;
+    if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
-    await this.h.dekke(pts);
+    await this.h.ferdig(v, pts);
   }
 
   private velgVed(e: PointerEvent) {
@@ -492,7 +545,7 @@ export class Tegneflate {
         let dx = this.markor.x - a.x, dy = this.markor.y - a.y; const d = Math.hypot(dx, dy) || 1;
         if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
         this.settPunkt(new THREE.Vector3(a.x + (dx / d) * L, a.y + (dy / d) * L, a.z));
-      } else if (this.verktoy === "dekke") this.lukkDekke();
+      } else if (["dekke", "tak", "rekkverk"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };
