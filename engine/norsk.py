@@ -28,7 +28,8 @@ class Norsk:
         ut["prosjekt"] = p.Name or ""
         ut["nordvinkel"] = float(ut["nordvinkel"] or 0)
         ut["kote0"] = float(ut["kote0"]) if ut["kote0"] not in (None, "") else None
-        ut["terreng"] = float(ut["terreng"]) if ut["terreng"] not in (None, "") else 0.0
+        # vanlig: ferdig gulv ligger ca. 300 mm over terrenget
+        ut["terreng"] = float(ut["terreng"]) if ut["terreng"] not in (None, "") else -0.3
         ut["prefiks"] = ut["prefiks"] or "NO"
         ut["nummerering"] = ut["nummerering"] or "enkel"
         return ut

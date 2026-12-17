@@ -1,0 +1,223 @@
+# ViddeArch – flere former: buet vegg, rampe, himling, terreng med høydepunkter og polygonvegg.
+# Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import math
+
+import numpy as np
+import ifcopenshell.api
+import ifcopenshell.util.element as uel
+import ifcopenshell.util.placement as upl
+
+API = ifcopenshell.api.run
+
+
+def _sirkel3(a, b, c):
+    """Senter og radius for sirkelen gjennom tre punkter."""
+    ax, ay = a; bx, by = b; cx, cy = c
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-9:
+        return None, None
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+    return np.array([ux, uy]), math.hypot(ax - ux, ay - uy)
+
+
+class Former:
+    def _bue(self, p1, p2, p3, n=None):
+        """Punkter langs buen fra p1 til p2 gjennom p3 (p3 et punkt på buen)."""
+        c, r = _sirkel3(p1, p2, p3)
+        if c is None:
+            raise ValueError("Punktene ligger på en rett linje")
+        a1 = math.atan2(p1[1] - c[1], p1[0] - c[0])
+        a2 = math.atan2(p2[1] - c[1], p2[0] - c[0])
+        a3 = math.atan2(p3[1] - c[1], p3[0] - c[0])
+        # velg retningen som går gjennom p3
+        d = (a2 - a1) % (2 * math.pi)
+        d3 = (a3 - a1) % (2 * math.pi)
+        if d3 > d:
+            d = d - 2 * math.pi
+        n = n or max(8, int(abs(d) * r / 0.15) + 1)
+        return c, r, [a1 + d * i / n for i in range(n + 1)]
+
+    def buet_vegg(self, p1, p2, p3, etasje_id, type_id=None, hoyde=None, ref="ute"):
+        """Buet vegg gjennom tre punkter (start, slutt, punkt på buen). Lagene følger buen."""
+        e, kote, eh = self._etasje_info(etasje_id)
+        H = float(hoyde or eh)
+        t = self.f.by_guid(type_id) if type_id else None
+        lag = []
+        if t is not None:
+            m = uel.get_material(t)
+            if m is not None and m.is_a("IfcMaterialLayerSet"):
+                lag = [self.tilm(l.LayerThickness or 0) for l in m.MaterialLayers]
+        T = sum(lag) or 0.2
+        c, r, vinkler = self._bue(p1, p2, p3)
+        off = {"ute": 0.0, "senter": -T / 2, "inne": -T}.get(ref, 0.0)
+        # veggen ligger på venstre side av gangretningen langs buen
+        retning = 1 if ((vinkler[-1] - vinkler[0]) > 0) else -1
+        r0 = r - retning * off
+        r1 = r0 - retning * T
+        ytre = [(c[0] + r0 * math.cos(a), c[1] + r0 * math.sin(a)) for a in vinkler]
+        indre = [(c[0] + r1 * math.cos(a), c[1] + r1 * math.sin(a)) for a in reversed(vinkler)]
+
+        def fn():
+            P = self.tilp
+            sb = self._sb()
+            v = API("root.create_entity", self.f, ifc_class="IfcWall", name="Buet vegg", predefined_type="STANDARD")
+            if t is not None:
+                API("type.assign_type", self.f, related_objects=[v], relating_type=t)
+            prof = sb.profile(sb.polyline([(P(x), P(y)) for x, y in ytre + indre], closed=True))
+            body = sb.get_representation(self.body, [sb.extrude(prof, magnitude=P(H))])
+            API("geometry.assign_representation", self.f, product=v, representation=body)
+            self._plasser_si(v, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote], [0, 0, 0, 1]], float))
+            API("spatial.assign_container", self.f, relating_structure=e, products=[v])
+            self._pset(v, "Pset_WallCommon", {"IsExternal": ref == "ute"})
+            self._pset(v, "ViddeArch_Bue", {"Senter": f"{c[0]:.4f},{c[1]:.4f}", "Radius": r, "Fra": vinkler[0], "Til": vinkler[-1]})
+            self._pset(v, "ViddeArch_Topp", {"TilEtasjenOver": hoyde is None})
+            return {"id": v.GlobalId, "radius": r, "lengde": abs(vinkler[-1] - vinkler[0]) * r}, {v.GlobalId}
+        return self.kjor(fn)
+
+    def rampe(self, p1, p2, etasje_id, bredde=1.2, hoyde=None, tykkelse=0.2):
+        """Rampe fra p1 (nederst) til p2. Hoyde er hvor høyt den stiger (standard: til etasjen over).
+        Gir stigningen tilbake, med varsel når den er brattere enn 1:12 (vanlig grense for universell utforming)."""
+        e, kote, eh = self._etasje_info(etasje_id)
+        H = float(hoyde if hoyde is not None else eh)
+        p1, p2 = np.array(p1, float), np.array(p2, float)
+        L = float(np.linalg.norm(p2 - p1))
+        if L < 0.5:
+            raise ValueError("Rampen er for kort")
+        u = (p2 - p1) / L
+
+        def fn():
+            P = self.tilp
+            sb = self._sb()
+            prof = sb.profile(sb.polyline([(0.0, 0.0), (P(L), P(H)), (P(L), P(H - tykkelse)), (P(tykkelse / max(H / L, 1e-3)) if H > 0 else 0.0, 0.0)], closed=True))
+            solid = sb.extrude(prof, magnitude=P(bredde), position_z_axis=(0.0, -1.0, 0.0), position_x_axis=(1.0, 0.0, 0.0))
+            el = API("root.create_entity", self.f, ifc_class="IfcRamp", name="Rampe")
+            if hasattr(el, "PredefinedType"):
+                el.PredefinedType = "STRAIGHT_RUN_RAMP"
+            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [solid]))
+            venstre = np.array([-u[1], u[0]])
+            o = p1 + venstre * (bredde / 2)
+            self._plasser_si(el, self._ramme((o[0], o[1], kote), u))
+            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            self._sett_materiale(el, "Betong", "concrete", (0.75, 0.75, 0.74))
+            stig = H / L if L else 0
+            self._pset(el, "Pset_RampCommon", {"RequiredSlope": math.atan(stig)})
+            return {"id": el.GlobalId, "stigning": stig, "forhold": f"1:{(1 / stig):.0f}" if stig > 0 else "flat", "for_bratt": stig > 1 / 12 + 1e-6}, {el.GlobalId}
+        return self.kjor(fn)
+
+    def himling(self, punkter, etasje_id, hoyde=2.4, materiale="Gips malt hvit"):
+        """Himling (nedforet tak) som eget element i gitt høyde over gulvet, f.eks. 2400 mm i bad og gang."""
+        e, kote, eh = self._etasje_info(etasje_id)
+        from interior import OVERFLATER
+        t, farge = OVERFLATER["himling"].get(materiale, (0.0125, (0.96, 0.96, 0.96)))
+        t = max(t, 0.0125)
+
+        def fn():
+            P = self.tilp
+            sb = self._sb()
+            prof = sb.profile(sb.polyline([(P(x), P(y)) for x, y in punkter], closed=True))
+            el = API("root.create_entity", self.f, ifc_class="IfcCovering", name=f"Himling – {materiale}")
+            el.PredefinedType = "CEILING"
+            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [sb.extrude(prof, magnitude=P(t))]))
+            self._plasser_si(el, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote + float(hoyde)], [0, 0, 0, 1]], float))
+            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            self._sett_materiale(el, materiale, "finish", farge)
+            self._pset(el, "ViddeArch_Himling", {"Hoyde": float(hoyde)})
+            return {"id": el.GlobalId}, {el.GlobalId}
+        return self.kjor(fn)
+
+    # ---------- terreng ----------
+    def _terreng(self):
+        for el in self.f.by_type("IfcGeographicElement"):
+            if (getattr(el, "PredefinedType", None) or "") == "TERRAIN" or (el.Name or "").startswith("Terreng"):
+                return el
+        return None
+
+    def terreng(self, omriss, punkter=None, tykkelse=1.0):
+        """Terreng (IfcGeographicElement TERRAIN) fra et omriss og høydepunkter [(x, y, z)].
+        Overflaten trianguleres mellom punktene; uten punkter blir terrenget flatt i prosjektets terrenghøyde."""
+        from shapely.geometry import Polygon, MultiPoint, Point
+        from shapely import delaunay_triangles
+        poly = Polygon(omriss)
+        if not poly.is_valid or poly.area < 1:
+            raise ValueError("Terrengomrisset må være større")
+        try:
+            z0 = float(self.prosjektinfo().get("terreng") or 0.0)
+        except Exception:
+            z0 = 0.0
+        pts = [tuple(p) for p in (punkter or [])]
+        # hjørnene får høyden til nærmeste høydepunkt (eller terrenghøyden)
+        def hoyde(x, y):
+            if not pts:
+                return z0
+            w = [(1 / max(math.hypot(x - a, y - b), 0.05) ** 2, c) for a, b, c in pts]
+            return sum(a * c for a, c in w) / sum(a for a, _ in w)
+        alle = [(x, y, hoyde(x, y)) for x, y in list(poly.exterior.coords)[:-1]] + [p for p in pts if poly.buffer(1e-6).contains(Point(p[0], p[1]))]
+        # tetter rutenett inni gir jevnere terreng
+        x0, y0, x1, y1 = poly.bounds
+        steg = max(2.0, max(x1 - x0, y1 - y0) / 20)
+        x = x0 + steg / 2
+        while x < x1:
+            y = y0 + steg / 2
+            while y < y1:
+                if poly.contains(Point(x, y)) and all(math.hypot(x - a, y - b) > steg * 0.4 for a, b, _ in alle):
+                    alle.append((x, y, hoyde(x, y)))
+                y += steg
+            x += steg
+        tri = delaunay_triangles(MultiPoint([(a, b) for a, b, _ in alle]))
+        indeks = {(round(a, 6), round(b, 6)): i for i, (a, b, _) in enumerate(alle)}
+        topp = []
+        for t in getattr(tri, "geoms", []):
+            if not poly.buffer(1e-6).contains(t.centroid):
+                continue
+            c = list(t.exterior.coords)[:3]
+            ids = [indeks.get((round(a, 6), round(b, 6))) for a, b in c]
+            if None in ids:
+                continue
+            a, b, d = (np.array(alle[i]) for i in ids)
+            if np.cross(b - a, d - a)[2] < 0:
+                ids = [ids[0], ids[2], ids[1]]
+            topp.append(ids)
+        n = len(alle)
+        zb = min(p[2] for p in alle) - float(tykkelse)
+        V = [list(p) for p in alle] + [[p[0], p[1], zb] for p in alle]
+        F = [list(f) for f in topp] + [[f[0] + n, f[2] + n, f[1] + n] for f in topp]
+        # sidekanter langs omrisset
+        kant = list(range(len(list(poly.exterior.coords)) - 1))
+        for i in kant:
+            j = (i + 1) % len(kant)
+            F += [[i, i + n, j + n], [i, j + n, j]]
+
+        def fn():
+            gml = self._terreng()
+            if gml is not None:
+                API("root.remove_product", self.f, product=gml)
+            el = API("root.create_entity", self.f, ifc_class="IfcGeographicElement", name="Terreng")
+            if hasattr(el, "PredefinedType"):
+                el.PredefinedType = "TERRAIN"
+            rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V], faces=[F])
+            API("geometry.assign_representation", self.f, product=el, representation=rep)
+            site = self.f.by_type("IfcSite")
+            if not site:
+                API("spatial.assign_container", self.f, relating_structure=self.etasje(self.etasjer()[0]["id"]), products=[el])
+            else:
+                try:
+                    API("aggregate.assign_object", self.f, relating_object=site[0], products=[el])
+                except Exception:
+                    API("spatial.assign_container", self.f, relating_structure=self.etasje(self.etasjer()[0]["id"]), products=[el])
+            self._sett_materiale(el, "Terreng gress", "soil", (0.42, 0.55, 0.32))
+            self._pset(el, "ViddeArch_Terreng", {"Omriss": ";".join(f"{x:.3f},{y:.3f}" for x, y in omriss),
+                                                  "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts)})
+            return {"id": el.GlobalId, "trekanter": len(topp)}, {el.GlobalId} | ({gml.GlobalId} if gml is not None else set())
+        return self.kjor(fn)
+
+    def terrengpunkt(self, x, y, z):
+        """Legger til (eller flytter) et høydepunkt og bygger terrenget på nytt."""
+        el = self._terreng()
+        if el is None:
+            raise ValueError("Lag terrenget først (tegn omrisset med Terreng-verktøyet)")
+        d = uel.get_pset(el, "ViddeArch_Terreng") or {}
+        omriss = [tuple(map(float, p.split(","))) for p in (d.get("Omriss") or "").split(";") if p]
+        pts = [tuple(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
+        pts = [p for p in pts if math.hypot(p[0] - x, p[1] - y) > 0.3] + [(float(x), float(y), float(z))]
+        return self.terreng(omriss, pts)

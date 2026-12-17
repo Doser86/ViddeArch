@@ -62,6 +62,10 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 1 },
   { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 1 },
   { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
+  { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
+  { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
+  { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
+  { id: "terrengpunkt", navn: "Høydepunkt", tast: "", ikon: "M12 3v18 M5 12h14 M12 3l-3 3 M12 3l3 3", gruppe: 1 },
   { id: "hull", navn: "Hull i dekke", tast: "", ikon: "M3 15l9-5 9 5-9 5z M9 15l3-1.7 3 1.7-3 1.7z", gruppe: 1 },
   { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 1 },
   { id: "sone", navn: "Tilgjengelighet", tast: "", ikon: "M12 3a9 9 0 1 0 0.01 0 M12 7a1 1 0 1 0 .01 0 M9 11h6 M12 11v6", gruppe: 1 },
@@ -127,6 +131,7 @@ export default function App() {
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
     soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
+    rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips malt hvit", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
@@ -282,6 +287,11 @@ export default function App() {
         else if (v === "ror") await kjor("kanal", { punkter: pkt, etasje, system: p.rorSystem, form: "rund", d: p.rorD, hoyde: p.rorZ, art: "ror" });
         else if (v === "ventil") await kjor("ventil", { punkt: pkt[0], etasje, system: p.ventilSystem, luftmengde: p.ventilQ, d: p.ventilD });
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
+        else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
+        else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
+        else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat });
+        else if (v === "terreng") await kjor("terreng", { omriss: pkt });
+        else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
         else if (v === "kabel") { await kjor("kabel", { punkter: pkt, etasje, art: p.kabelArt, hoyde: p.kabelH, kurs: p.kurs || null, tillegg: p.kabelTillegg }); motor("elektro").then(settElektro).catch(() => {}); }
@@ -580,6 +590,10 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
+      case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
+      case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
+      case "terreng": return t("Klikk hjørnene i tomten/terrenget. Legg til høydepunkter etterpå med Høydepunkt.");
+      case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
       case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");
       case "soyle": return t("Klikk der søylen skal stå.");
       case "bjelke": return np ? t("Klikk sluttpunktet.") : t("Klikk startpunktet.");
@@ -740,7 +754,7 @@ export default function App() {
         <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
         {verktoy !== "velg" && <Favoritter verktoy={VERKTOY.find((v) => v.id === verktoy)!.navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
-          <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"]]} /></Felt>
+          <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["bue", t("Buet vegg (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
           <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
           <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
@@ -798,6 +812,15 @@ export default function App() {
           <label>{t("Høyde")}<input type="number" step="5" value={mm(param.bjelkeH)} onChange={(e) => settParam({ ...param, bjelkeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
           <Materialvalg verdi={param.bjelkeMat} sett={(v) => settParam({ ...param, bjelkeMat: v })} />
         </>}
+        {verktoy === "rampe" && <>
+          <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Stigning opp")}<input type="number" step="10" value={param.rampeH > 0 ? mm(param.rampeH) : ""} placeholder={t("til etasjen over")} onChange={(e) => settParam({ ...param, rampeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+        </>}
+        {verktoy === "himling" && <>
+          <label>{t("Høyde over gulv")}<input type="number" step="10" value={mm(param.himlingH)} onChange={(e) => settParam({ ...param, himlingH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Materiale")}<select value={param.himlingMat} onChange={(e) => settParam({ ...param, himlingMat: e.target.value })}>{["Gips malt hvit", "Himlingsplater 600 × 600", "Panel furu", "Våtromsplater", "Malt betong"].map((x) => <option key={x}>{x}</option>)}</select></label>
+        </>}
+        {verktoy === "terrengpunkt" && <label>{t("Kote")}<input type="number" step="10" value={mm(param.terrengZ)} onChange={(e) => settParam({ ...param, terrengZ: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
         {verktoy === "trapp" && <>
           <Felt tittel={t("Form")}><Valg verdi={param.trappForm} sett={(v) => settParam({ ...param, trappForm: v })} valg={[
             ["rett", t("Rett trapp"), "M5 20V4 M19 20V4 M5 8h14 M5 12h14 M5 16h14"],

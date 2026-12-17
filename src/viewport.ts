@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -719,7 +719,7 @@ export class Tegneflate {
   /** Antall punkter i trappens senterlinje: 2 = rett, 3 = L, 4 = U. */
   trappPunkter = 2;
   trappBredde = 1.0;
-  tegnemaate: "enkel" | "kjede" | "rektangel" = "kjede";
+  tegnemaate: "enkel" | "kjede" | "rektangel" | "bue" = "kjede";
   sporing = true;
   soneForm: "sirkel" | "rektangel" = "sirkel";
   private spor: THREE.Vector3[] = [];
@@ -901,12 +901,14 @@ export class Tegneflate {
     if (this.verktoy === "vegg" && this.tegnemaate === "rektangel") {
       const a = this.punkter[0], b = this.markor;
       pts = [new THREE.Vector3(a.x, a.y, z), new THREE.Vector3(b.x, a.y, z), new THREE.Vector3(b.x, b.y, z), new THREE.Vector3(a.x, b.y, z), new THREE.Vector3(a.x, a.y, z)];
+    } else if (this.verktoy === "vegg" && this.tegnemaate === "bue" && this.punkter.length === 2) {
+      pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-      if (["dekke", "tak", "sky", "skravur", "hull"].includes(this.verktoy) && this.punkter.length >= 2) pts.push(pts[0].clone());
+      if (["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng"].includes(this.verktoy) && this.punkter.length >= 2) pts.push(pts[0].clone());
     }
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
-    if (this.verktoy === "vegg") {
+    if (this.verktoy === "vegg" && this.tegnemaate !== "bue") {
       // hele veggtykkelsen, fylt som i planen
       const fyll = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.35, depthTest: false, side: THREE.DoubleSide });
       const segs: [THREE.Vector3, THREE.Vector3][] = [];
@@ -1012,7 +1014,16 @@ export class Tegneflate {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
     const v = this.verktoy;
     const xy = (q: THREE.Vector3) => [q.x, q.y] as [number, number];
-    if (v === "vegg") {
+    if (v === "vegg" && this.tegnemaate === "bue") {
+      // buet vegg: start, slutt, og et punkt på buen
+      if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.01) return;
+      this.punkter.push(p);
+      if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig("buevegg" as Verktoy, pts); return; }
+    } else if (v === "rampe" || v === "terrengpunkt") {
+      if (v === "terrengpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
+      if (!this.punkter.length) this.punkter.push(p);
+      else { const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.3) await this.h.ferdig(v, [xy(a), xy(p)]); return; }
+    } else if (v === "vegg") {
       if (this.punkter.length) {
         const a = this.punkter[this.punkter.length - 1];
         if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
@@ -1050,7 +1061,7 @@ export class Tegneflate {
     } else if (v === "linje" || v === "skravur") {
       if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull") {
+    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror") {
@@ -1253,4 +1264,19 @@ function buePunkter(a: number[], b: number[], c: number[], n = 32): number[][] {
   const r = Math.hypot(a[0] - ux, a[1] - uy); const T = 2 * Math.PI; const va = Math.atan2(a[1] - uy, a[0] - ux), vb = Math.atan2(b[1] - uy, b[0] - ux), vc = Math.atan2(c[1] - uy, c[0] - ux);
   const mod = (x: number) => ((x % T) + T) % T; const span = mod(vb - va) <= mod(vc - va) ? mod(vc - va) : -mod(va - vc);
   return Array.from({ length: n + 1 }, (_, i) => [ux + r * Math.cos(va + (span * i) / n), uy + r * Math.sin(va + (span * i) / n)]);
+}
+
+/** Bue fra a til b gjennom c, som punkter (forhåndsvisning av buet vegg). */
+function buePunkterTre(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): THREE.Vector2[] {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (Math.abs(d) < 1e-9) return [new THREE.Vector2(a.x, a.y), new THREE.Vector2(b.x, b.y)];
+  const ux = ((a.x * a.x + a.y * a.y) * (b.y - c.y) + (b.x * b.x + b.y * b.y) * (c.y - a.y) + (c.x * c.x + c.y * c.y) * (a.y - b.y)) / d;
+  const uy = ((a.x * a.x + a.y * a.y) * (c.x - b.x) + (b.x * b.x + b.y * b.y) * (a.x - c.x) + (c.x * c.x + c.y * c.y) * (b.x - a.x)) / d;
+  const r = Math.hypot(a.x - ux, a.y - uy);
+  const a1 = Math.atan2(a.y - uy, a.x - ux), a2 = Math.atan2(b.y - uy, b.x - ux), a3 = Math.atan2(c.y - uy, c.x - ux);
+  const tau = Math.PI * 2; let dv = ((a2 - a1) % tau + tau) % tau; const d3 = ((a3 - a1) % tau + tau) % tau;
+  if (d3 > dv) dv -= tau;
+  const ut: THREE.Vector2[] = [];
+  for (let i = 0; i <= 48; i++) { const v = a1 + (dv * i) / 48; ut.push(new THREE.Vector2(ux + r * Math.cos(v), uy + r * Math.sin(v))); }
+  return ut;
 }

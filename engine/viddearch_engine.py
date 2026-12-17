@@ -46,6 +46,7 @@ from redigering import Redigering  # noqa: E402
 from sjikt import Sjikt  # noqa: E402
 from moduler import Moduler  # noqa: E402
 from importer import Import  # noqa: E402
+from former import Former  # noqa: E402
 
 VERSJON = "0.9.1"
 API = ifcopenshell.api.run
@@ -70,7 +71,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -964,6 +965,11 @@ KOMMANDOER = {
     "arealer": lambda a: M.arealer(),
     "sjekkSoner": lambda a: M.sjekk_soner(),
     "prosjektinfo": lambda a: M.prosjektinfo(),
+    "buetVegg": lambda a: med_geometri(M.buet_vegg(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
+    "rampe": lambda a: med_geometri(M.rampe(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.2), a.get("hoyde"))),
+    "himling": lambda a: med_geometri(M.himling(a["punkter"], a["etasje"], a.get("hoyde", 2.4), a.get("materiale", "Gips malt hvit"))),
+    "terreng": lambda a: med_geometri(M.terreng(a["omriss"], a.get("punkter"))),
+    "terrengpunkt": lambda a: med_geometri(M.terrengpunkt(a["x"], a["y"], a["z"])),
     "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
     "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0))),
     "mittBibliotek": lambda a: M.mitt_bibliotek(a.get("mappe")),

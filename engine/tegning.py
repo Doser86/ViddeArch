@@ -30,7 +30,7 @@ STREK = {"sjikt": 0.13, "kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
-UTEN_KUTT = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcSite", "IfcGrid", "IfcVirtualElement")
+UTEN_KUTT = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcSite", "IfcGrid", "IfcVirtualElement", "IfcGeographicElement")
 
 
 def _fyll(klasse):
@@ -204,6 +204,8 @@ class Tegning:
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
             prim += [{**q, "el": d.GlobalId} for q in self._dorsymbol(d)]
         prim += self._hull_plan(elementer)
+        if kote <= 0.5:
+            prim += self._terreng_plan()
         for d in [x for x in elementer if x.is_a("IfcDoor") or x.is_a("IfcWindow")]:
             prim += self._merke_plan(d)
         # Elektro: symboler i stedet for selve boksene. VVS: omriss sett ovenfra, stiplet over kuttet
@@ -224,6 +226,23 @@ class Tegning:
         if automaal and dekket is not None:
             prim += self._automaal(nett, dekket)
         return {"prim": prim, "navn": f"Plan – {e.Name or ''}", "type": "plan"}
+
+    def _terreng_plan(self):
+        """Terrenget i plan: omrisset stiplet og høydepunktene med kote, ikke trekantene."""
+        prim = []
+        for el in self.f.by_type("IfcGeographicElement"):
+            d = uel.get_pset(el, "ViddeArch_Terreng") or {}
+            om = [tuple(map(float, p.split(","))) for p in (d.get("Omriss") or "").split(";") if p]
+            for a, b in zip(om, om[1:] + om[:1]):
+                prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon", "stiplet": True})
+            for p in (d.get("Punkter") or "").split(";"):
+                if not p:
+                    continue
+                x, y, z = map(float, p.split(","))
+                prim.append({"t": "linje", "a": (x - 0.15, y), "b": (x + 0.15, y), "lag": "symbol"})
+                prim.append({"t": "linje", "a": (x, y - 0.15), "b": (x, y + 0.15), "lag": "symbol"})
+                prim.append({"t": "tekst", "p": (x + 0.2, y + 0.1), "tekst": f"{'+' if z >= 0 else ''}{z:.2f}".replace(".", ","), "h": 2.0, "lag": "tekst", "anker": "start"})
+        return prim
 
     def _dorsymbol(self, d):
         ot = (getattr(d, "OperationType", None) or "")
