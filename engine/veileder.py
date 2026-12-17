@@ -199,6 +199,19 @@ class Veileder:
             legg("materialer", "info", f"{len(typisk)} materialer bruker typiske verdier", "λ og densitet er typiske verdier. Sett produktets verdier i Bygningsmaterialer når produktet er valgt.",
                  handling="dialog:bygningsmaterialer", knapp="Åpne bygningsmaterialer")
 
+        # 11 avstand til nabogrense (pbl. § 29-4 andre ledd)
+        try:
+            av = self.grenseavstander()
+            for side in av["sider"]:
+                if not side["ok"]:
+                    legg("nabogrense", "viktig", f"Bygget står {side['avstand']:.2f} m fra eiendomsgrensen (krav {av['krav']:.1f} m)".replace(".", ","),
+                         "Plan- og bygningsloven § 29-4: minst halve byggets høyde og ikke under 4 m, hvis ikke annet står i reguleringsplanen. Nærmere krever skriftlig nabosamtykke eller dispensasjon.")
+                    break
+            if not self.situasjon()["grense"] and self.alle("IfcWall"):
+                legg("situasjon", "anbefalt", "Situasjonsplan mangler eiendomsgrense", "Byggesøknaden skal ha situasjonsplan med tiltaket inntegnet og avstand til nabogrense, vei og nabobygg.")
+        except Exception:
+            pass
+
         rek = {"viktig": 0, "anbefalt": 1, "info": 2}
         hint.sort(key=lambda h: rek.get(h["alvor"], 3))
         return {"hint": hint}

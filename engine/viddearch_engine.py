@@ -53,6 +53,7 @@ from profiler import Profiler  # noqa: E402
 from soner import Soner  # noqa: E402
 from veileder import Veileder  # noqa: E402
 from tittelfelt import Tittelfelt  # noqa: E402
+from situasjon import Situasjon  # noqa: E402
 
 VERSJON = "0.11.0"
 API = ifcopenshell.api.run
@@ -77,7 +78,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1047,6 +1048,9 @@ KOMMANDOER = {
     "himlingssystemer": lambda a: M.himlingssystemer(),
     "romkategorier": lambda a: M.romkategorier(),
     "veileder": lambda a: M.veileder(),
+    "situasjonselement": lambda a: {**M.situasjonselement(a["art"], a["punkter"], a.get("navn"), a.get("hoyde")), "status": M.status()},
+    "situasjon": lambda a: M.situasjon(),
+    "grenseavstander": lambda a: M.grenseavstander(),
     "tittelfeltmaler": lambda a: M.tittelfeltmaler(),
     "settTittelfeltmaler": lambda a: {**M.sett_tittelfeltmaler(a["egne"], a["aktiv"]), "status": M.status()},
     "tittelfeltForhandsvis": lambda a: {"svg": (lambda r: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-2} {-2} {r[1] + 4} {r[2] + 4}" font-family="Inter, DejaVu Sans, sans-serif">' + r[0] + "</svg>")(

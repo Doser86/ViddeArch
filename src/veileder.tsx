@@ -15,6 +15,8 @@ function tekstAv(s: string) {
   if (mt) return t("{0} materialer bruker typiske verdier", mt[1]);
   const k = s.match(/^(.+): ingen rom$/);
   if (k) return t("{0}: ingen rom", k[1]);
+  const g = s.match(/^Bygget står (.+) m fra eiendomsgrensen \(krav (.+) m\)$/);
+  if (g) return t("Bygget står {0} m fra eiendomsgrensen (krav {1} m)", g[1], g[2]);
   const p = s.match(/^Prosjektinformasjon mangler: (.+)$/);
   if (p) return t("Prosjektinformasjon mangler: {0}", p[1].split(", ").map((x) => t(x)).join(", "));
   return t(s);

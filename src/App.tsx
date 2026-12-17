@@ -65,6 +65,9 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
+  { id: "grense", navn: "Eiendomsgrense", tast: "", ikon: "M4 5h16v14H4z M4 5l1 1 M20 5l-1 1 M20 19l-1-1 M4 19l1-1", gruppe: 1 },
+  { id: "nabobygg", navn: "Nabobygg", tast: "", ikon: "M4 20V10l6-5 6 5v10z M16 20h4V12", gruppe: 1 },
+  { id: "vei", navn: "Vei", tast: "", ikon: "M5 21L9 3 M19 21L15 3 M12 5v2 M12 11v2 M12 17v2", gruppe: 1 },
   { id: "terrengpunkt", navn: "Høydepunkt", tast: "", ikon: "M12 3v18 M5 12h14 M12 3l-3 3 M12 3l3 3", gruppe: 1 },
   { id: "hull", navn: "Hull i dekke", tast: "", ikon: "M3 15l9-5 9 5-9 5z M9 15l3-1.7 3 1.7-3 1.7z", gruppe: 1 },
   { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 1 },
@@ -142,7 +145,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -317,6 +320,7 @@ export default function App() {
         else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
+        else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
@@ -629,6 +633,9 @@ export default function App() {
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
       case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "terreng": return t("Klikk hjørnene i tomten/terrenget. Legg til høydepunkter etterpå med Høydepunkt.");
+      case "grense": return t("Klikk hjørnene i eiendomsgrensen. Klikk det første punktet eller trykk Enter for å lukke.");
+      case "nabobygg": return t("Klikk hjørnene i nabobygget. Sett mønehøyden i infoboksen.");
+      case "vei": return t("Klikk punktene langs veikanten. Trykk Enter for å avslutte.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
       case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");
       case "soyle": return t("Klikk der søylen skal stå.");
@@ -859,6 +866,10 @@ export default function App() {
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
           <label>{t("Stigning opp")}<input type="number" step="10" value={param.rampeH > 0 ? mm(param.rampeH) : ""} placeholder={t("til etasjen over")} onChange={(e) => settParam({ ...param, rampeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+        </>}
+        {verktoy === "nabobygg" && <>
+          <label>{t("Navn")}<input value={param.naboNavn} onChange={(e) => settParam({ ...param, naboNavn: e.target.value })} /></label>
+          <label>{t("Mønehøyde (relativ kote)")}<input type="number" step="10" placeholder="—" value={param.naboH} onChange={(e) => settParam({ ...param, naboH: e.target.value })} /><i>mm</i></label>
         </>}
         {verktoy === "himling" && <>
           <label>{t("Høyde over gulv")}<input type="number" step="10" value={mm(param.himlingH)} onChange={(e) => settParam({ ...param, himlingH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
@@ -1388,6 +1399,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
         <button className="va-lenke" onClick={() => settTfb(true)}>{t("Tittelfeltbygger …")}</button>
         <button className="va-lenke" onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); lagre({ tittelfelt: f }); } }}>{felt.logo ? t("Bytt logo …") : t("Logo …")}</button>
         {felt.logo && <button className="va-lenke" onClick={() => { const f = { ...felt, logo: "" }; settFelt(f); lagre({ tittelfelt: f }); }}>{t("Fjern logo")}</button>}
+        <label className="va-hake va-tf"><input type="checkbox" checked={felt.arealtabell === "1"} onChange={(e) => { const f = { ...felt, arealtabell: e.target.checked ? "1" : "" }; settFelt(f); lagre({ tittelfelt: f }); }} />{t("Arealtabell på arket (BYA, BTA, BRA)")}</label>
         {tfb && <Tittelfeltbygger motor={motor} kjor={kjor} lukk={() => { settTfb(false); settOppfrisk((x: number) => x + 1); }} />}
         {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["vedlegg", "Vedleggsnr."], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
           <label key={k} className="va-tf"><span>{t(n)}</span><input value={felt[k] || ""} placeholder={k === "prosjekt" ? status?.navn : ""} onChange={(e) => { const f = { ...felt, [k]: e.target.value }; settFelt(f); lagre({ tittelfelt: f }); }} /></label>

@@ -369,6 +369,12 @@ class Planvisning:
         """Plantegningen slik den ser ut på arket, til visning i tegneflaten: kuttede deler fylt, dørslag, trappesymboler,
         merker og hull. Mål, tekst og romnavn tegnes allerede av tegneflaten selv og tas ikke med."""
         t = self._tegn_plan(etasje_id, kutt, automaal=False, uten_anno=True, sjikt=sjikt)
+        # situasjonen (eiendomsgrense, nabobygg, vei) vises i laveste etasje, så den kan tegnes og kontrolleres der
+        try:
+            if self.etasjer() and self.etasjer()[0]["id"] == etasje_id:
+                t = {**t, "prim": t["prim"] + [p for p in self._tegn_situasjon()["prim"] if p.get("t") in ("linje", "sirkel") or (p.get("t") == "flate" and p.get("lag") == "projeksjon")]}
+        except Exception:
+            pass
         linjer = {}
         flater, tekster = [], []
 

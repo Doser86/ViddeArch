@@ -502,6 +502,19 @@ class Tegning:
                 if not (dd.min() < 0 < dd.max()):
                     continue
                 seg = self._kuttsegmenter(v, f, se, float(se @ o))
+                if el.is_a("IfcGeographicElement"):
+                    # eksisterende terreng: bare overflaten, stiplet (planert terreng tegnes som heltrukken linje)
+                    bunn = float(v[:, 2].min())
+                    topp = []
+                    for a, b in seg:
+                        A, B = tilvis(a), tilvis(b)
+                        if min(A[1], B[1]) > bunn + 0.02 and abs(B[1] - A[1]) < 10 * abs(B[0] - A[0]) + 1e-9:
+                            topp.append((tuple(A), tuple(B)))
+                            prim.append({"t": "linje", "a": tuple(A), "b": tuple(B), "lag": "kutt", "stiplet": True})
+                    if topp:
+                        x_, z_ = max((p for ab in topp for p in ab), key=lambda q: q[0])
+                        prim.append({"t": "tekst", "p": (x_ + 0.3, z_), "tekst": "Eksisterende terreng", "h": 2.0, "lag": "maal", "anker": "start"})
+                    continue
                 poly = self._polygoner([(tilvis(a), tilvis(b)) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append((poly, klasse, el))
@@ -580,6 +593,8 @@ class Tegning:
                 if xa1 - xa0 < 1e-3:
                     continue
                 prim.append({"t": "linje", "a": (xa0, tz), "b": (xa1, tz), "lag": "kutt"})
+                if kutt and xa0 < x0:
+                    prim.append({"t": "tekst", "p": (xa0, tz + 0.12), "tekst": "Planert terreng", "h": 2.0, "lag": "maal", "anker": "start"})
                 for i in range(int((xa1 - xa0) / 0.4)):
                     xa = xa0 + 0.25 + i * 0.4
                     prim.append({"t": "linje", "a": (xa, tz), "b": (xa - 0.25, tz - 0.25), "lag": "skravur"})
@@ -816,7 +831,13 @@ class Tegning:
 
     def tegninger(self):
         """Alle tegninger i prosjektet: én plan per etasje, fire fasader og de lagrede snittene."""
-        ut = [{"id": "plan-" + s["id"], "type": "plan", "navn": f"Plan – {s['navn']}", "etasje": s["id"]} for s in self.etasjer()]
+        ut = []
+        try:
+            if any(self.situasjon().values()):
+                ut.append({"id": "situasjon", "type": "situasjon", "navn": "Situasjonsplan"})
+        except Exception:
+            pass
+        ut += [{"id": "plan-" + s["id"], "type": "plan", "navn": f"Plan – {s['navn']}", "etasje": s["id"]} for s in self.etasjer()]
         ut += [{**x, "type": "fasade"} for x in self.fasader()]
         ut += [{**x, "id": "snitt-" + x["id"], "snittId": x["id"], "type": "snitt"} for x in self.snitt()]
         try:
@@ -832,6 +853,8 @@ class Tegning:
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
         ks = def_.get("koteSjikt", "auto")
         self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
+        if def_["type"] == "situasjon":
+            return self._tegn_situasjon()
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         if def_["type"] == "oppriss":
@@ -979,8 +1002,34 @@ class Tegning:
         if felt.get("logo") and not bruk_mal:
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
         innhold = self.svg_tegning(prim, skala, ox, oy)
+        # arealtabell (BYA, BTA og BRA per etasje) øverst til venstre i tegnefeltet når den er valgt
+        if felt.get("arealtabell") and self.f is not None:
+            try:
+                ar = self.arealer()
+                rader_a = [(r["etasje"], r["BTA"], r["BRA"]) for r in ar["rader"]]
+                ax, ay, rh = venstre + 4, marg + 6, 4.6
+                b_ = [44, 22, 22]
+                linjer = [("Etasje", "BTA m²", "BRA m²")] + [(n, f"{a:.1f}".replace(".", ","), f"{b:.1f}".replace(".", ",")) for n, a, b in rader_a]
+                linjer.append(("Sum", f"{ar['sum']['BTA']:.1f}".replace(".", ","), f"{ar['sum']['BRA']:.1f}".replace(".", ",")))
+                if ar.get("BYA") is not None:
+                    linjer.append(("BYA", f"{ar['BYA']:.1f}".replace(".", ","), ""))
+                tb.append(f'<rect x="{ax}" y="{ay}" width="{sum(b_)}" height="{rh * len(linjer)}" fill="#fff" stroke="#111" stroke-width="0.25"/>')
+                for i, rad in enumerate(linjer):
+                    y_ = ay + rh * i
+                    if i:
+                        tb.append(f'<line x1="{ax}" y1="{y_}" x2="{ax + sum(b_)}" y2="{y_}" stroke="#111" stroke-width="{0.25 if i in (1, len(linjer) - (2 if ar.get("BYA") is not None else 1)) else 0.1}"/>')
+                    x_ = ax
+                    for j, (v_, w_) in enumerate(zip(rad, b_)):
+                        anker = "start" if j == 0 else "end"
+                        tx_ = x_ + 1.2 if j == 0 else x_ + w_ - 1.2
+                        vekt = ' font-weight="600"' if i == 0 or rad[0] in ("Sum", "BYA") else ""
+                        tb.append(f'<text x="{tx_}" y="{y_ + 3.3}" font-size="2.3" text-anchor="{anker}"{vekt} fill="#111">{html.escape(str(v_))}</text>')
+                        x_ += w_
+                tb.append(f'<text x="{ax}" y="{ay + rh * len(linjer) + 3}" font-size="1.7" fill="#555">Arealer etter NS 3940 (forenklet beregning)</text>')
+            except Exception:
+                pass
         # nordpil på planer (sann nord fra prosjektinformasjonen), øverst til høyre i tegnefeltet
-        if tegning.get("type") == "plan" and not any(p.get("t") == "nordpil" for p in prim):
+        if tegning.get("type") in ("plan", "situasjon") and not any(p.get("t") == "nordpil" for p in prim):
             try:
                 nv = float(self.prosjektinfo().get("nordvinkel") or 0) if self.f is not None else 0.0
             except Exception:

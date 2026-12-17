@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -920,7 +920,7 @@ export class Tegneflate {
       pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-      if ((["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
+      if ((["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng", "grense", "nabobygg"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
     }
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
     if (this.verktoy === "vegg" && this.tegnemaate !== "bue") {
@@ -1082,10 +1082,10 @@ export class Tegneflate {
     } else if (v === "linje" || v === "skravur") {
       if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng") {
+    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "grense" || v === "nabobygg") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror") {
+    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei") {
       if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "maal") {
@@ -1133,7 +1133,7 @@ export class Tegneflate {
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = ["rekkverk", "kabel", "kanal", "ror", "linje"].includes(v) ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     if (v === "sky" || v === "linje" || v === "skravur") { await this.h.annotasjon(v, pts); return; }
