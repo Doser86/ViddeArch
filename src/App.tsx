@@ -145,7 +145,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -338,7 +338,9 @@ export default function App() {
       aapning: async (vegg, avstand, speil) => {
         const p = paramRef.current; const dor = flate.verktoy === "dor";
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
-          brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false });
+          brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false,
+          egen: { plassering: p.aPlass, brannklasse: p.aBrann || null, lydklasse: p.aLyd || null, uverdi: p.aU === "" ? null : Number(String(p.aU).replace(",", ".")),
+            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, tilgjengelig: dor ? p.aTilg : undefined } });
       },
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
@@ -811,13 +813,21 @@ export default function App() {
           <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.dorB)} onChange={(e) => settParam({ ...param, dorB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
           <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.dorH)} onChange={(e) => settParam({ ...param, dorH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
           <Felt tittel={t("Slagretning")}><select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
-            <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option></select></Felt>
+            <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
+            <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></Felt>
+          <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} dor />
         </>}
         {verktoy === "vindu" && <>
           <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcWindowType") as TypeInfo[]} verdi={param.vinduType} sett={(id, ti) => velgType("IfcWindowType", id, ti)} /></Felt>
           <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.vinduB)} onChange={(e) => settParam({ ...param, vinduB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
           <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
           <Felt tittel={t("Brystning")}><input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Inndeling")}><select value={param.vFelt} onChange={(e) => settParam({ ...param, vFelt: e.target.value })}>
+            <option value="SINGLE_PANEL">{t("Ett felt")}</option><option value="DOUBLE_PANEL_VERTICAL">{t("To felt side om side")}</option><option value="DOUBLE_PANEL_HORIZONTAL">{t("To felt over hverandre")}</option>
+            <option value="TRIPLE_PANEL_VERTICAL">{t("Tre felt side om side")}</option><option value="TRIPLE_PANEL_TOP">{t("Overlys over to felt")}</option><option value="TRIPLE_PANEL_BOTTOM">{t("To felt over ett")}</option></select></Felt>
+          <Felt tittel={t("Åpning")}><select value={param.vApning} onChange={(e) => settParam({ ...param, vApning: e.target.value })}>
+            {["Fast", "Sidehengslet", "Topphengslet", "Vippevindu", "Dreie-/kippvindu", "Skyvevindu"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>
+          <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} />
         </>}
         {verktoy === "glassfasade" && <>
           <Felt tittel={t("Feltbredde")}><input type="number" step="50" value={mm(param.glassRute)} onChange={(e) => settParam({ ...param, glassRute: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
@@ -1563,4 +1573,19 @@ function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promis
         <label>{t("Himling")}<select value={p.romHimling} onChange={(e) => sett({ romHimling: e.target.value })}><option value="">—</option>{liste("himling").map((x: string) => <option key={x}>{x}</option>)}</select></label>
       </div>}</span>
   </>;
+}
+
+/** Egenskaper for dører og vinduer som skrives i IFC (Pset_DoorCommon / Pset_WindowCommon) og brukes i lister og kalkyle. */
+function Aapningsegenskaper({ p, sett, dor }: { p: any; sett: (x: any) => void; dor?: boolean }) {
+  const [apen, settApen] = useState<null | { x: number; y: number }>(null);
+  return <span className="va-nedtrekk"><button onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); settApen(apen ? null : { x: r.left, y: r.bottom + 4 }); }}>{t("Egenskaper")} ▾</button>
+    {apen && <div className="va-nedtrekk-panel" style={{ left: apen.x, top: apen.y }} onMouseLeave={() => settApen(null)}>
+      <label>{t("Plassering i veggen")}<select value={p.aPlass} onChange={(e) => sett({ aPlass: e.target.value })}>
+        <option value="utvendig">{t("Mot utside (i vindsperreplanet)")}</option><option value="senter">{t("Senter")}</option><option value="innvendig">{t("Mot innside")}</option></select></label>
+      <label>{t("Brannklasse")}<select value={p.aBrann} onChange={(e) => sett({ aBrann: e.target.value })}>
+        {["", "E30", "EI30", "EI60", "EI90", "EI2 30-C", "EI2 60-C", "EI2 30-Sa", "EI2 60-Sa"].map((x) => <option key={x} value={x}>{x || "—"}</option>)}</select></label>
+      <label>{t("Lydklasse (R'w dB)")}<input value={p.aLyd} placeholder="—" onChange={(e) => sett({ aLyd: e.target.value })} /></label>
+      <label>{t("U-verdi (W/m²K)")}<input value={p.aU} placeholder={dor ? "1,2" : "0,8"} onChange={(e) => sett({ aU: e.target.value })} /></label>
+      {dor && <label className="va-hake"><input type="checkbox" checked={p.aTilg} onChange={(e) => sett({ aTilg: e.target.checked })} />{t("Universelt utformet (tilgjengelig)")}</label>}
+    </div>}</span>;
 }

@@ -249,7 +249,8 @@ class Tegning:
         t = uel.get_type(d)
         if not ot and t is not None:
             ot = getattr(t, "OperationType", None) or ""
-        if ot not in ("SINGLE_SWING_LEFT", "SINGLE_SWING_RIGHT", "DOUBLE_DOOR_SINGLE_SWING"):
+        if ot not in ("SINGLE_SWING_LEFT", "SINGLE_SWING_RIGHT", "DOUBLE_DOOR_SINGLE_SWING", "DOUBLE_DOOR_DOUBLE_SWING",
+                      "SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "DOUBLE_DOOR_SLIDING", "DOUBLE_SWING_LEFT", "DOUBLE_SWING_RIGHT"):
             return []  # retningen står ikke i modellen: gjettes ikke
         B = self.tilm(d.OverallWidth) if d.OverallWidth else None
         if not B:
@@ -267,7 +268,24 @@ class Tegning:
             lukket = P(hengsel_x + retning * B_blad, 0)
             prim.append({"t": "bue3", "p": [lukket, P(hengsel_x + retning * B_blad * math.cos(math.pi / 4), -B_blad * math.sin(math.pi / 4)), ende], "lag": "symbol"})
 
-        if ot == "DOUBLE_DOOR_SINGLE_SWING":
+        def skyveblad(x0, x1, mot):
+            # skyvedør: bladet som tykk strek langs veggen, forskjøvet mot rommet, med pil i skyveretningen
+            a, b = P(x0, -0.04), P(x1, -0.04)
+            prim.append({"t": "linje", "a": a, "b": b, "lag": "symbol"})
+            prim.append({"t": "linje", "a": P(x0, -0.06), "b": P(x1, -0.06), "lag": "symbol"})
+            spiss = x1 if mot > 0 else x0
+            prim.append({"t": "linje", "a": P((x0 + x1) / 2, -0.16), "b": P(spiss, -0.16), "lag": "symbol"})
+            prim.append({"t": "linje", "a": P(spiss, -0.16), "b": P(spiss - mot * 0.08, -0.12), "lag": "symbol"})
+            prim.append({"t": "linje", "a": P(spiss, -0.16), "b": P(spiss - mot * 0.08, -0.20), "lag": "symbol"})
+
+        if ot.startswith("SLIDING"):
+            skyveblad(0, B, -1 if ot.endswith("LEFT") else 1)
+            return prim
+        if ot == "DOUBLE_DOOR_SLIDING":
+            skyveblad(0, B / 2, -1)
+            skyveblad(B / 2, B, 1)
+            return prim
+        if ot in ("DOUBLE_DOOR_SINGLE_SWING", "DOUBLE_DOOR_DOUBLE_SWING"):
             B_blad = B / 2
             blad(0, 1)
             blad(B, -1)

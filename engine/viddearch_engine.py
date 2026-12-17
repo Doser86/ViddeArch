@@ -543,8 +543,16 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             return {"id": s.GlobalId}, {s.GlobalId}
         return self.kjor(fn)
 
-    def aapning(self, vegg_id, avstand, bredde, hoyde, brystning, art="dor", type_id=None, slag="SINGLE_SWING_LEFT", speil=False):
-        """Setter inn dør eller vindu i en vegg. avstand = senter av åpningen langs veggaksen fra veggens start (meter)."""
+    def aapning(self, vegg_id, avstand, bredde, hoyde, brystning, art="dor", type_id=None, slag="SINGLE_SWING_LEFT", speil=False, egen=None):
+        """Setter inn dør eller vindu i en vegg. avstand = senter av åpningen langs veggaksen fra veggens start (meter).
+        egen: plassering (senter/utvendig/innvendig), felt (vindusinndeling), apning (vindusåpning), brannklasse, lydklasse,
+        uverdi, ute, tilgjengelig, terskel – skrives som IFC-egenskaper (Pset_DoorCommon / Pset_WindowCommon)."""
+        egen = dict(egen or {})
+        from ifcopenshell.api.geometry.add_door_representation import SUPPORTED_DOOR_TYPES
+        if art == "dor" and slag not in SUPPORTED_DOOR_TYPES:
+            raise ValueError("Ukjent slagretning for døren")
+        if bredde < 0.3 or hoyde < 0.3:
+            raise ValueError("Åpningen er for liten (minst 300 × 300 mm)")
         v = self.f.by_guid(vegg_id)
         a = self._vegg_akse(v)
         if not a:
@@ -555,7 +563,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         venstre = avstand - bredde / 2
         vm = upl.get_local_placement(v.ObjectPlacement)
         y0 = self._vegg_y0(v)
-        t = self._type_eller_feil(type_id, "Veggtypen")
+        t = self._type_eller_feil(type_id, "Dør- eller vindustypen")
 
         def fn():
             from ifcopenshell.util.shape_builder import ShapeBuilder
@@ -582,16 +590,50 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 if hasattr(el, "OperationType"):
                     el.OperationType = slag
             else:
+                felt = egen.get("felt") or "SINGLE_PANEL"
+                if felt not in ("SINGLE_PANEL", "DOUBLE_PANEL_HORIZONTAL", "DOUBLE_PANEL_VERTICAL", "TRIPLE_PANEL_BOTTOM", "TRIPLE_PANEL_HORIZONTAL",
+                                "TRIPLE_PANEL_LEFT", "TRIPLE_PANEL_RIGHT", "TRIPLE_PANEL_TOP", "TRIPLE_PANEL_VERTICAL"):
+                    felt = "SINGLE_PANEL"
                 r = API("geometry.add_window_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
-                        overall_width=self.tilp(bredde), partition_type="SINGLE_PANEL", lining_properties={"LiningDepth": self.tilp(dybde)})
+                        overall_width=self.tilp(bredde), partition_type=felt, lining_properties={"LiningDepth": self.tilp(dybde)},
+                        panel_properties=[{} for _ in range(1 if felt == "SINGLE_PANEL" else 2 if felt.startswith("DOUBLE") else 3)])
+                if hasattr(el, "PartitioningType"):
+                    el.PartitioningType = felt
+                if hasattr(el, "PredefinedType"):
+                    el.PredefinedType = "WINDOW"
             el.OverallHeight, el.OverallWidth = self.tilp(hoyde), self.tilp(bredde)
             API("geometry.assign_representation", self.f, product=el, representation=r)
             lok = np.eye(4)
-            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(y0 + (tykkelse - dybde) / 2), self.tilp(brystning)
+            # plassering i veggtykkelsen: senter, mot utside (ytterste 50 mm innenfor ytterlivet) eller mot innside
+            plass = egen.get("plassering", "senter")
+            yy = y0 + (tykkelse - dybde) / 2
+            if plass == "utvendig":
+                yy = y0 + min(0.05, max(0.0, tykkelse - dybde))
+            elif plass == "innvendig":
+                yy = y0 + max(0.0, tykkelse - dybde - 0.0)
+            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(yy), self.tilp(brystning)
             if speil:  # dør som slår til den andre siden: snu 180° om loddrett akse
                 lok = lok @ np.array([[-1, 0, 0, self.tilp(bredde)], [0, -1, 0, self.tilp(dybde)], [0, 0, 1, 0], [0, 0, 0, 1]], float)
             API("geometry.edit_object_placement", self.f, product=el, matrix=vm @ lok, is_si=False)
             API("feature.add_filling", self.f, opening=ap, element=el)
+            ute = egen.get("ute")
+            if ute is None:
+                ute = bool((uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal"))
+            felles = {"IsExternal": bool(ute)}
+            for nokkel, ifc in (("brannklasse", "FireRating"), ("lydklasse", "AcousticRating")):
+                if egen.get(nokkel):
+                    felles[ifc] = str(egen[nokkel])
+            if egen.get("uverdi") not in (None, ""):
+                felles["ThermalTransmittance"] = float(egen["uverdi"])
+            if dor and egen.get("tilgjengelig") is not None:
+                felles["HandicapAccessible"] = bool(egen["tilgjengelig"])
+            self._pset(el, "Pset_DoorCommon" if dor else "Pset_WindowCommon", felles)
+            eget = {"Plassering": plass}
+            if not dor and egen.get("apning"):
+                eget["Apning"] = str(egen["apning"])
+            if dor and egen.get("terskel") not in (None, ""):
+                eget["Terskel"] = float(egen["terskel"])
+            self._pset(el, "ViddeArch_Aapning", eget)
             beh = self._beholder(v)
             if beh:
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
@@ -950,7 +992,7 @@ KOMMANDOER = {
     "vegg": lambda a: med_geometri(M.vegg(a["p1"], a["p2"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
     "dekke": lambda a: med_geometri(M.dekke(a["punkter"], a["etasje"], a.get("type"))),
     "aapning": lambda a: med_geometri(M.aapning(a["vegg"], a["avstand"], a["bredde"], a["hoyde"], a.get("brystning", 0.0),
-                                                 a.get("art", "dor"), a.get("type"), a.get("slag", "SINGLE_SWING_LEFT"), a.get("speil", False))),
+                                                 a.get("art", "dor"), a.get("type"), a.get("slag", "SINGLE_SWING_LEFT"), a.get("speil", False), a.get("egen"))),
     "slett": lambda a: med_geometri(M.slett(a["ids"])),
     "flytt": lambda a: med_geometri(M.flytt(a["ids"], a["dx"], a["dy"], a.get("dz", 0.0))),
     "navn": lambda a: med_geometri(M.sett_navn(a["id"], a["navn"])),
