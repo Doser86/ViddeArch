@@ -6,6 +6,7 @@ import Kontroll from "./Kontroll";
 import Render from "./Render";
 import { solposisjon, solretning } from "./sol";
 import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
+import { Mm } from "./mmfelt";
 const imperialNaa = () => imperialNaaV;
 import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
@@ -1185,7 +1186,7 @@ export default function App() {
           <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
           <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onBehandle={() => settTypebeh("IfcWallType")} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
-          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Høyde")}><Lengde steg={10} verdi={param.hoyde > 0 ? param.hoyde : null} plassholder={mm(etasje?.hoyde)} sett={(v) => settParam({ ...param, hoyde: v })} /></Felt>
         </>}
         {verktoy === "dekke" && <>
           <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcSlabType") as TypeInfo[]} verdi={param.dekkeType} sett={(id, ti) => velgType("IfcSlabType", id, ti)} onBehandle={() => settTypebeh("IfcSlabType")} onNy={() => settNyType({ klasse: "IfcSlabType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
@@ -1218,8 +1219,8 @@ export default function App() {
         {verktoy === "glassfasade" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="glassfasade" vt={vtyper} verdi={param.typeNavn.glassfasade || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, glassfasade: ti.navn }, glassRute: ti.p!.rute, glassLosholt: ti.p!.losholt || 0, glassProfil: ti.p!.profil, glassDybde: ti.p!.dybde })} /></Felt>
           <Felt tittel={t("Feltbredde")}><Lengde verdi={param.glassRute} steg={50} sett={(v) => settParam({ ...param, glassRute: v })} /></Felt>
-          <Felt tittel={t("Losholt i høyde")}><input type="number" step="50" value={param.glassLosholt > 0 ? mm(param.glassLosholt) : ""} placeholder={t("ingen")} onChange={(e) => settParam({ ...param, glassLosholt: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Losholt i høyde")}><Lengde steg={50} verdi={param.glassLosholt > 0 ? param.glassLosholt : null} plassholder={t("ingen")} sett={(v) => settParam({ ...param, glassLosholt: v })} /></Felt>
+          <Felt tittel={t("Høyde")}><Lengde steg={10} verdi={param.hoyde > 0 ? param.hoyde : null} plassholder={mm(etasje?.hoyde)} sett={(v) => settParam({ ...param, hoyde: v })} /></Felt>
         </>}
         {verktoy === "sone" && <>
           <Felt tittel={t("Sone")}><select value={param.soneType} onChange={(e) => settParam({ ...param, soneType: e.target.value })}>
@@ -1239,24 +1240,24 @@ export default function App() {
         </>}
         {verktoy === "utsparing" && <>
           <Felt tittel={t("Form")}><select value={param.utForm} onChange={(e) => settParam({ ...param, utForm: e.target.value })}><option value="rektangel">{t("Rektangel")}</option><option value="rund">{t("Rund")}</option></select></Felt>
-          <Felt tittel={param.utForm === "rund" ? t("Diameter") : t("Bredde")}><input type="number" step="10" value={param.utB} onChange={(e) => settParam({ ...param, utB: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          {param.utForm !== "rund" && <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.utH} onChange={(e) => settParam({ ...param, utH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>}
-          <Felt tittel={t("Underkant")}><input type="number" step="10" value={param.utUk} onChange={(e) => settParam({ ...param, utUk: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={param.utForm === "rund" ? t("Diameter") : t("Bredde")}><Mm steg={10} verdi={param.utB} sett={(v) => settParam({ ...param, utB: v === "" ? 0 : v })} /></Felt>
+          {param.utForm !== "rund" && <Felt tittel={t("Høyde")}><Mm steg={10} verdi={param.utH} sett={(v) => settParam({ ...param, utH: v === "" ? 0 : v })} /></Felt>}
+          <Felt tittel={t("Underkant")}><Mm steg={10} verdi={param.utUk} sett={(v) => settParam({ ...param, utUk: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Type")}><select value={param.utNisje ? "nisje" : "gjennom"} onChange={(e) => settParam({ ...param, utNisje: e.target.value === "nisje" })}><option value="gjennom">{t("Gjennomgående")}</option><option value="nisje">{t("Nisje")}</option></select></Felt>
-          {param.utNisje && <><Felt tittel={t("Dybde")}><input type="number" step="10" value={param.utDybde} onChange={(e) => settParam({ ...param, utDybde: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          {param.utNisje && <><Felt tittel={t("Dybde")}><Mm steg={10} verdi={param.utDybde} sett={(v) => settParam({ ...param, utDybde: v === "" ? 0 : v })} /></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
         </>}
         {verktoy === "skall" && <>
           <Felt tittel={t("Form")}><Valg verdi={param.skallArt} sett={(v) => settParam({ ...param, skallArt: v })} valg={[["tonne", t("Tønnetak / hvelv"), "M3 18c0-7 4-12 9-12s9 5 9 12"], ["kuppel", t("Kuppel"), "M4 18a8 8 0 0 1 16 0z"]]} /></Felt>
-          <Felt tittel={t("Pilhøyde")}><input type="number" step="50" value={param.skallPil} onChange={(e) => settParam({ ...param, skallPil: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Tykkelse")}><input type="number" step="10" value={param.skallT} onChange={(e) => settParam({ ...param, skallT: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Fot over etasjen")}><input type="number" step="10" placeholder={t("Etasjehøyden")} value={param.skallFot || ""} onChange={(e) => settParam({ ...param, skallFot: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Pilhøyde")}><Mm steg={50} verdi={param.skallPil} sett={(v) => settParam({ ...param, skallPil: v === "" ? 0 : v })} /></Felt>
+          <Felt tittel={t("Tykkelse")}><Mm steg={10} verdi={param.skallT} sett={(v) => settParam({ ...param, skallT: v === "" ? 0 : v })} /></Felt>
+          <Felt tittel={t("Fot over etasjen")}><Mm steg={10} plassholder={t("Etasjehøyden")} verdi={param.skallFot || ""} sett={(v) => settParam({ ...param, skallFot: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
         </>}
         {verktoy === "morph" && <>
-          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.morphH} onChange={(e) => settParam({ ...param, morphH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Underkant")}><input type="number" step="10" value={param.morphUk} onChange={(e) => settParam({ ...param, morphUk: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Høyde")}><Mm steg={10} verdi={param.morphH} sett={(v) => settParam({ ...param, morphH: v === "" ? 0 : v })} /></Felt>
+          <Felt tittel={t("Underkant")}><Mm steg={10} verdi={param.morphUk} sett={(v) => settParam({ ...param, morphUk: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
           <span className="va-tom">{t("Klikk hjørnene i formen. Høyden kan endres etterpå i innstillingene (Ctrl+T).")}</span>
         </>}
@@ -1274,17 +1275,17 @@ export default function App() {
         </>}
         {verktoy === "takopplett" && <>
           <Felt tittel={t("Tak")}><select value={param.arkType} onChange={(e) => settParam({ ...param, arkType: e.target.value })}><option value="saltak">{t("Saltak (ark)")}</option><option value="pulttak">{t("Pulttak (takopplett)")}</option><option value="flatt">{t("Flatt")}</option></select></Felt>
-          <Felt tittel={t("Bredde")}><input type="number" step="50" value={param.arkB} onChange={(e) => settParam({ ...param, arkB: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Fronthøyde")}><input type="number" step="50" value={param.arkH} onChange={(e) => settParam({ ...param, arkH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Bredde")}><Mm steg={50} verdi={param.arkB} sett={(v) => settParam({ ...param, arkB: v === "" ? 0 : v })} /></Felt>
+          <Felt tittel={t("Fronthøyde")}><Mm steg={50} verdi={param.arkH} sett={(v) => settParam({ ...param, arkH: v === "" ? 0 : v })} /></Felt>
           {param.arkType !== "flatt" && <Felt tittel={t("Takvinkel")}><input type="number" step="1" placeholder={param.arkType === "saltak" ? t("som hovedtaket") : t("auto")} value={param.arkVinkel} onChange={(e) => settParam({ ...param, arkVinkel: e.target.value })} /><i>°</i></Felt>}
-          <Felt tittel={t("Utstikk")}><input type="number" step="50" value={param.arkUtstikk} onChange={(e) => settParam({ ...param, arkUtstikk: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Utstikk")}><Mm steg={50} verdi={param.arkUtstikk} sett={(v) => settParam({ ...param, arkUtstikk: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Vindu i fronten")}><input type="checkbox" checked={param.arkVindu} onChange={(e) => settParam({ ...param, arkVindu: e.target.checked })} /></Felt>
         </>}
         {verktoy === "takvindu" && <>
           <Felt tittel={t("Størrelse")}><select value={`${param.tvB}x${param.tvL}`} onChange={(e) => { const [b, l] = e.target.value.split("x").map(Number); settParam({ ...param, tvB: b, tvL: l }); }}>
             {[[550, 780], [660, 1180], [780, 980], [780, 1180], [780, 1400], [940, 1600], [1140, 1180], [1340, 980]].map(([b, l]) => <option key={b + "x" + l} value={`${b}x${l}`}>{b / 10} × {l / 10} cm</option>)}</select></Felt>
-          <Felt tittel={t("Bredde")}><input type="number" step="10" value={param.tvB} onChange={(e) => settParam({ ...param, tvB: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Lengde")}><input type="number" step="10" value={param.tvL} onChange={(e) => settParam({ ...param, tvL: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Bredde")}><Mm steg={10} verdi={param.tvB} sett={(v) => settParam({ ...param, tvB: v === "" ? 0 : v })} /></Felt>
+          <Felt tittel={t("Lengde")}><Mm steg={10} verdi={param.tvL} sett={(v) => settParam({ ...param, tvL: v === "" ? 0 : v })} /></Felt>
         </>}
         {verktoy === "kote" && <>
           <Felt tittel={t("Kotemål")}><select value={param.koteFast ? "fast" : "auto"} onChange={(e) => settParam({ ...param, koteFast: e.target.value === "fast" })}>
@@ -1306,7 +1307,7 @@ export default function App() {
         </>}
         {verktoy === "soyle" && <>
           <Profilvalg motor={motor} system={param.soSystem} dim={param.soDim} sett={(sy, d) => settParam({ ...param, soSystem: sy, soDim: d })} />
-          <label>{t("Høyde")}<input type="number" step="10" placeholder={t("Etasje")} value={param.soH} onChange={(e) => settParam({ ...param, soH: e.target.value })} /><i>mm</i></label>
+          <label>{t("Høyde")}<Mm steg={10} plassholder={t("Etasje")} verdi={param.soH} sett={(v) => settParam({ ...param, soH: String(v) })} /></label>
           <label>{t("Vinkel")}<input type="number" step="5" value={param.soVinkel} onChange={(e) => settParam({ ...param, soVinkel: e.target.value })} /><i>°</i></label>
           <label className="va-hake"><input type="checkbox" checked={param.soBaer} onChange={(e) => settParam({ ...param, soBaer: e.target.checked })} />{t("Bærende")}</label>
           <label className="va-hake"><input type="checkbox" checked={param.soUte} onChange={(e) => settParam({ ...param, soUte: e.target.checked })} />{t("Utvendig")}</label>
@@ -1316,8 +1317,8 @@ export default function App() {
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.bjForm} sett={(v) => settParam({ ...param, bjForm: v })} valg={[["rett", t("Rett bjelke"), "M4 12h16"], ["bue", t("Buet bjelke (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <label>{t("Ankerpunkt")}<select value={param.bjPos} onChange={(e) => settParam({ ...param, bjPos: e.target.value })}>
             <option value="overkant">{t("Overkant")}</option><option value="senter">{t("Senter")}</option><option value="underkant">{t("Underkant")}</option></select></label>
-          <label>{t("Høyde start")}<input type="number" step="10" placeholder={t("Etasje")} value={param.bjOk} onChange={(e) => settParam({ ...param, bjOk: e.target.value })} /><i>mm</i></label>
-          <label title={t("Annen høyde i sluttpunktet gir skrå bjelke")}>{t("Høyde slutt")}<input type="number" step="10" placeholder={t("Som start")} value={param.bjSk} onChange={(e) => settParam({ ...param, bjSk: e.target.value })} /><i>mm</i></label>
+          <label>{t("Høyde start")}<Mm steg={10} plassholder={t("Etasje")} verdi={param.bjOk} sett={(v) => settParam({ ...param, bjOk: String(v) })} /></label>
+          <label title={t("Annen høyde i sluttpunktet gir skrå bjelke")}>{t("Høyde slutt")}<Mm steg={10} plassholder={t("Som start")} verdi={param.bjSk} sett={(v) => settParam({ ...param, bjSk: String(v) })} /></label>
           <label className="va-hake"><input type="checkbox" checked={param.bjBaer} onChange={(e) => settParam({ ...param, bjBaer: e.target.checked })} />{t("Bærende")}</label>
           <label className="va-hake"><input type="checkbox" checked={param.bjUte} onChange={(e) => settParam({ ...param, bjUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
@@ -1329,16 +1330,16 @@ export default function App() {
           <option value="overflater">{t("Overflater (rom)")}</option><option value="uverdi">{t("U-verdi")}</option><option value="brann">{t("Brannklasse")}</option></select></Felt>}
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<Lengde verdi={param.rampeB} steg={10} sett={(v) => settParam({ ...param, rampeB: v })} /></label>
-          <label>{t("Stigning opp")}<input type="number" step="10" value={param.rampeH > 0 ? mm(param.rampeH) : ""} placeholder={t("til etasjen over")} onChange={(e) => settParam({ ...param, rampeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Stigning opp")}<Lengde steg={10} verdi={param.rampeH > 0 ? param.rampeH : null} plassholder={t("til etasjen over")} sett={(v) => settParam({ ...param, rampeH: v })} /></label>
         </>}
         {verktoy === "nabobygg" && <>
           <label>{t("Navn")}<input value={param.naboNavn} onChange={(e) => settParam({ ...param, naboNavn: e.target.value })} /></label>
-          <label>{t("Mønehøyde (relativ kote)")}<input type="number" step="10" placeholder="—" value={param.naboH} onChange={(e) => settParam({ ...param, naboH: e.target.value })} /><i>mm</i></label>
+          <label>{t("Mønehøyde (relativ kote)")}<Mm steg={10} plassholder="—" verdi={param.naboH} sett={(v) => settParam({ ...param, naboH: String(v) })} /></label>
         </>}
         {verktoy === "himling" && <>
           <label>{t("Høyde over gulv")}<Lengde verdi={param.himlingH} steg={10} sett={(v) => settParam({ ...param, himlingH: v })} /></label>
           <Himlingsvalg motor={motor} verdi={param.himlingMat} sett={(v) => settParam({ ...param, himlingMat: v })} />
-          <label title={t("Avstand fra underkant himling til konstruksjonen over. Tomt = opp til etasjen over.")}>{t("Nedheng")}<input type="number" step="10" placeholder={t("Auto")} value={param.himlingHeng} onChange={(e) => settParam({ ...param, himlingHeng: e.target.value })} /><i>mm</i></label>
+          <label title={t("Avstand fra underkant himling til konstruksjonen over. Tomt = opp til etasjen over.")}>{t("Nedheng")}<Mm steg={10} plassholder={t("Auto")} verdi={param.himlingHeng} sett={(v) => settParam({ ...param, himlingHeng: String(v) })} /></label>
         </>}
         {verktoy === "terrengpunkt" && <label>{t("Kote")}<Lengde verdi={param.terrengZ} steg={10} sett={(v) => settParam({ ...param, terrengZ: v })} /></label>}
         {verktoy === "trapp" && <>
@@ -1361,7 +1362,7 @@ export default function App() {
         </>}
         {verktoy === "elektro" && <>
           <Felt tittel={t("Symbol")}><Verktoytype verktoy="el" vt={{ el: ELTYPER }} verdi={ELTYPER.find((x) => x.p.sym === param.elSymbol)?.navn || ""} sett={(ti) => settParam({ ...param, elSymbol: ti.p!.sym, elHoyde: 0 })} /></Felt>
-          <label>{t("Høyde")}<input type="number" step="10" value={param.elHoyde > 0 ? mm(param.elHoyde) : ""} placeholder={t("standard")} onChange={(e) => settParam({ ...param, elHoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Høyde")}<Lengde steg={10} verdi={param.elHoyde > 0 ? param.elHoyde : null} plassholder={t("standard")} sett={(v) => settParam({ ...param, elHoyde: v })} /></label>
           {param.elSymbol !== "tavle" && <><label>{t("Kurs")}<select value={param.kurs} onChange={(e) => settParam({ ...param, kurs: e.target.value })}>
             <option value="">{t("Ingen")}</option>{(elektro?.kurser || []).map((k: any) => <option key={k.id} value={k.id}>{k.navn}{k.tavleNavn ? ` · ${k.tavleNavn}` : ""}</option>)}</select></label>
           <button onClick={() => settNyKurs({ navn: `Kurs ${(elektro?.kurser?.length || 0) + 1}`, tavle: elektro?.tavler?.[0]?.id || "", sikring: "16", kabeltype: "PR 3G1,5" })}>{t("Ny kurs")}</button></>}
@@ -1444,7 +1445,7 @@ export default function App() {
             {nyEtasje ? (
               <div className="va-skjema">
                 <input autoFocus value={nyEtasje.navn} placeholder={t("Navn")} onChange={(e) => settNyEtasje({ ...nyEtasje, navn: e.target.value })} />
-                <input type="number" value={nyEtasje.kote} placeholder={t("Kote")} onChange={(e) => settNyEtasje({ ...nyEtasje, kote: e.target.value })} /><i>mm</i>
+                <Mm verdi={nyEtasje.kote} plassholder={t("Kote")} sett={(v) => settNyEtasje({ ...nyEtasje, kote: String(v) })} />
                 <div className="va-rad">
                   <button className="hoved" onClick={async () => { await kjor("nyEtasje", { navn: nyEtasje.navn || t("Ny etasje"), kote: (parseFloat(nyEtasje.kote) || 0) / 1000 }); settNyEtasje(null); }}>{t("Legg til")}</button>
                   <button onClick={() => settNyEtasje(null)}>{t("Avbryt")}</button>
@@ -1485,7 +1486,7 @@ export default function App() {
           <option value="alle">{t("Alle")}</option><option value="arkitekt">{t("Arkitekt")}</option><option value="konstruksjon">{t("Konstruksjon")}</option>
           <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select>
           <button className="va-ikonknapp" title={t("Laginnstillinger …")} onClick={() => settLagDialog(true)}>☰</button></label>
-        <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<input type="number" step="50" value={Math.round(kuttHoyde * 1000)} onChange={(e) => settKuttHoyde(Math.max(0.1, (parseFloat(e.target.value) || 1200) / 1000))} /><i>mm</i></label>
+        <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<Lengde steg={50} verdi={kuttHoyde} sett={(v) => settKuttHoyde(Math.max(0.1, v || 1.2))} /></label>
         <label className="va-hake" title={t("Konturene av en annen etasje i planen, med festepunkter (som spøkelsesetasje i ArchiCAD)")}>{t("Spøkelse")}<select value={spok} onChange={(e) => settSpok(e.target.value as any)}><option value="av">{t("Av")}</option><option value="under">{t("Etasjen under")}</option><option value="over">{t("Etasjen over")}</option></select></label>
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
@@ -1549,7 +1550,7 @@ export default function App() {
             {nyType.lag.map((l, i) => (
               <div className="va-rad" key={i}>
                 <input value={l.materiale} placeholder={t("Materiale")} onChange={(e) => { const lag = [...nyType.lag]; lag[i] = { ...l, materiale: e.target.value }; settNyType({ ...nyType, lag }); }} />
-                <input type="number" value={l.tykkelse} placeholder={t("Tykkelse")} onChange={(e) => { const lag = [...nyType.lag]; lag[i] = { ...l, tykkelse: e.target.value }; settNyType({ ...nyType, lag }); }} /><i>mm</i>
+                <Mm steg={1} verdi={l.tykkelse} plassholder={t("Tykkelse")} sett={(v) => { const lag = [...nyType.lag]; lag[i] = { ...l, tykkelse: String(v) }; settNyType({ ...nyType, lag }); }} />
                 <button onClick={() => settNyType({ ...nyType, lag: nyType.lag.filter((_, j) => j !== i) })}>×</button>
               </div>
             ))}
@@ -1611,11 +1612,11 @@ export default function App() {
             <h3>{t("Hull i bjelke")}</h3>
             <p className="va-tom">{t("Gjennomføring for rør eller kanal, på tvers gjennom bjelken. Kontroller kapasiteten med den som prosjekterer konstruksjonen.")}</p>
             <label>{t("Form")}<select value={bjh.form} onChange={(e) => settBjh({ ...bjh, form: e.target.value })}><option value="rund">{t("Rund")}</option><option value="firkant">{t("Firkantet")}</option></select></label>
-            {bjh.form === "rund" ? <label>{t("Diameter")}<input type="number" step="5" value={bjh.d} onChange={(e) => settBjh({ ...bjh, d: e.target.value })} /><i>mm</i></label> : <>
-              <label>{t("Bredde")}<input type="number" step="5" value={bjh.b} onChange={(e) => settBjh({ ...bjh, b: e.target.value })} /><i>mm</i></label>
-              <label>{t("Høyde")}<input type="number" step="5" value={bjh.h} onChange={(e) => settBjh({ ...bjh, h: e.target.value })} /><i>mm</i></label></>}
-            <label>{t("Avstand fra bjelkens start til senter")}<input type="number" step="10" value={bjh.avst} onChange={(e) => settBjh({ ...bjh, avst: e.target.value })} /><i>mm</i></label>
-            <label>{t("Senter over underkant (tom = midt i)")}<input type="number" step="5" value={bjh.senter} placeholder="—" onChange={(e) => settBjh({ ...bjh, senter: e.target.value })} /><i>mm</i></label>
+            {bjh.form === "rund" ? <label>{t("Diameter")}<Mm steg={5} verdi={bjh.d} sett={(v) => settBjh({ ...bjh, d: String(v) })} /></label> : <>
+              <label>{t("Bredde")}<Mm steg={5} verdi={bjh.b} sett={(v) => settBjh({ ...bjh, b: String(v) })} /></label>
+              <label>{t("Høyde")}<Mm steg={5} verdi={bjh.h} sett={(v) => settBjh({ ...bjh, h: String(v) })} /></label></>}
+            <label>{t("Avstand fra bjelkens start til senter")}<Mm steg={10} verdi={bjh.avst} sett={(v) => settBjh({ ...bjh, avst: String(v) })} /></label>
+            <label>{t("Senter over underkant (tom = midt i)")}<Mm steg={5} plassholder="—" verdi={bjh.senter} sett={(v) => settBjh({ ...bjh, senter: String(v) })} /></label>
             <div className="va-dialog-knapper"><button onClick={() => settBjh(null)}>{t("Avbryt")}</button>
               <button className="hoved" onClick={async () => { const d = bjh; settBjh(null); const n = (x: string) => (parseFloat(x) || 0) / 1000;
                 await kjor("bjelkehull", { id: d.id, form: d.form, diameter: n(d.d), bredde: n(d.b), hoyde: n(d.h), avstand: n(d.avst), senter: d.senter === "" ? null : n(d.senter) }); }}>{t("Lag hull")}</button></div>
@@ -1628,7 +1629,7 @@ export default function App() {
             <h3>{t("Hjørnevindu")}</h3>
             <p className="va-tom">{t("To glassfelt som møtes i hjørnet uten post. Veggene åpnes helt ut i hjørnet. Bredden måles fra der glassene møtes.")}</p>
             {([["b1", "Bredde langs første vegg"], ["b2", "Bredde langs andre vegg"], ["h", "Høyde"], ["br", "Brystning"]] as const).map(([k, n]) => (
-              <label key={k}>{t(n)}<input type="number" step="10" value={(hjv as any)[k]} onChange={(e) => settHjv({ ...hjv, [k]: e.target.value })} /><i>mm</i></label>))}
+              <label key={k}>{t(n)}<Mm verdi={(hjv as any)[k]} sett={(v) => settHjv({ ...hjv, [k]: String(v) })} /></label>))}
             <label>{t("Plassering i veggen")}<select value={hjv.plass} onChange={(e) => settHjv({ ...hjv, plass: e.target.value })}>
               <option value="utvendig">{t("Mot utside (i vindsperreplanet)")}</option><option value="senter">{t("Senter")}</option><option value="innvendig">{t("Mot innside")}</option></select></label>
             <div className="va-dialog-knapper"><button onClick={() => settHjv(null)}>{t("Avbryt")}</button>
@@ -1815,9 +1816,10 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <>
         <div><span>{t("Lengde")}</span><b>{mm(e.lengde)} mm</b></div>
         <div><span>{t("Tykkelse")}</span><b>{mm(e.tykkelse)} mm</b></div>
+        {imperialNaa() ? <label><span>{t("Høyde")}</span><Lengde verdi={e.hoyde} sett={(v) => v > 0 && kjor("vegghoyde", { id: e.id, hoyde: v })} /></label> :
         <label><span>{t("Høyde")}</span><input type="number" value={hoyde} onChange={(x) => settHoyde(x.target.value)}
           onBlur={() => hoyde !== mm(e.hoyde) && parseFloat(hoyde) > 0 && kjor("vegghoyde", { id: e.id, hoyde: parseFloat(hoyde) / 1000 })}
-          onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>
+          onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>}
         <div><span></span><small>{e.parametrisk ? t("Parametrisk") : t("Kan ikke endres parametrisk (modellen har fri form).")}</small></div>
       </>}
       <label><span>{t("Renovering")}</span><select value={statusAv(e)} onChange={(x) => kjor("settStatus", { ids: [e.id], status: x.target.value })}>
@@ -1872,7 +1874,11 @@ function Romfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
 }
 
 type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string; etasje?: string; p1?: number[]; p2?: number[] };
-const SKALAER = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+const SKALAER_M = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+// amerikanske målestokker (arkitekt og ingeniør), vist som 1/4" = 1'-0"
+const US_SKALA: [number, string][] = [[12, '1" = 1\'-0"'], [16, '3/4" = 1\'-0"'], [24, '1/2" = 1\'-0"'], [32, '3/8" = 1\'-0"'], [48, '1/4" = 1\'-0"'], [64, '3/16" = 1\'-0"'], [96, '1/8" = 1\'-0"'], [128, '3/32" = 1\'-0"'], [192, '1/16" = 1\'-0"'], [120, '1" = 10\''], [240, '1" = 20\''], [480, '1" = 40\''], [1200, '1" = 100\'']];
+const skalaer = () => (imperialNaa() ? [...US_SKALA.map((x) => x[0]).sort((a, b) => a - b), ...SKALAER_M.filter((x) => x <= 10)] : SKALAER_M);
+const skalaNavn = (x: number) => (imperialNaa() && US_SKALA.find((s) => s[0] === x)?.[1]) || `1:${x}`;
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
 function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne2D, bilde3d }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void; apne2D?: (id: string) => void; bilde3d?: () => string | undefined }) {
@@ -1996,7 +2002,7 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             <label title={t("Tittelen under hver tegning på arket. «Med nummer» gir tegningsnummer i sirkel, som i vanlige tegningssett.")}>{t("Tegningstittel")}<select value={lay.tittelstil || "standard"} onChange={(e) => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tittelstil: e.target.value } : l))}>
               <option value="standard">{t("Standard")}</option><option value="nummer">{t("Med nummer")}</option><option value="ingen">{t("Ingen tittel")}</option></select></label>
             <label>{t("Legg til")}<select value={nyTegning.tegning} onChange={(e) => settNyTegning({ ...nyTegning, tegning: e.target.value })}><option value="">{t("Velg tegning …")}</option>{liste.map((d) => <option key={d.id} value={d.id}>{d.navn}</option>)}</select></label>
-            <select value={nyTegning.skala} onChange={(e) => settNyTegning({ ...nyTegning, skala: +e.target.value })}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select>
+            <select value={nyTegning.skala} onChange={(e) => settNyTegning({ ...nyTegning, skala: +e.target.value })}>{skalaer().map((x) => <option key={x} value={x}>{skalaNavn(x)}</option>)}</select>
             <button disabled={!nyTegning.tegning} onClick={async () => { const r = await kjor("leggPaaLayout", { layout: lay.id, tegning: nyTegning.tegning, skala: nyTegning.skala }); settLayouter(r.layouter); }}>+</button>
             <button title={t("Legg et bilde på arket: illustrasjon, render, kartutsnitt")} onClick={async () => {
               const d = await (window as any).vidde.velgBilde(); if (!d) return;
@@ -2012,7 +2018,7 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             <span className="va-tom">{t("Dra tegningene på arket for å flytte dem.")}</span>
             <button className="hoved" onClick={async () => { const r = await motor("svgLayout", { layout: lay.id, felt }); const [w2, h2] = ARK_MM[r.ark] || ARK_MM.A3; const sti = await window.vidde.lagPdf([{ svg: r.svg, w: w2, h: h2 }], `${lay.navn}.pdf`); settMelding(sti ? t("Lagret") + ": " + sti : ""); }}>PDF</button>
           </>}
-          {!lay && <><label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select></label>
+          {!lay && <><label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{skalaer().map((x) => <option key={x} value={x}>{skalaNavn(x)}</option>)}</select></label>
           <label>{t("Ark")}<select value={ark} onChange={(e) => { settArk(e.target.value); lagre({ ark: e.target.value }); }}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
           <label title={t("Som ArchiCAD: forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
@@ -2232,7 +2238,7 @@ function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promis
     <label>{t("Navn")}<input value={p.romNavn} onChange={(e) => sett({ romNavn: e.target.value })} /></label>
     <label>{t("Nummer")}<input value={p.romNr} placeholder={t("Neste ledige")} style={{ width: 80 }} onChange={(e) => sett({ romNr: e.target.value })} /></label>
     <label className="va-hake"><input type="checkbox" checked={p.romTopp} onChange={(e) => sett({ romTopp: e.target.checked })} />{t("Til etasjen over")}</label>
-    {!p.romTopp && <label>{t("Høyde")}<input type="number" step="10" value={Math.round(p.romH * 1000)} onChange={(e) => sett({ romH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+    {!p.romTopp && <label>{t("Høyde")}<Lengde verdi={p.romH} sett={(v) => sett({ romH: v })} /></label>}
     <span className="va-nedtrekk"><button onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); settStempelApen(stempelApen ? null : { x: r.left, y: r.bottom + 4 }); }}>{t("Romstempel")} ▾</button>
       {stempelApen && <div className="va-nedtrekk-panel" style={{ left: stempelApen.x, top: stempelApen.y }} onMouseLeave={() => settStempelApen(null)}>
         {STEMPEL.map(([id, n]) => <label key={id} className="va-hake"><input type="checkbox" checked={p.romStempel.includes(id)}
@@ -2360,12 +2366,12 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
   // døren/vinduet bygges på nytt med ny id: velg den nye, så infoboksen blir stående
   const endre = async (felt: Record<string, unknown>) => { const r = await kjor("endreAapning", { id: e.id, ...felt }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
   const send = (felt: string, v: string, gammel: number) => { const n = parseFloat(v); if (!isNaN(n) && Math.abs(n - gammel * 1000) > 0.5) endre({ [felt]: n / 1000 }); };
-  const inn = (verdi: string, sett: (v: string) => void, felt: string, gammel: number) => <input type="number" value={verdi} onChange={(x) => sett(x.target.value)}
+  const inn = (verdi: string, sett: (v: string) => void, felt: string, gammel: number) => imperialNaa() ? <Lengde verdi={gammel} sett={(v) => Math.abs(v - gammel) > 0.0005 && endre({ [felt]: v })} /> : <input type="number" value={verdi} onChange={(x) => sett(x.target.value)}
     onBlur={() => send(felt, verdi, gammel)} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} />;
   return <>
-    <label><span>{t("Bredde")}</span>{inn(b, settB, "bredde", e.bredde || 0)}<i>mm</i></label>
-    <label><span>{t("Høyde")}</span>{inn(h, settH, "hoyde", e.hoyde || 0)}<i>mm</i></label>
-    {!dor && <label><span>{t("Brystning")}</span>{inn(br, settBr, "brystning", (e as any).brystning || 0)}<i>mm</i></label>}
+    <label><span>{t("Bredde")}</span>{inn(b, settB, "bredde", e.bredde || 0)}{!imperialNaa() && <i>mm</i>}</label>
+    <label><span>{t("Høyde")}</span>{inn(h, settH, "hoyde", e.hoyde || 0)}{!imperialNaa() && <i>mm</i>}</label>
+    {!dor && <label><span>{t("Brystning")}</span>{inn(br, settBr, "brystning", (e as any).brystning || 0)}{!imperialNaa() && <i>mm</i>}</label>}
     {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
       <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
       <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
@@ -2475,7 +2481,8 @@ function Terrengflatefelt({ id, d, kjor }: { id: string; d: { art: string; plane
   return <>
     <div><span>{t("Type")}</span><select value={d.art} onChange={(e) => kjor("endreTerrengflate", { id, art: e.target.value })}>{FLATETYPER.map((x) => <option key={x.p.art} value={x.p.art}>{t(x.navn)}</option>)}</select></div>
     <div><span>{t("Planert (flat)")}</span><input type="checkbox" checked={!!d.planert} onChange={(e) => kjor("endreTerrengflate", { id, planert: e.target.checked, hoyde: (parseFloat(h) || 0) / 1000 })} /></div>
-    {!!d.planert && <div><span>{t("Kote")}</span><input type="number" step="10" value={h} onChange={(e) => settH(e.target.value)} onBlur={() => kjor("endreTerrengflate", { id, planert: true, hoyde: (parseFloat(h) || 0) / 1000 })} /><i>mm</i></div>}
+    {!!d.planert && imperialNaa() && <div><span>{t("Kote")}</span><Lengde verdi={parseFloat(d.planert) || 0} sett={(v) => kjor("endreTerrengflate", { id, planert: true, hoyde: v })} /></div>}
+    {!!d.planert && !imperialNaa() && <div><span>{t("Kote")}</span><input type="number" step="10" value={h} onChange={(e) => settH(e.target.value)} onBlur={() => kjor("endreTerrengflate", { id, planert: true, hoyde: (parseFloat(h) || 0) / 1000 })} /><i>mm</i></div>}
     <div><span>{t("Areal")}</span><b>{(d.areal || 0).toFixed(1).replace(".", ",")} m²</b></div>
   </>;
 }
@@ -2611,7 +2618,7 @@ function SjiktTypebehandler({ klasse, settKlasse, typer, motor, kjor, lukk }: { 
               {utkast.lag.map((l, i) => <div key={i} className="va-typebeh-rad">
                 <span className="va-farge" style={{ background: l.farge || farge(l.materiale) ? `rgb(${(l.farge || farge(l.materiale))!.map((x) => Math.round(x * 255)).join(",")})` : "#ccc" }} />
                 <input list="va-matliste" value={l.materiale} placeholder={t("Materiale")} onChange={(e) => endreLag(i, { materiale: e.target.value })} />
-                <input type="number" step="0.5" value={l.tykkelse} onChange={(e) => endreLag(i, { tykkelse: e.target.value })} /><i>mm</i>
+                <Mm steg={0.5} verdi={l.tykkelse} sett={(v) => endreLag(i, { tykkelse: String(v) })} />
                 <button title={t("Flytt opp")} onClick={() => flytt(i, -1)}>↑</button><button title={t("Flytt ned")} onClick={() => flytt(i, 1)}>↓</button>
                 <button title={t("Fjern sjiktet")} onClick={() => settUtkast({ ...utkast, lag: utkast.lag.filter((_, j) => j !== i) })}>×</button>
               </div>)}
@@ -2683,6 +2690,7 @@ function Solpanel({ motor, kjor, flate, lukk, melding }: { motor: (c: string, a?
 function Bueradius({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const r0 = String(Math.round((e as any).bueradius * 1000)); const [r, settR] = useState(r0);
   useEffect(() => settR(r0), [e.id, r0]);
+  if (imperialNaa()) return <label><span>{t("Radius")}</span><Lengde verdi={(e as any).bueradius} sett={async (v) => { if (v > 0) { const res = await kjor("endreBueradius", { id: e.id, radius: v }); if (res?.id) (window as any).__vaFlate?.settValgt([res.id]); } }} /></label>;
   return <label><span>{t("Radius")}</span><input type="number" step="50" value={r} onChange={(x) => settR(x.target.value)}
     onBlur={async () => { if (r !== r0 && parseFloat(r) > 0) { const res = await kjor("endreBueradius", { id: e.id, radius: parseFloat(r) / 1000 }); if (res?.id) (window as any).__vaFlate?.settValgt([res.id]); } }}
     onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
@@ -2694,7 +2702,7 @@ function Takoppletfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: 
   const [f, settF] = useState({ bredde: mm(o.bredde), fronthoyde: mm(o.fronthoyde), utstikk: mm(o.utstikk), vinkel: o.vinkel != null ? String(Math.round(o.vinkel * 10) / 10) : "" });
   useEffect(() => settF({ bredde: mm(o.bredde), fronthoyde: mm(o.fronthoyde), utstikk: mm(o.utstikk), vinkel: o.vinkel != null ? String(Math.round(o.vinkel * 10) / 10) : "" }), [o.gruppe, o.bredde, o.fronthoyde, o.vinkel]);
   const endre = async (ekstra: Record<string, unknown>) => { const r = await kjor("endreTakopplett", { id: o.gruppe, ...ekstra }); if (r?.deler) (window as any).__vaFlate?.settValgt(r.deler); };
-  const tall = (k: "bredde" | "fronthoyde" | "utstikk", navn: string) => <label><span>{navn}</span><input type="number" step="50" value={f[k]} onChange={(x) => settF({ ...f, [k]: x.target.value })}
+  const tall = (k: "bredde" | "fronthoyde" | "utstikk", navn: string) => imperialNaa() ? <label><span>{navn}</span><Lengde verdi={o[k]} sett={(v) => v >= 0 && endre({ [k]: v })} /></label> : <label><span>{navn}</span><input type="number" step="50" value={f[k]} onChange={(x) => settF({ ...f, [k]: x.target.value })}
     onBlur={() => { const v = parseFloat(f[k]); if (v >= 0 && f[k] !== mm(o[k])) endre({ [k]: v / 1000 }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
   return <>
     <h4>{t("Takopplett")}</h4>
@@ -2713,7 +2721,7 @@ function Utsparingfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: 
   const [f, settF] = useState({ bredde: mm(u.bredde), hoyde: mm(u.hoyde), underkant: mm(u.underkant), dybde: mm(u.dybde) || "100" });
   useEffect(() => settF({ bredde: mm(u.bredde), hoyde: mm(u.hoyde), underkant: mm(u.underkant), dybde: mm(u.dybde) || "100" }), [e.id]);
   const endre = async (ekstra: Record<string, unknown>) => { const r = await kjor("endreUtsparing", { id: e.id, ...ekstra }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
-  const tall = (k: keyof typeof f, navn: string, felt: string) => <label><span>{navn}</span><input type="number" step="10" value={f[k]} onChange={(x) => settF({ ...f, [k]: x.target.value })}
+  const tall = (k: keyof typeof f, navn: string, felt: string) => imperialNaa() ? <label><span>{navn}</span><Lengde verdi={u[felt]} sett={(v) => v >= 0 && endre({ [felt]: v })} /></label> : <label><span>{navn}</span><input type="number" step="10" value={f[k]} onChange={(x) => settF({ ...f, [k]: x.target.value })}
     onBlur={() => { const v = parseFloat(f[k]); if (v >= 0 && String(f[k]) !== mm(u[felt])) endre({ [felt]: v / 1000 }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
   return <>
     <h4>{u.nisje ? t("Nisje") : t("Utsparing")}</h4>

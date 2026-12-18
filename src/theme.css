@@ -587,3 +587,4 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 
 .va-aksebilde { width: 100%; height: 150px; display: block; margin-bottom: 8px; color: var(--muted); }
 .va-aksebilde text { fill: var(--text); }
+.va-etasjetabell td > i { display: none; }

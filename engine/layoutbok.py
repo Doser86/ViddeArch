@@ -101,7 +101,7 @@ class Layoutbok:
                              {**self.tittelfelt(None, felt or {}), "tegning": lay["navn"], "nummer": lay.get("nummer") or (felt or {}).get("nummer") or "", "revisjoner": revs})
         skalaer = sorted({p["skala"] for p in lay["tegninger"]})
         if len(skalaer) > 1:
-            ramme = ramme.replace(f"1:{int(skala0)} ({ark})", "Som vist (" + ark + ")")
+            ramme = ramme.replace(html.escape(f"{self.skalatekst(skala0)} ({ark})"), "Som vist (" + ark + ")").replace(f"{self.skalatekst(skala0)} ({ark})", "Som vist (" + ark + ")")
         for p, t in tegnet:
             nr += 1
             x0, y0, x1, y1 = self._grenser(t["prim"], p["skala"])
@@ -138,9 +138,9 @@ class Layoutbok:
                     f'<text x="{cx:.2f}" y="{cy + 1.4:.2f}" font-size="4" font-weight="700" fill="#111" text-anchor="middle">{html.escape(nr)}</text>'
                     f'<text x="{tx:.2f}" y="{cy - 1.2:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
                     f'<line x1="{tx:.2f}" y1="{cy:.2f}" x2="{tx + max(40, bredde - 2 * r - 2.5):.2f}" y2="{cy:.2f}" stroke="#111" stroke-width="0.35"/>'
-                    f'<text x="{tx:.2f}" y="{cy + 3.6:.2f}" font-size="2.4" fill="#444">1:{skala}</text>')
+                    f'<text x="{tx:.2f}" y="{cy + 3.6:.2f}" font-size="2.4" fill="#444">{html.escape(self.skalatekst(skala))}</text>')
         return (f'<text x="{x:.2f}" y="{y:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
-                f'<text x="{x:.2f}" y="{y + 4.2:.2f}" font-size="2.4" fill="#444">1:{skala}</text>'
+                f'<text x="{x:.2f}" y="{y + 4.2:.2f}" font-size="2.4" fill="#444">{html.escape(self.skalatekst(skala))}</text>'
                 f'<line x1="{x:.2f}" y1="{y + 1.2:.2f}" x2="{x + bredde:.2f}" y2="{y + 1.2:.2f}" stroke="#111" stroke-width="0.35"/>')
 
     def legg_bilde_paa_layout(self, layout_id, data, bredde=80.0, hoyde=None, tekst=""):

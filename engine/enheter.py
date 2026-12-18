@@ -49,7 +49,20 @@ def tolk_lengde(tekst):
     return float(s) / 1000.0
 
 
+# amerikanske målestokker: forhold -> tekst (arkitekt og ingeniør)
+US_SKALA = {12: '1" = 1\'-0"', 16: '3/4" = 1\'-0"', 24: '1/2" = 1\'-0"', 32: '3/8" = 1\'-0"', 48: '1/4" = 1\'-0"', 64: '3/16" = 1\'-0"',
+            96: '1/8" = 1\'-0"', 128: '3/32" = 1\'-0"', 192: '1/16" = 1\'-0"', 120: '1" = 10\'', 240: '1" = 20\'', 360: '1" = 30\'', 480: '1" = 40\'',
+            600: '1" = 50\'', 1200: '1" = 100\''}
+
+
 class Enheter:
+    def skalatekst(self, skala):
+        """Målestokken slik den skrives på arket: 1:100 i Norge, 1/4" = 1'-0" i USA når forholdet finnes."""
+        s = int(round(float(skala)))
+        if self.enhetssystem() == "imperial" and s in US_SKALA:
+            return US_SKALA[s]
+        return f"1:{s}"
+
     def enhetssystem(self):
         p = self.f.by_type("IfcProject")[0] if self.f is not None else None
         d = uel.get_pset(p, "ViddeArch_Enheter") if p is not None else None

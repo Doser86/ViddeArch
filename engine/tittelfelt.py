@@ -148,6 +148,6 @@ class Tittelfelt:
         rev = felt.get("revisjon") or ((self.revisjoner_for(tegning) or [{}])[-1].get("rev", "") if self.f is not None else "")
         v = {k: felt.get(k, "") for k in FELT}
         v.update({"prosjekt": felt.get("prosjekt") or (self.f.by_type("IfcProject")[0].Name or ""), "tegning": felt.get("tegning") or tegning.get("navn", ""),
-                  "malestokk": f"1:{int(skala)} ({format})", "dato": dato, "rev": rev, "ansvarlig": felt.get("ansvarlig") or felt.get("firma") or "",
+                  "malestokk": f"{self.skalatekst(skala)} ({format})", "dato": dato, "rev": rev, "ansvarlig": felt.get("ansvarlig") or felt.get("firma") or "",
                   "logo": felt.get("logo") or ""})
         return v

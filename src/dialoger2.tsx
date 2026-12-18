@@ -1,7 +1,8 @@
+import { Mm } from "./mmfelt";
 // Dialoger: eksport, etasjeinnstillinger, nytt prosjekt, automatisk målsetting, hjørnekasser og kommandosøk.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n";
-import { tolkLengde } from "./enheter";
+import { tolkLengde, imperial, visLengde } from "./enheter";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -101,14 +102,14 @@ export function Etasjedialog({ etasjer, kjor, lukk, ferdig }: { etasjer: Etasje[
   return (
     <Ramme tittel={t("Etasjeinnstillinger")} lukk={lukk} bredde={600}>
       <table className="va-etasjetabell">
-        <thead><tr><th>{t("Nr.")}</th><th>{t("Navn")}</th><th>{t("Kote")} (mm)</th><th>{t("Høyde til neste")} (mm)</th></tr></thead>
+        <thead><tr><th>{t("Nr.")}</th><th>{t("Navn")}</th><th>{t("Kote")}{imperial ? "" : " (mm)"}</th><th>{t("Høyde til neste")}{imperial ? "" : " (mm)"}</th></tr></thead>
         <tbody>
           {rader.map((r, i) => (
             <tr key={i} className={i === valgt ? "valgt" : ""} onClick={() => settValgt(i)}>
               <td>{rader.length - 1 - i}</td>
               <td><input value={r.navn} onChange={(e) => sett(i, { navn: e.target.value })} /></td>
-              <td>{i === rader.length - 1 ? <input type="number" step="10" value={nederste} onChange={(e) => settNederste(e.target.value)} title={t("Koten til nederste etasje. De andre regnes ut fra høydene.")} /> : <span className="va-kote">{Math.round(koter[i])}</span>}</td>
-              <td><input type="number" step="10" value={r.hoyde} onChange={(e) => sett(i, { hoyde: e.target.value })} /></td>
+              <td>{i === rader.length - 1 ? <Mm verdi={nederste} sett={(v) => settNederste(String(v))} tittel={t("Koten til nederste etasje. De andre regnes ut fra høydene.")} /> : <span className="va-kote">{imperial ? visLengde(koter[i] / 1000) : Math.round(koter[i])}</span>}</td>
+              <td><Mm verdi={r.hoyde} sett={(v) => sett(i, { hoyde: String(v) })} /></td>
             </tr>
           ))}
         </tbody>
@@ -143,9 +144,9 @@ export function NyttProsjekt({ lukk, lag }: { lukk: () => void; lag: (a: { navn:
     <Ramme tittel={t("Nytt prosjekt")} lukk={lukk} bredde={420}>
       <label>{t("Prosjektnavn")}<input autoFocus value={navn} onChange={(e) => settNavn(e.target.value)} /></label>
       <label>{t("Etasjer over terreng")}<input type="number" min="1" max="60" value={antall} onChange={(e) => settAntall(e.target.value)} /></label>
-      <label>{t("Etasjehøyde")} (mm)<input type="number" step="10" value={h} onChange={(e) => settH(e.target.value)} /></label>
+      <label>{t("Etasjehøyde")}<Mm steg={10} verdi={h} sett={(v) => settH(String(v))} /></label>
       <label className="va-avkryss"><input type="checkbox" checked={kjeller} onChange={(e) => settKjeller(e.target.checked)} />{t("Kjeller")}</label>
-      {kjeller && <label>{t("Kjellerhøyde")} (mm)<input type="number" step="10" value={hk} onChange={(e) => settHk(e.target.value)} /></label>}
+      {kjeller && <label>{t("Kjellerhøyde")}<Mm steg={10} verdi={hk} sett={(v) => settHk(String(v))} /></label>}
       <label className="va-avkryss"><input type="checkbox" checked={loft} onChange={(e) => settLoft(e.target.checked)} />{t("Loft")}</label>
       <p className="va-tom">{t("1. etasje får kote 0. Du kan endre alt senere under Design → Etasjeinnstillinger.")}</p>
       <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button>
@@ -175,8 +176,8 @@ export function Automaaldialog({ kjor, etasje, lukk, innvendig }: { kjor: Motor;
       <Kryss obj={kjeder} sett={settKjeder} k="aapninger" n="Dører og vinduer" />
       <Kryss obj={kjeder} sett={settKjeder} k="hjorner" n="Sprang og hjørner" />
       <Kryss obj={kjeder} sett={settKjeder} k="total" n="Totalmål" />
-      <label>{t("Avstand fra fasaden")} (mm)<input type="number" step="100" value={avstand} onChange={(e) => settAvstand(e.target.value)} /></label>
-      <label>{t("Avstand mellom kjedene")} (mm)<input type="number" step="50" value={mellom} onChange={(e) => settMellom(e.target.value)} /></label>
+      <label>{t("Avstand fra fasaden")}<Mm steg={100} verdi={avstand} sett={(v) => settAvstand(String(v))} /></label>
+      <label>{t("Avstand mellom kjedene")}<Mm steg={50} verdi={mellom} sett={(v) => settMellom(String(v))} /></label>
       <p className="va-tom">{t("Målene følger veggene når de flyttes. Kjører du på nytt, erstattes de forrige automatiske målene i etasjen.")}</p>
       <div className="va-dialog-knapper">
         <button onClick={() => { lukk(); innvendig(); }}>{t("Innvendig kjede …")}</button>
@@ -195,8 +196,8 @@ export function Hjornekassedialog({ kjor, etasje, valgte, lukk }: { kjor: Motor;
   return (
     <Ramme tittel={t("Hjørnekasser")} lukk={lukk} bredde={400}>
       <svg viewBox="0 0 120 70" className="va-hkbilde"><rect x="30" y="20" width="70" height="40" fill="#d9c7a3" /><rect x="22" y="12" width="8" height="38" fill="#fff" stroke="#555" /><rect x="22" y="12" width="40" height="8" fill="#fff" stroke="#555" /><text x="62" y="10" fontSize="7">{b} mm</text></svg>
-      <label>{t("Synlig bredde")} (mm)<input type="number" step="1" value={b} onChange={(e) => settB(e.target.value)} /></label>
-      <label>{t("Tykkelse")} (mm)<input type="number" step="1" value={tk} onChange={(e) => settT(e.target.value)} /></label>
+      <label>{t("Synlig bredde")}<Mm steg={1} verdi={b} sett={(v) => settB(String(v))} /></label>
+      <label>{t("Tykkelse")}<Mm steg={1} verdi={tk} sett={(v) => settT(String(v))} /></label>
       <label>{t("Farge")}<select value={farge} onChange={(e) => settFarge(e.target.value)}>
         {[["hvit", "Hvit"], ["svart", "Svart"], ["gra", "Grå"], ["antrasitt", "Antrasitt"], ["rod", "Rød"], ["natur", "Ubehandlet"]].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></label>
       <label className="va-avkryss"><input type="checkbox" checked={inn} onChange={(e) => settInn(e.target.checked)} />{t("Hjørnelist i innvendige hjørner")}</label>

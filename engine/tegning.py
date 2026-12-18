@@ -1541,6 +1541,26 @@ class Tegning:
                     return
                 ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
 
+    def _skalastav(self, skala, x, y):
+        """Grafisk målestokk (som ArchiCADs målestokklinjal): fire felt annenhver svart, i meter eller fot."""
+        k = 1000.0 / skala  # mm papir per meter
+        imp = self.f is not None and self.enhetssystem() == "imperial"
+        if imp:
+            kand, faktor, enhet = (4, 8, 16, 20, 40, 80, 100, 200, 400, 800), 0.3048, "ft"
+        else:
+            kand, faktor, enhet = (1, 2, 4, 5, 10, 20, 50, 100, 200, 500), 1.0, "m"
+        L = next((c for c in kand if 40 <= c * faktor * k <= 100), min(kand, key=lambda c: abs(c * faktor * k - 60)))
+        b = L * faktor * k
+        d = []
+        for i in range(4):
+            d.append(f'<rect x="{x + b * i / 4:.2f}" y="{y - 1.6:.2f}" width="{b / 4:.2f}" height="1.6" fill="{"#111" if i % 2 == 0 else "#fff"}" stroke="#111" stroke-width="0.2"/>')
+        for i in (0, 2, 4):
+            v = L * i / 4
+            tekst = f"{v:g}"
+            d.append(f'<text x="{x + b * i / 4:.2f}" y="{y + 2.6:.2f}" font-size="2" text-anchor="middle" fill="#111">{tekst}</text>')
+        d.append(f'<text x="{x + b + 2:.2f}" y="{y:.2f}" font-size="2" fill="#111">{enhet} · {html.escape(self.skalatekst(skala))}</text>')
+        return "".join(d)
+
     def svg_ark(self, tegning, skala=100, format="A3", felt=None):
         """Et helt ark: ramme, tittelfelt og tegningen sentrert i ledig område."""
         felt = felt or {}
@@ -1567,7 +1587,7 @@ class Tegning:
             ("Tegning", felt.get("tegning") or tegning.get("navn", "")),
             ("Tiltakets art", felt.get("tiltak") or ""), ("Adresse", " · ".join(x for x in (felt.get("adresse"), felt.get("gnrbnr")) if x)),
             ("Tiltakshaver", felt.get("tiltakshaver") or ""), ("Ansvarlig foretak", felt.get("ansvarlig") or felt.get("firma") or ""),
-            ("Tegningsnr.", felt.get("nummer") or ""), ("Målestokk", f"1:{int(skala)} ({format})"),
+            ("Tegningsnr.", felt.get("nummer") or ""), ("Målestokk", f"{self.skalatekst(skala)} ({format})"),
             ("Dato", dato), ("Rev.", rev),
             ("Tegnet", felt.get("tegnet") or ""), ("Vedleggsnr.", felt.get("vedlegg") or ""),
         ]
@@ -1611,6 +1631,8 @@ class Tegning:
                     tb.append(f'<text x="{tx + x_}" y="{y + 3.3}" font-size="2.4" fill="#111">{html.escape(str(v_))[:70]}</text>')
         if felt.get("logo") and not bruk_mal:
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
+        if felt.get("skalastav", True) and prim:
+            tb.append(self._skalastav(skala, venstre + 4, H - marg - 5))
         innhold = self.svg_tegning(prim, skala, ox, oy)
         # arealtabell (BYA, BTA og BRA per etasje) øverst til venstre i tegnefeltet når den er valgt
         if felt.get("arealtabell") and self.f is not None:
