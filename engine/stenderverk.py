@@ -28,6 +28,25 @@ SPIKERSLAG = 0.098  # høyde på kubbing for innfesting (48×98 liggende mellom 
 
 
 class Stenderverk:
+    def _akse_c(self, w):
+        """Veggaksen, husket mens stenderverket oppdateres (mange vegger slås opp mange ganger)."""
+        c = getattr(self, "_aksecache", None)
+        if c is None:
+            return self._vegg_akse(w)
+        k = w.id()
+        if k not in c:
+            c[k] = self._vegg_akse(w)
+        return c[k]
+
+    def _mesh_c(self, el):
+        c = getattr(self, "_meshcache", None)
+        if c is None:
+            return self._mesh(el)
+        k = el.id()
+        if k not in c:
+            c[k] = self._mesh(el)
+        return c[k]
+
     def _qto_lengde(self, el, lengde):
         """Lengden som ekte IFC-mengde (IfcElementQuantity), så kalkyle og mengdelister leser den."""
         q = API("pset.add_qto", self.f, product=el, name="Qto_MemberBaseQuantities")
@@ -38,7 +57,7 @@ class Stenderverk:
         Gir (topp(x), knekkpunkter); None hvis toppen er vannrett i høyden H."""
         from shapely.geometry import Polygon, LineString
         from shapely.ops import unary_union
-        mf = self._mesh(w)
+        mf = self._mesh_c(w)
         if mf is None:
             return None
         V, F = mf
@@ -108,7 +127,7 @@ class Stenderverk:
         """Det stenderverket avhenger av: plassering, lengde, høyde, sjiktet og åpningene. Endres den, bygges det på nytt."""
         try:
             m = upl.get_local_placement(w.ObjectPlacement)
-            ak = self._vegg_akse(w)
+            ak = self._akse_c(w)
             rs = self._rammesjikt(w)
             aap = []
             for el, a0, a1 in self._aapninger_i_vegg(w):
@@ -118,7 +137,7 @@ class Stenderverk:
                 except Exception:
                     pass
             try:
-                mf = self._mesh(w)
+                mf = self._mesh_c(w)
                 zmax = round(float(mf[0][:, 2].max()), 3) if mf else None
                 nv = len(mf[0]) if mf else 0
             except Exception:
@@ -145,7 +164,7 @@ class Stenderverk:
         eller der hjørnet er gjæret, stopper stenderverket der veggen faktisk har sjiktet – ellers kolliderer to vegger i hjørnet."""
         from shapely.geometry import Polygon, LineString
         from shapely.ops import unary_union
-        mf = self._mesh(w)
+        mf = self._mesh_c(w)
         if mf is None:
             return 0.0, L
         V, F = mf
@@ -169,7 +188,10 @@ class Stenderverk:
     def _fotavtrykk(self, w):
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
-        mf = self._mesh(w)
+        c = getattr(self, "_fotcache", None)
+        if c is not None and w.id() in c:
+            return c[w.id()]
+        mf = self._mesh_c(w)
         if mf is None:
             return None, None
         V, F = mf
@@ -188,12 +210,12 @@ class Stenderverk:
         X = m[:3, 0] / np.linalg.norm(m[:3, 0])
         beh = uel.get_container(w)
         from shapely.geometry import LineString
-        aw = self._vegg_akse(w)
+        aw = self._akse_c(w)
         lw = LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]) if aw else None
         for z in self.f.by_type("IfcWall"):
             if z == w or uel.get_container(z) != beh:
                 continue
-            az = self._vegg_akse(z)
+            az = self._akse_c(z)
             if lw is not None and az is not None and lw.distance(LineString([tuple(az[0][:2]), tuple(az[1][:2])])) > 1.5:
                 continue  # langt unna: ikke regn ut formen
             mz = upl.get_local_placement(z.ObjectPlacement)
@@ -217,7 +239,7 @@ class Stenderverk:
             return ut
         beh = uel.get_container(w)
         from shapely.geometry import LineString, Point
-        aw = self._vegg_akse(w)
+        aw = self._akse_c(w)
         lw = LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]) if aw else None
         for k in self.MONTERT:
             for el in self.f.by_type(k):
@@ -230,7 +252,7 @@ class Stenderverk:
                         continue
                 except Exception:
                     pass
-                mf = self._mesh(el)
+                mf = self._mesh_c(el)
                 if mf is None:
                     continue
                 V = mf[0]
@@ -257,7 +279,7 @@ class Stenderverk:
         r, y0, y1 = rs
         b = float(r["b"])
         cc = float(cc or r.get("cc") or 0.6)
-        akse = self._vegg_akse(w)
+        akse = self._akse_c(w)
         if akse is None:
             raise ValueError("Fant ikke veggaksen")
         L = float(akse[2])
@@ -537,9 +559,16 @@ class Stenderverk:
 
     def oppdater_stenderverk(self, berort):
         """Stenderverket bygges på nytt når veggen eller dørene/vinduene i den endres, og fjernes med veggen."""
-        ut = set()
         if not berort:
-            return ut
+            return set()
+        self._aksecache, self._meshcache, self._fotcache = {}, {}, {}
+        try:
+            return self._oppdater_stenderverk(berort)
+        finally:
+            self._aksecache = self._meshcache = self._fotcache = None
+
+    def _oppdater_stenderverk(self, berort):
+        ut = set()
         for a in list(self.f.by_type("IfcElementAssembly")):
             g = (uel.get_pset(a, PSET) or {}).get("Vegg")
             if not g:
@@ -575,14 +604,14 @@ class Stenderverk:
             if any(el.is_a(k) for k in self.MONTERT) and not uel.get_pset(el, "ViddeArch_Takutstyr"):
                 try:
                     from shapely.geometry import MultiPoint
-                    mf = self._mesh(el)
+                    mf = self._mesh_c(el)
                     if mf is None:
                         continue
                     hull = MultiPoint([(float(x), float(y)) for x, y in mf[0][:, :2]]).convex_hull
                     from shapely.geometry import LineString
                     for w in self.f.by_type("IfcWall"):
                         if uel.get_container(w) == uel.get_container(el):
-                            aw = self._vegg_akse(w)
+                            aw = self._akse_c(w)
                             if aw is None or LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]).distance(hull) > 1.0:
                                 continue
                             fw, _V = self._fotavtrykk(w)

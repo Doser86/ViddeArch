@@ -328,3 +328,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.167.1) Elementer-vinduet: Rediger åpner typeredigeringen over vinduet (ikke bak), sjiktlista får ikke lenger vannrett rullefelt, «Ny type …».
 - ✓ (0.168.0) Stendere og sviller i plan og snitt (Vis → Vis stenderverk og sperrer i plan og snitt): tegnes nå over veggsjiktene som treflate med kryss for gjennomskåret virke (før ble de dekket av sjiktfyllet).
 - ✓ (0.168.1) Snitt: sperrer, bjelker, stendere og sviller som kuttes tegnes over sjiktene i tak, dekker og vegger (treflate med kryss).
+- ✓ (0.168.2) Raskere stenderverk i store prosjekter: veggakser og former huskes mens stenderverket oppdateres (ca. 0,15–0,25 s per ny vegg med 150 vegger i prosjektet).
