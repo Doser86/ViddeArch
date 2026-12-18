@@ -80,19 +80,24 @@ class Elementtegning:
         ut.append(f'<rect x="8" y="8" width="{ARK_W - 16}" height="{ARK_H - 16}" fill="none" stroke="#000" stroke-width="0.5"/>')
         navn = escape((f"{nr} – " if nr else "") + (w.Name or "Vegg"))
         ut.append(f'<text x="14" y="18" font-size="5" font-weight="600">Elementtegning – {navn}</text>')
-        ut.append(f'<text x="14" y="24" font-size="3">Stenderverk i oppriss · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>')
+        ut.append(f'<text x="14" y="24" font-size="3">Stenderverk i oppriss (lekter stiplet) · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>')
         # åpninger (stiplet)
         for a0, a1, z0, z1, dor in aap:
             (ax, ay), (bx, by) = P(a0, z1), P(a1, z0)
             ut.append(f'<rect x="{ax:.2f}" y="{ay:.2f}" width="{bx - ax:.2f}" height="{by - ay:.2f}" fill="none" stroke="#2563eb" stroke-width="0.3" stroke-dasharray="1.2,0.8"/>')
             ut.append(f'<text x="{(ax + bx) / 2:.2f}" y="{(ay + by) / 2:.2f}" font-size="2.6" text-anchor="middle" fill="#2563eb">{"Dør" if dor else "Vindu"} {round((a1 - a0) * 1000)}×{round((z1 - z0) * 1000)}</text>')
         # delene: omrisset av hver del i oppriss
-        for nv, pts, _l, _d in deler:
+        for nv, pts, _l, _d in sorted(deler, key=lambda d_: 0 if d_[0].startswith("Lekt") or d_[0] == "Installasjonslekt" else 1):
             hull = _konveks(pts)
             if len(hull) < 3:
                 continue
+            pts_ = " ".join(f"{P(x, z)[0]:.2f},{P(x, z)[1]:.2f}" for x, z in hull)
+            if nv.startswith("Lekt") or nv == "Installasjonslekt":
+                # lekter ligger utenpå/innenfor stenderne: stiplet omriss så stenderverket er lett å lese
+                ut.append(f'<polygon points="{pts_}" fill="none" stroke="#8a6d3b" stroke-width="0.2" stroke-dasharray="1,0.6"/>')
+                continue
             fyll = "#e8cfa4" if nv not in ("Overligger", "Losholt") else "#d9b27a"
-            ut.append('<polygon points="' + " ".join(f"{P(x, z)[0]:.2f},{P(x, z)[1]:.2f}" for x, z in hull) + f'" fill="{fyll}" stroke="#000" stroke-width="0.25"/>')
+            ut.append(f'<polygon points="{pts_}" fill="{fyll}" stroke="#000" stroke-width="0.25"/>')
         # plateinndeling (innvendige plater): skjøter hver 1200 mm fra veggstart; rødt der skjøten ikke treffer en stender
         plate = None
         try:

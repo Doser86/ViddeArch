@@ -83,22 +83,50 @@ class Stenderverk:
         return topp, kn
 
 
-    def _rammesjikt(self, w):
-        """(ramme, y0, y1): rammeverkssjiktet i veggen og dets plass på tvers av veggen (meter i veggens y-retning)."""
+    def _sjiktliste(self, w):
+        """Sjiktene fra utsiden: [(materiale, y0, y1, ramme, tykkelse)] i veggens y-retning (meter)."""
         for rel in getattr(w, "HasAssociations", []) or []:
             if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
                 u = rel.RelatingMaterial
                 off = self.tilm(u.OffsetFromReferenceLine or 0)
                 sign = 1.0 if (u.DirectionSense or "POSITIVE") == "POSITIVE" else -1.0
-                acc = 0.0
+                acc, ut = 0.0, []
                 for ly in u.ForLayerSet.MaterialLayers:
                     t = self.tilm(ly.LayerThickness or 0)
                     r = self._mat_data(ly.Material).get("ramme") if ly.Material is not None else None
-                    if r and r.get("b") and r.get("h") and not r.get("rutenett"):
-                        a, b = off + sign * acc, off + sign * (acc + t)
-                        return r, min(a, b), max(a, b)
+                    a, b = off + sign * acc, off + sign * (acc + t)
+                    ut.append((ly.Material, min(a, b), max(a, b), r, t))
                     acc += t
-        return None
+                return ut
+        return []
+
+    def _rammesjikt(self, w):
+        """(ramme, y0, y1): stendersjiktet (det tykkeste sjiktet med rammeverk) og dets plass på tvers av veggen."""
+        best = None
+        for mat, y0, y1, r, t in self._sjiktliste(w):
+            if r and r.get("b") and r.get("h") and not r.get("rutenett") and t >= 0.045 and (best is None or t > best[2] - best[1]):
+                best = (r, y0, y1)
+        return best
+
+    def _lektesjikt_vegg(self, w):
+        """Lektesjiktene i veggen: ('ute', y0, y1) for luftespalten utenfor stenderne og ('inne', y0, y1) for installasjonssjiktet."""
+        sj = self._sjiktliste(w)
+        rs = self._rammesjikt(w)
+        if not sj or rs is None:
+            return []
+        i_st = next(i for i, x in enumerate(sj) if abs(x[1] - rs[1]) < 1e-6 and abs(x[2] - rs[2]) < 1e-6)
+        ut = []
+        for i, (mat, y0, y1, r, t) in enumerate(sj):
+            navn = ((mat.Name if mat else "") or "").lower()
+            luft = "luft" in navn or "lekt" in navn or (mat is not None and (getattr(mat, "Category", "") or "") == "air")
+            if i < i_st and t >= 0.019 and luft:
+                ut.append(("ute", y0, y1, t))
+            elif i > i_st and t >= 0.03 and (r or "installasjon" in navn or "lekt" in navn):
+                ut.append(("inne", y0, y1, t))
+        # bare det ytterste luftesjiktet og det innerste installasjonssjiktet
+        ute = [x for x in ut if x[0] == "ute"][-1:]
+        inne = [x for x in ut if x[0] == "inne"][:1]
+        return ute + inne
 
     def _stenderverk_for(self, w):
         return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Vegg") == w.GlobalId]
@@ -154,7 +182,8 @@ class Stenderverk:
                 hm = [(tuple(round(z, 3) for z in h), round(a, 3), round(c, 3)) for h, a, c in self._veggmontert(w, O_, X_, Y_, float(ak[2]) if ak else 0.0)]
             except Exception:
                 hm = []
-            return repr((hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
+            kl = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type")
+            return repr((kl, hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
@@ -407,6 +436,58 @@ class Stenderverk:
                         brukt_felt.add(nok)
                         deler.append(("Spikerslag", "MEMBER", p_ + b / 2, q_ - b / 2, z - SPIKERSLAG / 2, z + SPIKERSLAG / 2))
 
+        # lekter: utvendig i luftespalten (stående over stenderne for liggende kledning, liggende for stående kledning)
+        # og liggende installasjonslekter innvendig; avbrutt i åpninger, med lekter rundt åpningene
+        lekter_d = []  # (navn, x0, x1, z0, z1, ym, dy)
+        kled = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type") or ""
+        try:
+            from paneltyper import PANELTYPER
+            retning = (PANELTYPER.get(kled) or {}).get("retning", "liggende")
+        except Exception:
+            retning = "liggende"
+        for side, ly0, ly1, lt in self._lektesjikt_vegg(w):
+            lm_ = (ly0 + ly1) / 2
+            staende = side == "ute" and retning != "staende"
+            navn_l = "Lekt utvendig" if side == "ute" else "Installasjonslekt"
+            if staende:
+                for xm in pos:
+                    zs = [(0.0, zt(xm) + ntopp * b)]
+                    for a0, a1, br, tp, dor in aap:
+                        if a0 - 0.024 < xm < a1 + 0.024:
+                            nz = []
+                            for z0_, z1_ in zs:
+                                if br > z0_:
+                                    nz.append((z0_, min(br, z1_)))
+                                if tp < z1_:
+                                    nz.append((max(tp, z0_), z1_))
+                            zs = nz
+                    for z0_, z1_ in zs:
+                        if z1_ - z0_ > 0.1:
+                            lekter_d.append((navn_l, xm - 0.024, xm + 0.024, z0_, z1_, lm_, lt))
+                for a0, a1, br, tp, dor in aap:
+                    for xm in (a0 - 0.024, a1 + 0.024):
+                        lekter_d.append((navn_l, xm - 0.024, xm + 0.024, br, tp, lm_, lt))
+            else:
+                z = 0.05
+                while z < H - 0.05:
+                    xs_ = [(xa0, xb0)]
+                    for a0, a1, br, tp, dor in aap:
+                        if br - 0.024 < z < tp + 0.024:
+                            nx = []
+                            for x0_, x1_ in xs_:
+                                if a0 > x0_:
+                                    nx.append((x0_, min(a0, x1_)))
+                                if a1 < x1_:
+                                    nx.append((max(a1, x0_), x1_))
+                            xs_ = nx
+                    for x0_, x1_ in xs_:
+                        if x1_ - x0_ > 0.1 and z < zt((x0_ + x1_) / 2) + ntopp * b - 0.03:
+                            lekter_d.append((navn_l, x0_, x1_, z - 0.024, z + 0.024, lm_, lt))
+                    z += 0.6
+                for a0, a1, br, tp, dor in aap:
+                    for zm in ([br - 0.024] if not dor else []) + [tp + 0.024]:
+                        lekter_d.append((navn_l, a0, a1, zm - 0.024, zm + 0.024, lm_, lt))
+
         def fn_bygg():
             beh = self._beholder(w)
             asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Stenderverk")
@@ -448,6 +529,21 @@ class Stenderverk:
                     self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget, "Limtre": bool((z1 - z0) > 0.25)})
                 barn.append(el)
                 lm += lengde
+            for navn, x0, x1, z0, z1, lm_, lt in lekter_d:
+                sentrum = O + X * ((x0 + x1) / 2) + Y * lm_ + np.array([0.0, 0.0, z0])
+                el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+                el.PredefinedType = "MEMBER"
+                API("geometry.assign_representation", self.f, product=el,
+                    representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(sentrum, X, Y, x1 - x0, lt, z1 - z0)]))
+                API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+                self._sett_materiale(el, "Lekter, impregnert" if navn == "Lekt utvendig" else virke, "wood", (0.72, 0.66, 0.48))
+                lengde_ = max(x1 - x0, z1 - z0)
+                self._qto_lengde(el, round(lengde_, 4))
+                ldim = f"{round(lt * 1000)}×48"
+                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {ldim}"})
+                self._pset(el, "ViddeArch_Kapp", {"Dimensjon": ldim})
+                barn.append(el)
+                lm += lengde_
             for xa, za, xb, zb, k in skraa_svill:
                 d2 = np.array([xb - xa, zb - za])
                 Ls = float(np.linalg.norm(d2))

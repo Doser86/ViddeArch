@@ -2497,6 +2497,8 @@ const O: Record<string, [string, string, string]> = {
   "Elementtegninger": ["Element drawings", "Elementzeichnungen", "Rysunki elementów"],
   "{0} elementtegninger lagret: {1}": ["{0} element drawings saved: {1}", "{0} Elementzeichnungen gespeichert: {1}", "Zapisano {0} rysunków elementów: {1}"],
   "Ingen vegger har stenderverk": ["No walls have timber framing", "Keine Wand hat Ständerwerk", "Żadna ściana nie ma szkieletu"],
+  "Lekt utvendig": ["Exterior batten", "Außenlatte", "Łata zewnętrzna"],
+  "Installasjonslekt": ["Service batten", "Installationslatte", "Łata instalacyjna"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

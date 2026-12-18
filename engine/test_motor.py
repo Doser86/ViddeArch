@@ -792,3 +792,14 @@ print("Automatiske lekter ok")
 _alle = M.elementtegninger()["sider"]
 assert len(_alle) >= 4 and _alle[0]["nr"] == "V1" and "V1 – " in _alle[0]["svg"]
 print("Alle elementtegninger ok")
+# lekter i vegger: utvendig i luftespalten (stående for liggende kledning, liggende for stående), installasjonslekter inne
+_lw = M.vegg((1700, 0), (1706, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198 + 48 installasjon"])[0]["id"]
+_lc = lambda: [m.Name for a in M._stenderverk_for(M.f.by_guid(_lw)) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+assert _lc().count("Lekt utvendig") >= 10 and _lc().count("Installasjonslekt") >= 4
+_staende = lambda: [m for a in M._stenderverk_for(M.f.by_guid(_lw)) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Lekt utvendig"]
+_V = M._mesh(_staende()[0])[0]
+assert (_V[:, 2].max() - _V[:, 2].min()) > 2.0, "liggende kledning: lektene står"
+M.sett_paneltype([_lw], "staende_dobbeltfals")
+_V = M._mesh(_staende()[0])[0]
+assert (_V[:, 2].max() - _V[:, 2].min()) < 0.1, "stående kledning: lektene ligger"
+print("Lekter i vegg ok")
