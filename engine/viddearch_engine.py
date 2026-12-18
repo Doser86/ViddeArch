@@ -95,7 +95,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.83.0"
+VERSJON = "0.84.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1663,7 +1663,7 @@ KOMMANDOER = {
     "settEnhetssystem": lambda a: {**M.sett_enhetssystem(a.get("system")), "status": M.status()},
     "tolkLengde": lambda a: {"meter": tolk_lengde(a.get("tekst"))},
     "morph": lambda a: med_geometri(M.morph(a.get("punkter") or [], a["etasje"], a.get("hoyde", 1.0), a.get("materiale", "betong"), a.get("underkant", 0.0))),
-    "endreMorph": lambda a: med_geometri(M.endre_morph(a["id"], a.get("hoyde"), a.get("underkant"), a.get("materiale"), a.get("punkter"))),
+    "endreMorph": lambda a: med_geometri(M.endre_morph(a["id"], a.get("hoyde"), a.get("underkant"), a.get("materiale"), a.get("punkter"), a.get("hjorner"))),
     "tilMorph": lambda a: med_geometri(M.til_morph(a.get("ids") or [])),
     "mittBibliotek": lambda a: M.mitt_bibliotek(a.get("mappe")),
     "lagreSomObjekt": lambda a: M.lagre_som_objekt(a.get("ids") or [], a["mappe"], a.get("navn"), a.get("kategori", "Egne objekter"), a.get("klasse", "IfcFurnitureType")),

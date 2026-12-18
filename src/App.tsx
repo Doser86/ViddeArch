@@ -2579,9 +2579,16 @@ function Skallfelt({ id, d, kjor }: { id: string; d: { pil: number; tykkelse: nu
     <div><span>{t("Materiale")}</span><select value={d.materiale || "betong"} onChange={(e) => sett({ materiale: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></div>
   </>;
 }
-function Morphfelt({ id, d, kjor }: { id: string; d: { materiale: string; fri: boolean }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+function Morphfelt({ id, d, kjor }: { id: string; d: { materiale: string; fri: boolean; omriss?: number[][]; hoyde?: number; hjorner?: number[] | null }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const n = d.omriss?.length || 0;
+  const hj = d.hjorner && d.hjorner.length === n ? d.hjorner : Array(n).fill(Number(d.hoyde) || 1);
+  const settHj = (i: number, v: number) => { const ny = [...hj]; ny[i] = v; kjor("endreMorph", { id, hjorner: ny }); };
   return <>
     <div><span>{t("Materiale")}</span><select value={d.materiale || "betong"} onChange={(e) => kjor("endreMorph", { id, materiale: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></div>
+    {!d.fri && n >= 3 && n <= 24 && <>
+      <div title={t("Høyden på toppflaten i hvert hjørne – gir skrå eller vridde toppflater, som å dra i hjørnene på en morph i ArchiCAD")}><span>{t("Hjørnehøyder")}</span>{d.hjorner ? <button onClick={() => kjor("endreMorph", { id, hjorner: [] })}>{t("Flat topp")}</button> : <small>{t("flat")}</small>}</div>
+      {hj.map((h, i) => <div key={i}><span>{t("Hjørne {0}", i + 1)}</span><Lengde vedSlipp verdi={h} sett={(v) => v > 0 && settHj(i, v)} /></div>)}
+    </>}
     {d.fri ? <p className="va-tom">{t("Fri form (gjort om fra en annen del). Flytt, roter og speil den med de vanlige verktøyene.")}</p>
       : <p className="va-tom">{t("Endre høyde og underkant under Høyder over. Formen bygges på nytt.")}</p>}
   </>;

@@ -13,8 +13,9 @@ MAT = {"betong": ("Betong", "concrete", (0.72, 0.72, 0.72)), "tre": ("Tre", "woo
        "hvit": ("Hvit overflate", "paint", (0.94, 0.94, 0.92)), "gress": ("Gress", "soil", (0.42, 0.6, 0.3))}
 
 
-def prisme(pts, z0, z1, topp_skra=None):
-    """Prisme fra et omriss (mot klokka). topp_skra: (retning (dx, dy), stigning) gir skrå topp."""
+def prisme(pts, z0, z1, topp_skra=None, hjorner=None):
+    """Prisme fra et omriss (mot klokka). topp_skra: (retning (dx, dy), stigning) gir skrå topp.
+    hjorner: egen topphøyde (over z0) for hvert hjørne – skrå og vridde toppflater, som å dra i hjørner på en morph."""
     from shapely.geometry import Polygon
     from shapely import delaunay_triangles, MultiPoint
     poly = Polygon(pts)
@@ -25,7 +26,10 @@ def prisme(pts, z0, z1, topp_skra=None):
             return z1
         (dx, dy), stig = topp_skra
         return z1 + (x * dx + y * dy - min(p[0] * dx + p[1] * dy for p in pts)) * stig
-    V = [[x, y, z0] for x, y in pts] + [[x, y, zt(x, y)] for x, y in pts]
+    if hjorner and len(hjorner) == n:
+        V = [[x, y, z0] for x, y in pts] + [[x, y, z0 + max(0.001, float(hjorner[i]))] for i, (x, y) in enumerate(pts)]
+    else:
+        V = [[x, y, z0] for x, y in pts] + [[x, y, zt(x, y)] for x, y in pts]
     F = []
     tri = delaunay_triangles(MultiPoint(pts))
     idx = {(round(x, 6), round(y, 6)): i for i, (x, y) in enumerate(pts)}
@@ -88,10 +92,11 @@ class Morph:
         d = uel.get_pset(el, "ViddeArch_Morph")
         if not d:
             return None
+        hj = json.loads(d.get("Hjorner") or "null") if d.get("Hjorner") else None
         return {"hoyde": d.get("Hoyde"), "underkant": d.get("Underkant"), "materiale": d.get("Materiale"), "fri": bool(d.get("Fri")),
-                "omriss": json.loads(d.get("Omriss") or "[]")}
+                "omriss": json.loads(d.get("Omriss") or "[]"), "hjorner": hj}
 
-    def endre_morph(self, gid, hoyde=None, underkant=None, materiale=None, punkter=None):
+    def endre_morph(self, gid, hoyde=None, underkant=None, materiale=None, punkter=None, hjorner=None):
         el = self.f.by_guid(gid)
         d = self.morph_data(gid)
         if d is None:
@@ -112,6 +117,19 @@ class Morph:
             return self.kjor(fn0)
         pts = [tuple(p) for p in (punkter or d["omriss"])]
         h = float(hoyde if hoyde is not None else d["hoyde"])
+        # hjørnehøyder: lista «hjorner» settes eller nullstilles ([] = flat topp); nytt omriss med annet antall hjørner gir flat topp
+        hj = d.get("hjorner")
+        if hjorner is not None:
+            hj = [float(x) for x in hjorner] or None
+            if hj and len(hj) != len(pts):
+                raise ValueError("Antall hjørnehøyder må være det samme som antall hjørner")
+            if hj and min(hj) <= 0:
+                raise ValueError("Hjørnehøydene må være over 0")
+        elif hoyde is not None and hj:
+            k_ = h / float(d["hoyde"] or h)
+            hj = [x * k_ for x in hj]  # ny høyde skalerer hjørnene, så formen beholdes
+        if hj and len(hj) != len(pts):
+            hj = None
         uk = float(underkant if underkant is not None else d["underkant"] or 0.0)
         beh = self._beholder(el)
         kote = self._etasje_info(beh.GlobalId)[1] if beh is not None and beh.is_a("IfcBuildingStorey") else 0.0
@@ -121,12 +139,13 @@ class Morph:
             pz = float(upl.get_local_placement(el.ObjectPlacement)[2][3]) * self.skala
         except Exception:
             pz = 0.0
-        V, F = prisme(pts, min(kote + uk, kote + uk + h) - pz, max(kote + uk, kote + uk + h) - pz)
+        V, F = prisme(pts, min(kote + uk, kote + uk + h) - pz, max(kote + uk, kote + uk + h) - pz, None, hj)
 
         def fn():
             farge = self._morph_mat(el, mat)
             self._bytt_mesh(el, V, F, self._overflatestil(MAT.get(mat, MAT["betong"])[0], farge))
-            self._pset(el, "ViddeArch_Morph", {"Omriss": json.dumps([list(map(float, p)) for p in pts]), "Hoyde": h, "Underkant": uk, "Materiale": mat})
+            self._pset(el, "ViddeArch_Morph", {"Omriss": json.dumps([list(map(float, p)) for p in pts]), "Hoyde": max(hj) if hj else h, "Underkant": uk, "Materiale": mat,
+                                               "Hjorner": json.dumps(hj) if hj else ""})
             return {"id": gid}, {gid}
         return self.kjor(fn)
 
