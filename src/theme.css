@@ -619,3 +619,8 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-kameraliste button { padding: 1px 5px; }
 .va-altsett { border: 1px solid var(--va-kant, #3a3f55); border-radius: 6px; margin: 6px 0; padding: 6px 8px; }
 .va-altsett legend { display: flex; gap: 4px; }
+.va-felt > div.va-dorslag { display: flex; flex-wrap: wrap; gap: 8px; grid-template-columns: none; }
+.va-dorslag .va-segment { margin-left: 0; }
+.va-dorslag .va-felt-ib small { color: var(--muted); display: block; }
+.va-fargerad { display: flex; gap: 4px; align-items: center; }
+.va-fargerad input[type=color] { width: 36px; height: 24px; padding: 0; border: 1px solid var(--border); background: none; }

@@ -297,3 +297,20 @@ M.velg_designalternativ(_s["id"], _b)
 assert not M.skjult_alternativ(M.f.by_guid(_w)) and M.skjult_alternativ(M.f.by_guid(_k))
 assert not M.kollisjoner()["kollisjoner"] if isinstance(M.kollisjoner(), dict) and "kollisjoner" in M.kollisjoner() else True
 print("Designalternativer ok")
+
+# farger per del, inn/ut på dører, sjiktgrenser til festing
+M.ny()
+_e = M.etasjer()[0]["id"]
+_ty = [x for x in M.typer() if x.get("klasse") == "IfcWallType" and len(x.get("lag") or []) > 2][0]
+_vs = []
+for _a, _b in (([0, 0], [8, 0]), ([8, 0], [8, 6]), ([8, 6], [0, 6]), ([0, 6], [0, 0])):
+    _vs.append(sorted(M.vegg(_a, _b, _e, _ty["id"])[1])[0])
+_g = M.geometri([_vs[0]])["elementer"][0]
+assert len(_g["sjikt"]) >= 3
+M.sett_farge([_vs[0]], "Kledning tre", "#9b2d20")
+assert any(m.get("overstyrt") for m in M.geometri([_vs[0]])["elementer"][0]["mat"])
+_d = M.aapning(_vs[0], 3, 1.0, 2.1, 0.0)[0]["id"]
+_s0 = M.egenskaper(_d)["slaar"]
+_d2 = M.snu_aapninger([_d])[0]["ids"][0]
+assert {_s0, M.egenskaper(_d2)["slaar"]} == {"inn", "ut"}
+print("Farger, slagside og sjikt ok")

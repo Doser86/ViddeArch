@@ -1373,6 +1373,12 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
           const p1 = new THREE.Vector2(a[0] + nx * off, a[1] + ny * off), p2 = new THREE.Vector2(a[2] + nx * off, a[3] + ny * off);
           kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne"); leggP((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, "Midtpunkt");
         }
+        // grensene mellom sjiktene (kledning, lekter, vindsperre, stender, gips …): mål og linjer kan festes til hvert sjikt
+        for (const off of ((el.pakke as any).sjikt || []) as number[]) {
+          if (off <= y0 + 1e-4 || off >= y0 + T - 1e-4) continue;
+          const p1 = new THREE.Vector2(a[0] + nx * off, a[1] + ny * off), p2 = new THREE.Vector2(a[2] + nx * off, a[3] + ny * off);
+          kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Sjikt"); leggP(p2.x, p2.y, "Sjikt");
+        }
         continue;
       }
       // andre deler: kantlinjene som ligger i planet under kuttet

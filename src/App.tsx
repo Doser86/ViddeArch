@@ -165,6 +165,22 @@ const RORTYPER = [
 ].map(([navn, sys, d, farge, tyk]) => ({ navn: navn as string, gruppe: String(sys).startsWith("Spill") ? "Avløp" : String(sys).startsWith("Tapp") ? "Tappevann" : String(sys).startsWith("Varme") ? "Varme" : "Brann", p: { rorSystem: sys, rorD: d }, bilde: { art: "vvs", form: "ror", farge, d: tyk } }));
 const VENTILTYPER = [["Tilluft 30 m³/h", "Tilluft", 30, 0.1], ["Tilluft 60 m³/h", "Tilluft", 60, 0.125], ["Avtrekk bad 54 m³/h", "Avtrekk", 54, 0.125], ["Avtrekk kjøkken 108 m³/h", "Avtrekk", 108, 0.16]]
   .map(([navn, sys, q, d]) => ({ navn: navn as string, gruppe: sys as string, p: { ventilSystem: sys, ventilQ: q, ventilD: d }, bilde: { art: "vvs", form: "ventil", pil: sys === "Tilluft" ? "inn" : "ut", farge: sys === "Tilluft" ? "#3b82f6" : "#f59e0b" } }));
+/** Dørens slagretning delt i art (slagdør, skyvedør …) og hengselside, så de kan velges hver for seg. */
+const DORART: [string, string, string | null][] = [["slag", "Slagdør", "SINGLE_SWING_"], ["pendel", "Pendeldør", "DOUBLE_SWING_"], ["dobbel", "Dobbel slagdør", null], ["skyve", "Skyvedør", "SLIDING_TO_"], ["dobbelskyve", "Dobbel skyvedør", null], ["leddport", "Leddport (garasjeport)", null]];
+const DORART_FAST: Record<string, string> = { dobbel: "DOUBLE_DOOR_SINGLE_SWING", dobbelskyve: "DOUBLE_DOOR_SLIDING", leddport: "ROLLINGUP" };
+function dorArt(slag: string) { if (/^SINGLE_SWING/.test(slag)) return "slag"; if (/^DOUBLE_SWING_/.test(slag)) return "pendel"; if (/^SLIDING_TO/.test(slag)) return "skyve"; if (slag === "DOUBLE_DOOR_SLIDING") return "dobbelskyve"; if (slag === "ROLLINGUP") return "leddport"; return "dobbel"; }
+function dorSide(slag: string): "LEFT" | "RIGHT" | null { return /LEFT$/.test(slag) ? "LEFT" : /RIGHT$/.test(slag) ? "RIGHT" : null; }
+function slagAv(art: string, side: "LEFT" | "RIGHT") { const a = DORART.find((x) => x[0] === art); return a && a[2] ? a[2] + side : DORART_FAST[art] || "SINGLE_SWING_LEFT"; }
+/** Velger for dørtype og hengselside – brukes både når døren plasseres og etterpå. */
+function Dorslag({ slag, sett }: { slag: string; sett: (s: string) => void }) {
+  const art = dorArt(slag), side = dorSide(slag);
+  return <>
+    <Felt tittel={t("Dørtype")}><select value={art} onChange={(e) => sett(slagAv(e.target.value, side || "LEFT"))}>{DORART.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
+    {side && <Felt tittel={art === "skyve" ? t("Skyves mot") : t("Hengsler")}><div className="va-segment" title={t("Shift+F bytter side mens du plasserer")}>
+      <button className={side === "LEFT" ? "på" : ""} onClick={() => sett(slagAv(art, "LEFT"))}>{t("Venstre")}</button>
+      <button className={side === "RIGHT" ? "på" : ""} onClick={() => sett(slagAv(art, "RIGHT"))}>{t("Høyre")}</button></div></Felt>}
+  </>;
+}
 const SLAG_SPEIL: Record<string, string> = { SINGLE_SWING_LEFT: "SINGLE_SWING_RIGHT", SINGLE_SWING_RIGHT: "SINGLE_SWING_LEFT", DOUBLE_SWING_LEFT: "DOUBLE_SWING_RIGHT", DOUBLE_SWING_RIGHT: "DOUBLE_SWING_LEFT", SLIDING_TO_LEFT: "SLIDING_TO_RIGHT", SLIDING_TO_RIGHT: "SLIDING_TO_LEFT" };
 const MORPHMAT: [string, string][] = [["betong", "Betong"], ["tre", "Tre"], ["stål", "Stål"], ["glass", "Glass"], ["murstein", "Tegl"], ["stein", "Naturstein"], ["hvit", "Hvit overflate"], ["gress", "Gress"]];
 const FLATETYPER = [
@@ -1339,13 +1355,12 @@ export default function App() {
           <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcDoorType") as TypeInfo[]} verdi={param.dorType} sett={(id, ti) => velgType("IfcDoorType", id, ti)} /></Felt>
           <Felt tittel={t("Bredde")}><Lengde verdi={param.dorB} steg={10} sett={(v) => settParam({ ...param, dorB: v })} /></Felt>
           <Felt tittel={t("Høyde")}><Lengde verdi={param.dorH} steg={10} sett={(v) => settParam({ ...param, dorH: v })} /></Felt>
-          <Felt tittel={t("Slagretning")}><select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
-            <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
-            <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option>
-            <option value="ROLLINGUP">{t("Leddport (garasjeport)")}</option></select></Felt>
+          <Dorslag slag={param.slag} sett={(v) => settParam({ ...param, slag: v })} />
           <Felt tittel={t("Sidefelt")}><Mm verdi={param.dSidefelt} tittel={t("Fast glassfelt ved siden av døren (0 = uten). Døren blir smalere, åpningen beholder bredden.")} sett={(v) => settParam({ ...param, dSidefelt: Number(v) || 0 })} /></Felt>
           {param.dSidefelt > 0 && <Felt tittel={t("Side")}><select value={param.dSidefeltSide} onChange={(e) => settParam({ ...param, dSidefeltSide: e.target.value })}><option value="venstre">{t("Venstre")}</option><option value="hoyre">{t("Høyre")}</option><option value="begge">{t("Begge sider")}</option></select></Felt>}
-          <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
+          {!/SLIDING|ROLLINGUP/.test(param.slag) && <Felt tittel={t("Slår")}><div className="va-segment" title={t("Døren slår mot den siden av veggen markøren er på. F snur.")}>
+            <button className={!snudd ? "på" : ""} onClick={() => { settSnudd(false); if (tf.current) tf.current.snudd = false; }}>{t("Mot markøren")}</button>
+            <button className={snudd ? "på" : ""} onClick={() => { settSnudd(true); if (tf.current) tf.current.snudd = true; }}>{t("Bort fra markøren")} (F)</button></div></Felt>}
           <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} dor />
         </>}
         {verktoy === "vindu" && <>
@@ -2040,6 +2055,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
+      {!/IfcSpace|IfcAnnotation|IfcOpeningElement|IfcVirtualElement|IfcGrid/.test(e.klasse) && <Fargefelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
       {/* de samme feltene som i Alle innstillinger (Ctrl+T), så de vanligste valgene er rett i sidepanelet */}
@@ -2599,6 +2615,24 @@ function Typebytte({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
     {typer.typer.map((y) => <option key={y.id} value={y.id}>{y.navn}</option>)}</select></label>;
 }
 
+/** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
+ *  eller for materialet i hele prosjektet. */
+function Fargefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [m, settM] = useState<{ materiale: string; farge: string; endret: boolean; glass: boolean }[]>([]);
+  const [apen, settApen] = useState(false);
+  const hent = () => window.vidde.motor("fargerFor", { id: e.id }).then((r: any) => { if (r?.ok) settM(r.result.materialer.filter((x: any) => !x.glass)); });
+  useEffect(() => { if (apen) hent(); }, [e.id, apen]);
+  const ids = () => { const v = [...((window as any).__vaFlate?.valgt || [])] as string[]; return v.includes(e.id) ? v.filter((i) => !i.startsWith("ref:")) : [e.id]; };
+  const sett = async (mat: string, farge: string | null) => { const r = await kjor("settFarge", { ids: ids(), materiale: mat, farge }); if (r) hent(); };
+  return <>
+    <div><span>{t("Farger")}</span><button className="va-lenke" onClick={() => settApen(!apen)}>{apen ? t("Skjul") : t("Endre farger …")}</button></div>
+    {apen && m.map((x) => <label key={x.materiale} title={x.materiale}><span>{t(x.materiale)}</span>
+      <span className="va-fargerad"><input type="color" value={x.farge} onChange={(v) => settM(m.map((y) => (y.materiale === x.materiale ? { ...y, farge: v.target.value } : y)))} onBlur={(v) => sett(x.materiale, v.target.value)} />
+        {x.endret && <button title={t("Tilbake til materialets egen farge")} onClick={() => sett(x.materiale, null)}>↺</button>}
+        <button title={t("Gi materialet denne fargen i hele prosjektet")} onClick={async () => { await sett(x.materiale, null); await kjor("settMaterialegenskaper", { navn: x.materiale, felt: { farge: x.farge } }); hent(); }}>{t("Alle")}</button></span></label>)}
+  </>;
+}
+
 /** Bredde, høyde, brystning og slagretning på dører og vinduer kan endres etter plassering. */
 function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const dor = e.klasse === "IfcDoor";
@@ -2608,6 +2642,7 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
   useEffect(() => { settB(String(Math.round((e.bredde || 0) * 1000))); settH(String(Math.round((e.hoyde || 0) * 1000))); settBr(String(Math.round(((e as any).brystning || 0) * 1000))); }, [e.id, e.bredde, e.hoyde]);
   // døren/vinduet bygges på nytt med ny id: velg den nye, så infoboksen blir stående
   const endre = async (felt: Record<string, unknown>) => { const r = await kjor("endreAapning", { id: e.id, ...felt }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
+  const snu = async () => { const r = await kjor("snuAapning", { ids: [e.id], hva: "inn_ut" }); if (r?.ids?.[0]) setTimeout(() => (window as any).__vaFlate?.settValgt([r.ids[0]]), 50); };
   const send = (felt: string, v: string, gammel: number) => { const n = parseFloat(v); if (!isNaN(n) && Math.abs(n - gammel * 1000) > 0.5) endre({ [felt]: n / 1000 }); };
   const inn = (verdi: string, sett: (v: string) => void, felt: string, gammel: number) => imperialNaa() ? <Lengde verdi={gammel} sett={(v) => Math.abs(v - gammel) > 0.0005 && endre({ [felt]: v })} /> : <input type="number" value={verdi} onChange={(x) => sett(x.target.value)}
     onBlur={() => send(felt, verdi, gammel)} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} />;
@@ -2615,9 +2650,10 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
     <label><span>{t("Bredde")}</span>{inn(b, settB, "bredde", e.bredde || 0)}{!imperialNaa() && <i>mm</i>}</label>
     <label><span>{t("Høyde")}</span>{inn(h, settH, "hoyde", e.hoyde || 0)}{!imperialNaa() && <i>mm</i>}</label>
     {!dor && <label><span>{t("Brystning")}</span>{inn(br, settBr, "brystning", (e as any).brystning || 0)}{!imperialNaa() && <i>mm</i>}</label>}
-    {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
-      <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
-      <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
+    {dor && <div className="va-dorslag"><Dorslag slag={(e as any).slag || "SINGLE_SWING_LEFT"} sett={(v) => v !== (e as any).slag && endre({ slag: v })} />
+      {!/SLIDING|ROLLINGUP/.test((e as any).slag || "") && <Felt tittel={t("Slår")}>{(e as any).slaar ? <div className="va-segment">
+        {(["inn", "ut"] as const).map((v) => <button key={v} className={(e as any).slaar === v ? "på" : ""} onClick={() => (e as any).slaar !== v && snu()}>{v === "inn" ? t("Innover") : t("Utover")}</button>)}</div>
+        : <button title={t("Bladet slår til den andre siden av veggen")} onClick={snu}>{t("Snu slagside")}</button>}</Felt>}</div>}
     <label className="va-hake" title={t("Foring i smygen, innvendig sålbenk og gerikt rundt (norsk montasje)")}><input type="checkbox" checked={(e as any).foring !== false} onChange={(x) => endre({ foring: x.target.checked })} />{t("Foring og gerikt")}</label>
     {dor && <label><span>{t("Terskel")}</span><select value={String(Math.round(((e as any).terskel || 0) * 1000))} onChange={(x) => endre({ terskel: Number(x.target.value) / 1000 })}>
       <option value="0">{t("Ingen")}</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="25">{t("25 mm (maks. trinnfri, TEK17 – skråskåret kant)")}</option><option value="40">40 mm</option></select></label>}

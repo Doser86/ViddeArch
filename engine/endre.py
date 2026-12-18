@@ -123,11 +123,21 @@ class Endre:
         slag = slag or getattr(el, "OperationType", None) or "SINGLE_SWING_LEFT"
         merke, navn = el.Tag, el.Name
         mid = float(avstand) if avstand is not None else midt
+        # egenskaper som ikke bygges på nytt (farger, designalternativ, renovering, egne felt) følger med den nye delen
+        gamle_ps = {k: {x: y for x, y in v.items() if x != "id"} for k, v in (uel.get_psets(el, psets_only=True) or {}).items()}
+
         def fn():
             _r, b1 = self.slett([gid])
             res, b2 = self.aapning(vegg.GlobalId, mid, b, h, br, "dor" if dor else "vindu", t.GlobalId if t else None, slag, speil, egen)
             ny = self.f.by_guid(res["id"])
             ny.Tag, ny.Name = merke, navn or ny.Name
+            nye_ps = uel.get_psets(ny, psets_only=True) or {}
+            for k, v in gamle_ps.items():
+                if k not in nye_ps and v:
+                    try:
+                        self._pset(ny, k, v)
+                    except Exception:
+                        pass
             return res, set(b1) | set(b2)
         return self.kjor(fn)
 
@@ -138,6 +148,28 @@ SIDEBYTTE = {"SINGLE_SWING_LEFT": "SINGLE_SWING_RIGHT", "SINGLE_SWING_RIGHT": "S
 
 
 class SnuAapning:
+    def slaar_inn_ut(self, el):
+        """«inn» eller «ut» for en dør i en yttervegg (bladet slår mot siden innenfor ytterveggene), ellers None."""
+        try:
+            from shapely.geometry import Point, Polygon
+            B = self.tilm(el.OverallWidth) if el.OverallWidth else 0.9
+            m = upl.get_local_placement(el.ObjectPlacement).copy()
+            m[:3, 3] *= self.skala
+            pkt = lambda x, y: (m @ np.array([x, y, 0, 1.0]))[:2]
+            beh = self._beholder(el)
+            vegger = self._veggomriss(beh) if beh is not None else None
+            if vegger is None or vegger.is_empty:
+                return None
+            konv = [Polygon(g.exterior) for g in getattr(vegger, "geoms", [vegger]) if g.geom_type == "Polygon"]
+            bl, mot = pkt(B / 2, -0.9), pkt(B / 2, 0.9)
+            a = any(k.contains(Point(*bl)) for k in konv)
+            b = any(k.contains(Point(*mot)) for k in konv)
+            if a == b:
+                return None  # innervegg: begge sider er inne
+            return "inn" if a else "ut"
+        except Exception:
+            return None
+
     def snu_aapninger(self, ids, hva="inn_ut"):
         """Snur dører og vinduer som i ArchiCAD. hva = 'inn_ut': slår til den andre siden av veggen;
         'venstre_hoyre': hengslene på den andre siden (slagretning speiles)."""

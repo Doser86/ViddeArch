@@ -176,6 +176,28 @@ class Materialer:
         ut.sort(key=lambda d: (not d["iProsjekt"], d["kategori"] or "", d["navn"]))
         return ut
 
+    def _sett_matfarge(self, m, hexfarge):
+        """Ny farge på materialet i hele prosjektet (overflatestilen i IFC)."""
+        import re
+        if not re.match(r"^#[0-9a-fA-F]{6}$", str(hexfarge)):
+            raise ValueError("Fargen må skrives som #rrggbb")
+        rgb = [int(hexfarge[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+        funnet = False
+        for rep in getattr(m, "HasRepresentation", []) or []:
+            for r in rep.Representations:
+                for it in r.Items:
+                    for st in it.Styles:
+                        for s_ in getattr(st, "Styles", None) or [st]:
+                            c = getattr(s_, "SurfaceColour", None)
+                            if c is not None:
+                                c.Red, c.Green, c.Blue = rgb
+                                funnet = True
+        if not funnet:
+            stil = API("style.add_style", self.f, name=m.Name)
+            API("style.add_surface_style", self.f, style=stil, ifc_class="IfcSurfaceStyleShading",
+                attributes={"SurfaceColour": {"Name": None, "Red": rgb[0], "Green": rgb[1], "Blue": rgb[2]}})
+            API("style.assign_material_style", self.f, material=m, style=stil, context=self._kontekst("Model", "Body", "MODEL_VIEW") if hasattr(self, "_kontekst") else None)
+
     def sett_materialegenskaper(self, navn, felt):
         """Endrer et bygningsmateriale; alle deler som bruker det følger med (som i ArchiCAD)."""
         def fn():
@@ -197,6 +219,8 @@ class Materialer:
             if "beskrivelse" in felt and hasattr(m, "Description"):
                 m.Description = felt["beskrivelse"]
             self._mat_egenskaper(m, d)
+            if felt.get("farge"):
+                self._sett_matfarge(m, felt["farge"])
             berort = set()
             for el in self.f.by_type("IfcElement"):
                 if any(l["materiale"] == m.Name for l in self._sjikt_av(el)):
