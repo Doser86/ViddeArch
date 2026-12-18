@@ -115,6 +115,21 @@ TILFELLER = [
     ("vegg", {"p1": [0, 0], "p2": [1e5, 0], "etasje": E, "type": VEGG}),
     ("endreSone", {"id": "finnes-ikke", "felt": {"navn": "x"}}),
     ("slett", {"ids": ["finnes-ikke"]}),
+    # nye verktøy (0.98–0.121): feil inndata skal gi forklaring, ikke krasj
+    ("takrenner", {"id": "finnesikke"}), ("takrenner", {"id": VEGG}), ("fjernTakrenner", {"id": VEGG}),
+    ("skorstein", {"punkt": [1, 1], "etasje": E, "bredde": 0.1}), ("skorstein", {"punkt": [1, 1], "etasje": E, "lop": 0.9}), ("skorstein", {"punkt": [1, 1], "etasje": "x"}),
+    ("endreSkorstein", {"id": VEGG, "bredde": 1}), ("endreSkorstein", {"id": "finnesikke"}),
+    ("solceller", {"id": VEGG}), ("solceller", {"id": "finnesikke"}), ("fjernSolceller", {"id": VEGG}),
+    ("trapperekkverk", {"id": VEGG}), ("trapperekkverk", {"id": "finnesikke"}), ("fjernTrapperekkverk", {"id": VEGG}),
+    ("fundament", {"ids": []}), ("fundament", {"ids": ["finnesikke"]}), ("fundament", {"ids": [VEGG], "dybde": 0}),
+    ("balkong", {"punkter": [[0, 0], [1, 0]], "etasje": E}), ("balkong", {"punkter": [[0, 0], [2, 0], [2, 2], [0, 2]], "etasje": E, "fylling": "tull"}),
+    ("attikk", {"id": VEGG}), ("attikk", {"id": "finnesikke"}), ("fjernAttikk", {"id": VEGG}),
+    ("sjakt", {"punkter": [[0, 0], [1, 0], [1, 1]], "fra": "x"}), ("sjakt", {"punkter": [[500, 500], [501, 500], [501, 501]], "fra": E}),
+    ("kantbord", {"id": VEGG}), ("kantbord", {"id": "finnesikke"}), ("fjernKantbord", {"id": VEGG}),
+    ("kjokkenrad", {"p1": [0, 0], "p2": [0.1, 0], "etasje": E}), ("kjokkenrad", {"p1": [0, 0], "p2": [3, 0], "etasje": "x"}),
+    ("forskyv", {"ids": ["finnesikke"], "avstand": 1}),
+    ("egenskapsdefinisjoner", {}), ("settEgenskapsdefinisjoner", {"liste": [{"navn": "", "gruppe": ""}]}),
+    ("takopplett", {"punkt": [500, 500]}),
 ]
 
 

@@ -38,6 +38,8 @@ TYPER = {
         {"navn": "Spilerekkverk tre 1000", "gruppe": "Tre", "p": {"hoyde": 1.0, "fylling": "spiler", "materiale": "tre"}, "bilde": {"art": "rekkverk", "fylling": "spiler", "mat": "tre"}},
         {"navn": "Glassrekkverk 1000", "gruppe": "Glass", "p": {"hoyde": 1.0, "fylling": "glass", "materiale": "stål"}, "bilde": {"art": "rekkverk", "fylling": "glass", "mat": "stål"}},
         {"navn": "Glassrekkverk 1200 (over 0,5 m fall)", "gruppe": "Glass", "p": {"hoyde": 1.2, "fylling": "glass", "materiale": "stål"}, "bilde": {"art": "rekkverk", "fylling": "glass", "mat": "stål"}},
+        {"navn": "Stakittgjerde tre 1000", "gruppe": "Gjerde", "p": {"hoyde": 1.0, "fylling": "stakitt", "materiale": "tre"}, "bilde": {"art": "rekkverk", "fylling": "spiler", "mat": "tre"}},
+        {"navn": "Stakittgjerde tre 1200", "gruppe": "Gjerde", "p": {"hoyde": 1.2, "fylling": "stakitt", "materiale": "tre"}, "bilde": {"art": "rekkverk", "fylling": "spiler", "mat": "tre"}},
         {"navn": "Håndløper på vegg 900", "gruppe": "Håndløper", "p": {"hoyde": 0.9, "fylling": "ingen", "materiale": "tre"}, "bilde": {"art": "rekkverk", "fylling": "ingen", "mat": "tre"}},
     ],
     "glassfasade": [

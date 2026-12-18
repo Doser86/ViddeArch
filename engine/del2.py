@@ -288,7 +288,7 @@ class Del2:
         e, kote, eh = self._etasje_info(etasje_id)
         if len(punkter) < 2:
             raise ValueError("Rekkverket trenger minst to punkter")
-        if fylling not in ("spiler", "glass", "ingen"):
+        if fylling not in ("spiler", "glass", "ingen", "stakitt"):
             raise ValueError("Ukjent fylling for rekkverket")
         tre = materiale == "tre"
 
@@ -322,6 +322,22 @@ class Del2:
                 L = float(np.linalg.norm(q - p))
                 if fylling == "ingen":
                     stang(p, q, H, 0.045, 0.045)  # håndløper alene
+                    continue
+                if fylling == "stakitt":
+                    # stakittgjerde: stolper 98 × 98 hver 1,8 m, to sløyfer og stående bord 22 × 70 med 50 mm mellomrom
+                    ant = max(1, math.ceil(L / 1.8))
+                    for k in range(ant + 1):
+                        stolpe(p + (q - p) * (k / ant), 0.098, H)
+                    stang(p, q, 0.25, 0.048, 0.048)
+                    stang(p, q, H - 0.15, 0.048, 0.048)
+                    u_ = (q - p) / (L or 1)
+                    nrm_ = np.array([-u_[1], u_[0]])
+                    nb = max(1, int(L / 0.12))
+                    for k in range(nb):
+                        c = p + u_ * (0.06 + k * 0.12) + nrm_ * 0.035
+                        prof = sb.profile(sb.rectangle(size=(P(0.07), P(0.022)), position=(-P(0.035), -P(0.011))))
+                        items.append(sb.extrude(prof, magnitude=P(H - 0.08), position=(P(c[0]), P(c[1]), P(0.05)),
+                                                position_x_axis=(float(u_[0]), float(u_[1]), 0.0)))
                     continue
                 stang(p, q, H, sb_ + 0.02 if tre else sb_, 0.05)        # håndlist
                 antall = max(1, math.ceil(L / 1.2))
