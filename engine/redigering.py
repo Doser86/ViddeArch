@@ -110,16 +110,57 @@ class Redigering:
     def forskyv(self, ids, avstand, kopi=False):
         """Forskyver vegger (og andre deler) vinkelrett på egen retning – positiv avstand mot venstre side av veggen."""
         flytt = []
+        ut0, berort0 = {}, set()
+        rest = []
+        for gid in ids:
+            el = self.f.by_guid(gid)
+            r = self._forskyv_2d(el, float(avstand), kopi)
+            if r is not None:
+                ut0, berort0 = r[0], berort0 | set(r[1])
+            else:
+                rest.append(gid)
+        ids = rest
         for gid in ids:
             el = self.f.by_guid(gid)
             m = upl.get_local_placement(el.ObjectPlacement)
             n = np.array([-m[1][0], m[0][0]])
             flytt.append((gid, n * float(avstand)))
-        ut, berort = {}, set()
+        ut, berort = ut0, set(berort0)
         for gid, v in flytt:
             r, b = (self.kopier if kopi else self.flytt)([gid], float(v[0]), float(v[1]))
             ut, berort = r, berort | set(b)
         return ut, berort
+
+    def _forskyv_2d(self, el, avstand, kopi):
+        """Parallell forskyvning av 2D-linjer (som ArchiCADs Offset): åpne linjer forskyves mot venstre (positiv avstand),
+        skravurer og skyer vokser (positiv) eller krymper (negativ). Andre deler: None."""
+        if not el.is_a("IfcAnnotation"):
+            return None
+        d = uel.get_pset(el, "ViddeArch_Annotasjon") or {}
+        art = d.get("Art")
+        if art not in ("linje", "skravur", "sky") or not d.get("Punkter"):
+            return None
+        from shapely.geometry import LineString, Polygon
+        pts = [tuple(map(float, q.split(","))) for q in d["Punkter"].split(";") if q]
+        if art == "linje":
+            g = LineString(pts).offset_curve(avstand, join_style=2)
+            ny = [tuple(c) for c in g.coords] if not g.is_empty else None
+        else:
+            g = Polygon(pts).buffer(avstand, join_style=2)
+            g = max(getattr(g, "geoms", [g]), key=lambda x: x.area) if not g.is_empty else None
+            ny = [tuple(c) for c in g.exterior.coords][:-1] if g is not None else None
+        if not ny or len(ny) < 2:
+            raise ValueError("Forskyvningen er for stor for denne formen")
+
+        def fn():
+            mal = el
+            if kopi:
+                r, _b = self.kopier([el.GlobalId], 0.0, 0.0)
+                nye = r.get("nye") or r.get("ids") or []
+                mal = self.f.by_guid(nye[0]) if nye else el
+            self._pset(mal, "ViddeArch_Annotasjon", {"Punkter": ";".join(f"{x:.4f},{y:.4f}" for x, y in ny)})
+            return {"id": mal.GlobalId, "nye": [mal.GlobalId] if kopi else []}, {mal.GlobalId}
+        return self.kjor(fn)
 
     def snu_vegg(self, ids):
         """Snur veggens retning: start og slutt bytter plass, lagene speiles (ytterkant bytter side)."""

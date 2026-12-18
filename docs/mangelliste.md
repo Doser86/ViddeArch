@@ -243,3 +243,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.110.0) Garasjeport (leddport): slagretning «Leddport (garasjeport)» i dørverktøyet og typene 25×21 og 50×21. Karm og liggende seksjoner i 3D, stiplede skinner i planen, IFC OperationType ROLLINGUP.
 - ✓ (0.111.0) Skravur med areal: «Vis areal» i skravurverktøyet viser arealet i en ramme midt i skravuren, og det følger formen når den endres.
 - ✓ (0.112.0) Attikk på flate tak (velg taket → Attikk): lav vegg langs takkanten med beslag på toppen (standard 400 mm over takflaten), følger taket når det endres. IFC: IfcWall PARAPET.
+- ✓ (0.113.0) Forskyv (offset) for 2D: linjer og polylinjer forskyves parallelt (med gjærede hjørner), skravurer og revisjonsskyer vokser eller krymper – også som kopi, som ArchiCADs Offset.
