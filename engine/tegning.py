@@ -393,9 +393,12 @@ class Tegning:
                     best = z
         return round(float(best if best is not None else kote), 4)
 
-    def _annotasjoner(self, e):
+    def _annotasjoner(self, e, liste=None):
         prim = []
-        for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
+        kilde = liste if liste is not None else [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation") and self._ark_av(x) is None]
+        if e is None:
+            e = self._forste_etasje()
+        for a in kilde:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             art = d.get("Art")
             try:
@@ -423,9 +426,10 @@ class Tegning:
                 prim += self._anno_prim(art, pts, d)
             elif art in ("sone", "skravur", "etikett"):
                 prim += self._tillegg_prim(art, pts, d)
-        # akser ligger på bygget og vises i alle planer
-        for a in self.akser():
-            prim += self._anno_prim("akse", [tuple(p) for p in a["punkter"]], {"Tekst": a["tekst"]})
+        # akser ligger på bygget og vises i alle planer (ikke på arbeidsark)
+        if liste is None:
+            for a in self.akser():
+                prim += self._anno_prim("akse", [tuple(p) for p in a["punkter"]], {"Tekst": a["tekst"]})
         return prim
 
     @staticmethod
@@ -529,7 +533,10 @@ class Tegning:
         return prim
 
     def lagre_annotasjon(self, etasje_id, art, punkter, tekst=None, hoyde=3.0, ekstra=None):
-        e = self.etasje(etasje_id)
+        ark = self._er_ark(etasje_id)
+        e = self._forste_etasje() if ark is not None else self.etasje(etasje_id)
+        if ark is not None and art == "kote" and hoyde is None:
+            hoyde = 0.0  # på et arbeidsark finnes ingen modell å hente høyden fra
 
         def fn():
             a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett"}.get(art, "Tekst"))
@@ -538,13 +545,17 @@ class Tegning:
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
                                                    "Tekst": tekst or "", **({} if (art == "kote" and hoyde is None) else {"Hoyde": float(3.0 if hoyde is None else hoyde)}),
                                                    **{k: str(v) for k, v in (ekstra or {}).items()}})
+            if ark is not None:
+                API("group.assign_group", self.f, products=[a], group=ark)
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
     def annotasjoner(self, etasje_id):
-        e = self.etasje(etasje_id)
+        ark = self._er_ark(etasje_id)
+        e = self._forste_etasje() if ark is not None else self.etasje(etasje_id)
         ut = []
-        for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
+        kilde = self._ark_elementer(ark) if ark is not None else [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation") and self._ark_av(x) is None]
+        for a in kilde:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             if d.get("Art"):
                 pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
@@ -557,7 +568,7 @@ class Tegning:
                 ut.append(rad)
         # situasjonselementene hører til laveste etasje i tegneflaten, så de kan velges, flyttes og slettes der
         try:
-            if self.etasjer() and self.etasjer()[0]["id"] == etasje_id:
+            if ark is None and self.etasjer() and self.etasjer()[0]["id"] == etasje_id:
                 sit = self.situasjon()
                 for art, liste in sit.items():
                     for x in liste:
@@ -971,6 +982,7 @@ class Tegning:
         ut += [{"id": "plan-" + s["id"], "type": "plan", "navn": f"Plan – {s['navn']}", "etasje": s["id"]} for s in self.etasjer()]
         ut += [{**x, "type": "fasade"} for x in self.fasader()]
         ut += [{**x, "id": "snitt-" + x["id"], "snittId": x["id"], "type": "snitt"} for x in self.snitt()]
+        ut += [{"id": "ark-" + a["id"], "type": "arbeidsark", "navn": a["navn"], "ark": a["id"]} for a in self.arbeidsark()]
         try:
             ut += self.oppriss_defs()
         except Exception:
@@ -1101,6 +1113,8 @@ class Tegning:
         self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
         if def_["type"] == "situasjon":
             return self._tegn_situasjon()
+        if def_["type"] == "arbeidsark":
+            return self.tegn_arbeidsark(def_["ark"])
         if def_["type"] == "detalj" and def_.get("kilde"):
             # detalj fra snitt eller fasade: kildetegningen med alle sjikt og koter, klippet til rammen
             kilde = next((t for t in self.tegninger() if t["id"] == def_["kilde"]), None)

@@ -68,8 +68,10 @@ class Trim:
         """Linjer som trim kan kutte mot: andre 2D-linjer, skyer og skravurer i etasjen, og veggenes flater."""
         from shapely.geometry import LineString, Polygon
         ut = []
-        for a in uel.get_decomposition(etasje):
-            if a == unntatt:
+        ark = self._ark_av(unntatt) if unntatt is not None else None
+        kilde = self._ark_elementer(ark) if ark is not None else uel.get_decomposition(etasje)
+        for a in kilde:
+            if a == unntatt or (ark is None and a.is_a("IfcAnnotation") and self._ark_av(a) is not None):
                 continue
             if a.is_a("IfcAnnotation"):
                 d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}

@@ -12,7 +12,7 @@ STEGNAVN = {
     "roter": "Roter", "speil": "Speil", "slett": "Slett", "strekkVegg": "Strekk vegg", "delVegg": "Del vegg",
     "forskyv": "Forskyv", "snuVegg": "Snu vegg", "veggTilVegg": "Forleng/kutt vegg", "vegghoyde": "Vegghøyde",
     "tilpassTilTak": "Tilpass til tak", "toppkobling": "Toppkobling", "endreOmriss": "Endre omriss", "forskyvKant": "Forskyv kant",
-    "avrundHjorner": "Avrund hjørner", "avrundVegghjorne": "Avrund vegghjørne", "trimLinje": "Trim", "juster": "Juster", "fordel": "Fordel", "las": "Lås", "byttType": "Bytt type",
+    "avrundHjorner": "Avrund hjørner", "avrundVegghjorne": "Avrund vegghjørne", "trimLinje": "Trim", "nyttArbeidsark": "Nytt arbeidsark", "endreArbeidsark": "Endre arbeidsark", "slettArbeidsark": "Slett arbeidsark", "juster": "Juster", "fordel": "Fordel", "las": "Lås", "byttType": "Bytt type",
     "endreAapning": "Endre åpning", "endreTak": "Endre tak", "endreTrapp": "Endre trapp", "endreRekkverk": "Endre rekkverk",
     "endreRom": "Endre rom", "endreSone": "Endre sone", "endreEtasje": "Endre etasje", "nyEtasje": "Ny etasje",
     "norskeEtasjenavn": "Etasjenavn", "settFelt": "Endre egenskap", "navn": "Endre navn", "settOverflater": "Overflater",

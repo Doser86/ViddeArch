@@ -165,6 +165,7 @@ export default function App() {
     veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, skravur: "Betong", nordVinkel: 0, kopiAntall: 1,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
+  const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
   const [aktivFane, settAktivFane] = useState("");
   const [favoritter, settFavoritter] = useState<Record<string, Favoritt[]>>({});
   const [tegningsListe, settTegningsListe] = useState<{ id: string; navn: string; type: string }[]>([]);
@@ -218,7 +219,9 @@ export default function App() {
   const paramRef = useRef(param); paramRef.current = param;
   const etasjeRef = useRef(etasjeId); etasjeRef.current = etasjeId;
 
-  const etasje = useMemo(() => status?.etasjer.find((e) => e.id === etasjeId) || null, [status, etasjeId]);
+  // et arbeidsark åpnes som en egen tegneflate uten modell (kote 0)
+  const etasje = useMemo(() => status?.etasjer.find((e) => e.id === etasjeId) || (() => { const a = ((status as any)?.arbeidsark || []).find((x: any) => x.id === etasjeId); return a ? { id: a.id, navn: a.navn, kote: 0, hoyde: 3 } as any : null; })(), [status, etasjeId]);
+  const paaArk = !!((status as any)?.arbeidsark || []).find((x: any) => x.id === etasjeId);
 
   // ---------- motor ----------
   const motor = useCallback(async (cmd: string, args?: unknown) => {
@@ -241,7 +244,7 @@ export default function App() {
   const brukStatus = (s?: Status) => {
     if (!s) return;
     settStatus(s);
-    if (!s.etasjer.find((e) => e.id === etasjeRef.current)) settEtasjeId(s.etasjer[0]?.id ?? null);
+    if (!s.etasjer.find((e) => e.id === etasjeRef.current) && !((s as any).arbeidsark || []).find((a: any) => a.id === etasjeRef.current)) settEtasjeId(s.etasjer[0]?.id ?? null);
     settParam((p) => ({
       ...p,
       veggType: s.typer.find((x) => x.id === p.veggType) ? p.veggType : s.typer.find((x) => x.klasse === "IfcWallType")?.id || "",
@@ -510,9 +513,10 @@ export default function App() {
     const e = status.etasjer.find((x) => x.id === etasjeId);
     if (e && !faner.length) { settFaner([{ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, { id: "3d", navn: t("3D-vindu"), modus: "3d" }]); settAktivFane("plan:" + e.id); }
     // navnet på etasjefanene følger etasjene
-    settFaner((l) => l.filter((f) => !f.etasje || status.etasjer.find((x) => x.id === f.etasje)).map((f) => (f.etasje ? { ...f, navn: status.etasjer.find((x) => x.id === f.etasje)!.navn } : f)));
+    const flater = [...status.etasjer, ...((status as any).arbeidsark || [])] as { id: string; navn: string }[];
+    settFaner((l) => l.filter((f) => !f.etasje || flater.find((x) => x.id === f.etasje)).map((f) => (f.etasje ? { ...f, navn: flater.find((x) => x.id === f.etasje)!.navn } : f)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status?.etasjer, etasjeId]);
+  }, [status?.etasjer, (status as any)?.arbeidsark, etasjeId]);
   const velgType = (klasse: string, id: string, ti?: TypeInfo) => {
     if (klasse === "IfcWallType") settParam((p) => ({ ...p, veggType: id }));
     else if (klasse === "IfcSlabType") settParam((p) => ({ ...p, dekkeType: id }));
@@ -874,6 +878,14 @@ export default function App() {
         <button className="va-ikonknapp" onClick={() => kommando("tema")} title={mork ? t("Lyst tema") : t("Mørkt tema")}><Ikon d={mork ? "M12 4V2 M12 22v-2 M4 12H2 M22 12h-2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5 M12 8a4 4 0 1 0 .01 0" : "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"} /></button>
       </header>
       <Faner faner={faner} aktiv={aktivFane} velg={apneFane} lukk={lukkFane} />
+      {kontekstArk && <Kontekstmeny x={kontekstArk.x} y={kontekstArk.y} lukk={() => settKontekstArk(null)} punkter={[
+        { navn: t("Gi nytt navn …"), gjor: () => { const a = kontekstArk; settSporsmal({ tittel: t("Gi nytt navn"), tekst: t("Navnet på arbeidsarket."), verdi: a.navn, ok: (v) => kjor("endreArbeidsark", { id: a.id, navn: v }) }); } },
+        { navn: t("Slett arbeidsark"), gjor: async () => {
+          const a = kontekstArk; const r = await kjor("slettArbeidsark", { id: a.id });
+          const e0 = r?.status?.etasjer?.[0]; if (r && etasjeRef.current === a.id && e0) apneFane({ id: "plan:" + e0.id, navn: e0.navn, modus: "plan", etasje: e0.id });
+        } },
+      ]} />}
+      {paaArk && modus === "plan" && <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>}
 
       <div className="va-info" style={modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
         <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
@@ -1059,7 +1071,9 @@ export default function App() {
         {modus === "kontroll" && <Kontroll motor={motor} kjor={kjor} tf={() => tf.current} status={status} />}
         <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
           <section className="va-nav-seksjon">
-            <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
+            <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane}
+              nyttArk={async () => { const r = await kjor("nyttArbeidsark", {}); if (r?.id) apneFane({ id: "plan:" + r.id, navn: r.navn, modus: "plan", etasje: r.id }); }}
+              arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
               veileder={<Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
                 if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
                 if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }

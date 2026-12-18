@@ -33,7 +33,7 @@ class Moduler:
     def _ut_av_grupper(self, el):
         # copy_class tar med gruppemedlemskap: en kopi skal ikke høre til originalens gruppe
         for rel in list(getattr(el, "HasAssignments", []) or []):
-            if rel.is_a("IfcRelAssignsToGroup"):
+            if rel.is_a("IfcRelAssignsToGroup") and rel.RelatingGroup.ObjectType != "ARBEIDSARK":  # arbeidsarket beholdes
                 API("group.unassign_group", self.f, products=[el], group=rel.RelatingGroup)
 
     def _kopier_med_apninger(self, ids, T, etasje=None):

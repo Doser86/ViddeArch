@@ -172,7 +172,7 @@ export function AapningForhand({ b, h, brystning, dor, slag }: { b: number; h: n
 }
 
 /** Navigator: prosjektkart og tegningsbok. */
-export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0 }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number }) {
+export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0, nyttArk, arkMeny }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number; nyttArk?: () => void; arkMeny?: (id: string, navn: string, x: number, y: number) => void }) {
   const [fane, settFane] = useState<"kart" | "bok" | "veileder">("kart");
   const [lukket, settLukket] = useState<Record<string, boolean>>({});
   // rommenes interiøroppriss er lukket til de åpnes, alt annet er åpent
@@ -198,6 +198,11 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
               return [...per.entries()].map(([r, l]) => gren("i:" + r, r, l.map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟"))));
             })())}
             {tegninger.some((x) => x.type === "detalj") && gren("d", t("Detaljer"), tegninger.filter((x) => x.type === "detalj").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "◳")))}
+            {gren("a", t("Arbeidsark"), <>
+              {(status?.arbeidsark || []).map((a: any) => <li key={a.id} className={aktiv === "plan:" + a.id ? "på" : ""} onClick={() => apne({ id: "plan:" + a.id, navn: a.navn, modus: "plan", etasje: a.id })}
+                onContextMenu={(e) => { e.preventDefault(); arkMeny?.(a.id, a.navn, e.clientX, e.clientY); }} title={t("Høyreklikk for å gi nytt navn eller slette")}><span className="va-blad-ikon">▢</span>{a.navn}</li>)}
+              {nyttArk && <li className="va-ny" onClick={nyttArk}><span className="va-blad-ikon">+</span>{t("Nytt arbeidsark")}</li>}
+            </>)}
             {tegninger.some((x) => x.type === "situasjon") && blad({ id: "tegning:situasjon", navn: t("Situasjonsplan"), modus: "tegning", tegning: "situasjon" }, "▱")}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
             {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}

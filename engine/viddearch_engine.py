@@ -64,8 +64,9 @@ from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
+from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.34.0"
+VERSJON = "0.35.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -88,7 +89,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -246,7 +247,12 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         return ut
 
     def etasje(self, gid):
-        e = self.f.by_guid(gid)
+        try:
+            e = self.f.by_guid(gid)
+        except (RuntimeError, TypeError):
+            raise ValueError("Etasjen finnes ikke lenger") from None
+        if e.is_a("IfcGroup") and e.ObjectType == "ARBEIDSARK":
+            raise ValueError("Et arbeidsark er bare for 2D-tegning (linjer, tekst, mål, skravur). Modelldeler tegnes i en etasje.")
         if not e.is_a("IfcBuildingStorey"):
             raise ValueError("Ikke en etasje")
         return e
@@ -871,7 +877,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         return {
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
-            "etasjer": self.etasjer(), "typer": self.typer(),
+            "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(), "typer": self.typer(),
             "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt()), "antallDetaljer": len(self._snittdetaljer()),
         }
 
@@ -1252,7 +1258,10 @@ KOMMANDOER = {
     "sjekkNorsk": lambda a: M.sjekk_norsk(),
     "filnavn": lambda a: {"navn": M.filnavn_forslag()},
     "tegningsnummer": lambda a: {"nummer": M.tegningsnummer(a["tegning"])},
-    "planvisning": lambda a: M.planvisning(a["etasje"], a.get("kutt", 1.2)),
+    "planvisning": lambda a: ({"linjer": [], "flater": [], "tekster": []} if M._er_ark(a.get("etasje")) else M.planvisning(a["etasje"], a.get("kutt", 1.2))),
+    "nyttArbeidsark": lambda a: {**M.nytt_arbeidsark(a.get("navn")), "status": M.status()},
+    "endreArbeidsark": lambda a: {**M.endre_arbeidsark(a.get("id"), a.get("navn")), "status": M.status()},
+    "slettArbeidsark": lambda a: {**M.slett_arbeidsark(a.get("id")), "status": M.status()},
     "pipette": lambda a: M.pipette(a["id"]),
     "sammeType": lambda a: M.samme_type(a["id"]),
     "settOverflater": lambda a: {**M.sett_overflater(a["ids"], a["verdier"]), "status": M.status()},
@@ -1265,7 +1274,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 
