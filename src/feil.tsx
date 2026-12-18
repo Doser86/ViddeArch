@@ -45,6 +45,7 @@ const DYN: [RegExp, string][] = [
   [/^«(.+)» regnes ut av formelen og kan ikke skrives inn$/, "«{0}» regnes ut av formelen og kan ikke skrives inn"],
   [/^Egenskapen «(.+)» er en formel og trenger et uttrykk, f\.eks\. \{arealNetto\} \* 1,1$/, "Egenskapen «{0}» er en formel og trenger et uttrykk, f.eks. {arealNetto} * 1,1"],
   [/^Formelen for «(.+?)»: (.+)$/, "Formelen for «{0}»: {1}"],
+  [/^Tekststilen «(.+)» finnes to ganger$/, "Tekststilen «{0}» finnes to ganger"],
 ];
 
 function oversett(m: string) {

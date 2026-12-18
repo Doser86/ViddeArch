@@ -536,7 +536,11 @@ class Tegning:
             elif art == "bilde" and len(pts) >= 2 and d.get("Data"):
                 prim.append({"t": "bilde", "a": pts[0], "b": pts[1], "data": d.get("Data"), "lag": "tekst"})
             elif art == "tekst" and pts:
-                prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
+                st = self.tekststil(d.get("Stil")) if d.get("Stil") and hasattr(self, "tekststil") else None
+                q = {"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(st["hoyde"]) if st else float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"}
+                if st:
+                    q.update({"fet": st["fet"], "kursiv": st["kursiv"], "skrift": st["skrift"]})
+                prim.append(q)
             elif art == "sky" and len(pts) >= 3:
                 prim += self._revisjonssky(pts, d.get("Tekst") or "")
             elif art == "detalj" and len(pts) >= 2:
@@ -1818,7 +1822,9 @@ class Tegning:
                     ut.append(f'<rect x="{x - bw / 2:.3f}" y="{y - h * 0.75:.3f}" width="{bw:.3f}" height="{h * 1.5:.3f}" rx="0.4" fill="#fff" stroke="{farge}" stroke-width="0.18"/>')
                     ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{h}" text-anchor="middle" dominant-baseline="central" fill="{farge}">{html.escape(str(p["tekst"]))}</text>')
                     return
-                ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{p.get("farge") or farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
+                stil = (' font-weight="700"' if p.get("fet") else "") + (' font-style="italic"' if p.get("kursiv") else "") + \
+                    (f' font-family="{html.escape(p["skrift"])}"' if p.get("skrift") else "")
+                ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{p.get("farge") or farge}"{rot}{stil}>{html.escape(str(p["tekst"]))}</text>')
 
     def _skalastav(self, skala, x, y):
         """Grafisk målestokk (som ArchiCADs målestokklinjal): fire felt annenhver svart, i meter eller fot."""

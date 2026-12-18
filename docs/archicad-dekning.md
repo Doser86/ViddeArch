@@ -55,7 +55,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Bygningsmaterialer, sjikt, profiler, overflater | ✓ | ✓ |
 | Linjetyper (egne) | – | ☐ |
 | Fylltyper (egne skraveringsmønstre) | Faste mønstre | ◐ |
-| Tekststiler | – | ☐ |
+| Tekststiler | Tekststiler (0.130) | ✓ |
 | Overfør attributter mellom prosjekter (Attribute Manager) | – | ☐ |
 | Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon | ◐ |
 | Renovering | ✓ | ✓ |

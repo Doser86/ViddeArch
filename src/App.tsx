@@ -277,7 +277,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", tekstStil: "Standard", dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -308,6 +308,7 @@ export default function App() {
   const [beDialog, settBeDialog] = useState(false);
   const [grafDialog, settGrafDialog] = useState(false);
   const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
+  const [tstDlg, settTstDlg] = useState(false);
   const [finnDialog, settFinnDialog] = useState(false);
   const [visninger, settVisninger] = useState<any[]>([]);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
@@ -1199,6 +1200,8 @@ export default function App() {
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
+      { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
+      { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
       { navn: t("Aksesystem …"), gjor: () => settAksDialog(true) },
@@ -1368,6 +1371,7 @@ export default function App() {
           <span className="va-tom">{t("Mål etter TEK17-veiledningen. Sjekk gjeldende krav for bygget.")}</span>
         </>}
         {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
+        {verktoy === "tekst" && <Felt tittel={t("Tekststil")}><TekststilVelger verdi={param.tekstStil} sett={(v) => settParam({ ...param, tekstStil: v })} /></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Areal")}><label className="va-hake" title={t("Viser arealet midt i skravuren (som ArchiCADs fyll med areal). Følger formen når den endres.")}><input type="checkbox" checked={!!param.skravurAreal} onChange={(e) => settParam({ ...param, skravurAreal: e.target.checked })} />{t("Vis areal")}</label></Felt>}
@@ -1755,6 +1759,7 @@ export default function App() {
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
+      {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
       {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => settTypebeh(null)} />}
@@ -1967,7 +1972,7 @@ export default function App() {
               <button onClick={() => settTekstDialog(null)}>{t("Avbryt")}</button>
               <button className="hoved" disabled={!tekstDialog.verdi} onClick={async () => {
                 const d = tekstDialog; settTekstDialog(null);
-                if (d.art === "tekst" || d.art === "sky") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: d.art, punkter: d.punkter, tekst: d.verdi }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
+                if (d.art === "tekst" || d.art === "sky") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: d.art, punkter: d.punkter, tekst: d.verdi, ...(d.art === "tekst" && paramRef.current.tekstStil ? { ekstra: { Stil: paramRef.current.tekstStil } } : {}) }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
                 else await kjor("nyttSnitt", { navn: d.verdi, p1: d.punkter[0], p2: d.punkter[1], art: d.art === "fasade" ? "fasade" : "snitt" });
               }}>{t("Opprett")}</button>
             </div>
@@ -3253,4 +3258,32 @@ function Nokkeldialog({ liste, lukk, lagre }: { liste: { kode: string; tekst: st
       <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={() => lagre(l)}>{t("Lagre")}</button></div>
     </div>
   </div>;
+}
+
+/** Tekststiler for prosjektet: høyde på arket, fet, kursiv og skrift. Tekster med stil følger endringene. */
+function Tekststildialog({ motor, kjor, lukk }: { motor: (c: string, a?: any) => Promise<any>; kjor: (c: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [liste, settListe] = useState<{ navn: string; hoyde: number; fet: boolean; kursiv: boolean; skrift: string }[]>([]);
+  const [skrifter, settSkrifter] = useState<string[]>([]);
+  useEffect(() => { motor("tekststiler").then((r: any) => { const x = r?.ok === false ? null : (r?.result ?? r); if (x) { settListe(x.stiler); settSkrifter(x.skrifter); } }); }, []);
+  const endre = (i: number, x: Record<string, unknown>) => settListe(liste.map((s, j) => (j === i ? { ...s, ...x } : s)));
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 620 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Tekststiler")}</h3>
+    <table className="va-tabell"><thead><tr><th>{t("Navn")}</th><th>{t("Høyde (mm på arket)")}</th><th>{t("Fet")}</th><th>{t("Kursiv")}</th><th>{t("Skrift")}</th><th /></tr></thead><tbody>
+      {liste.map((s, i) => <tr key={i}>
+        <td><input value={s.navn} onChange={(e) => endre(i, { navn: e.target.value })} /></td>
+        <td><input type="number" step={0.1} value={s.hoyde} style={{ width: 70 }} onChange={(e) => endre(i, { hoyde: Number(e.target.value) })} /></td>
+        <td><input type="checkbox" checked={s.fet} onChange={(e) => endre(i, { fet: e.target.checked })} /></td>
+        <td><input type="checkbox" checked={s.kursiv} onChange={(e) => endre(i, { kursiv: e.target.checked })} /></td>
+        <td><select value={s.skrift} onChange={(e) => endre(i, { skrift: e.target.value })}>{skrifter.map((f) => <option key={f} value={f}>{f || t("Standard")}</option>)}</select></td>
+        <td><button onClick={() => settListe(liste.filter((_, j) => j !== i))}>✕</button></td></tr>)}
+    </tbody></table>
+    <div className="va-rad"><button onClick={() => settListe([...liste, { navn: t("Ny stil"), hoyde: 2.5, fet: false, kursiv: false, skrift: "" }])}>{t("Ny stil")}</button></div>
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => { const r = await kjor("settTekststiler", { liste }); if (r) lukk(); }}>{t("Lagre")}</button></div>
+  </div></div>;
+}
+
+function TekststilVelger({ verdi, sett }: { verdi: string; sett: (v: string) => void }) {
+  const [stiler, settStiler] = useState<string[]>([]);
+  useEffect(() => { window.vidde.motor("tekststiler", {}).then((r: any) => { if (r?.ok) settStiler(r.result.stiler.map((x: any) => x.navn)); }); }, []);
+  return <select value={verdi} onChange={(e) => sett(e.target.value)}>{stiler.map((n) => <option key={n} value={n}>{t(n)}</option>)}</select>;
 }
