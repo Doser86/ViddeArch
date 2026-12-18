@@ -260,6 +260,7 @@ export default function App() {
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
     bjBue: "ekte", bjSeg: 6, linjeForm: "polylinje",
+    veggHelning: "loddrett", veggVinkel: 10, veggVinkel2: 5,
     fallMedDusj: true, fallDusjF: 50, fallRomF: 100, fallSlukT: 10,
     veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
@@ -498,6 +499,7 @@ export default function App() {
       koordinat: (x, y) => settKoord([x, y]),
       lengdeBuffer: (s) => settBuffer(s),
       vegg: async (p1, p2) => { const p = paramRef.current; if (tf.current?.snudd) [p1, p2] = [p2, p1];
+        if (p.veggHelning !== "loddrett") { await kjor("skraaVegg", { p1, p2, etasje: etasjeRef.current, tykkelse: (statusRef.current?.typer || []).find((x: any) => x.id === p.veggType)?.tykkelse || 0.2, hoyde: p.hoyde > 0 ? p.hoyde : null, vinkel: Number(p.veggVinkel) || 0, vinkel2: p.veggHelning === "dobbel" ? Number(p.veggVinkel2) || 0 : null }); return; }
         if (p.veggProfil) { await kjor("kompleksElement", { art: "vegg", p1, p2, etasje: etasjeRef.current, profil: p.veggProfil, hoyde: p.hoyde > 0 ? p.hoyde : null }); return; }
         await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); },
       ferdig: async (v, pkt) => {
@@ -1271,6 +1273,9 @@ export default function App() {
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["bue", t("Buet vegg (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
+          <Felt tittel={t("Helning")}><Valg verdi={param.veggHelning} sett={(v) => settParam({ ...param, veggHelning: v })} valg={[["loddrett", t("Loddrett"), "M8 4v16 M14 4v16"], ["skraa", t("Skrå"), "M6 20l4-16 M12 20l4-16"], ["dobbel", t("Dobbeltskrå"), "M5 20l3-16 M19 20l-3-16"]]} /></Felt>
+          {param.veggHelning !== "loddrett" && <label title={t("Vinkel fra loddrett. Positiv heller mot venstre side av tegneretningen.")}>{param.veggHelning === "dobbel" ? t("Venstre side") : t("Vinkel")}<input type="number" step={1} min={-45} max={45} value={param.veggVinkel} onChange={(e) => settParam({ ...param, veggVinkel: Number(e.target.value) })} style={{ width: 52 }} /><i>°</i></label>}
+          {param.veggHelning === "dobbel" && <label title={t("Positive vinkler på begge sider gjør veggen smalere oppover")}>{t("Høyre side")}<input type="number" step={1} min={-45} max={45} value={param.veggVinkel2} onChange={(e) => settParam({ ...param, veggVinkel2: Number(e.target.value) })} style={{ width: 52 }} /><i>°</i></label>}
           <Felt tittel={t("Kompleks profil")}><select value={param.veggProfil} onChange={(e) => settParam({ ...param, veggProfil: e.target.value })}><option value="">{t("Ingen (lagoppbygging)")}</option>{kompProf.filter((x) => x.bruk.includes("vegg")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
           {!param.veggProfil && <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onBehandle={() => settTypebeh("IfcWallType")} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>}
           <Felt tittel={t("Høyde")}><Lengde steg={10} verdi={param.hoyde > 0 ? param.hoyde : null} plassholder={mm(etasje?.hoyde)} sett={(v) => settParam({ ...param, hoyde: v })} /></Felt>
@@ -1944,6 +1949,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
       {/* de samme feltene som i Alle innstillinger (Ctrl+T), så de vanligste valgene er rett i sidepanelet */}
       {(e as any).glassfasade && <><h4>{t("Glassfasade")}</h4><Glassfasadefelt id={e.id} d={(e as any).glassfasade} kjor={kjor} /></>}
+      {(e as any).skraavegg && <><h4>{t("Skrå vegg")}</h4><Skraaveggfelt id={e.id} d={(e as any).skraavegg} kjor={kjor} /></>}
       {(e as any).fall && <><h4>{t("Fall mot sluk")}</h4><Fallfelt id={e.id} d={(e as any).fall} kjor={kjor} /></>}
       {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
       {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
@@ -2593,6 +2599,16 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Skraaveggfelt({ id, d, kjor }: { id: string; d: { tykkelse: number; hoyde: number; vinkel: number; vinkel2: number; dobbel: boolean }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const vfelt = (k: "vinkel" | "vinkel2", navn: string) => <div><span>{navn}</span><input type="number" step={1} min={-45} max={45} defaultValue={d[k]} key={id + k + d[k]} style={{ width: 60 }}
+    onBlur={(e) => { const v = Number(e.target.value); if (v !== d[k]) kjor("endreSkraaVegg", { id, [k]: v }); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /><i>°</i></div>;
+  return <>
+    <div><span>{t("Tykkelse ved foten")}</span><Lengde vedSlipp verdi={d.tykkelse} sett={(v) => v > 0 && kjor("endreSkraaVegg", { id, tykkelse: v })} /></div>
+    <div><span>{t("Høyde")}</span><Lengde vedSlipp verdi={d.hoyde} sett={(v) => v > 0 && kjor("endreSkraaVegg", { id, hoyde: v })} /></div>
+    {vfelt("vinkel", d.dobbel ? t("Venstre side") : t("Vinkel"))}
+    {d.dobbel && vfelt("vinkel2", t("Høyre side"))}
   </>;
 }
 function Glassfasadefelt({ id, d, kjor }: { id: string; d: { hoyde: number; rute: number; felt: number; losholter: number[]; profil: number; dybde: number; paneler: Record<string, string> }; kjor: (c: string, a?: unknown) => Promise<any> }) {

@@ -241,3 +241,85 @@ class KompleksProfil:
             self._bygg_profilelement(el, prof)
             return {"id": gid}, {gid}
         return self.kjor(fn)
+
+
+class SkraaVegg:
+    """Skrå vegger (som ArchiCADs geometrimetoder for vegg): skrå (begge sider heller likt) eller dobbeltskrå (sidene heller
+    hver sin vei, f.eks. en vegg som smalner oppover). Vinkelen er fra loddrett; positiv vinkel heller mot venstre side."""
+
+    def _skraa_profil(self, t, H, v1, v2, dobbel=False):
+        # dobbeltskrå: positive vinkler på begge sider gjør veggen smalere oppover (høyre side heller mot venstre)
+        a1, a2 = math.tan(math.radians(v1)), (-1.0 if dobbel else 1.0) * math.tan(math.radians(v2))
+        # venstre side (x = 0) og høyre side (x = t) ved foten; toppen forskyves med H·tan(vinkel)
+        p = [[0.0, 0.0], [t, 0.0], [t + H * a2, H], [H * a1, H]]
+        from shapely.geometry import Polygon
+        if not Polygon(p).is_valid or Polygon(p).area < 1e-4 or (t + H * a2) - (H * a1) < 0.01:
+            raise ValueError("Vinklene gjør at veggen ikke har tykkelse på toppen – bruk mindre vinkler")
+        return p
+
+    def skraa_vegg(self, p1, p2, etasje_id, tykkelse=0.2, hoyde=None, vinkel=10.0, vinkel2=None, materiale="Betong"):
+        e, kote, eh = self._etasje_info(etasje_id)
+        H = float(hoyde or eh)
+        t = float(tykkelse)
+        v1 = float(vinkel)
+        v2 = float(vinkel if vinkel2 is None else vinkel2)
+        if not -45 <= v1 <= 45 or not -45 <= v2 <= 45:
+            raise ValueError("Vinkelen må være mellom −45° og 45° fra loddrett")
+        if not 0.02 <= t <= 2:
+            raise ValueError("Tykkelsen må være mellom 20 mm og 2 m")
+        L = math.dist(p1[:2], p2[:2])
+        if L < 0.05:
+            raise ValueError("Veggen er for kort")
+        mat = materiale if materiale in MAT else "Betong"
+        prof = {"navn": "Skrå vegg", "deler": [{"materiale": mat, "pkt": self._skraa_profil(t, H, v1, v2, vinkel2 is not None)}]}
+
+        def fn():
+            el = API("root.create_entity", self.f, ifc_class="IfcWall", name="Skrå vegg" if vinkel2 is None else "Dobbeltskrå vegg")
+            self._plasser_si(el, self._ramme((p1[0], p1[1], kote), (p2[0] - p1[0], p2[1] - p1[1])))
+            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            items = self._profil_items(prof, "vegg", L, None)
+            rep = self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", items)
+            API("geometry.assign_representation", self.f, product=el, representation=rep)
+            import ifcopenshell.util.representation as urep
+            ctx = urep.get_context(self.f, "Model", "Axis", "GRAPH_VIEW")
+            if ctx is not None:
+                pl = self.f.createIfcPolyline([self.f.createIfcCartesianPoint([0.0, 0.0]), self.f.createIfcCartesianPoint([self.tilp(L), 0.0])])
+                API("geometry.assign_representation", self.f, product=el, representation=self.f.createIfcShapeRepresentation(ctx, "Axis", "Curve2D", [pl]))
+            kat, farge = MAT[mat]
+            self._sett_materiale(el, mat, kat, farge)
+            self._pset(el, "ViddeArch_SkraaVegg", {"Tykkelse": t, "Hoyde": H, "Vinkel": v1, "Vinkel2": v2, "Dobbel": vinkel2 is not None, "Lengde": L, "Materiale": mat})
+            self._pset(el, "Pset_WallCommon", {"IsExternal": False})
+            return {"id": el.GlobalId}, {el.GlobalId}
+        return self.kjor(fn)
+
+    def skraavegg_data(self, el):
+        d = uel.get_pset(el, "ViddeArch_SkraaVegg")
+        if not d:
+            return None
+        return {"tykkelse": float(d["Tykkelse"]), "hoyde": float(d["Hoyde"]), "vinkel": float(d["Vinkel"]), "vinkel2": float(d["Vinkel2"]), "dobbel": bool(d.get("Dobbel")),
+                "materiale": d.get("Materiale") or "Betong"}
+
+    def endre_skraavegg(self, gid, tykkelse=None, hoyde=None, vinkel=None, vinkel2=None, materiale=None):
+        import ifcopenshell.util.representation as urep
+        el = self.f.by_guid(gid)
+        d = self.skraavegg_data(el)
+        if d is None:
+            raise ValueError("Veggen er ikke en skrå vegg")
+        t = float(tykkelse if tykkelse is not None else d["tykkelse"])
+        H = float(hoyde if hoyde is not None else d["hoyde"])
+        v1 = float(vinkel if vinkel is not None else d["vinkel"])
+        v2 = float(vinkel2 if vinkel2 is not None else (v1 if not d["dobbel"] else d["vinkel2"]))
+        mat = materiale if materiale in MAT else d["materiale"]
+        L = float((uel.get_pset(el, "ViddeArch_SkraaVegg") or {}).get("Lengde") or 1)
+        prof = {"navn": "Skrå vegg", "deler": [{"materiale": mat, "pkt": self._skraa_profil(t, H, v1, v2, d["dobbel"])}]}
+
+        def fn():
+            gml = urep.get_representation(el, "Model", "Body", "MODEL_VIEW")
+            if gml is not None:
+                API("geometry.unassign_representation", self.f, product=el, representation=gml)
+                API("geometry.remove_representation", self.f, representation=gml)
+            rep = self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", self._profil_items(prof, "vegg", L, None))
+            API("geometry.assign_representation", self.f, product=el, representation=rep)
+            self._pset(el, "ViddeArch_SkraaVegg", {"Tykkelse": t, "Hoyde": H, "Vinkel": v1, "Vinkel2": v2, "Materiale": mat})
+            return {"id": gid}, {gid}
+        return self.kjor(fn)
