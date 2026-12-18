@@ -5,7 +5,9 @@
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import datetime
 import html
+import json
 import math
+import uuid
 import os
 import shutil
 import subprocess
@@ -979,9 +981,62 @@ class Tegning:
             pass
         return ut
 
+    def _snittdetaljer(self):
+        p = self.f.by_type("IfcProject")[0]
+        d = uel.get_pset(p, "ViddeArch_Detaljer") or {}
+        try:
+            return json.loads(d.get("Liste") or "[]")
+        except Exception:
+            return []
+
+    def lagre_snittdetalj(self, kilde, boks, nummer="D1", navn="", skala=10):
+        """Detalj fra et snitt eller en fasade: rammen er i tegningens koordinater (meter langs snittet og høyde)."""
+        if not kilde or not any(t["id"] == kilde for t in self.tegninger()):
+            raise ValueError("Fant ikke tegningen detaljen skal tas fra")
+        b = [float(x) for x in boks]
+        if len(b) != 4 or abs(b[2] - b[0]) < 0.05 or abs(b[3] - b[1]) < 0.05:
+            raise ValueError("Detaljrammen er for liten – dra en større ramme")
+        b = [min(b[0], b[2]), min(b[1], b[3]), max(b[0], b[2]), max(b[1], b[3])]
+        liste = self._snittdetaljer()
+        ny = {"id": uuid.uuid4().hex[:10], "kilde": kilde, "boks": b, "nummer": str(nummer or "D1"), "navn": str(navn or ""), "skala": float(skala)}
+        liste.append(ny)
+
+        def fn():
+            p = self.f.by_type("IfcProject")[0]
+            eks = (uel.get_psets(p) or {}).get("ViddeArch_Detaljer")
+            ps = self.f.by_id(eks["id"]) if eks else API("pset.add_pset", self.f, product=p, name="ViddeArch_Detaljer")
+            API("pset.edit_pset", self.f, pset=ps, properties={"Liste": json.dumps(liste, ensure_ascii=False)})
+            return {"detalj": ny}, set()
+        return self.kjor(fn)[0]
+
+    def slett_snittdetalj(self, did):
+        liste = [d for d in self._snittdetaljer() if d.get("id") != did]
+
+        def fn():
+            p = self.f.by_type("IfcProject")[0]
+            eks = (uel.get_psets(p) or {}).get("ViddeArch_Detaljer")
+            if eks:
+                API("pset.edit_pset", self.f, pset=self.f.by_id(eks["id"]), properties={"Liste": json.dumps(liste, ensure_ascii=False)})
+            return {"ok": True}, set()
+        return self.kjor(fn)[0]
+
+    def _detaljmerker(self, kilde):
+        """Rammen og nummeret til detaljene som er tatt fra denne tegningen."""
+        prim = []
+        for d in self._snittdetaljer():
+            if d.get("kilde") != kilde:
+                continue
+            x0, y0, x1, y1 = d["boks"]
+            for a_, b_ in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+                prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
+            prim.append({"t": "sirkel", "p": (x1, y1), "r": 0.35, "lag": "maal", "detaljmerke": True})
+            prim.append({"t": "tekst", "p": (x1, y1 - 0.08), "tekst": d.get("nummer") or "D", "h": 2.5, "lag": "tekst", "detaljmerke": True})
+        return prim
+
     def detalj_defs(self):
         """Detaljtegninger: utsnitt av planen i stor målestokk (1:5, 1:10, 1:20) fra detaljmarkører."""
-        ut = []
+        ut = [{"id": "sdetalj-" + d["id"], "type": "detalj", "navn": f"Detalj {d.get('nummer') or 'D'} {d.get('navn') or ''}".strip(), "kilde": d["kilde"],
+               "boks": d["boks"], "skala": float(d.get("skala") or 10), "detaljId": d["id"]} for d in self._snittdetaljer()]
         for s in self.etasjer():
             e = self.etasje(s["id"])
             for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
@@ -1039,6 +1094,14 @@ class Tegning:
         self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
         if def_["type"] == "situasjon":
             return self._tegn_situasjon()
+        if def_["type"] == "detalj" and def_.get("kilde"):
+            # detalj fra snitt eller fasade: kildetegningen med alle sjikt og koter, klippet til rammen
+            kilde = next((t for t in self.tegninger() if t["id"] == def_["kilde"]), None)
+            if kilde is None:
+                raise ValueError("Fant ikke tegningen detaljen skal tas fra")
+            t = self.tegn({**kilde, "sjikt": "alltid", "koteSjikt": "alle", "skala": def_.get("skala", 10)})
+            prim = [p for p in self._klipp(t["prim"], def_["boks"]) if not p.get("detaljmerke")]
+            return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
         if def_["type"] == "detalj":
             # detalj: planen med alle sjikt og koter, klippet til rammen
             self._koter_alle_sjikt = True
@@ -1053,7 +1116,12 @@ class Tegning:
             _, kote, H = self._rom_polygon(sp)
             info = {"kote": kote, "hoyde": H, "overflater": self.overflater(sp)}
             return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info, sjikt=sjikt)
-        return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""), sjikt=sjikt)
+        t = self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""), sjikt=sjikt)
+        try:
+            t["prim"] = t["prim"] + self._detaljmerker(def_.get("id"))
+        except Exception:
+            pass
+        return t
 
     # ---------------------------------------------------------------- SVG
     @staticmethod
@@ -1248,7 +1316,7 @@ class Tegning:
               f'<rect x="{venstre + 4 * ml / 5}" y="{H - marg - 6}" width="{ml / 5}" height="1.5" fill="#111"/>'
               f'<text x="{venstre}" y="{H - marg - 7}">0</text><text x="{venstre + ml}" y="{H - marg - 7}" text-anchor="middle">5 m</text></g>']
         return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}" '
-                f'font-family="Inter, DejaVu Sans, sans-serif">'
+                f'data-ox="{ox:.4f}" data-oy="{oy:.4f}" data-k="{k:.6f}" font-family="Inter, DejaVu Sans, sans-serif">'
                 f'<rect width="{W}" height="{H}" fill="#fff"/>'
                 f'<rect x="{venstre}" y="{marg}" width="{W - venstre - marg}" height="{H - 2 * marg}" fill="none" stroke="#111" stroke-width="0.5"/>'
                 f'<g>{innhold}</g>{"".join(sk)}{"".join(tb)}</svg>')

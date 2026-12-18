@@ -435,3 +435,6 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-finn .va-tf { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; margin: 6px 0; text-align: left; }
 .va-finn .va-tf > span { text-align: left; }
 .va-finn .va-tf input, .va-finn .va-tf select { width: 100%; }
+
+.va-detaljramme { position: fixed; border: 1.5px dashed var(--accent, #6366f1); background: rgba(99, 102, 241, 0.08); pointer-events: none; z-index: 50; }
+.va-krysskursor { cursor: crosshair; }

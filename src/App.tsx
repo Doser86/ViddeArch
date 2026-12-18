@@ -1447,6 +1447,10 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const [kanDwg, settKanDwg] = useState(false);
   const [renovering, settRenovering] = useState("");
   const [sjikt, settSjikt] = useState<"auto" | "alltid" | "aldri">("auto");
+  const [velgDetalj, settVelgDetalj] = useState(false);
+  const detaljStart = useRef<null | { x: number; y: number }>(null);
+  const [detaljRamme, settDetaljRamme] = useState<null | { x: number; y: number; w: number; h: number }>(null);
+  const [nesteNr, settNesteNr] = useState("D1");
 
   useEffect(() => { window.vidde.profil().then((p) => { if (p.tittelfelt) settFelt(p.tittelfelt); if (p.skala) settSkala(p.skala); if (p.ark) settArk(p.ark); }); motor("kanDwg").then((r) => settKanDwg(!!r.dwg)).catch(() => {}); }, [motor]);
   useEffect(() => {
@@ -1550,6 +1554,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           <span className="va-skille" />
           <button onClick={() => eksporterPdf(false)} disabled={!def}>PDF</button>
           <button onClick={() => eksporterCad("dxf", false)} disabled={!def}>DXF</button>
+          {def && ((def as any).type === "snitt" || (def as any).type === "fasade") && <button className={velgDetalj ? "aktiv" : ""} title={t("Dra en ramme på tegningen for å lage en detalj i stor målestokk")}
+            onClick={() => settVelgDetalj(!velgDetalj)}>{velgDetalj ? t("Dra en ramme …") : t("Detalj …")}</button>}
           <button onClick={() => eksporterCad("dwg", false)} disabled={!def || !kanDwg} title={kanDwg ? "" : t("DWG-eksport er ikke tilgjengelig i denne installasjonen")}>DWG</button>
           <span className="va-skille" />
           <button onClick={() => eksporterPdf(true)} className="hoved">{t("Publiser alle som PDF")}</button>
@@ -1565,19 +1571,33 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           onPointerMove={(e) => { if (dra.current) { const [x, y, px, py] = dra.current; settPan([px + e.clientX - x, py + e.clientY - y]); } }}
           onPointerUp={() => { dra.current = null; }}
           onDoubleClick={() => { settZoom(1); settPan([0, 0]); }}>
-          <div className="va-ark" style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
+          {detaljRamme && <div className="va-detaljramme" style={{ left: detaljRamme.x, top: detaljRamme.y, width: detaljRamme.w, height: detaljRamme.h }} />}
+          <div className={"va-ark" + (velgDetalj ? " va-krysskursor" : "")} style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
             onPointerDown={(e) => {
+              if (velgDetalj && !lay) { e.stopPropagation(); detaljStart.current = { x: e.clientX, y: e.clientY }; settDetaljRamme({ x: e.clientX, y: e.clientY, w: 0, h: 0 }); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
               if (!lay) return; const g = (e.target as Element).closest?.("g[data-tegning]"); if (!g) return;
               e.stopPropagation(); const id = g.getAttribute("data-tegning")!; const p = lay.tegninger.find((x: any) => x.tegning === id) || (lay.bilder || []).find((x: any) => "bilde:" + x.id === id); if (!p) return;
               const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const mmPerPx = w / r.width;
               dragLay.current = { id, mx: e.clientX, my: e.clientY, x: p.x, y: p.y, mmPerPx }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
+              if (velgDetalj && detaljStart.current) { e.stopPropagation(); const a = detaljStart.current; settDetaljRamme({ x: Math.min(a.x, e.clientX), y: Math.min(a.y, e.clientY), w: Math.abs(e.clientX - a.x), h: Math.abs(e.clientY - a.y) }); return; }
               const d = dragLay.current; if (!d || !lay) return; e.stopPropagation();
               const g = (e.currentTarget as HTMLElement).querySelector(`g[data-tegning="${d.id}"]`) as SVGGElement | null;
               if (g) g.setAttribute("transform", `translate(${(e.clientX - d.mx) * d.mmPerPx} ${(e.clientY - d.my) * d.mmPerPx})`);
             }}
-            onPointerUp={(e) => {
+            onPointerUp={async (e) => {
+              if (velgDetalj && detaljStart.current && def) {
+                e.stopPropagation(); const a = detaljStart.current; detaljStart.current = null; settDetaljRamme(null);
+                const el = (e.currentTarget as HTMLElement).querySelector("svg"); if (!el) return;
+                const r = el.getBoundingClientRect(); const vb = el.viewBox.baseVal; const ox = +(el.getAttribute("data-ox") || 0), oy = +(el.getAttribute("data-oy") || 0), k = +(el.getAttribute("data-k") || 1);
+                const tilModell = (cx: number, cy: number) => { const mx = ((cx - r.left) / r.width) * vb.width, my = ((cy - r.top) / r.height) * vb.height; return [(mx - ox) / k, (oy - my) / k]; };
+                const [x0, y0] = tilModell(a.x, a.y), [x1, y1] = tilModell(e.clientX, e.clientY);
+                if (Math.abs(e.clientX - a.x) < 8 || Math.abs(e.clientY - a.y) < 8) return;
+                const res = await kjor("lagreSnittdetalj", { kilde: def.id, boks: [x0, y0, x1, y1], nummer: nesteNr, navn: "", skala: 10 });
+                if (res) { settVelgDetalj(false); settNesteNr(nesteDetalj(nesteNr)); settMelding(t("Detaljen ligger i Prosjektkartet under «Detaljer».")); }
+                return;
+              }
               const d = dragLay.current; if (!d || !lay) return; e.stopPropagation(); dragLay.current = null;
               const nx = d.x + (e.clientX - d.mx) * d.mmPerPx, ny = d.y + (e.clientY - d.my) * d.mmPerPx;
               lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tegninger: l.tegninger.map((x: any) => x.tegning === d.id ? { ...x, x: Math.round(nx), y: Math.round(ny) } : x),

@@ -30,13 +30,13 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 3. Dokumentasjon
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
-- ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ☐ Detalj fra snitt, arbeidsark, materialetiketter i detaljen, ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ☐ Kjerne-til-kjerne etter sjiktprioritet.
+- ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ✓ (0.29.0) Detalj fra snitt og fasade (knappen «Detalj …» og dra en ramme på tegningen). ☐ Arbeidsark, materialetiketter i detaljen, ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ☐ Kjerne-til-kjerne etter sjiktprioritet.
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
 - ☐ Tegningstittel og markørtyper som kan velges
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
-- ☐ Interaktive lister (dør-/vindusliste) som kan redigeres direkte i tabellen
+- ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ☐ Nøkkelnotater (keynotes)
-- ☐ Nabobygg og eiendomsgrense i fasader; materialetiketter i fasader
+- ☐ Nabobygg og eiendomsgrense i fasader; etiketter i fasader (etiketter med sjiktoppbygging finnes i plan og kommer med i detaljer fra plan)
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
