@@ -378,6 +378,9 @@ class Tilleggsverktoy:
                         else:
                             prim.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "skravur"})
                 k += avst * (2 if sikksakk else 1)
+            if str(d.get("VisAreal") or "") in ("1", "True", "true"):
+                c = poly.representative_point()
+                prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": f"{poly.area:.2f} m²".replace(".", ","), "h": 2.5, "lag": "tekst", "ramme": True})
             if (d.get("Tekst") or "") == "Kryss":
                 for p in list(prim):
                     if p.get("lag") == "skravur":

@@ -280,7 +280,7 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
-    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, skravur: "Betong", nordVinkel: 0, kopiAntall: 1,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
   const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
@@ -677,6 +677,7 @@ export default function App() {
             else { const [a2, b2] = punkter; tekst = `${Math.round(Math.abs(b2[0] - a2[0]) * 1000)} × ${Math.round(Math.abs(b2[1] - a2[1]) * 1000)}`; }
           }
           let ekstra: Record<string, string> | undefined;
+          if (art === "skravur" && p.skravurAreal) ekstra = { VisAreal: "1" };
           if (art === "detalj") { tekst = p.detaljNavn || ""; ekstra = { Nummer: p.detaljNr || "D1", Skala: String(p.detaljSkala || 10) }; settParam({ ...p, detaljNr: nesteDetalj(p.detaljNr || "D1") }); }
           if (art === "etikett" && p.etikettInnhold === "nokkel") {
             const kode = p.etikettKode || noklerRef.current[0]?.kode; if (!kode) { settFeil(t("Lag nøkkelnotater under Dokument → Nøkkelnotater først.")); return; }
@@ -1343,6 +1344,7 @@ export default function App() {
         {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+        {verktoy === "skravur" && <Felt tittel={t("Areal")}><label className="va-hake" title={t("Viser arealet midt i skravuren (som ArchiCADs fyll med areal). Følger formen når den endres.")}><input type="checkbox" checked={!!param.skravurAreal} onChange={(e) => settParam({ ...param, skravurAreal: e.target.checked })} />{t("Vis areal")}</label></Felt>}
         {verktoy === "detalj" && <>
           <Felt tittel={t("Nummer")}><input value={param.detaljNr} onChange={(e) => settParam({ ...param, detaljNr: e.target.value })} style={{ width: 60 }} /></Felt>
           <Felt tittel={t("Navn")}><input value={param.detaljNavn} placeholder={t("f.eks. Hjørne yttervegg")} onChange={(e) => settParam({ ...param, detaljNavn: e.target.value })} /></Felt>

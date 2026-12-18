@@ -1746,6 +1746,8 @@ const O: Record<string, [string, string, string]> = {
   "Leddport (garasjeport)": ["Sectional door (garage)", "Sektionaltor (Garage)", "Brama segmentowa (garaż)"],
   "Garasjeport (leddport) 25×21": ["Garage door (sectional) 25×21", "Garagentor (Sektionaltor) 25×21", "Brama garażowa (segmentowa) 25×21"],
   "Garasjeport (leddport) 50×21": ["Garage door (sectional) 50×21", "Garagentor (Sektionaltor) 50×21", "Brama garażowa (segmentowa) 50×21"],
+  "Vis areal": ["Show area", "Fläche anzeigen", "Pokaż powierzchnię"],
+  "Viser arealet midt i skravuren (som ArchiCADs fyll med areal). Følger formen når den endres.": ["Shows the area in the middle of the hatch (like ArchiCAD's fill with area). Follows the shape when it changes.", "Zeigt die Fläche in der Mitte der Schraffur (wie die Füllung mit Fläche in ArchiCAD). Folgt der Form bei Änderungen.", "Pokazuje powierzchnię na środku kreskowania (jak wypełnienie z powierzchnią w ArchiCAD). Podąża za kształtem przy zmianach."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
