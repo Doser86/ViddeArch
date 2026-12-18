@@ -972,6 +972,12 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     return ut.sort((a, b) => a.navn.localeCompare(b.navn));
   }
   kameraMal() { return { pos: this.perspektiv.position.clone(), mal: this.kontroll3d.target.clone(), fov: this.perspektiv.fov }; }
+  /** Setter 3D-kameraet (posisjon, punkt det ser mot, synsvinkel) – brukes når 3D-bilder på ark oppdateres. */
+  settKameraMal(k: { pos: number[]; mal: number[]; fov?: number }) {
+    this.perspektiv.position.set(k.pos[0], k.pos[1], k.pos[2]); this.kontroll3d.target.set(k.mal[0], k.mal[1], k.mal[2]);
+    if (k.fov) { this.perspektiv.fov = k.fov; this.perspektiv.updateProjectionMatrix(); }
+    this.perspektiv.lookAt(this.kontroll3d.target); this.kontroll3d.update(); this.rendre();
+  }
   /** Bilde av det som vises nå (PNG som data-URL). */
   bilde(): string { this.tegn(); return this.renderer.domElement.toDataURL("image/png"); }
   /** 3D-bilde i høy oppløsning fra det siste 3D-kameraet (også når tegneflaten står i plan) – til ark og presentasjoner.

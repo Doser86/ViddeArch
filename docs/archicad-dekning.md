@@ -76,7 +76,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
 | Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer, skravurer og linjetyper (0.128–0.131) | ✓ |
 | Takplan, situasjonsplan, skyggediagram | ✓ | ✓ |
-| 3D-dokument | 3D-visning på ark | ◐ |
+| 3D-dokument | 3D-visning på ark med lagret kamera; «Oppdater 3D-visninger» tegner dem på nytt fra modellen | ✓ |
 
 ## Samarbeid og utveksling
 | ArchiCAD | ViddeArch | Status |

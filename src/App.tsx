@@ -1784,7 +1784,8 @@ export default function App() {
             </Fragment>;
           })}
         </nav>
-        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} valgteDeler={valgt} velgDel={(id) => tf.current?.settValgt(id ? [id] : [])} bilde3d={() => tf.current?.bilde3d()} apne2D={(id) => { settEtasjeId(id); settModus("plan"); settMelding(t("Du tegner nå rett på tegningen. Tekst, etiketter, mål, linjer og skravur kommer med på arket.")); }} />}
+        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} valgteDeler={valgt} velgDel={(id) => tf.current?.settValgt(id ? [id] : [])} bilde3d={() => tf.current?.bilde3d()} kamera3d={() => { const k = tf.current?.kameraMal(); return k ? { pos: k.pos.toArray(), mal: k.mal.toArray(), fov: k.fov } : null; }}
+          bilde3dFra={(k) => { const f = tf.current as any; if (!f) return null; const gml = f.kameraMal(); f.settKameraMal(k); const d = f.bilde3d(); f.settKameraMal({ pos: gml.pos.toArray(), mal: gml.mal.toArray(), fov: gml.fov }); return d; }} apne2D={(id) => { settEtasjeId(id); settModus("plan"); settMelding(t("Du tegner nå rett på tegningen. Tekst, etiketter, mål, linjer og skravur kommer med på arket.")); }} />}
         {modus === "lister" && <Lister motor={motor} kjor={kjor} status={status} visDel={visDel} />}
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
@@ -2279,7 +2280,8 @@ const skalaer = () => (imperialNaa() ? [...US_SKALA.map((x) => x[0]).sort((a, b)
 const skalaNavn = (x: number) => (imperialNaa() && US_SKALA.find((s) => s[0] === x)?.[1]) || `1:${x}`;
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
-function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne2D, bilde3d }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void; apne2D?: (id: string) => void; bilde3d?: () => string | undefined }) {
+function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne2D, bilde3d, kamera3d, bilde3dFra }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void; apne2D?: (id: string) => void; bilde3d?: () => string | undefined;
+  kamera3d?: () => { pos: number[]; mal: number[]; fov: number } | null; bilde3dFra?: (k: { pos: number[]; mal: number[]; fov?: number }) => string | null | undefined }) {
   const klikkStart = useRef<[number, number] | null>(null);
   const [liste, settListe] = useState<TegningDef[]>([]);
   const [valgt, settValgt] = useState<string | null>(start ?? null);
@@ -2422,8 +2424,15 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             }}>{t("Bilde …")}</button>
             {bilde3d && <button title={t("Legger 3D-visningen (det siste 3D-kameraet) på arket som bilde")} onClick={async () => {
               const d = bilde3d(); if (!d) return;
-              const r = await kjor("leggBildePaaLayout", { layout: lay.id, data: d, bredde: 120, hoyde: 75 }); if (r?.layouter) settLayouter(r.layouter);
+              const r = await kjor("leggBildePaaLayout", { layout: lay.id, data: d, bredde: 120, hoyde: 75 });
+              const k = kamera3d?.();
+              if (r?.layouter && k) { const ny = r.layouter.map((l: any) => l.id === lay.id ? { ...l, bilder: (l.bilder || []).map((b: any, i: number, arr: any[]) => i === arr.length - 1 ? { ...b, kamera: k } : b) } : l); lagreLayouter(ny); }
+              else if (r?.layouter) settLayouter(r.layouter);
             }}>{t("3D-visning")}</button>}
+            {bilde3dFra && layouter.some((l) => (l.bilder || []).some((b: any) => b.kamera)) && <button title={t("Tegner alle 3D-visningene på arkene på nytt fra sine kameraer, så de viser modellen slik den er nå")} onClick={async () => {
+              let n = 0; const ny = layouter.map((l) => ({ ...l, bilder: (l.bilder || []).map((b: any) => { if (!b.kamera) return b; const d = bilde3dFra(b.kamera); if (!d) return b; n++; return { ...b, data: d }; }) }));
+              await lagreLayouter(ny); settMelding(t("{0} 3D-visninger er oppdatert.", n));
+            }}>{t("Oppdater 3D-visninger")}</button>}
             {(lay.bilder || []).map((b: any, i: number) => <button key={b.id} title={t("Fjern bildet fra arket")} onClick={() => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, bilder: (l.bilder || []).filter((x: any) => x.id !== b.id) } : l))}>× {t("Bilde")} {i + 1}</button>)}
             <span className="va-tom">{t("Dra tegningene på arket for å flytte dem.")}</span>
             <button className="hoved" onClick={async () => { const r = await motor("svgLayout", { layout: lay.id, felt }); const [w2, h2] = ARK_MM[r.ark] || ARK_MM.A3; const sti = await window.vidde.lagPdf([{ svg: r.svg, w: w2, h: h2 }], `${lay.navn}.pdf`); settMelding(sti ? t("Lagret") + ": " + sti : ""); }}>PDF</button>
