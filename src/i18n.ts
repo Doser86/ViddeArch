@@ -1416,6 +1416,7 @@ const O: Record<string, [string, string, string]> = {
   "Imperialt (fot og tommer, USA)": ["Imperial (feet and inches, USA)", "Imperial (Fuß und Zoll, USA)", "Imperialne (stopy i cale, USA)"],
   "fot og tommer": ["feet and inches", "Fuß und Zoll", "stopy i cale"],
   "fot (desimal)": ["feet (decimal)", "Fuß (dezimal)", "stopy (dziesiętnie)"],
+  "Skriv f.eks. 12'6\" eller 8' eller 30\"": ["Type e.g. 12'6\" or 8' or 30\"", "Z. B. 12'6\" oder 8' oder 30\" eingeben", "Wpisz np. 12'6\" lub 8' lub 30\""],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

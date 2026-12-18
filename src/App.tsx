@@ -5,7 +5,8 @@ import Lister from "./Lister";
 import Kontroll from "./Kontroll";
 import Render from "./Render";
 import { solposisjon, solretning } from "./sol";
-import { settImperial, visLengde } from "./enheter";
+import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
+const imperialNaa = () => imperialNaaV;
 import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, type Kommando } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
@@ -182,6 +183,15 @@ function startZoom() {
 const Ikon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" style={{ width: "var(--va-ikon, 18px)", height: "var(--va-ikon, 18px)" }} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
+
+/** Lengdefelt: millimeter i metriske prosjekter, fot og tommer (12'-6") i imperiale. Verdien er alltid i meter. */
+function Lengde({ verdi, sett, steg = 10, plassholder }: { verdi: number | null | undefined; sett: (m: number) => void; steg?: number; plassholder?: string }) {
+  const [tekst, settTekst] = useState<string | null>(null);
+  if (!imperialNaa()) return <><input type="number" step={steg} placeholder={plassholder} value={verdi == null ? "" : Math.round(verdi * 1000)} onChange={(e) => sett((parseFloat(e.target.value) || 0) / 1000)} /><i>mm</i></>;
+  const vis = tekst ?? (verdi == null ? "" : visLengde(verdi));
+  const bruk = () => { if (tekst == null) return; const m = tolkLengde(tekst); if (Number.isFinite(m)) sett(m); settTekst(null); };
+  return <input className="va-lengde" value={vis} placeholder={plassholder} onChange={(e) => settTekst(e.target.value)} onBlur={bruk} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} title={t("Skriv f.eks. 12'6\" eller 8' eller 30\"")} />;
+}
 
 /** Dra-kant mellom paneler: endrer bredden mens man drar, og lagrer den. */
 function DraKant({ side, bredde, sett, min, maks }: { side: "venstre" | "hoyre"; bredde: number; sett: (b: number) => void; min: number; maks: number }) {
@@ -1162,8 +1172,8 @@ export default function App() {
         </>}
         {verktoy === "dor" && <>
           <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcDoorType") as TypeInfo[]} verdi={param.dorType} sett={(id, ti) => velgType("IfcDoorType", id, ti)} /></Felt>
-          <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.dorB)} onChange={(e) => settParam({ ...param, dorB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.dorH)} onChange={(e) => settParam({ ...param, dorH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Bredde")}><Lengde verdi={param.dorB} steg={10} sett={(v) => settParam({ ...param, dorB: v })} /></Felt>
+          <Felt tittel={t("Høyde")}><Lengde verdi={param.dorH} steg={10} sett={(v) => settParam({ ...param, dorH: v })} /></Felt>
           <Felt tittel={t("Slagretning")}><select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
             <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
             <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></Felt>
@@ -1172,10 +1182,10 @@ export default function App() {
         </>}
         {verktoy === "vindu" && <>
           <Felt tittel={t("Type")}><Typevelger typer={typerAv("IfcWindowType") as TypeInfo[]} verdi={param.vinduType} sett={(id, ti) => velgType("IfcWindowType", id, ti)} /></Felt>
-          <Felt tittel={t("Bredde")}><input type="number" step="10" value={mm(param.vinduB)} onChange={(e) => settParam({ ...param, vinduB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
-          <Felt tittel={t("Høyde")}><input type="number" step="10" value={mm(param.vinduH)} onChange={(e) => settParam({ ...param, vinduH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Bredde")}><Lengde verdi={param.vinduB} steg={10} sett={(v) => settParam({ ...param, vinduB: v })} /></Felt>
+          <Felt tittel={t("Høyde")}><Lengde verdi={param.vinduH} steg={10} sett={(v) => settParam({ ...param, vinduH: v })} /></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
-          <Felt tittel={t("Brystning")}><input type="number" step="10" value={mm(param.brystning)} onChange={(e) => settParam({ ...param, brystning: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Brystning")}><Lengde verdi={param.brystning} steg={10} sett={(v) => settParam({ ...param, brystning: v })} /></Felt>
           <Felt tittel={t("Inndeling")}><select value={param.vFelt} onChange={(e) => settParam({ ...param, vFelt: e.target.value })}>
             <option value="SINGLE_PANEL">{t("Ett felt")}</option><option value="DOUBLE_PANEL_VERTICAL">{t("To felt side om side")}</option><option value="DOUBLE_PANEL_HORIZONTAL">{t("To felt over hverandre")}</option>
             <option value="TRIPLE_PANEL_VERTICAL">{t("Tre felt side om side")}</option><option value="TRIPLE_PANEL_TOP">{t("Overlys over to felt")}</option><option value="TRIPLE_PANEL_BOTTOM">{t("To felt over ett")}</option></select></Felt>
@@ -1187,7 +1197,7 @@ export default function App() {
         </>}
         {verktoy === "glassfasade" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="glassfasade" vt={vtyper} verdi={param.typeNavn.glassfasade || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, glassfasade: ti.navn }, glassRute: ti.p!.rute, glassLosholt: ti.p!.losholt || 0, glassProfil: ti.p!.profil, glassDybde: ti.p!.dybde })} /></Felt>
-          <Felt tittel={t("Feltbredde")}><input type="number" step="50" value={mm(param.glassRute)} onChange={(e) => settParam({ ...param, glassRute: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Feltbredde")}><Lengde verdi={param.glassRute} steg={50} sett={(v) => settParam({ ...param, glassRute: v })} /></Felt>
           <Felt tittel={t("Losholt i høyde")}><input type="number" step="50" value={param.glassLosholt > 0 ? mm(param.glassLosholt) : ""} placeholder={t("ingen")} onChange={(e) => settParam({ ...param, glassLosholt: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
           <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.hoyde > 0 ? mm(param.hoyde) : ""} placeholder={mm(etasje?.hoyde)} onChange={(e) => settParam({ ...param, hoyde: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></Felt>
         </>}
@@ -1264,8 +1274,8 @@ export default function App() {
           <label>{t("Taktype")}<select value={param.taktype} onChange={(e) => settParam({ ...param, taktype: e.target.value })}>
             <option value="saltak">{t("Saltak")}</option><option value="valm">{t("Valmtak")}</option><option value="pult">{t("Pulttak")}</option><option value="flatt">{t("Flatt tak")}</option></select></label>
           {param.taktype !== "flatt" && <label>{t("Takvinkel")}<input type="number" step="1" value={param.takvinkel} onChange={(e) => settParam({ ...param, takvinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>}
-          <label>{t("Tykkelse")}<input type="number" step="10" value={mm(param.taktykkelse)} onChange={(e) => settParam({ ...param, taktykkelse: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label>{t("Utstikk")}<input type="number" step="10" value={mm(param.utstikk)} onChange={(e) => settParam({ ...param, utstikk: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Tykkelse")}<Lengde verdi={param.taktykkelse} steg={10} sett={(v) => settParam({ ...param, taktykkelse: v })} /></label>
+          <label>{t("Utstikk")}<Lengde verdi={param.utstikk} steg={10} sett={(v) => settParam({ ...param, utstikk: v })} /></label>
         </>}
         {verktoy === "soyle" && <>
           <Profilvalg motor={motor} system={param.soSystem} dim={param.soDim} sett={(sy, d) => settParam({ ...param, soSystem: sy, soDim: d })} />
@@ -1291,7 +1301,7 @@ export default function App() {
           <option value="oppbygging">{t("Type og oppbygging")}</option><option value="sjikt">{t("Materiale i sjiktet")}</option><option value="nokkel">{t("Nøkkelnotat (kode)")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
           <option value="overflater">{t("Overflater (rom)")}</option><option value="uverdi">{t("U-verdi")}</option><option value="brann">{t("Brannklasse")}</option></select></Felt>}
         {verktoy === "rampe" && <>
-          <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Bredde")}<Lengde verdi={param.rampeB} steg={10} sett={(v) => settParam({ ...param, rampeB: v })} /></label>
           <label>{t("Stigning opp")}<input type="number" step="10" value={param.rampeH > 0 ? mm(param.rampeH) : ""} placeholder={t("til etasjen over")} onChange={(e) => settParam({ ...param, rampeH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
         </>}
         {verktoy === "nabobygg" && <>
@@ -1299,21 +1309,21 @@ export default function App() {
           <label>{t("Mønehøyde (relativ kote)")}<input type="number" step="10" placeholder="—" value={param.naboH} onChange={(e) => settParam({ ...param, naboH: e.target.value })} /><i>mm</i></label>
         </>}
         {verktoy === "himling" && <>
-          <label>{t("Høyde over gulv")}<input type="number" step="10" value={mm(param.himlingH)} onChange={(e) => settParam({ ...param, himlingH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Høyde over gulv")}<Lengde verdi={param.himlingH} steg={10} sett={(v) => settParam({ ...param, himlingH: v })} /></label>
           <Himlingsvalg motor={motor} verdi={param.himlingMat} sett={(v) => settParam({ ...param, himlingMat: v })} />
           <label title={t("Avstand fra underkant himling til konstruksjonen over. Tomt = opp til etasjen over.")}>{t("Nedheng")}<input type="number" step="10" placeholder={t("Auto")} value={param.himlingHeng} onChange={(e) => settParam({ ...param, himlingHeng: e.target.value })} /><i>mm</i></label>
         </>}
-        {verktoy === "terrengpunkt" && <label>{t("Kote")}<input type="number" step="10" value={mm(param.terrengZ)} onChange={(e) => settParam({ ...param, terrengZ: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+        {verktoy === "terrengpunkt" && <label>{t("Kote")}<Lengde verdi={param.terrengZ} steg={10} sett={(v) => settParam({ ...param, terrengZ: v })} /></label>}
         {verktoy === "trapp" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="trapp" vt={vtyper} verdi={param.typeNavn.trapp || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, trapp: ti.navn }, trappForm: ti.p!.form, trappB: ti.p!.bredde, trappMat: ti.p!.materiale })} /></Felt>
           <Felt tittel={t("Form")}><Valg verdi={param.trappForm} sett={(v) => settParam({ ...param, trappForm: v })} valg={[
             ["rett", t("Rett trapp"), "M5 20V4 M19 20V4 M5 8h14 M5 12h14 M5 16h14"],
             ["L", t("L-trapp med repos"), "M4 20V8h12 M8 20v-8h8 M4 8V4h16v8h-4"],
             ["U", t("U-trapp med repos"), "M4 20V4h16v16 M10 20V10h4v10 M4 8h6 M14 8h6"]]} /></Felt>
-          <label>{t("Bredde")}<input type="number" step="10" value={mm(param.trappB)} onChange={(e) => settParam({ ...param, trappB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Bredde")}<Lengde verdi={param.trappB} steg={10} sett={(v) => settParam({ ...param, trappB: v })} /></label>
         </>}
         {verktoy === "rekkverk" && <Felt tittel={t("Type")}><Verktoytype verktoy="rekkverk" vt={vtyper} verdi={param.typeNavn.rekkverk || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, rekkverk: ti.navn }, rekkverkH: ti.p!.hoyde, rekkverkFyll: ti.p!.fylling, rekkverkMat: ti.p!.materiale })} /></Felt>}
-        {verktoy === "rekkverk" && <label>{t("Høyde")}<input type="number" step="10" value={mm(param.rekkverkH)} onChange={(e) => settParam({ ...param, rekkverkH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>}
+        {verktoy === "rekkverk" && <label>{t("Høyde")}<Lengde verdi={param.rekkverkH} steg={10} sett={(v) => settParam({ ...param, rekkverkH: v })} /></label>}
         {verktoy === "rom" && <Romvalg motor={motor} p={param} sett={(x) => settParam({ ...param, ...x })} />}
         {verktoy === "objekt" && <>
           <Felt tittel={t("Bibliotek")}><Objektvelger kategorier={{ ...biblKat, ...(mittBibl.length ? { [t("Mitt bibliotek")]: mittBibl.map((o) => ({ navn: o.navn, farge: [0.8, 0.8, 0.82], deler: o.storrelse ? [[0, 0, 0, o.storrelse[0] * o.enhet, (o.opp === "y" ? o.storrelse[2] : o.storrelse[1]) * o.enhet, (o.opp === "y" ? o.storrelse[1] : o.storrelse[2]) * o.enhet]] : [[0, 0, 0, 0.6, 0.6, 0.6]] })) } : {}) }}
@@ -1332,7 +1342,7 @@ export default function App() {
         {verktoy === "kabel" && <>
           <label>{t("Art")}<select value={param.kabelArt} onChange={(e) => settParam({ ...param, kabelArt: e.target.value })}>
             <option value="kabel">{t("Kabel")}</option><option value="rør">{t("Trekkerør")}</option></select></label>
-          <label>{t("Høyde")}<input type="number" step="10" value={mm(param.kabelH)} onChange={(e) => settParam({ ...param, kabelH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>{t("Høyde")}<Lengde verdi={param.kabelH} steg={10} sett={(v) => settParam({ ...param, kabelH: v })} /></label>
           <label title={t("Ekstra lengde for opp- og nedføringer til punktene")}>{t("Tillegg")}<input type="number" step="0.5" value={param.kabelTillegg} onChange={(e) => settParam({ ...param, kabelTillegg: parseFloat(e.target.value) || 0 })} /><i>m</i></label>
           <label>{t("Kurs")}<select value={param.kurs} onChange={(e) => settParam({ ...param, kurs: e.target.value })}>
             <option value="">{t("Ingen")}</option>{(elektro?.kurser || []).map((k: any) => <option key={k.id} value={k.id}>{k.navn}{k.tavleNavn ? ` · ${k.tavleNavn}` : ""}</option>)}</select></label>
@@ -1342,22 +1352,22 @@ export default function App() {
           <Felt tittel={t("Type")}><Verktoytype verktoy="kanal" vt={{ kanal: KANALTYPER }} verdi={""} sett={(ti) => settParam({ ...param, ...ti.p })} /></Felt>
           <label>{t("System")}<select value={param.kanalSystem} onChange={(e) => settParam({ ...param, kanalSystem: e.target.value })}>{VVS_SYSTEMER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
           <label>{t("Form")}<select value={param.kanalForm} onChange={(e) => settParam({ ...param, kanalForm: e.target.value })}><option value="rund">{t("Rund")}</option><option value="rekt">{t("Rektangulær")}</option></select></label>
-          {param.kanalForm === "rund" ? <label>Ø<input type="number" step="5" value={mm(param.kanalD)} onChange={(e) => settParam({ ...param, kanalD: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-            : <><label>{t("Bredde")}<input type="number" step="10" value={mm(param.kanalB)} onChange={(e) => settParam({ ...param, kanalB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-              <label>{t("Høyde")}<input type="number" step="10" value={mm(param.kanalH)} onChange={(e) => settParam({ ...param, kanalH: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label></>}
-          <label title={t("Senter over gulvet")}>{t("Senter")}<input type="number" step="10" value={mm(param.kanalZ)} onChange={(e) => settParam({ ...param, kanalZ: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          {param.kanalForm === "rund" ? <label>Ø<Lengde verdi={param.kanalD} steg={5} sett={(v) => settParam({ ...param, kanalD: v })} /></label>
+            : <><label>{t("Bredde")}<Lengde verdi={param.kanalB} steg={10} sett={(v) => settParam({ ...param, kanalB: v })} /></label>
+              <label>{t("Høyde")}<Lengde verdi={param.kanalH} steg={10} sett={(v) => settParam({ ...param, kanalH: v })} /></label></>}
+          <label title={t("Senter over gulvet")}>{t("Senter")}<Lengde verdi={param.kanalZ} steg={10} sett={(v) => settParam({ ...param, kanalZ: v })} /></label>
         </>}
         {verktoy === "ror" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="ror" vt={{ ror: RORTYPER }} verdi={RORTYPER.find((x) => x.p.rorSystem === param.rorSystem && Math.abs(Number(x.p.rorD) - param.rorD) < 1e-4)?.navn || ""} sett={(ti) => settParam({ ...param, ...ti.p })} /></Felt>
           <label>{t("System")}<select value={param.rorSystem} onChange={(e) => settParam({ ...param, rorSystem: e.target.value })}>{VVS_SYSTEMER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
-          <label>Ø<input type="number" step="1" value={mm(param.rorD)} onChange={(e) => settParam({ ...param, rorD: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
-          <label title={t("Senter over gulvet")}>{t("Senter")}<input type="number" step="10" value={mm(param.rorZ)} onChange={(e) => settParam({ ...param, rorZ: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>Ø<Lengde verdi={param.rorD} steg={1} sett={(v) => settParam({ ...param, rorD: v })} /></label>
+          <label title={t("Senter over gulvet")}>{t("Senter")}<Lengde verdi={param.rorZ} steg={10} sett={(v) => settParam({ ...param, rorZ: v })} /></label>
         </>}
         {verktoy === "ventil" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="ventil" vt={{ ventil: VENTILTYPER }} verdi={VENTILTYPER.find((x) => x.p.ventilSystem === param.ventilSystem && x.p.ventilQ === param.ventilQ)?.navn || ""} sett={(ti) => settParam({ ...param, ...ti.p })} /></Felt>
           <label>{t("System")}<select value={param.ventilSystem} onChange={(e) => settParam({ ...param, ventilSystem: e.target.value })}><option value="Tilluft">{t("Tilluft")}</option><option value="Avtrekk">{t("Avtrekk")}</option></select></label>
           <label>{t("Luftmengde")}<input type="number" step="5" value={param.ventilQ} onChange={(e) => settParam({ ...param, ventilQ: parseFloat(e.target.value) || 0 })} /><i>m³/h</i></label>
-          <label>Ø<input type="number" step="5" value={mm(param.ventilD)} onChange={(e) => settParam({ ...param, ventilD: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
+          <label>Ø<Lengde verdi={param.ventilD} steg={5} sett={(v) => settParam({ ...param, ventilD: v })} /></label>
         </>}
         <div className="va-fyll" />
         {sam.aktiv && <label className="va-hake"><input type="checkbox" checked={visRes} onChange={(e) => settVisRes(e.target.checked)} />{t("Vis reservasjoner")}</label>}
@@ -2321,7 +2331,9 @@ function Hoydefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
     const v = parseFloat(f[k]); if (isNaN(v) || f[k] === mm0(h[k])) return;
     const r = await kjor("settHoyder", { id: e.id, [k]: v / 1000 }); if (r?.id && r.id !== e.id) (window as any).__vaFlate?.settValgt([r.id]); hent();
   };
-  const felt = (k: "underkant" | "overkant" | "hoyde", navn: string, av = false, tips = "") => <label title={tips}><span>{navn}</span><input type="number" step="10" disabled={av} value={f[k]}
+  const felt = (k: "underkant" | "overkant" | "hoyde", navn: string, av = false, tips = "") => imperialNaa() && !av
+    ? <label title={tips}><span>{navn}</span><Lengde verdi={h[k]} sett={async (v) => { const r = await kjor("settHoyder", { id: e.id, [k]: v }); if (r?.id && r.id !== e.id) (window as any).__vaFlate?.settValgt([r.id]); hent(); }} /></label>
+    : <label title={tips}><span>{navn}</span><input type="number" step="10" disabled={av} value={f[k]}
     onChange={(x) => settF({ ...f, [k]: x.target.value })} onBlur={() => sett(k)} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
   return <>
     {felt("underkant", t("Underkant"), false, t("Over gulvet i etasjen ({0})", h.etasje || "–"))}

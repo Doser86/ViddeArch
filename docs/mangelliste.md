@@ -200,5 +200,6 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Fil → Enheter: metrisk (mm) eller imperialt (fot og tommer). Mål, målkjeder, koter (EL.), romarealer (sq ft), koordinater og lengden mens du tegner vises i fot og tommer (1/16")
 - [x] Lengder kan skrives som 12'6", 12' 6 1/2", 6", 3.5', 10ft, 1,2m eller mm-tall mens du tegner
 - [x] Målstilen har også fot og tommer, desimale fot og tommer
-- [ ] Innstillingsfelt (høyde, bredde i verktøylinjen og dialoger) i fot og tommer – står fortsatt i mm
+- [x] Lengdefeltene i verktøylinjen (bredde, høyde, brystning …) og høydene i innstillingsboksen tar fot og tommer i imperiale prosjekter (0.68.1)
+- [ ] Resten av dialogene (typebehandler, etasjeinnstillinger) i fot og tommer
 - [ ] Amerikanske målestokker (1/4" = 1'-0") i tittelfeltet og amerikanske regler (IBC) i kontrollen
