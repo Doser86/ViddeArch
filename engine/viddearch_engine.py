@@ -100,7 +100,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.91.1"
+VERSJON = "0.92.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1626,6 +1626,8 @@ KOMMANDOER = {
     "automaalUtvendig": lambda a: {**M.automaal_utvendig(a["etasje"], a.get("sider"), a.get("kjeder"), a.get("avstand", 1.0), a.get("mellomrom", 0.6), a.get("erstatt", True)), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "automaalInnvendig": lambda a: {**M.automaal_innvendig(a["etasje"], a["p1"], a["p2"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "maalstil": lambda a: {"maalstil": M.maalstil_standard()},
+    "maalstilerSkala": lambda a: {"perSkala": M.maalstiler_skala()},
+    "settMaalstilSkala": lambda a: {**M.sett_maalstil_skala(a["skala"], a.get("stil")), "status": M.status()},
     "settMaalstil": lambda a: {**M.sett_maalstil_standard(a.get("stil")), "status": M.status()},
     "endreMaal": lambda a: {**M.endre_maal(a.get("id"), a.get("stil"), a.get("plass"), a.get("tekstplass")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "nokkelnotater": lambda a: {"nokkelnotater": M.nokkelnotater()},

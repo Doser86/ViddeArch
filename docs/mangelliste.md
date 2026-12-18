@@ -112,7 +112,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] (0.57.0) Tegne 2D direkte på snitt/fasade/oppriss (Tegn 2D …)
 - [x] Dra modelldeler direkte i snitt, fasade og oppriss: velg delen, dra den sidelengs eller i høyden (hele cm) (0.70.0)
 - [x] (0.58.0) Assosiative mål: punkter på veggens hjørner og på søyler, dører, vinduer, bjelker og dekker følger delen når den flyttes, roteres eller endres
-- [ ] Målstil per pennsett/målestokk
+- [x] (0.92.0) Målstil per målestokk: egen stil for detaljer (≤ 1:20) og 1:50 i Mål-verktøyet (endemerke og enhet), resten bruker standarden
 
 ## Veggskjøter (0.54.0)
 - [x] Hjørner bygges som butt-skjøt, ikke gjæring: én vegg går gjennom, den andre butter (3D og IFC-geometri)

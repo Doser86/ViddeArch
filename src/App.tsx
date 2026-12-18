@@ -2442,8 +2442,21 @@ function MaalStandard({ motor, kjor }: { motor: (c: string, a?: unknown) => Prom
     <Felt tittel={t("Desimaler")}><select value={String(s.desimaler)} onChange={(e) => sett("desimaler", parseInt(e.target.value))}>{[0, 1, 2, 3].map((d) => <option key={d}>{d}</option>)}</select></Felt>
     <Felt tittel={t("Teksthøyde")}><select value={String(s.tekst)} onChange={(e) => sett("tekst", parseFloat(e.target.value))}>{[1.8, 2, 2.5, 3, 3.5, 5].map((h) => <option key={h} value={h}>{String(h).replace(".", ",")} mm</option>)}</select></Felt>
     <Felt tittel={t("Hjelpelinjer")}><select value={s.hjelpelinje} onChange={(e) => sett("hjelpelinje", e.target.value)}><option value="kort">{t("Korte")}</option><option value="hel">{t("Helt inn (med avstand)")}</option><option value="ingen">{t("Ingen")}</option></select></Felt>
+    <MaalSkala motor={motor} kjor={kjor} />
     <span className="va-tom">{t("Ctrl-klikk: målekjede · Shift-klikk: velg · Esc: tilbake til Velg")}</span>
   </>;
+}
+/** Egen målstil for detaljer (1:20 og mer detaljert) og 1:50, som egne favoritter per målestokk i ArchiCAD. */
+function MaalSkala({ motor, kjor }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [ps, settPs] = useState<Record<string, any>>({});
+  useEffect(() => { motor("maalstilerSkala").then((r) => settPs(r.perSkala || {})).catch(() => {}); }, [motor]);
+  const felt = (sk: string, navn: string) => {
+    const v = ps[sk]; const verdi = v ? `${v.stil || "skraastrek"}|${v.enhet || "mm"}` : "";
+    return <Felt tittel={navn}><select value={verdi} title={t("Mål i tegninger med denne målestokken (og mer detaljert) får dette utseendet")} onChange={async (e) => {
+      const [stil, enhet] = e.target.value.split("|"); const r = await kjor("settMaalstilSkala", { skala: Number(sk), stil: e.target.value ? { stil, enhet } : null }); if (r?.perSkala) settPs(r.perSkala);
+    }}><option value="">{t("Som standard")}</option><option value="pil|mm">{t("Pil")} · mm</option><option value="pil|cm">{t("Pil")} · cm</option><option value="skraastrek|mm">{t("Skråstrek")} · mm</option><option value="prikk|mm">{t("Prikk")} · mm</option></select></Felt>;
+  };
+  return <>{felt("20", t("Detaljer (≤ 1:20)"))}{felt("50", t("1:50"))}</>;
 }
 function Tekstfelt({ navn, verdi, sett }: { navn: string; verdi: string; sett: (v: string) => void }) {
   const [v, settV] = useState(verdi); useEffect(() => settV(verdi), [verdi]);

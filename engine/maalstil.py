@@ -51,12 +51,47 @@ class Maalstil:
             return {"maalstil": ny}, set()
         return self.kjor(fn)[0]
 
-    def maalstil_for(self, d):
+    # ---------- målstil per målestokk (som ArchiCAD med egne pennsett/favoritter for detalj og plan) ----------
+    def maalstiler_skala(self):
+        d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Maalstil") or {} if self.f is not None else {}
+        try:
+            r = json.loads(d.get("PerSkala") or "{}")
+            return {str(int(float(k))): v for k, v in r.items() if isinstance(v, dict)}
+        except (ValueError, TypeError):
+            return {}
+
+    def sett_maalstil_skala(self, skala, stil=None):
+        """Egen målstil for tegninger i målestokk 1:skala og mer detaljert (til neste grense). stil=None fjerner den."""
+        k = str(int(float(skala)))
+        if not 1 <= int(k) <= 5000:
+            raise ValueError("Målestokken må være mellom 1:1 og 1:5000")
+        alle = self.maalstiler_skala()
+        if stil is None:
+            alle.pop(k, None)
+        else:
+            alle[k] = {**alle.get(k, {}), **self._rens_stil(stil)}
+
+        def fn():
+            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Maalstil", {"PerSkala": json.dumps(alle)})
+            return {"perSkala": alle}, set()
+        return self.kjor(fn)[0]
+
+    def _skalastil(self, skala):
+        if skala is None:
+            return {}
+        alle = self.maalstiler_skala()
+        # minste grense som er like stor eller større enn målestokken: 1:20-stilen gjelder 1:1–1:20, 1:50-stilen 1:21–1:50 …
+        kand = sorted(int(k) for k in alle if int(k) >= float(skala) - 1e-9)
+        return alle[str(kand[0])] if kand else {}
+
+    def maalstil_for(self, d, skala=None):
         try:
             egen = json.loads(d.get("Maalstil") or "{}")
         except (ValueError, TypeError):
             egen = {}
-        return {**self.maalstil_standard(), **egen}
+        if skala is None:
+            skala = getattr(self, "_skala_naa", None)
+        return {**self.maalstil_standard(), **self._skalastil(skala), **egen}
 
     def endre_maal(self, gid, stil=None, plass=None, tekstplass=None):
         """Endrer et mål: utseende (stil), plasseringen av linjen (plass = punkt linjen skal gå gjennom) og
@@ -119,7 +154,7 @@ class Maalstil:
 
     def _maalkjede(self, punkter, plass, d=None, skala=100):
         """Mål eller målekjede: punktene måles langs linjen fra første til siste, og kjeden legges gjennom plass."""
-        s = self.maalstil_for(d or {})
+        s = self.maalstil_for(d or {}, skala)
         mm = float(skala) / 1000.0
         P = [np.array(p[:2], float) for p in punkter]
         a, b = P[0], P[-1]
