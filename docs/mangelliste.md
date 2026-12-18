@@ -1,0 +1,61 @@
+# ViddeArch – mangelliste mot ArchiCAD (18.12.2026)
+
+Gjennomgang av alle verktøy og kommandoer i programmet mot ArchiCADs verktøykasse og menyer.
+Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men brukerflyten er ikke sjekket ende til ende.
+
+## 1. Grunnleggende redigering (viktigst – rammer alt annet)
+- ☐ **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
+- ☐ **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
+- ☐ **Hjørnehåndtak på flater:** dekke, tak, rom, himling, terreng og hull kan ikke få flyttet, lagt til eller slettet hjørner (ArchiCADs «pet palette»). Bare veggender har håndtak.
+- ☐ **Kanter på flater:** forskyve en kant, bue en kant, forskyve alle kanter (offset).
+- ☐ **Hev/senk valgte deler (Elevate)** og justering i høyden.
+- ☐ **Juster og fordel:** linje opp deler mot en kant, lik avstand mellom dem.
+- ☐ **Avrund og fas hjørner** (fillet/chamfer) på vegger og flater.
+- ☐ **Kutt mot linje / trim** for flater og linjer (vegger har Forleng/kutt og Del vegg).
+- ☐ **Lås deler** så de ikke kan endres ved et uhell.
+- ☐ **Finn og velg** etter klasse, type, lag, egenskap eller materiale.
+- ☐ **Angrehistorikk** som liste (angre og gjør om finnes, ett steg om gangen).
+- ? Endre type, tykkelse og høyde på eksisterende dekke, tak, trapp, rekkverk og himling etter plassering.
+- ? Kopier/lim inn mellom etasjer og prosjekter (kopierTilEtasjer finnes i motoren).
+
+## 2. Design-verktøy som mangler
+- ☐ Takvindu (Skylight) i tak
+- ☐ Hjørnevindu
+- ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
+- ☐ Takplan med flere flater, valm, arker og takopplett satt sammen automatisk
+- ◐ Sonegrense – ferdig i dag
+- ☐ Veggende/avslutning (Wall End)
+- ☐ Buet og segmentert bjelke, hull i bjelke
+- ☐ Parametriske vinduer og dører med karm, ramme, sprosser, foring og terskel vist i 3D
+
+## 3. Dokumentasjon
+- ☐ Sirkel, polylinje og spline som egne tegneverktøy
+- ☐ Detaljtegning (utsnitt i større målestokk med detaljmarkør) og arbeidsark
+- ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
+- ☐ Tegningstittel og markørtyper som kan velges
+- ☐ Bilde/figur på ark og i tegning
+- ☐ Interaktive lister (dør-/vindusliste) som kan redigeres direkte i tabellen
+- ☐ Nøkkelnotater (keynotes)
+- ☐ Nabobygg og eiendomsgrense i fasader; materialetiketter i fasader
+
+## 4. Visning
+- ☐ Kamera og lagrede 3D-utsnitt
+- ◐ Snittboks i 3D (kutteplan finnes for plan, ikke fri snittboks i 3D)
+- ☐ Delvis visning av konstruksjon (bare kjerne / uten kledning), som ArchiCADs Partial Structure Display
+- ☐ Lagrede visninger (etasje + lagkombinasjon + pennsett + målestokk), som ArchiCADs View Map
+
+## 5. Allerede bygget (til sammenligning)
+Vegg, glassfasade, søyle, bjelke (profiler), dekke, tak, trapp, rekkverk, dør, vindu, objekt, rampe, himling, terreng,
+høydepunkt, hull, rom/sone med kategori, bruksenheter, elektro/VVS, mål, kotemål (assosiativt), tekst, etikett, linje,
+bue, skravur, akse, snitt, revisjonssky, nordpil, flytt, kopier, roter, speil, flerkopi, del vegg, forleng/kutt, pipette,
+grupper, moduler, lag og lagkombinasjoner, pennsett, grafiske overstyringer, tittelfelt, layoutbok, situasjonsplan,
+NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/DXF/Excel.
+
+## Rekkefølge for retting
+1. Velg/endre/slett for alle 2D- og situasjonselementer
+2. Hjørne- og kanthåndtak på alle flater
+3. Hev/senk, juster/fordel, avrund/fas, lås, finn og velg
+4. Endre egenskaper på alt etter plassering (sjekk hver infoboks)
+5. Takplan med flere flater og takvindu
+6. Detaljtegning, sirkel/polylinje/spline, kamera og lagrede visninger
+7. Resten av listen
