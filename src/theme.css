@@ -572,3 +572,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-elinnst-kropp label input { width: 100%; }
 .va-elinnst-kropp label.va-avkryss { display: flex !important; }
 .va-elinnst-kropp table label, .va-elinnst-kropp td input { width: 100%; }
+
+.va-hoydegrep { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 4px; background: #f59e0b; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: ns-resize; z-index: 5; display: none; }
+.va-hoydegrep::after { content: "↕"; position: absolute; inset: -2px 0 0 0; text-align: center; font-size: 11px; color: #fff; line-height: 14px; }
+.va-hoydegrep:hover { transform: scale(1.2); }

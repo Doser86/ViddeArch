@@ -413,6 +413,22 @@ class Terrengflater:
             return {"id": gid}, {gid}
         return self.kjor(fn)
 
+    def endre_terrengflate_omriss(self, gid, punkter):
+        el = self.f.by_guid(gid)
+        d = uel.get_pset(el, "ViddeArch_Terrengflate") or {}
+        pts = self._sjekk_omriss(punkter, "Flaten", 0.05)
+        beh = self._beholder(el)
+        kote = self._etasje_info(beh.GlobalId)[1] if beh is not None and beh.is_a("IfcBuildingStorey") else 0.0
+        h = float(d["Planert"]) if d.get("Planert") else None
+        V, F, areal = self._terrengflate_mesh(pts, h, kote)
+        navn, kat, farge = FLATER.get(d.get("Art"), FLATER["gress"])
+
+        def fn():
+            self._bytt_mesh(el, V, F, self._overflatestil(navn, farge, 0.15 if d.get("Art") == "vann" else 0.0))
+            self._pset(el, "ViddeArch_Terrengflate", {"Punkter": ";".join(f"{p[0]:.3f},{p[1]:.3f}" for p in pts), "Areal": float(areal)})
+            return {"id": gid}, {gid}
+        return self.kjor(fn)
+
     def endre_vegetasjon(self, gid, art=None, hoyde=None, krone=None):
         """Bytter art, høyde eller kronediameter på et tre, en busk eller en hekk (lages på nytt på samme sted)."""
         el = self.f.by_guid(gid)

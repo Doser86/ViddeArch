@@ -93,7 +93,23 @@ class Omriss:
                 ut.append({"id": o.GlobalId, "omriss": [[round(x, 4), round(y, 4)] for x, y in i[2]]})
         return ut
 
+    def _morph_plassering(self, el):
+        import ifcopenshell.util.placement as upl
+        M_ = np.array(upl.get_local_placement(el.ObjectPlacement), float)
+        M_[:3, 3] *= self.skala
+        return M_
+
     def omriss_av(self, el):
+        # morph og terrengflater: omrisset er lagret som parameter (morph i lokale koordinater)
+        if el.is_a("IfcBuildingElementProxy") and hasattr(self, "morph_data"):
+            d = self.morph_data(el.GlobalId)
+            if d and not d["fri"] and d["omriss"]:
+                M_ = self._morph_plassering(el)
+                return [[round(float(q[0]), 4), round(float(q[1]), 4)] for q in (M_ @ np.array([p[0], p[1], 0.0, 1.0]) for p in d["omriss"])]
+        if el.is_a("IfcGeographicElement"):
+            tf = uel.get_pset(el, "ViddeArch_Terrengflate")
+            if tf and tf.get("Punkter"):
+                return [[round(float(a), 4), round(float(b), 4)] for a, b in (q.split(",") for q in tf["Punkter"].split(";") if q)]
         t = self._terreng_data(el)
         if t:
             return [[round(x, 4), round(y, 4)] for x, y in t[0]]
@@ -114,6 +130,18 @@ class Omriss:
             raise ValueError("Delen finnes ikke lenger")
         if el.is_a("IfcRoof") and hasattr(self, "tak_data") and self.tak_data(el):
             return self.endre_tak(gid, punkter=[[float(p[0]), float(p[1])] for p in punkter])
+        if el.is_a("IfcBuildingElementProxy") and hasattr(self, "morph_data"):
+            d = self.morph_data(gid)
+            if d and not d["fri"]:
+                pts = self._sjekk_omriss(punkter, "Formen", 0.0001)
+                Mi = np.linalg.inv(self._morph_plassering(el))
+                lok = [tuple((Mi @ np.array([float(x), float(y), 0.0, 1.0]))[:2]) for x, y in pts]
+                from shapely.geometry import Polygon as _P
+                if not _P(lok).exterior.is_ccw:
+                    lok = lok[::-1]
+                return self.endre_morph(gid, punkter=lok)
+        if el.is_a("IfcGeographicElement") and uel.get_pset(el, "ViddeArch_Terrengflate"):
+            return self.endre_terrengflate_omriss(gid, punkter)
         t = self._terreng_data(el)
         if t:
             punkter = self._sjekk_omriss(punkter, "Terrenget")

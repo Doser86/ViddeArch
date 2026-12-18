@@ -519,6 +519,7 @@ export default function App() {
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
       tilVelg: () => settVerktoy("velg"),
       snuValgte: async (ids, side) => { await snuDeler(ids, side); },
+      endreHoyde: async (id, hoyde) => { const r = await kjor("settHoyder", { id, hoyde }); if (r?.id && r.id !== id) tf.current?.settValgt([r.id]); },
       snuUnderTegning: (hva) => {
         if (hva === "side") {
           const p = paramRef.current; const ny = SLAG_SPEIL[p.slag] || p.slag;

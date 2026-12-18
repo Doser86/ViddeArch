@@ -1410,6 +1410,7 @@ const O: Record<string, [string, string, string]> = {
   "Fri form (gjort om fra en annen del). Flytt, roter og speil den med de vanlige verktøyene.": ["Free form (converted from another element). Move, rotate and mirror it with the usual tools.", "Freie Form (aus einem anderen Bauteil umgewandelt). Mit den üblichen Werkzeugen verschieben, drehen und spiegeln.", "Dowolna forma (przekształcona z innego elementu). Przesuwaj, obracaj i odbijaj zwykłymi narzędziami."],
   "Endre høyde og underkant under Høyder over. Formen bygges på nytt.": ["Change height and bottom under Heights above. The shape is rebuilt.", "Höhe und Unterkante oben unter Höhen ändern. Die Form wird neu erstellt.", "Zmień wysokość i spód w sekcji Wysokości powyżej. Kształt zostanie przebudowany."],
   "Gjør om til morph (fri form)": ["Convert to morph (free form)", "In Morph umwandeln (freie Form)", "Zamień na morph (dowolna forma)"],
+  "Dra for å endre høyden": ["Drag to change the height", "Ziehen, um die Höhe zu ändern", "Przeciągnij, aby zmienić wysokość"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

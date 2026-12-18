@@ -191,5 +191,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Morph i mengdelistene (volum, overflate, høyde)
 - [x] Dra-kanten mellom panelene lyser ikke lenger etter at du har dratt; rullefeltet i verktøylinjen vises bare når musen er over
 - [x] Bjelketyper: dekkes av profilbiblioteket og favoritter (★) i Bjelke-verktøyet
-- [ ] Morph: dra i flater og hjørner i 3D (trykk/trekk)
+- [x] Morph og terrengflater: dra hjørner og kanter i planen (som dekker)
+- [x] Høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned (hele centimeter), høyden vises mens du drar (0.67.0)
+- [ ] Morph: dra enkeltflater skrått (fri trykk/trekk av sideflater)
 - [x] Feil: skravuren for byggets fotavtrykk fra situasjonsplanen ble vist inne i bygget i nederste etasje (0.66.1)

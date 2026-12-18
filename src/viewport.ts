@@ -55,6 +55,8 @@ export type Hendelser = {
   snuUnderTegning?: (hva: "snudd" | "normal" | "side") => void;
   /** F med noe valgt: snu vegger (sjiktene bytter side) og dører/vinduer (inn/ut); Shift+F bytter hengselside. */
   snuValgte?: (ids: string[], side: boolean) => Promise<void>;
+  /** Høydehåndtaket i 3D er sluppet: ny høyde (m) for delen. */
+  endreHoyde?: (id: string, hoyde: number) => Promise<void>;
   /** Målet er dratt: ny plassering av linjen, tekstens forskyvning eller et nytt målepunkt. */
   endreMaal?: (id: string, endring: { plass?: [number, number]; tekstplass?: number; punkter?: number[][] }) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
@@ -283,7 +285,53 @@ export class Tegneflate {
     this.rendre();
   }
 
-  rendre() { this.skalRendre = true; this.plasserSnittGrep(); }
+  rendre() { this.skalRendre = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); }
+
+  // ---------- høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned ----------
+  private hoydeGrep: HTMLDivElement | null = null;
+  private hoydeLapp: HTMLDivElement | null = null;
+  private hoydeDz = 0;
+  private hoydeDel(): Element | null {
+    if (this.modus !== "3d" || this.valgt.size !== 1) return null;
+    const el = this.elementer.get([...this.valgt][0]); if (!el || el.pakke.ref) return null;
+    return /IfcWall|IfcColumn|IfcMember/.test(el.pakke.klasse) || (el.pakke.klasse === "IfcBuildingElementProxy" && /^Morph/.test(el.pakke.navn || "")) ? el : null;
+  }
+  private plasserHoydeGrep() {
+    const el = this.hoydeDel();
+    if (!this.hoydeGrep) {
+      const d = document.createElement("div"); d.className = "va-hoydegrep"; d.title = t("Dra for å endre høyden"); this.vert.appendChild(d); this.hoydeGrep = d;
+      d.addEventListener("pointerdown", (e) => this.dragHoyde(e));
+      const l = document.createElement("div"); l.className = "va-fanglapp"; l.style.display = "none"; this.vert.appendChild(l); this.hoydeLapp = l;
+    }
+    if (!el) { this.hoydeGrep.style.display = "none"; return; }
+    const b = new THREE.Box3().setFromObject(el.gruppe); const c = b.getCenter(new THREE.Vector3()); c.z = b.max.z + this.hoydeDz;
+    const v = c.clone().project(this.perspektiv); if (v.z > 1) { this.hoydeGrep.style.display = "none"; return; }
+    this.hoydeGrep.style.display = "block"; this.hoydeGrep.style.left = `${((v.x + 1) / 2) * this.vert.clientWidth}px`; this.hoydeGrep.style.top = `${((1 - v.y) / 2) * this.vert.clientHeight}px`;
+  }
+  private dragHoyde(e: PointerEvent) {
+    const el = this.hoydeDel(); if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    const b = new THREE.Box3().setFromObject(el.gruppe); const start = b.getCenter(new THREE.Vector3()); start.z = b.max.z;
+    const akse = new THREE.Vector3(0, 0, 1);
+    const tilKam = this.perspektiv.position.clone().sub(start); const n = tilKam.sub(akse.clone().multiplyScalar(tilKam.dot(akse))).normalize();
+    const plan = new THREE.Plane().setFromNormalAndCoplanarPoint(n, start);
+    const pkt = (ev: PointerEvent) => { this.ray.setFromCamera(this.ndc(ev), this.perspektiv); const q = new THREE.Vector3(); return this.ray.ray.intersectPlane(plan, q) ? q : null; };
+    const p0 = pkt(e); if (!p0) return;
+    this.kontroll3d.enabled = false; const id = el.pakke.id; const H = b.max.z - b.min.z;
+    const flytt = (ev: PointerEvent) => {
+      const q = pkt(ev); if (!q) return;
+      let dz = q.z - p0.z; dz = Math.round(dz * 100) / 100; if (H + dz < 0.05) dz = 0.05 - H; // hele centimeter
+      this.hoydeDz = dz; el.gruppe.scale.z = (H + dz) / H; el.gruppe.position.z = b.min.z - b.min.z * el.gruppe.scale.z;
+      if (this.hoydeLapp) { this.hoydeLapp.textContent = `${t("Høyde")} ${Math.round((H + dz) * 1000)} mm (${dz >= 0 ? "+" : ""}${Math.round(dz * 1000)})`; this.hoydeLapp.style.display = "block"; this.hoydeLapp.style.left = this.hoydeGrep!.style.left; this.hoydeLapp.style.top = `${parseFloat(this.hoydeGrep!.style.top) - 34}px`; }
+      this.rendre();
+    };
+    const slipp = () => {
+      window.removeEventListener("pointermove", flytt); window.removeEventListener("pointerup", slipp); this.kontroll3d.enabled = true;
+      const dz = this.hoydeDz; this.hoydeDz = 0; el.gruppe.scale.z = 1; el.gruppe.position.z = 0; if (this.hoydeLapp) this.hoydeLapp.style.display = "none";
+      this.rendre(); if (Math.abs(dz) > 0.004) void this.h.endreHoyde?.(id, H + dz);
+    };
+    window.addEventListener("pointermove", flytt); window.addEventListener("pointerup", slipp);
+  }
 
   // ---------- snittboks i 3D: seks kutteplan som kan dras ----------
   snittboks: THREE.Box3 | null = null;
