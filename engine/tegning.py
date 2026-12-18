@@ -870,7 +870,11 @@ class Tegning:
             n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
             foran = (n @ se) < -1e-9
             tris = []
+            mot = []  # trekanter som vender rett mot betrakteren (fasadeflaten) – får mønster etter materialet
+            nn = np.linalg.norm(n, axis=1)
             for ti in np.nonzero(foran)[0]:
+                if nn[ti] > 1e-12 and -(n[ti] @ se) / nn[ti] > 0.2:
+                    mot.append(ti)
                 tri = v[f[ti]]
                 if kutt and (dyp(tri) < 0).any():
                     if (dyp(tri) < 0).all():
@@ -889,14 +893,21 @@ class Tegning:
                 if kutt and (dyp(np.array([a, b])) < 0).any():
                     continue
                 kanter.append((tuple(tilvis(a)), tuple(tilvis(b))))
-            bak.append((float(np.median(dd)), flate, kanter, klasse, el.GlobalId))
+            monster = []
+            if not kutt and not klipp and mot:
+                try:
+                    monster = self._overflatemonster(el, klasse, v, f, mot, tilvis, n, nn, se)
+                except Exception:
+                    monster = []
+            bak.append((float(np.median(dd)), flate, kanter, klasse, el.GlobalId, monster))
         bak.sort(key=lambda x: -x[0])
         # hver flate og kant merkes med delen, så den kan velges (og dras) i snittet og fasaden
-        for _, flate, kanter, klasse, gid in bak:
+        for _, flate, kanter, klasse, gid, monster in bak:
             for g in getattr(flate, "geoms", [flate]):
                 if g.geom_type != "Polygon" or g.area < 1e-8:
                     continue
                 prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": "#ffffff", "lag": "projeksjon", "strek0": True, "el": gid})
+            prim += monster
             for a, b in kanter:
                 prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon", "el": gid})
         if kutt:
@@ -978,6 +989,90 @@ class Tegning:
             prim = self._klipp_x(prim, 0.0, float(L))
             prim += self._oppriss_ramme(float(L), klipp)
         return {"prim": prim, "navn": navn, "type": "snitt" if kutt else ("oppriss" if klipp else "fasade")}
+
+    def _overflatemonster(self, el, klasse, v, f, mot, tilvis, n, nn, se):
+        """Kledning, tegl og takstein som linjer i fasaden (som ArchiCADs overflateskravur i 3D-dokumenter):
+        stående kledning = loddrette linjer, liggende = vannrette, tegl = skift med forskutte fuger, takstein = vannrette rader."""
+        from shapely.geometry import Polygon, LineString
+        from shapely.ops import unary_union
+        navn = ""
+        try:
+            m = uel.get_material(el, should_skip_usage=True)
+            if m is not None and m.is_a("IfcMaterialLayerSet"):
+                navn = " ".join((l.Material.Name or "") for l in m.MaterialLayers if l.Material)
+            elif m is not None and hasattr(m, "Name"):
+                navn = m.Name or ""
+        except Exception:
+            pass
+        navn = navn.lower()
+        if klasse.startswith("IfcRoof") or (klasse == "IfcSlab" and uel.get_predefined_type(el) == "ROOF"):
+            art = "takstein" if ("stein" in navn or "tegl" in navn or not navn) else None
+        elif klasse.startswith("IfcWall"):
+            if "stående" in navn or "staende" in navn:
+                art = "staende"
+            elif "liggende" in navn:
+                art = "liggende"
+            elif "tegl" in navn or "teglstein" in navn:
+                art = "tegl"
+            elif "kledning" in navn or "panel" in navn:
+                art = "staende"
+            else:
+                art = None
+        else:
+            art = None
+        if art is None:
+            return []
+        # bare de delene av fasadeflaten som vender rett mot oss (ikke smyg og ender)
+        terskel = 0.2 if art == "takstein" else 0.95
+        tris = []
+        for ti in mot:
+            if -(n[ti] @ se) / nn[ti] >= terskel:
+                q = tilvis(v[f[ti]])
+                pg = Polygon(q)
+                if pg.is_valid and pg.area > 1e-8:
+                    tris.append(pg)
+        if not tris:
+            return []
+        flate = unary_union(tris).buffer(-0.005)
+        if flate.is_empty or flate.area < 0.05:
+            return []
+        x0, y0, x1, y1 = flate.bounds
+        linjer = []
+        if art == "staende":
+            x = math.ceil(x0 / 0.2) * 0.2
+            while x < x1:
+                linjer.append(((x, y0 - 1), (x, y1 + 1)))
+                x += 0.2
+        elif art == "takstein":
+            y = math.ceil(y0 / 0.25) * 0.25
+            while y < y1:
+                linjer.append(((x0 - 1, y), (x1 + 1, y)))
+                y += 0.25
+        elif art == "liggende":
+            y = math.ceil(y0 / 0.18) * 0.18
+            while y < y1:
+                linjer.append(((x0 - 1, y), (x1 + 1, y)))
+                y += 0.18
+        else:  # tegl: skift på 0,15 m med fuger hver 0,25 m, forskjøvet annenhvert skift
+            y, i = math.floor(y0 / 0.15) * 0.15, 0
+            while y < y1:
+                linjer.append(((x0 - 1, y), (x1 + 1, y)))
+                fx = (math.floor(x0 / 0.25) - (0.5 if i % 2 else 0)) * 0.25
+                while fx < x1:
+                    linjer.append(((fx, y), (fx, y + 0.15)))
+                    fx += 0.25
+                y += 0.15
+                i += 1
+        if len(linjer) > 4000:
+            return []
+        ut = []
+        for a, b in linjer:
+            g = LineString([a, b]).intersection(flate)
+            for d in getattr(g, "geoms", [g]):
+                if d.geom_type == "LineString" and d.length > 0.02:
+                    c = list(d.coords)
+                    ut.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "skravur", "el": el.GlobalId})
+        return ut
 
     def _hoydemaalkjede(self, nett, dyp, tilvis, kutt, x0, tz):
         """Automatiske høydemål (som ArchiCADs automatiske mål i fasader og snitt): én kjede med terreng, etasjer,
