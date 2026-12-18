@@ -1801,6 +1801,7 @@ const O: Record<string, [string, string, string]> = {
   "Carporten må være minst 2 × 2 m": ["The carport must be at least 2 × 2 m", "Der Carport muss mindestens 2 × 2 m groß sein", "Wiata musi mieć co najmniej 2 × 2 m"],
   "Ukjent taktype for carporten": ["Unknown roof type for the carport", "Unbekannter Dachtyp für den Carport", "Nieznany typ dachu wiaty"],
   "Høyden må være mellom 2000 og 4000 mm": ["The height must be between 2000 and 4000 mm", "Die Höhe muss zwischen 2000 und 4000 mm liegen", "Wysokość musi wynosić od 2000 do 4000 mm"],
+  "Romskjema med overflater": ["Room finish schedule", "Raumbuch mit Oberflächen", "Zestawienie wykończeń pomieszczeń"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

@@ -4,6 +4,7 @@ Tabellen lages fra modellen hver gang arket tegnes, så den alltid stemmer med p
 SKJEMA = {
     "liste-dor": ("Dørliste", [("Oppriss", 2.6), ("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Slag", 2.2), ("Brann", 1.6), ("Lyd", 1.4), ("Ute", 1.0)]),
     "liste-vindu": ("Vindusliste", [("Oppriss", 2.6), ("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Brystning", 2.0), ("U-verdi", 1.8), ("Ute", 1.0)]),
+    "liste-overflater": ("Romskjema med overflater", [("Nr.", 1.2), ("Rom", 3.2), ("Gulv", 3.6), ("m²", 1.3), ("Vegg", 3.2), ("m²", 1.3), ("Himling", 3.2), ("m²", 1.3), ("List", 3.0), ("lm", 1.2)]),
     "liste-ark": ("Tegningsliste", [("Nr.", 1.6), ("Tittel", 6.4), ("Ark", 1.2), ("Målestokk", 2.4), ("Rev.", 1.2), ("Dato", 2.2)]),
     "liste-rom": ("Romliste", [("Nr.", 1.4), ("Navn", 4.8), ("Etasje", 2.2), ("Areal m²", 2.0), ("Høyde", 1.6), ("Volum m³", 2.0)]),
 }
@@ -101,6 +102,11 @@ class Skjema:
         except Exception:
             pass
         try:
+            if any(any((r.get("overflater") or {}).values()) for r in self.overflateliste()["rader"]):
+                ut.append({"id": "liste-overflater", "type": "liste", "navn": "Romskjema med overflater"})
+        except Exception:
+            pass
+        try:
             if self.layouter()["layouter"]:
                 ut.append({"id": "liste-ark", "type": "liste", "navn": "Tegningsliste"})
         except Exception:
@@ -148,6 +154,21 @@ class Skjema:
                     rader.append(["", r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, br,
                                   (f"{float(u):.2f}".replace(".", ",") if u not in (None, "") else ""), "Ja" if r.get("utvendig") else ""])
             return {"prim": tabell_prim(kol, rader, f"{navn} ({len(rader)})", figurer, 2.4), "navn": navn, "type": "liste"}
+        elif sid == "liste-overflater":
+            tall = lambda v: f"{float(v):.1f}".replace(".", ",") if v not in (None, "") else ""
+            sum_ = [0.0, 0.0, 0.0, 0.0]
+            for r in self.overflateliste()["rader"]:
+                o, q = r.get("overflater") or {}, r.get("mengde") or {}
+                if not any(o.values()):
+                    continue
+                g, v, h, l = (q.get("gulv") if o.get("gulv") else None), (q.get("veggNetto") if o.get("vegg") else None), \
+                    (q.get("himling") if o.get("himling") else None), (q.get("lister") if o.get("list") and o.get("list") != "Ingen" else None)
+                for i, x in enumerate((g, v, h, l)):
+                    sum_[i] += float(x or 0)
+                rader.append([r.get("nummer") or "", r.get("navn") or "", o.get("gulv") or "", tall(g), o.get("vegg") or "", tall(v),
+                              o.get("himling") or "", tall(h), o.get("list") or "", tall(l)])
+            rader.append(["", "Sum", "", tall(sum_[0]), "", tall(sum_[1]), "", tall(sum_[2]), "", tall(sum_[3])])
+            return {"prim": tabell_prim(kol, rader, f"{navn} ({len(rader) - 1})"), "navn": navn, "type": "liste"}
         elif sid == "liste-ark":
             alle = {d["id"]: d for d in self.tegninger()}
             for lay in self.layouter()["layouter"]:

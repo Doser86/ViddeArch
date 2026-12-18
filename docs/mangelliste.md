@@ -256,3 +256,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.122.0) Stakittgjerde (rekkverkstypene «Stakittgjerde tre 1000/1200»): stolper hver 1,8 m, to sløyfer og stående bord. Robusthetstesten dekker nå alle nye verktøy fra 0.98–0.121 (feil inndata gir forklaring, ikke krasj).
 - ✓ (0.123.0) Takplan (Prosjektkart → Takplan): bygget sett ovenfra med takflater, møne og grater, fallpiler med takvinkel, piper, solceller, takrenner og vindskier, og ytterveggene stiplet under taket. Kan legges på ark.
 - ✓ (0.124.0) Carport og pergola (Bygningsdeler): to hjørner gir limtrestolper (hver 3,6 m), dragere 115 × 315 og pulttak, flatt tak, saltak eller pergola med lekter – som én gruppe. Taket måles og legges så det hviler på dragerne (0 kollisjoner).
+- ✓ (0.125.0) Romskjema med overflater (til ark): gulv, vegg, himling og list per rom med m² og løpemeter, og sum nederst – fra overflatene i Lister og mengder.
