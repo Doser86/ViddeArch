@@ -129,7 +129,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Utsparing i vegg (nytt verktøy): rektangulær eller rund gjennomføring, eller nisje med valgt dybde fra inn- eller utsiden – IfcOpeningElement OPENING/RECESS
 - [x] Utsparinger vises som gjennomsiktige bokser og kan velges, flyttes og slettes
 - [x] (0.58.0) Endre form, mål, underkant og type (gjennomgående/nisje) på en valgt utsparing
-- [ ] Utsparing vist med kryss i plan når den ligger under kuttplanet
+- [x] Utsparinger og nisjer som ikke treffes av kuttplanet vises med kryss i planen (stiplet under, strek-prikk over) (0.70.1)
 
 ## Tak og grupper (0.56.0)
 - [x] Takopplett-verktøy: klikk på takflaten, velg saltak (ark), pulttak eller flatt, bredde, fronthøyde, vinkel, utstikk og vindu
@@ -209,4 +209,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Bolske operasjoner (Design-menyen): trekk en operator fra én eller flere deler; hullet følger operatoren når den flyttes; operatoren kan skjules, vises eller slettes; Vis → Vis skjulte operatorer
 - [x] Aksesystem (Dokument-menyen): rutenett med tall- og bokstavakser på én gang (I og O hoppes over), med vinkel og utstikk, 3*4800 for like felt
 - [x] Romomriss fra innerkant er nå nøyaktig (var 2 mm for lite på hver side)
-- [ ] Bolske operasjoner: snitt (behold bare overlappet) og legg sammen
+- [x] Bolske operasjoner: snitt (behold bare overlappet) og slå sammen – gir en ny morph (0.70.1)

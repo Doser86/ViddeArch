@@ -157,6 +157,34 @@ class Tegning:
             t["prim"] = self._renover_prim(t["prim"], renovering)
         return t
 
+    def _utsparing_plan(self, elementer, zc):
+        """Utsparinger og nisjer i vegger som ikke treffes av kuttplanet: omrisset stiplet med kryss – under kuttet
+        som skjult linje, over kuttet strek-prikk (som vanlig i norske planer og i ArchiCAD)."""
+        from shapely.geometry import MultiPoint
+        prim = []
+        for w in elementer:
+            for rel in getattr(w, "HasOpenings", []) or []:
+                o = rel.RelatedOpeningElement
+                if not uel.get_pset(o, "ViddeArch_Utsparing"):
+                    continue
+                mh = self._mesh(o)
+                if not mh:
+                    continue
+                v = mh[0]
+                z0, z1 = float(v[:, 2].min()), float(v[:, 2].max())
+                if z0 < zc < z1:
+                    continue  # kuttet: vises allerede som åpning i veggen
+                fot = MultiPoint([tuple(q) for q in v[:, :2]]).minimum_rotated_rectangle
+                if fot.geom_type != "Polygon":
+                    continue
+                c = list(fot.exterior.coords)
+                over = z0 >= zc
+                for a, b in zip(c, c[1:]):
+                    prim.append({"t": "linje", "a": a, "b": b, "lag": "skjult", "stiplet": not over, "strekprikk": over, "el": o.GlobalId})
+                prim.append({"t": "linje", "a": c[0], "b": c[2], "lag": "skjult", "el": o.GlobalId})
+                prim.append({"t": "linje", "a": c[1], "b": c[3], "lag": "skjult", "el": o.GlobalId})
+        return prim
+
     def _uten_operatorer(self, t):
         """Skjulte operatorer fra bolske operasjoner tegnes ikke (som et skjult lag i ArchiCAD)."""
         ops = {x.GlobalId for x in self.f.by_type("IfcBuildingElementProxy") if (getattr(x, "ObjectType", None) or "") == "OPERATOR"}
@@ -259,6 +287,10 @@ class Tegning:
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
             prim += [{**q, "el": d.GlobalId} for q in self._dorsymbol(d)]
         prim += self._hull_plan(elementer)
+        try:
+            prim += self._utsparing_plan(elementer, zc)
+        except Exception:
+            pass
         if kote <= 0.5:
             prim += self._terreng_plan()
             try:

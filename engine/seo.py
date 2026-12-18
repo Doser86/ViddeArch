@@ -127,3 +127,65 @@ class Bolsk:
 
     def er_skjult_operator(self, el):
         return (getattr(el, "ObjectType", None) or "") == "OPERATOR"
+
+
+class BolskForm:
+    """Snitt og sammenslåing av former (som «Snitt» og «Legg sammen» i ArchiCAD): resultatet blir en ny fri morph.
+    Regnes ut av geometrikjernen med IfcBooleanResult og bakes til et trekantnett, så formen er stabil og rask."""
+
+    def _bolsk_morph(self, ids, operasjon, behold=False):
+        if operasjon not in ("INTERSECTION", "UNION"):
+            raise ValueError("Ukjent operasjon")
+        deler = [self.f.by_guid(g) for g in ids or []]
+        deler = [d for d in deler if not d.is_a("IfcOpeningElement") and not d.is_a("IfcSpace")]
+        if len(deler) < 2:
+            raise ValueError("Velg minst to deler")
+        nett = []
+        for d in deler:
+            mh = self._mesh(d)
+            if not mh:
+                raise ValueError(f"Fant ikke formen til «{d.Name or d.is_a()}»")
+            nett.append(mh)
+        beh = self._beholder(deler[0])
+        farge = self._farge_av_del(deler[0]) if hasattr(self, "_farge_av_del") else [0.8, 0.8, 0.8]
+
+        def fn():
+            k = 1.0 / self.skala
+            sett = []
+            for V, F in nett:
+                pl = self.f.createIfcCartesianPointList3D([tuple(float(c) * k for c in p) for p in V.tolist()])
+                sett.append(self.f.createIfcTriangulatedFaceSet(pl, None, True, [tuple(int(i) + 1 for i in f) for f in F.tolist()], None))
+            res = sett[0]
+            for b in sett[1:]:
+                res = self.f.createIfcBooleanResult(operasjon, res, b)
+            ny = API("root.create_entity", self.f, ifc_class="IfcBuildingElementProxy", name="Morph (snitt)" if operasjon == "INTERSECTION" else "Morph (sammenslått)")
+            ny.ObjectType = "MORPH"
+            rep = self.f.createIfcShapeRepresentation(self.body, "Body", "CSG", [res])
+            API("geometry.assign_representation", self.f, product=ny, representation=rep)
+            self._plasser_si(ny, np.eye(4))
+            if beh is not None:
+                API("spatial.assign_container", self.f, relating_structure=beh, products=[ny])
+            mh = self._mesh(ny)
+            if not mh or not len(mh[1]):
+                raise ValueError("Delene overlapper ikke – det blir ingen form" if operasjon == "INTERSECTION" else "Fikk ikke slått sammen delene")
+            V, F = mh
+            # bak resultatet til et trekantnett (bolske trær er trege og noen program leser dem ikke)
+            self._bytt_mesh(ny, V.tolist(), F.tolist(), self._overflatestil("Morph", tuple(farge)))
+            for item in [res] + sett:
+                try:
+                    self.f.remove(item)
+                except Exception:
+                    pass
+            self._pset(ny, "ViddeArch_Morph", {"Fri": True, "Materiale": "", "Kilde": "snitt" if operasjon == "INTERSECTION" else "sammenslått"})
+            berort = {ny.GlobalId}
+            if not behold:
+                _r, b = self.slett([d.GlobalId for d in deler])
+                berort |= set(b)
+            return {"id": ny.GlobalId}, berort
+        return self.kjor(fn)
+
+    def snitt_former(self, ids, behold=False):
+        return self._bolsk_morph(ids, "INTERSECTION", behold)
+
+    def slaa_sammen(self, ids, behold=False):
+        return self._bolsk_morph(ids, "UNION", behold)

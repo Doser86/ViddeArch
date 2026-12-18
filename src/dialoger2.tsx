@@ -287,6 +287,11 @@ export function Bolskdialog({ kjor, valgte, navnAv, lukk }: { kjor: Motor; valgt
           <button onClick={lukk}>{t("Lukk")}</button>
           <button className="hoved" disabled={!mal.length || !ops.length} onClick={async () => { if (await kjor("trekkFra", { mal, operatorer: ops, operator: handling })) lukk(); }}>{t("Trekk fra")}</button>
         </div>
+        <h4>{t("Lag ny form av de valgte")}</h4>
+        <div className="va-rad">
+          <button title={t("Ny morph av det som er felles for delene")} onClick={async () => { const ids = [...new Set([...mal, ...ops])]; if (await kjor("snittFormer", { ids: ids.length >= 2 ? ids : valgte(), behold: handling !== "slett" })) lukk(); }}>{t("Snitt (behold overlappet)")}</button>
+          <button title={t("Ny morph av alle delene slått sammen")} onClick={async () => { const ids = [...new Set([...mal, ...ops])]; if (await kjor("slaaSammen", { ids: ids.length >= 2 ? ids : valgte(), behold: handling !== "slett" })) lukk(); }}>{t("Slå sammen")}</button>
+        </div>
       </div>
     </div>
   );
