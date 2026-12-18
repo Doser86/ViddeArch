@@ -103,7 +103,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.98.0"
+VERSJON = "0.99.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -703,8 +703,18 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             margin = 0.05
             # Åpningen: boks gjennom hele veggen med litt margin på begge sider (veggen ligger fra y=0 til y=tykkelse)
             ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Åpning")
-            profil = sb.rectangle(size=(self.tilp(bredde), self.tilp(tykkelse + 2 * margin)))
-            solid = sb.extrude(profil, magnitude=self.tilp(hoyde))
+            form_ = egen.get("form") if art != "dor" else None
+            if form_ in ("rund", "bue", "trekant"):
+                # formet vindu: åpningen er formen sett forfra, trukket gjennom veggen
+                omr = self._vindusform(form_, bredde, hoyde)
+                cp = [self.f.createIfcCartesianPoint([self.tilp(x), self.tilp(z)]) for x, z in omr]
+                prof_ = self.f.createIfcArbitraryClosedProfileDef("AREA", None, self.f.createIfcPolyline(cp + [cp[0]]))
+                pos_ = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([0.0, self.tilp(tykkelse + 2 * margin), 0.0]),
+                                                        self.f.createIfcDirection([0.0, -1.0, 0.0]), self.f.createIfcDirection([1.0, 0.0, 0.0]))
+                solid = self.f.createIfcExtrudedAreaSolid(prof_, pos_, self.f.createIfcDirection([0.0, 0.0, 1.0]), self.tilp(tykkelse + 2 * margin))
+            else:
+                profil = sb.rectangle(size=(self.tilp(bredde), self.tilp(tykkelse + 2 * margin)))
+                solid = sb.extrude(profil, magnitude=self.tilp(hoyde))
             API("geometry.assign_representation", self.f, product=ap, representation=sb.get_representation(self.body, [solid]))
             lok = np.eye(4)
             lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(y0 - margin), self.tilp(brystning)
@@ -721,6 +731,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                         overall_width=self.tilp(bredde), operation_type=slag, lining_properties={"LiningDepth": self.tilp(dybde)})
                 if hasattr(el, "OperationType"):
                     el.OperationType = slag
+            elif form_ in ("rund", "bue", "trekant"):
+                r = self._formet_vindu_rep(form_, bredde, hoyde, dybde)
+                if hasattr(el, "PredefinedType"):
+                    el.PredefinedType = "WINDOW"
             else:
                 felt = egen.get("felt") or "SINGLE_PANEL"
                 if felt not in ("SINGLE_PANEL", "DOUBLE_PANEL_HORIZONTAL", "DOUBLE_PANEL_VERTICAL", "TRIPLE_PANEL_BOTTOM", "TRIPLE_PANEL_HORIZONTAL",
@@ -750,6 +764,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                     el.PredefinedType = "WINDOW"
             el.OverallHeight, el.OverallWidth = self.tilp(hoyde), self.tilp(bredde)
             sprosser = str(egen.get("sprosser") or "").strip().lower().replace("×", "x")
+            if form_ in ("rund", "bue", "trekant"):
+                sprosser = ""
+                egen["foring"] = False
             if not dor and sprosser:
                 self._legg_til_sprosser(r, sprosser)
             # foring, gerikt og terskel (norsk montasje): på som standard, kan slås av per dør/vindu
@@ -800,6 +817,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             eget = {"Plassering": plass}
             if not dor and egen.get("apning"):
                 eget["Apning"] = str(egen["apning"])
+            if form_ in ("rund", "bue", "trekant"):
+                eget["Form"] = form_
             if not dor and sprosser:
                 eget["Sprosser"] = sprosser
             if not foring:
@@ -812,6 +831,46 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
         return self.kjor(fn)
+
+    @staticmethod
+    def _vindusform(form, b, h, inn=0.0):
+        """Omrisset til et formet vindu sett forfra (x langs veggen fra venstre kant, z opp fra underkant), krympet med inn."""
+        import math as _m
+        if form == "rund":
+            r = b / 2 - inn
+            return [(b / 2 + r * _m.cos(2 * _m.pi * i / 48), b / 2 + r * _m.sin(2 * _m.pi * i / 48)) for i in range(48)]
+        if form == "trekant":
+            return [(0.0, 0.0), (b, 0.0), (b / 2, h)]  # likebent trekant (innover-forskyvning gjøres med shapely)
+        # bue: rett nederst, halvsirkel øverst (radius b/2)
+        r = b / 2 - inn
+        zs = max(inn, h - b / 2)
+        pts = [(inn, inn), (b - inn, inn), (b - inn, zs)]
+        for i in range(1, 24):
+            v = _m.pi * i / 24
+            pts.append((b / 2 + r * _m.cos(v), zs + r * _m.sin(v)))
+        pts.append((inn, zs))
+        return pts
+
+    def _formet_vindu_rep(self, form, b, h, dybde):
+        """Karm (ring) og glass for runde, buede og trekantede vinduer."""
+        P = self.tilp
+        if form == "rund":
+            h = b
+        ytre = self._vindusform(form, b, h)
+        if form == "trekant":
+            from shapely.geometry import Polygon
+            indre_p = Polygon(ytre).buffer(-0.06, join_style=2)
+            indre = list(indre_p.exterior.coords)[:-1] if not indre_p.is_empty else ytre
+        else:
+            indre = self._vindusform(form, b, h, 0.06)
+        mk = lambda pts: self.f.createIfcPolyline([self.f.createIfcCartesianPoint([P(x), P(z)]) for x, z in pts] + [self.f.createIfcCartesianPoint([P(pts[0][0]), P(pts[0][1])])])
+        pos = lambda y: self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([0.0, P(y), 0.0]), self.f.createIfcDirection([0.0, -1.0, 0.0]), self.f.createIfcDirection([1.0, 0.0, 0.0]))
+        ring = self.f.createIfcArbitraryProfileDefWithVoids("AREA", "Karm", mk(ytre), [mk(indre)])
+        glass = self.f.createIfcArbitraryClosedProfileDef("AREA", "Glass", mk(indre))
+        d = min(0.07, dybde)
+        karm = self.f.createIfcExtrudedAreaSolid(ring, pos(d), self.f.createIfcDirection([0.0, 0.0, 1.0]), P(d))
+        g = self.f.createIfcExtrudedAreaSolid(glass, pos(d / 2 + 0.005), self.f.createIfcDirection([0.0, 0.0, 1.0]), P(0.01))
+        return self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [karm, g])
 
     def _overflatestil(self, navn, rgb, gjennomsiktig=0.0):
         """Én overflatestil per navn (gjenbrukes), så andre IFC-program viser samme farger."""

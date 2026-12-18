@@ -271,7 +271,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -584,7 +584,7 @@ export default function App() {
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
           brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false,
           egen: { plassering: p.aPlass, brannklasse: p.aBrann || null, lydklasse: p.aLyd || null, uverdi: p.aU === "" ? null : Number(String(p.aU).replace(",", ".")),
-            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, sprosser: dor ? undefined : (p.vSprosser || undefined), tilgjengelig: dor ? p.aTilg : undefined } });
+            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, sprosser: dor ? undefined : (p.vSprosser || undefined), form: dor || p.vForm === "rett" ? undefined : p.vForm, tilgjengelig: dor ? p.aTilg : undefined } });
       },
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
@@ -1301,9 +1301,11 @@ export default function App() {
           <Felt tittel={t("Høyde")}><Lengde verdi={param.vinduH} steg={10} sett={(v) => settParam({ ...param, vinduH: v })} /></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
           <Felt tittel={t("Brystning")}><Lengde verdi={param.brystning} steg={10} sett={(v) => settParam({ ...param, brystning: v })} /></Felt>
-          <Felt tittel={t("Inndeling")}><select value={param.vFelt} onChange={(e) => settParam({ ...param, vFelt: e.target.value })}>
+          <Felt tittel={t("Form")}><select value={param.vForm} onChange={(e) => settParam({ ...param, vForm: e.target.value, ...(e.target.value === "rund" ? { vinduH: param.vinduB } : {}) })}>
+            <option value="rett">{t("Rektangulært")}</option><option value="rund">{t("Rundt (koøye)")}</option><option value="bue">{t("Rundbuet")}</option><option value="trekant">{t("Trekant (gavlvindu)")}</option></select></Felt>
+          {param.vForm === "rett" && <><Felt tittel={t("Inndeling")}><select value={param.vFelt} onChange={(e) => settParam({ ...param, vFelt: e.target.value })}>
             <option value="SINGLE_PANEL">{t("Ett felt")}</option><option value="DOUBLE_PANEL_VERTICAL">{t("To felt side om side")}</option><option value="DOUBLE_PANEL_HORIZONTAL">{t("To felt over hverandre")}</option>
-            <option value="TRIPLE_PANEL_VERTICAL">{t("Tre felt side om side")}</option><option value="TRIPLE_PANEL_TOP">{t("Overlys over to felt")}</option><option value="TRIPLE_PANEL_BOTTOM">{t("To felt over ett")}</option></select></Felt>
+            <option value="TRIPLE_PANEL_VERTICAL">{t("Tre felt side om side")}</option><option value="TRIPLE_PANEL_TOP">{t("Overlys over to felt")}</option><option value="TRIPLE_PANEL_BOTTOM">{t("To felt over ett")}</option></select></Felt></>}
           <Felt tittel={t("Åpning")}><select value={param.vApning} onChange={(e) => settParam({ ...param, vApning: e.target.value })}>
             {["Fast", "Sidehengslet", "Topphengslet", "Vippevindu", "Dreie-/kippvindu", "Skyvevindu"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>
           <Felt tittel={t("Sprosser")}><select value={param.vSprosser} onChange={(e) => settParam({ ...param, vSprosser: e.target.value })}>
