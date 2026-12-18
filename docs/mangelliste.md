@@ -6,7 +6,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 1. Grunnleggende redigering (viktigst – rammer alt annet)
 - ✓ (0.15.0) **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
 - ✓ (0.15.0) **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
-- ◐ (0.15.0/0.18.0) **Hjørnehåndtak på flater:** dekke, rom, himling, sonegrense og tak. ☐ Terreng og hull mangler.
+- ◐ (0.15.0/0.18.0) **Hjørnehåndtak på flater:** dekke, rom, himling, sonegrense og tak. ✓ (0.31.0) Terreng og hull i dekker og tak (hullene får egne blå håndtak når dekket er valgt).
 - ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ☐ Bue en kant, forskyv alle kanter.
 - ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
 - ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.

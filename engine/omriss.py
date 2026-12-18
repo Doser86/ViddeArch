@@ -7,13 +7,18 @@ import ifcopenshell.util.placement as upl
 import ifcopenshell.util.element as uel
 
 API = ifcopenshell.api.run
-KLASSER = ("IfcSlab", "IfcSpace", "IfcCovering", "IfcRoof", "IfcFooting", "IfcBuildingElementProxy")
+KLASSER = ("IfcSlab", "IfcSpace", "IfcCovering", "IfcRoof", "IfcFooting", "IfcBuildingElementProxy", "IfcOpeningElement")
 
 
 class Omriss:
     def _omriss_info(self, el):
         if not el.is_a() in KLASSER:
             return None
+        if el.is_a("IfcOpeningElement"):
+            # bare vannrette hull i dekker og tak (dør- og vindusåpninger styres av døren/vinduet)
+            vert = [r.RelatingBuildingElement for r in getattr(el, "VoidsElements", []) or []]
+            if not vert or not (vert[0].is_a("IfcSlab") or vert[0].is_a("IfcRoof")) or getattr(el, "HasFillings", None):
+                return None
         rep = getattr(el, "Representation", None)
         if rep is None or not getattr(el, "ObjectPlacement", None):
             return None
@@ -61,7 +66,36 @@ class Omriss:
         verden = [((M @ np.array([x, y, 0.0, 1.0]))[:2] * s).tolist() for x, y in lok]
         return solid, M, verden
 
+    def _terreng_data(self, el):
+        if not el.is_a("IfcGeographicElement"):
+            return None
+        d = uel.get_pset(el, "ViddeArch_Terreng") or {}
+        try:
+            om = [[float(v) for v in q.split(",")[:2]] for q in (d.get("Omriss") or "").split(";") if q]
+            pk = [[float(v) for v in q.split(",")[:3]] for q in (d.get("Punkter") or "").split(";") if q]
+        except ValueError:
+            return None
+        return (om, pk, float(d.get("Tykkelse") or 1.0)) if len(om) >= 3 else None
+
+    def _hull_i(self, el):
+        """Hull (IfcOpeningElement fra Hull-verktøyet) i et dekke eller tak, med omriss – får egne hjørnehåndtak."""
+        if not (el.is_a("IfcSlab") or el.is_a("IfcRoof")):
+            return []
+        ut = []
+        for rel in getattr(el, "HasOpenings", []) or []:
+            o = rel.RelatedOpeningElement
+            try:
+                i = self._omriss_info(o)
+            except Exception:
+                i = None
+            if i:
+                ut.append({"id": o.GlobalId, "omriss": [[round(x, 4), round(y, 4)] for x, y in i[2]]})
+        return ut
+
     def omriss_av(self, el):
+        t = self._terreng_data(el)
+        if t:
+            return [[round(x, 4), round(y, 4)] for x, y in t[0]]
         if el.is_a("IfcRoof") and hasattr(self, "tak_data"):
             d = self.tak_data(el)
             return [[round(x, 4), round(y, 4)] for x, y in d["punkter"]] if d else None
@@ -79,10 +113,14 @@ class Omriss:
             raise ValueError("Delen finnes ikke lenger")
         if el.is_a("IfcRoof") and hasattr(self, "tak_data") and self.tak_data(el):
             return self.endre_tak(gid, punkter=[[float(p[0]), float(p[1])] for p in punkter])
+        t = self._terreng_data(el)
+        if t:
+            punkter = self._sjekk_omriss(punkter, "Terrenget")
+            return self.terreng(punkter, t[1], t[2])
         info = self._omriss_info(el)
         if info is None:
             raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
-        navn = {"IfcSlab": "Dekket", "IfcSpace": "Rommet", "IfcCovering": "Himlingen", "IfcRoof": "Taket"}.get(el.is_a(), "Flaten")
+        navn = {"IfcSlab": "Dekket", "IfcSpace": "Rommet", "IfcCovering": "Himlingen", "IfcRoof": "Taket", "IfcOpeningElement": "Hullet"}.get(el.is_a(), "Flaten")
         punkter = self._sjekk_omriss(punkter, navn)
 
         def fn():
@@ -107,6 +145,8 @@ class Omriss:
                 if q.get("id"):
                     API("pset.edit_qto", self.f, qto=self.f.by_id(q["id"]), properties={"NetFloorArea": poly.area, "GrossFloorArea": poly.area, "NetPerimeter": P(poly.length)})
             berort = {gid}
+            for rel in getattr(el, "VoidsElements", []) or []:
+                berort.add(rel.RelatingBuildingElement.GlobalId)  # dekket/taket med hullet tegnes på nytt
             for rel in getattr(el, "HasOpenings", []) or []:
                 berort.add(rel.RelatedOpeningElement.GlobalId)
             return {"id": gid, "areal": round(poly.area, 3)}, berort
@@ -114,15 +154,18 @@ class Omriss:
 
     def forskyv_kant(self, gid, indeks, avstand):
         """Forskyver kant nr. indeks (fra hjørne indeks til indeks+1) parallelt utover (+) eller innover (−)."""
-        el = self.f.by_guid(gid) if gid else None
-        info = self._omriss_info(el) if el is not None else None
-        if info is None:
+        try:
+            el = self.f.by_guid(gid) if gid else None
+        except RuntimeError:
+            el = None
+        om = self.omriss_av(el) if el is not None else None
+        if not om:
             raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
-        pts = [np.array(p) for p in info[2]]
+        pts = [np.array(p, float) for p in om]
         n = len(pts)
         i, j = int(indeks) % n, (int(indeks) + 1) % n
         from shapely.geometry import Polygon
-        ccw = Polygon(info[2]).exterior.is_ccw
+        ccw = Polygon(om).exterior.is_ccw
         d = pts[j] - pts[i]
         L = np.linalg.norm(d)
         if L < 1e-9:

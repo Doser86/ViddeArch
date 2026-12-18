@@ -65,7 +65,7 @@ from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 
-VERSJON = "0.30.0"
+VERSJON = "0.31.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -925,7 +925,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el),
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 

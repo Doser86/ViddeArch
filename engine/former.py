@@ -237,7 +237,16 @@ class Former:
         def fn():
             gml = self._terreng()
             if gml is not None:
-                API("root.remove_product", self.f, product=gml)
+                # samme terreng beholdes (samme GlobalId), bare formen byttes – valg, lag og egenskaper blir stående
+                rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V], faces=[F])
+                for r in list(gml.Representation.Representations if gml.Representation else []):
+                    if r.RepresentationIdentifier == "Body":
+                        API("geometry.unassign_representation", self.f, product=gml, representation=r)
+                        API("geometry.remove_representation", self.f, representation=r)
+                API("geometry.assign_representation", self.f, product=gml, representation=rep)
+                self._pset(gml, "ViddeArch_Terreng", {"Omriss": ";".join(f"{x:.3f},{y:.3f}" for x, y in omriss),
+                                                       "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse)})
+                return {"id": gml.GlobalId, "trekanter": len(topp)}, {gml.GlobalId}
             el = API("root.create_entity", self.f, ifc_class="IfcGeographicElement", name="Terreng")
             if hasattr(el, "PredefinedType"):
                 el.PredefinedType = "TERRAIN"
@@ -253,8 +262,8 @@ class Former:
                     API("spatial.assign_container", self.f, relating_structure=self.etasje(self.etasjer()[0]["id"]), products=[el])
             self._sett_materiale(el, "Terreng gress", "soil", (0.42, 0.55, 0.32))
             self._pset(el, "ViddeArch_Terreng", {"Omriss": ";".join(f"{x:.3f},{y:.3f}" for x, y in omriss),
-                                                  "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts)})
-            return {"id": el.GlobalId, "trekanter": len(topp)}, {el.GlobalId} | ({gml.GlobalId} if gml is not None else set())
+                                                  "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse)})
+            return {"id": el.GlobalId, "trekanter": len(topp)}, {el.GlobalId}
         return self.kjor(fn)
 
     def terrengpunkt(self, x, y, z):

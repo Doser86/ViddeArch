@@ -11,7 +11,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 export type ElementPakke = {
-  id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string; omriss?: number[][] | null;
+  id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string; omriss?: number[][] | null; hull?: { id: string; omriss: number[][] }[];
   v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
@@ -737,11 +737,13 @@ export class Tegneflate {
       ut.push(`<div class="anno" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px">${esc(a.tekst)}</div>`);
     }
     if (this.modus === "plan" && this.verktoy === "velg" && this.valgt.size === 1) for (const id of this.valgt) {
-      const om = this.elementer.get(id)?.pakke.omriss; if (!om) continue;
       const pos = (x: number, y: number) => { const v = new THREE.Vector3(x, y, this.etasje?.kote ?? 0).project(this.orto); return `left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px`; };
-      for (let i = 0; i < om.length; i++) {
-        const q = om[(i + 1) % om.length];
-        ut.push(`<div class="grep" style="${pos(om[i][0], om[i][1])}"></div>`, `<div class="grep midt" style="${pos((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2)}"></div>`);
+      for (const ring of this.ringer(id)) {
+        const om = ring.pts; const kl = ring.hull ? " hull" : "";
+        for (let i = 0; i < om.length; i++) {
+          const q = om[(i + 1) % om.length];
+          ut.push(`<div class="grep${kl}" style="${pos(om[i][0], om[i][1])}"></div>`, `<div class="grep midt${kl}" style="${pos((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2)}"></div>`);
+        }
       }
     }
     if (this.modus === "plan" && this.verktoy === "velg") for (const id of this.valgt) {
@@ -1257,6 +1259,14 @@ export class Tegneflate {
     await this.h.ferdig(v, pts);
   }
 
+  /** Omrisset til en valgt flate pluss hullene i den – hver ring får egne hjørne- og kanthåndtak. */
+  private ringer(id: string): { id: string; pts: number[][]; hull: boolean }[] {
+    const p = this.elementer.get(id)?.pakke; if (!p) return [];
+    const ut: { id: string; pts: number[][]; hull: boolean }[] = [];
+    if (p.omriss && p.omriss.length >= 3) ut.push({ id, pts: p.omriss, hull: false });
+    for (const h of p.hull || []) if (h.omriss?.length >= 3) ut.push({ id: h.id, pts: h.omriss, hull: true });
+    return ut;
+  }
   private hoyreNed: [number, number] | null = null;
   /** Håndtak på valgte vegger: endepunktene kan dras (klikk, flytt, klikk) med fangpunkter og sporing. */
   private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3; node?: { i: number; midt: boolean; pts: number[][]; forskyv?: boolean } } | null = null;
@@ -1265,8 +1275,8 @@ export class Tegneflate {
     const r = this.vert.getBoundingClientRect();
     const z0 = this.etasje?.kote ?? 0;
     const skjerm = (x: number, y: number) => { const v = new THREE.Vector3(x, y, z0).project(this.orto); return [((v.x + 1) / 2) * this.vert.clientWidth + r.left, ((1 - v.y) / 2) * this.vert.clientHeight + r.top]; };
-    if (this.valgt.size === 1) for (const id of this.valgt) {
-      const om = this.elementer.get(id)?.pakke.omriss; if (!om || om.length < 3) continue;
+    if (this.valgt.size === 1) for (const vid of this.valgt) for (const ring of this.ringer(vid)) {
+      const om = ring.pts, id = ring.id; if (om.length < 3) continue;
       for (let i = 0; i < om.length; i++) {
         const [sx, sy] = skjerm(om[i][0], om[i][1]);
         if (Math.hypot(sx - e.clientX, sy - e.clientY) < 9) return { id, ende: "start" as const, fast: new THREE.Vector3(om[(i - 1 + om.length) % om.length][0], om[(i - 1 + om.length) % om.length][1], z0), node: { i, midt: false, pts: om } };

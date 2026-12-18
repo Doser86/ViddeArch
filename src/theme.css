@@ -446,3 +446,4 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-hist-rad.framtid { color: var(--muted); font-style: italic; }
 .va-hist-naa { font-size: 11px; color: var(--accent-text); padding: 3px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 2px 0; }
 .va-hist-tittel, .va-hist-tom { font-size: 11px; color: var(--muted); padding: 3px 12px; }
+.va-etiketter div.grep.hull { border-color: var(--cyan); }
