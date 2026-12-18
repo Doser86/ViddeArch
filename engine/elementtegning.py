@@ -72,6 +72,36 @@ class Elementtegning:
                 continue
             fyll = "#e8cfa4" if nv not in ("Overligger", "Losholt") else "#d9b27a"
             ut.append('<polygon points="' + " ".join(f"{P(x, z)[0]:.2f},{P(x, z)[1]:.2f}" for x, z in hull) + f'" fill="{fyll}" stroke="#000" stroke-width="0.25"/>')
+        # plateinndeling (innvendige plater): skjøter hver 1200 mm fra veggstart; rødt der skjøten ikke treffer en stender
+        plate = None
+        try:
+            import kappliste as KL
+            mm = uel_lagsett(w)
+            for ly in (mm.MaterialLayers if mm is not None else []):
+                pm = KL._platemaal(ly.Material.Name if ly.Material else "")
+                if pm and self.tilm(ly.LayerThickness or 0) >= 0.005 and "vind" not in (ly.Material.Name or "").lower():
+                    plate = (ly.Material.Name, pm[0], next((x for x in pm[1] if x >= H - 1e-6), pm[1][-1]))
+        except Exception:
+            plate = None
+        mangler = 0
+        if plate:
+            pnavn, pb, pl = plate
+            xs_st = [float(p[:, 0].mean()) for nv, p, _l, _d in deler if nv in ("Stender", "Karmstender", "Dobbeltstender", "Hjørnestender", "Kortstender")]
+            bmm = 0.048
+            x_ = pb
+            while x_ < L - 0.05:
+                ok_ = any(abs(x_ - q) <= bmm / 2 + 1e-4 for q in xs_st) or any(a0 - 1e-3 <= x_ <= a1 + 1e-3 for a0, a1, *_r in aap)
+                mangler += not ok_
+                (px, py0), (_x, py1) = P(x_, 0), P(x_, H)
+                ut.append(f'<line x1="{px:.2f}" y1="{py0:.2f}" x2="{px:.2f}" y2="{py1:.2f}" stroke="{"#16a34a" if ok_ else "#dc2626"}" stroke-width="{0.25 if ok_ else 0.45}" stroke-dasharray="2,1"/>')
+                x_ += pb
+            if H > pl + 1e-6:
+                (qx0, qy), (qx1, _y) = P(0, pl), P(L, pl)
+                ut.append(f'<line x1="{qx0:.2f}" y1="{qy:.2f}" x2="{qx1:.2f}" y2="{qy:.2f}" stroke="#16a34a" stroke-width="0.25" stroke-dasharray="2,1"/>')
+            tekst = f"{escape(pnavn)} {round(pb * 1000)}×{round(pl * 1000)}: skjøter hver {round(pb * 1000)} mm fra veggstart (grønn stiplet)"
+            if mangler:
+                tekst += f" – {mangler} skjøt(er) uten stender (rød)"
+            ut.append(f'<text x="14" y="{ARK_H - 17}" font-size="2.6" fill="{"#dc2626" if mangler else "#16a34a"}">{tekst}</text>')
         # målkjede for stenderne (senter) og totallengde
         senter = sorted({round(float(p[:, 0].mean()), 3) for nv, p, _l, _d in deler if nv in ("Stender", "Karmstender", "Dobbeltstender")})
         ym = y0 + 8
@@ -100,11 +130,19 @@ class Elementtegning:
                       f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
         ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm. Overliggere er veiledende for småhus og skal kontrolleres av statiker. Stendermål er til senter.</text>')
         ut.append("</svg>")
-        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk}
+        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk, "skjoterUtenStender": mangler}
 
     def _kappdim(self, d, a):
         import ifcopenshell.util.element as uel
         return (uel.get_pset(d, "ViddeArch_Kapp") or {}).get("Dimensjon") or (uel.get_pset(a, "ViddeArch_Stenderverk") or {}).get("Dimensjon") or ""
+
+
+def uel_lagsett(w):
+    import ifcopenshell.util.element as uel
+    m = uel.get_material(w, should_inherit=True)
+    if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+        m = m.ForLayerSet
+    return m if m is not None and m.is_a("IfcMaterialLayerSet") else None
 
 
 def uel_lengde(d):
