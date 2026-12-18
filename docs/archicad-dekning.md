@@ -13,7 +13,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Glassfasade (rutenett, paneler, poster, dører) | Glassfasade med losholter og felttyper | ✓ |
 | Trapp (løp, repos, vendetrinn, spiral) | Rett, L, U, vendetrinn, spiral | ✓ |
 | Rekkverk (på trapp, fritt, typer) | Rekkverk, rekkverk på trapp, rampe, stakitt | ✓ |
-| Dør, vindu, hjørnevindu, veggende | Alle, formede vinduer, sidefelt, leddport | ✓ |
+| Dør, vindu, hjørnevindu, veggende | Alle, formede vinduer, sidefelt, leddport, åpningsvinkel i 3D, detaljsnitt med karm/glass | ✓ |
 | Objekt og lampe (bibliotek) | Bibliotek, egne objekter, import | ◐ lamper som lyskilder mangler |
 | Sone (rom) | Rom, soner, kategorier, BRA/BTA | ✓ |
 | Terreng (mesh) | Terreng, høydepunkter, terrengflater | ✓ |

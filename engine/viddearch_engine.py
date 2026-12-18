@@ -125,7 +125,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.141.0"
+VERSJON = "0.142.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -850,6 +850,12 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 self._stil_aapning(r, dor)
             except Exception:
                 pass  # farger er pynt; åpningen skal settes inn uansett
+            apen = float(egen.get("apen") or 0)
+            if apen > 0 and form_ not in ("rund", "bue", "trekant"):
+                try:
+                    self._aapne_blad(r, dor, slag, bredde, hoyde, apen, str(egen.get("hengsel") or "venstre"))
+                except Exception:
+                    pass
             API("geometry.assign_representation", self.f, product=el, representation=r)
             lok = np.eye(4)
             # plassering i veggtykkelsen: senter, mot utside (ytterste 50 mm innenfor ytterlivet) eller mot innside
@@ -914,6 +920,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 eget["Foring"] = False
             if dor and egen.get("terskel") not in (None, ""):
                 eget["Terskel"] = float(egen["terskel"])
+            if egen.get("apen"):
+                eget["Apen"] = float(egen["apen"])
+            if not dor and egen.get("hengsel"):
+                eget["Hengsel"] = str(egen["hengsel"])
             self._pset(el, "ViddeArch_Aapning", eget)
             beh = self._beholder(v)
             if beh:
@@ -991,6 +1001,61 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         API("style.add_surface_style", self.f, style=stil, ifc_class="IfcSurfaceStyleShading",
             attributes={"SurfaceColour": {"Name": None, "Red": rgb[0], "Green": rgb[1], "Blue": rgb[2]}, "Transparency": float(gjennomsiktig)})
         return stil
+
+    def _aapne_blad(self, rep, dor, slag, bredde, hoyde, vinkel, hengsel="venstre"):
+        """Viser døren eller vinduet åpent i 3D: dørbladet/rammen dreies om hengslene (vinkel i grader), mot slagsiden."""
+        import ifcopenshell.geom
+        import ifcopenshell.util.placement as upl_
+        v = max(0.0, min(170.0, float(vinkel or 0)))
+        if v <= 0.5 or (dor and (str(slag).startswith("SLIDING") or slag in ("ROLLINGUP", "DOUBLE_DOOR_SLIDING"))):
+            return
+        st = ifcopenshell.geom.settings()
+        boks = []
+        for it in rep.Items:
+            try:
+                vv = np.array(ifcopenshell.geom.create_shape(st, it).verts).reshape(-1, 3)
+                boks.append((it, vv.min(0), vv.max(0)))
+            except Exception:
+                pass
+        W, H = float(bredde), float(hoyde)
+        innen = [(it, lo, hi) for it, lo, hi in boks
+                 if lo[0] > 0.008 and hi[0] < W - 0.008 and hi[2] < H - 0.008 and lo[2] > -0.001 and (hi[1] - lo[1]) < 0.2
+                 and not (lo[2] < 0.01 and (hi[2] - lo[2]) < 0.06)  # terskelen står
+                 and not ((hi[2] - lo[2]) > 0.85 * H and (hi[0] - lo[0]) < 0.12 and abs((lo[0] + hi[0]) / 2 - W / 2) < 0.1 and not dor)]
+        if not innen:
+            return
+        dobbel = (dor and slag in ("DOUBLE_DOOR_SINGLE_SWING", "DOUBLE_DOOR_DOUBLE_SWING")) or (not dor and any(
+            abs((lo[0] + hi[0]) / 2 - W / 2) < 0.1 and (hi[0] - lo[0]) < 0.12 for it, lo, hi in boks if (hi[2] - lo[2]) > 0.85 * H))
+        grupper = []
+        if dobbel:
+            grupper.append(([b for b in innen if (b[1][0] + b[2][0]) / 2 < W / 2], "venstre"))
+            grupper.append(([b for b in innen if (b[1][0] + b[2][0]) / 2 >= W / 2], "hoyre"))
+        else:
+            side = ("hoyre" if "RIGHT" in str(slag) else "venstre") if dor else hengsel
+            grupper.append((innen, side))
+        P = self.tilp
+        for g, side in grupper:
+            if not g:
+                continue
+            x0 = min(b[1][0] for b in g)
+            x1 = max(b[2][0] for b in g)
+            y0 = min(b[1][1] for b in g)
+            hx = x0 if side == "venstre" else x1
+            a = math.radians(-v if side == "venstre" else v)
+            c, sn = math.cos(a), math.sin(a)
+            T = np.eye(4)
+            T[:3, :3] = [[c, -sn, 0], [sn, c, 0], [0, 0, 1]]
+            piv = np.array([P(hx), P(y0), 0.0])
+            T[:3, 3] = piv - T[:3, :3] @ piv
+            for it, _lo, _hi in g:
+                pos = getattr(it, "Position", None)
+                if pos is None:
+                    continue
+                M0 = upl_.get_axis2placement(pos) if pos.is_a("IfcAxis2Placement3D") else np.eye(4)
+                M1 = T @ M0
+                it.Position = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([float(x) for x in M1[:3, 3]]),
+                                                             self.f.createIfcDirection([float(x) for x in M1[:3, 2]]),
+                                                             self.f.createIfcDirection([float(x) for x in M1[:3, 0]]))
 
     def _stil_aapning(self, rep, dor):
         """Farger på dør- og vindusgeometrien: glass blått og gjennomsiktig, karm, ramme, sprosser, foring og gerikt
@@ -1416,6 +1481,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["slag"] = getattr(el, "OperationType", None)
+            ut["apen"] = float((uel.get_pset(el, "ViddeArch_Aapning") or {}).get("Apen") or 0)
             if el.is_a("IfcDoor"):
                 ut["slaar"] = self.slaar_inn_ut(el)
             try:
@@ -1915,7 +1981,7 @@ KOMMANDOER = {
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler", "vinkler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
-    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"))),
+    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"), None, a.get("apen"))),
     "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),

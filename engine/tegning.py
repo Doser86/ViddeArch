@@ -832,6 +832,7 @@ class Tegning:
         def dyp(q):
             return (np.asarray(q, float) - o) @ se
         kuttfelt = []
+        aapningsdeler = []
         if kutt:
             for eid, (klasse, v, f, el) in nett.items():
                 if len(f) == 0:
@@ -853,6 +854,15 @@ class Tegning:
                         x_, z_ = max((p for ab in topp for p in ab), key=lambda q: q[0])
                         prim.append({"t": "tekst", "p": (x_ + 0.3, z_), "tekst": "Eksisterende terreng", "h": 2.0, "lag": "maal", "anker": "start"})
                     continue
+                if klasse in ("IfcWindow", "IfcDoor") and sjikt:
+                    # dører og vinduer i detaljerte snitt: karm og ramme i tre, glass og beslag hver for seg
+                    try:
+                        deler_ = self._aapning_kutt(eid, v, f, se, float(se @ o), tilvis)
+                    except Exception:
+                        deler_ = None
+                    if deler_:
+                        aapningsdeler.extend((pp, art_, el) for pp, art_ in deler_)
+                        continue
                 poly = self._polygoner([(tilvis(a), tilvis(b)) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append((poly, klasse, el))
@@ -973,6 +983,15 @@ class Tegning:
                     prim += self._oppbyggingsetiketter(kuttfelt, getattr(self, "_skala_naa", 100))
                 except Exception:
                     pass
+        k_ = float(getattr(self, "_skala_naa", 100)) / 1000.0
+        for poly, art_, el in aapningsdeler:
+            fyll_ = {"glass": "#dbeef6", "metall": "#c9ced8", "tre": "#efe1c6"}.get(art_, "#efe1c6")
+            for g in getattr(poly, "geoms", [poly]):
+                if g.geom_type != "Polygon" or g.area < 1e-9:
+                    continue
+                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": fyll_, "lag": "kutt", "el": el.GlobalId})
+                if art_ == "tre":
+                    prim += self._skravur_i(g, ("linjer", 45, max(0.004, 1.2 * k_)), None, None, None, el.GlobalId)
         for poly, klasse, el in kuttfelt:
             sj = self._sjikt_prim(el, poly, lambda q: o + u * q[0] + np.array([0.0, 0.0, q[1]]), el.GlobalId) if sjikt else None
             if sj:
@@ -1220,6 +1239,28 @@ class Tegning:
             prim += self._maallinje((x, z), (x, y), (x, z))
             prim.append({"t": "tekst", "p": (x + 0.15, (z + y) / 2), "tekst": "Fri høyde", "h": 2.0, "lag": "maal", "anker": "start", "vinkel": 90})
         return prim
+
+    def _aapning_kutt(self, eid, v, f, se, d, tilvis):
+        """Kuttet gjennom en dør/et vindu delt etter materialet på trekantene: [(polygon, 'tre'|'glass'|'metall')]."""
+        mids, mats = self._nett_mat.get(eid, (None, None))
+        if mids is None or len(mids) != len(f) or not mats:
+            return None
+        ut = []
+        for mi in sorted(set(int(x) for x in mids)):
+            ff = f[mids == mi]
+            if not len(ff):
+                continue
+            seg = self._kuttsegmenter(v, ff, se, d)
+            if not seg:
+                continue
+            poly = self._polygoner([(tilvis(a), tilvis(b)) for a, b in seg])
+            if poly is None or poly.is_empty:
+                continue
+            m = mats[mi] if 0 <= mi < len(mats) else {}
+            navn = (m.get("navn") or "").lower()
+            art = "glass" if (m.get("gjennomsiktig") or 0) > 0.3 or "glass" in navn else "metall" if any(x in navn for x in ("alu", "beslag", "stål", "metall")) else "tre"
+            ut.append((poly, art))
+        return ut
 
     def _fasade_lagfarge(self, el, normal):
         """Fargen på sjiktet som vender mot betrakteren (kledningen ute, platen inne), med delens egne farger."""

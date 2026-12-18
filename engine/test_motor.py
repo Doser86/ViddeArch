@@ -425,3 +425,18 @@ M.sett_materialegenskaper("Betong B35 armert", {"fylltype": "Testmur"})
 _n1 = sum(1 for q in M.tegn({"id": "p", "type": "plan", "etasje": _e, "skala": 20, "sjikt": "alltid"})["prim"] if q.get("lag") == "skravur")
 assert _n1 > _n0
 print("Fylltyper ok")
+
+# Åpne dører/vinduer i 3D + detalj av vindu i snitt
+import viddearch_engine as _ve
+_K = _ve.KOMMANDOER
+_e = M.status()["etasjer"][0]["id"]
+_w = _K["vegg"]({"etasje": _e, "p1": [30, 0], "p2": [36, 0]})["id"]
+_d = _K["aapning"]({"vegg": _w, "avstand": 1.5, "bredde": 1.0, "hoyde": 2.1})["id"]
+_K["endreAapning"]({"id": _d, "apen": 90})
+_dor = [x for x in M.f.by_type("IfcDoor")][-1]
+import ifcopenshell.geom as _g
+_st = _g.settings(); _st.set("use-world-coords", True)
+_vs = _g.create_shape(_st, _dor).geometry.verts
+assert min(_vs[1::3]) < -0.9, min(_vs[1::3])
+_v = _K["aapning"]({"vegg": _w, "avstand": 4.0, "bredde": 1.0, "hoyde": 1.2, "brystning": 0.9, "art": "vindu"})["id"]
+print("Åpne dører ok")

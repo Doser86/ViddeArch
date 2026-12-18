@@ -92,7 +92,7 @@ class Endre:
         except Exception:
             return False
 
-    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None, sprosser=None, foring=None, terskel=None, speil_ny=None):
+    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None, sprosser=None, foring=None, terskel=None, speil_ny=None, apen=None):
         """Endrer mål og slagretning på en dør eller et vindu. Delen bygges på nytt på samme sted med samme egenskaper."""
         el = self.f.by_guid(gid)
         if not (el.is_a("IfcDoor") or el.is_a("IfcWindow")):
@@ -118,7 +118,8 @@ class Endre:
                 "uverdi": felles.get("ThermalTransmittance"), "ute": felles.get("IsExternal"), "tilgjengelig": felles.get("HandicapAccessible"),
                 "felt": getattr(el, "PartitioningType", None), "apning": egen_ps.get("Apning"), "terskel": terskel if terskel is not None else egen_ps.get("Terskel"),
                 "sprosser": sprosser if sprosser is not None else egen_ps.get("Sprosser"),
-                "foring": foring if foring is not None else egen_ps.get("Foring", True)}
+                "foring": foring if foring is not None else egen_ps.get("Foring", True),
+                "apen": apen if apen is not None else egen_ps.get("Apen"), "hengsel": egen_ps.get("Hengsel")}
         speil = self._er_speilet(el, vegg) if speil_ny is None else bool(speil_ny)
         slag = slag or getattr(el, "OperationType", None) or "SINGLE_SWING_LEFT"
         merke, navn = el.Tag, el.Name

@@ -1638,7 +1638,7 @@ export default function App() {
         {modus !== "kontroll" && modus !== "render" && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
         <nav className={"va-verktoy" + (verktoyB >= 140 ? " to-kolonner" : "")}>
           {VERKTOY.filter((v) => v.gruppe === 0).map((v) => <button key={v.id} className={"va-velgknapp " + (verktoy === v.id ? "på" : "")} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)}${v.tast ? ` (${v.tast})` : ""}`}><Ikon d={v.ikon} /><span>{t(v.navn)}</span></button>)}
-          {VERKTOYKAT.map((kat) => {
+          {VERKTOYKAT.filter((k) => k.id !== "red").map((kat) => {
             const liste = VERKTOY.filter((v) => kategoriAv(v) === kat.id); if (!liste.length) return null;
             const lukket = lukkedeKat.includes(kat.id); const harAktiv = liste.some((v) => v.id === verktoy);
             return <Fragment key={kat.id}>
@@ -1708,6 +1708,13 @@ export default function App() {
         </aside>
       </div>
 
+      <div className="va-redigerlinje" aria-label={t("Rediger")}>
+        <span className="va-redigerlinje-tittel">{t("Rediger")}</span>
+        {VERKTOY.filter((v) => kategoriAv(v) === "red").map((v) => (
+          <button key={v.id} className={verktoy === v.id ? "på" : ""} disabled={["tegning", "lister", "render"].includes(modus)} onClick={() => { if (modus !== "plan" && modus !== "3d") settModus("plan"); settVerktoy(v.id); }} title={`${t(v.navn)}${v.tast ? ` (${v.tast})` : ""}`}>
+            <Ikon d={v.ikon} /><span>{t(v.navn)}</span>
+          </button>))}
+      </div>
       <footer className="va-bunn">
         <span className="va-hint">{hint}</span>
         {buffer && <span className="va-buffer">{buffer} mm</span>}
@@ -2707,6 +2714,8 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
       {!/SLIDING|ROLLINGUP/.test((e as any).slag || "") && <Felt tittel={t("Slår")}>{(e as any).slaar ? <div className="va-segment">
         {(["inn", "ut"] as const).map((v) => <button key={v} className={(e as any).slaar === v ? "på" : ""} onClick={() => (e as any).slaar !== v && snu()}>{v === "inn" ? t("Innover") : t("Utover")}</button>)}</div>
         : <button title={t("Bladet slår til den andre siden av veggen")} onClick={snu}>{t("Snu slagside")}</button>}</Felt>}</div>}
+    {!/SLIDING|ROLLINGUP/.test((e as any).slag || "") && <label title={t("Viser døren eller vinduet åpent i 3D, render og snitt. 0° = lukket.")}><span>{t("Åpen i 3D")}</span><select value={String(Math.round((e as any).apen || 0))} onChange={(x) => endre({ apen: Number(x.target.value) })}>
+      {[0, 15, 30, 45, 60, 90, ...(dor ? [120] : [])].map((g) => <option key={g} value={g}>{g ? `${g}°` : t("Lukket")}</option>)}</select></label>}
     <label className="va-hake" title={t("Foring i smygen, innvendig sålbenk og gerikt rundt (norsk montasje)")}><input type="checkbox" checked={(e as any).foring !== false} onChange={(x) => endre({ foring: x.target.checked })} />{t("Foring og gerikt")}</label>
     {dor && <label><span>{t("Terskel")}</span><select value={String(Math.round(((e as any).terskel || 0) * 1000))} onChange={(x) => endre({ terskel: Number(x.target.value) / 1000 })}>
       <option value="0">{t("Ingen")}</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="25">{t("25 mm (maks. trinnfri, TEK17 – skråskåret kant)")}</option><option value="40">40 mm</option></select></label>}

@@ -28,7 +28,7 @@ input[type="number"] { width: 78px; text-align: right; }
 input[type="checkbox"] { height: auto; width: auto; accent-color: var(--accent); }
 i { font-style: normal; color: var(--subtle); font-size: 11px; }
 
-.va { display: grid; grid-template-rows: 40px 30px 48px 1fr 28px; height: 100%; }
+.va { display: grid; grid-template-rows: 40px 30px 48px 1fr 34px 28px; height: 100%; }
 .va-topp { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
 .va-merke { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: 0.01em; margin-right: 10px; }
 .va-merke img { width: 22px; height: 22px; }
@@ -624,3 +624,11 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-dorslag .va-felt-ib small { color: var(--muted); display: block; }
 .va-fargerad { display: flex; gap: 4px; align-items: center; }
 .va-fargerad input[type=color] { width: 36px; height: 24px; padding: 0; border: 1px solid var(--border); background: none; }
+
+.va-redigerlinje { display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--surface); border-top: 1px solid var(--border); overflow-x: auto; min-width: 0; }
+.va-redigerlinje-tittel { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); margin-right: 8px; }
+.va-redigerlinje button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.va-redigerlinje button svg { width: 17px; height: 17px; }
+.va-redigerlinje button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
+.va-redigerlinje button:hover:not(:disabled) { background: var(--hover, rgba(127,127,127,.12)); }
+.va-redigerlinje button:disabled { opacity: .45; }
