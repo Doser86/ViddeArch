@@ -50,6 +50,10 @@ class Prosjektfil:
             self.tildel_standardlag()
         except Exception:
             pass
+        try:
+            self.oppdater_formler()
+        except Exception:
+            pass
         mappe = os.path.dirname(os.path.abspath(sti)) or "."
         os.makedirs(mappe, exist_ok=True)
         fd, tmp = tempfile.mkstemp(suffix=".tmp", dir=mappe)

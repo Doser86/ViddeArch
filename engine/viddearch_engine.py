@@ -116,7 +116,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.128.0"
+VERSJON = "0.129.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -218,6 +218,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             raise ValueError("Mangler filnavn")
         try:
             self.tildel_standardlag()  # alle deler får et IFC-lag, så andre program kan slå lag av og på
+        except Exception:
+            pass
+        try:
+            self.oppdater_formler()  # formel-egenskapene får oppdaterte verdier i IFC
         except Exception:
             pass
         self.f.write(sti)

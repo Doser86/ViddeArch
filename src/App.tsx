@@ -2691,7 +2691,8 @@ function EgneEgenskaper({ id, kjor }: { id: string; kjor: (c: string, a?: unknow
   const grupper = [...new Set(l.map((x) => x.gruppe))];
   return <>{grupper.map((g) => <div key={g}><h4>{g}</h4>
     {l.filter((x) => x.gruppe === g).map((x) => <div key={x.navn} title={x.beskrivelse || ""}><span>{x.navn}</span>
-      {x.type === "janei" ? <input type="checkbox" checked={!!x.verdi} onChange={(e) => sett(x, e.target.checked)} />
+      {x.type === "formel" ? <b title={x.feil ? t(x.feil) : x.formel} style={{ color: x.feil ? "#f59e0b" : undefined }}>{x.feil ? "–" : String(x.verdi).replace(".", ",")}</b>
+        : x.type === "janei" ? <input type="checkbox" checked={!!x.verdi} onChange={(e) => sett(x, e.target.checked)} />
         : x.type === "liste" ? <select value={x.verdi ?? ""} onChange={(e) => sett(x, e.target.value || null)}><option value="">–</option>{x.valg.map((v: string) => <option key={v}>{v}</option>)}</select>
         : <input defaultValue={x.verdi ?? ""} key={id + x.navn + String(x.verdi)} onBlur={(e) => { if (e.target.value !== String(x.verdi ?? "")) sett(x, e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />}
     </div>)}</div>)}</>;

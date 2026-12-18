@@ -440,7 +440,7 @@ export function Skyggedialog({ motor, kjor, lukk }: { motor: (c: string, a?: unk
 }
 
 // ---------- Egenskapsbehandler (som Property Manager i ArchiCAD) ----------
-type EgDef = { navn: string; gruppe: string; type: string; valg: string[]; standard?: any; gjelder: string[]; beskrivelse?: string };
+type EgDef = { navn: string; gruppe: string; type: string; valg: string[]; standard?: any; gjelder: string[]; beskrivelse?: string; formel?: string };
 const EG_KLASSER: [string, string][] = [["IfcWall", "Vegg"], ["IfcSlab", "Dekke"], ["IfcRoof", "Tak"], ["IfcDoor", "Dør"], ["IfcWindow", "Vindu"], ["IfcColumn", "Søyle"], ["IfcBeam", "Bjelke"],
   ["IfcStair", "Trapp"], ["IfcRailing", "Rekkverk"], ["IfcSpace", "Rom"], ["IfcCovering", "Kledning"], ["IfcCurtainWall", "Glassfasade"], ["IfcFurnishingElement", "Objekt"], ["IfcBuildingElementProxy", "Annen del"]];
 export function Egenskapsbehandler({ motor, kjor, lukk }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
@@ -456,14 +456,15 @@ export function Egenskapsbehandler({ motor, kjor, lukk }: { motor: (c: string, a
       <p className="va-tom">{t("Egne egenskaper for prosjektet, f.eks. brannklasse, leverandør eller kostnad. De vises i egenskapene til delene de gjelder, og følger med i IFC som et egenskapssett med gruppens navn.")}</p>
       <div className="va-egbeh">
         <div className="va-profilliste">
-          {liste.map((x, i) => <button key={i} className={i === valgt ? "valgt" : ""} onClick={() => settValgt(i)}>{x.navn || t("(uten navn)")}<small>{x.gruppe} · {t({ tekst: "Tekst", tall: "Tall", janei: "Ja/nei", liste: "Liste" }[x.type] || x.type)}</small></button>)}
+          {liste.map((x, i) => <button key={i} className={i === valgt ? "valgt" : ""} onClick={() => settValgt(i)}>{x.navn || t("(uten navn)")}<small>{x.gruppe} · {t({ formel: "Formel", tekst: "Tekst", tall: "Tall", janei: "Ja/nei", liste: "Liste" }[x.type] || x.type)}</small></button>)}
           <div className="va-rad"><button onClick={() => { settListe([...liste, { navn: t("Ny egenskap"), gruppe: liste[valgt]?.gruppe || "Prosjektdata", type: "tekst", valg: [], gjelder: [] }]); settValgt(liste.length); }}>{t("Ny")}</button>
             <button disabled={!d} onClick={() => { settListe(liste.filter((_, i) => i !== valgt)); settValgt(Math.max(0, valgt - 1)); }}>{t("Slett")}</button></div>
         </div>
         {d && <div className="va-profilfelt">
           <label>{t("Navn")}<input value={d.navn} onChange={(e) => endre((x) => { x.navn = e.target.value; })} /></label>
           <label>{t("Gruppe")}<input value={d.gruppe} onChange={(e) => endre((x) => { x.gruppe = e.target.value; })} /></label>
-          <label>{t("Type")}<select value={d.type} onChange={(e) => endre((x) => { x.type = e.target.value; })}><option value="tekst">{t("Tekst")}</option><option value="tall">{t("Tall")}</option><option value="janei">{t("Ja/nei")}</option><option value="liste">{t("Liste")}</option></select></label>
+          <label>{t("Type")}<select value={d.type} onChange={(e) => endre((x) => { x.type = e.target.value; })}><option value="tekst">{t("Tekst")}</option><option value="tall">{t("Tall")}</option><option value="janei">{t("Ja/nei")}</option><option value="liste">{t("Liste")}</option><option value="formel">{t("Formel")}</option></select></label>
+          {d.type === "formel" && <label title={t("Bruk mengdene i krøllparentes: {lengde}, {hoyde}, {tykkelse}, {arealNetto}, {arealBrutto}, {volum}, {antall} – og egne tallegenskaper etter navn, f.eks. {Pris per m2}. Tillatt: + − * / ^, parenteser, round, min, max, abs.")}>{t("Formel")}<input value={d.formel || ""} placeholder="{arealNetto} * 1,1" onChange={(e) => endre((x) => { x.formel = e.target.value; })} /></label>}
           {d.type === "liste" && <label title={t("Ett valg per linje")}>{t("Valg")}<textarea rows={4} value={d.valg.join("\n")} onChange={(e) => endre((x) => { x.valg = e.target.value.split("\n"); })} /></label>}
           <label>{t("Beskrivelse")}<input value={d.beskrivelse || ""} onChange={(e) => endre((x) => { x.beskrivelse = e.target.value; })} /></label>
           <h4>{t("Gjelder for (ingen valgt = alle deler)")}</h4>

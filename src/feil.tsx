@@ -40,6 +40,11 @@ const DYN: [RegExp, string][] = [
   [/^«(.+)» må være et tall$/, "«{0}» må være et tall"],
   [/^«(.+)» er ikke et av valgene for «(.+)»$/, "«{0}» er ikke et av valgene for «{1}»"],
   [/^Fant ikke profilen «(.+)»$/, "Fant ikke profilen «{0}»"],
+  [/^Formelen bruker «(.+)», som ikke finnes for denne delen$/, "Formelen bruker «{0}», som ikke finnes for denne delen"],
+  [/^«(.+)» er ikke et tall og kan ikke brukes i formelen$/, "«{0}» er ikke et tall og kan ikke brukes i formelen"],
+  [/^«(.+)» regnes ut av formelen og kan ikke skrives inn$/, "«{0}» regnes ut av formelen og kan ikke skrives inn"],
+  [/^Egenskapen «(.+)» er en formel og trenger et uttrykk, f\.eks\. \{arealNetto\} \* 1,1$/, "Egenskapen «{0}» er en formel og trenger et uttrykk, f.eks. {arealNetto} * 1,1"],
+  [/^Formelen for «(.+?)»: (.+)$/, "Formelen for «{0}»: {1}"],
 ];
 
 function oversett(m: string) {

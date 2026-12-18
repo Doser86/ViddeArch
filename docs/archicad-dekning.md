@@ -61,7 +61,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Renovering | ✓ | ✓ |
 | Favoritter, typer | ✓ | ✓ |
 | Egenskapsbehandler | ✓ | ✓ |
-| Egenskaper med formel (Expression-based properties) | – | ☐ |
+| Egenskaper med formel (Expression-based properties) | Formel-egenskaper (0.129) | ✓ |
 | Klassifisering (NS 3451) | ✓ | ✓ |
 | Designalternativer (Design Options) | – | ☐ |
 
