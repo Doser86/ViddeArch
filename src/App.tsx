@@ -276,7 +276,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -609,7 +609,8 @@ export default function App() {
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
           brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false,
           egen: { plassering: p.aPlass, brannklasse: p.aBrann || null, lydklasse: p.aLyd || null, uverdi: p.aU === "" ? null : Number(String(p.aU).replace(",", ".")),
-            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, sprosser: dor ? undefined : (p.vSprosser || undefined), form: dor || p.vForm === "rett" ? undefined : p.vForm, tilgjengelig: dor ? p.aTilg : undefined } });
+            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, sprosser: dor ? undefined : (p.vSprosser || undefined), form: dor || p.vForm === "rett" ? undefined : p.vForm, tilgjengelig: dor ? p.aTilg : undefined,
+            sidefelt: dor && p.dSidefelt > 0 ? p.dSidefelt / 1000 : undefined, sidefeltSide: dor && p.dSidefelt > 0 ? p.dSidefeltSide : undefined } });
       },
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
@@ -1326,6 +1327,8 @@ export default function App() {
             <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
             <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option>
             <option value="ROLLINGUP">{t("Leddport (garasjeport)")}</option></select></Felt>
+          <Felt tittel={t("Sidefelt")}><Mm verdi={param.dSidefelt} tittel={t("Fast glassfelt ved siden av døren (0 = uten). Døren blir smalere, åpningen beholder bredden.")} sett={(v) => settParam({ ...param, dSidefelt: Number(v) || 0 })} /></Felt>
+          {param.dSidefelt > 0 && <Felt tittel={t("Side")}><select value={param.dSidefeltSide} onChange={(e) => settParam({ ...param, dSidefeltSide: e.target.value })}><option value="venstre">{t("Venstre")}</option><option value="hoyre">{t("Høyre")}</option><option value="begge">{t("Begge sider")}</option></select></Felt>}
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
           <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} dor />
         </>}

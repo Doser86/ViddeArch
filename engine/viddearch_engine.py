@@ -115,7 +115,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.125.0"
+VERSJON = "0.126.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -710,6 +710,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         t = self._type_eller_feil(type_id, "Dør- eller vindustypen")
 
         def fn():
+            nonlocal bredde  # døra blir smalere når den har sidefelt
             from ifcopenshell.util.shape_builder import ShapeBuilder
             sb = ShapeBuilder(self.f)
             margin = 0.05
@@ -734,6 +735,19 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             API("feature.add_feature", self.f, feature=ap, element=v)
 
             dor = art == "dor"
+            # sidefelt (fast glass ved siden av døren, som ytterdør med sidefelt): døren blir smalere og flyttes
+            sf = float(egen.get("sidefelt") or 0) if dor else 0.0
+            sf_side = str(egen.get("sidefeltSide") or "venstre") if sf else ""
+            felt_sider = (["venstre", "hoyre"] if sf_side == "begge" else [sf_side]) if sf else []
+            if sf and bredde - sf * len(felt_sider) < 0.6:
+                raise ValueError("Sidefeltet er for bredt – døren må være minst 600 mm")
+            full_bredde = bredde
+            blad_x = sf if "venstre" in felt_sider else 0.0
+            if sf:
+                bredde = full_bredde - sf * len(felt_sider)
+                egen["foring"] = False  # gerikt og foring rundt dør med sidefelt kommer ikke inn i glassfeltet
+                bredde -= 0.05  # karmen i IfcOpenShell går 25 mm ut på hver side
+                blad_x += 0.025
             el = API("root.create_entity", self.f, ifc_class="IfcDoor" if dor else "IfcWindow", name="Dør" if dor else "Vindu")
             if t:
                 API("type.assign_type", self.f, related_objects=[el], relating_type=t)
@@ -812,11 +826,35 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 yy = y0 + min(0.05, max(0.0, tykkelse - dybde))
             elif plass == "innvendig":
                 yy = y0 + max(0.0, tykkelse - dybde - 0.0)
-            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre), self.tilp(yy), self.tilp(brystning)
+            lok[0][3], lok[1][3], lok[2][3] = self.tilp(venstre + blad_x), self.tilp(yy), self.tilp(brystning)
             if speil:  # dør som slår til den andre siden: snu 180° om loddrett akse
                 lok = lok @ np.array([[-1, 0, 0, self.tilp(bredde)], [0, -1, 0, self.tilp(dybde)], [0, 0, 1, 0], [0, 0, 0, 1]], float)
             API("geometry.edit_object_placement", self.f, product=el, matrix=vm @ lok, is_si=False)
             API("feature.add_filling", self.f, opening=ap, element=el)
+            nye_felt = []
+            for side_ in felt_sider:
+                # fast glassfelt i samme åpning, samme dybde og plassering som døren
+                sv = API("root.create_entity", self.f, ifc_class="IfcWindow", name="Sidefelt")
+                rs = API("geometry.add_window_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
+                         overall_width=self.tilp(sf), partition_type="SINGLE_PANEL", lining_properties={"LiningDepth": self.tilp(dybde)}, panel_properties=[{}])
+                try:
+                    self._stil_aapning(rs, False)
+                except Exception:
+                    pass
+                API("geometry.assign_representation", self.f, product=sv, representation=rs)
+                sv.OverallHeight, sv.OverallWidth = self.tilp(hoyde), self.tilp(sf)
+                if hasattr(sv, "PredefinedType"):
+                    sv.PredefinedType = "WINDOW"
+                lk = np.eye(4)
+                lk[0][3], lk[1][3], lk[2][3] = self.tilp(venstre + (0.0 if side_ == "venstre" else full_bredde - sf)), self.tilp(yy), self.tilp(brystning)
+                API("geometry.edit_object_placement", self.f, product=sv, matrix=vm @ lk, is_si=False)
+                API("feature.add_filling", self.f, opening=ap, element=sv)
+                nye_felt.append(sv.GlobalId)
+                self._pset(sv, "Pset_WindowCommon", {"IsExternal": True})
+                self._pset(sv, "ViddeArch_Aapning", {"Apning": "Fast", "SidefeltFor": el.GlobalId})
+                beh_ = self._beholder(v)
+                if beh_:
+                    API("spatial.assign_container", self.f, relating_structure=beh_, products=[sv])
             ute = egen.get("ute")
             if ute is None:
                 ute = bool((uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal"))
@@ -830,6 +868,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 felles["HandicapAccessible"] = bool(egen["tilgjengelig"])
             self._pset(el, "Pset_DoorCommon" if dor else "Pset_WindowCommon", felles)
             eget = {"Plassering": plass}
+            if sf:
+                eget["Sidefelt"] = sf
+                eget["SidefeltSide"] = sf_side
             if not dor and egen.get("apning"):
                 eget["Apning"] = str(egen["apning"])
             if form_ in ("rund", "bue", "trekant"):
@@ -844,7 +885,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = self._beholder(v)
             if beh:
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
-            return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
+            return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId} | set(nye_felt)
         return self.kjor(fn)
 
     def _leddport_rep(self, b, h, dybde):
@@ -1087,6 +1128,17 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 makker = None
             if makker and makker not in ids:
                 ids.append(makker)
+        # sidefelt hører til døren: slettes døren, slettes sidefeltene; slettes et sidefelt, slettes døren med
+        sidefelt = {}
+        for w in self.f.by_type("IfcWindow"):
+            d_ = (uel.get_pset(w, "ViddeArch_Aapning") or {}).get("SidefeltFor")
+            if d_:
+                sidefelt.setdefault(d_, []).append(w.GlobalId)
+        for dor_id, fl in sidefelt.items():
+            if dor_id in ids or any(x in ids for x in fl):
+                for x in [dor_id] + fl:
+                    if x not in ids:
+                        ids.append(x)
 
         def fn():
             berort = set()
