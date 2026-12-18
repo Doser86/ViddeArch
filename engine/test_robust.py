@@ -76,6 +76,7 @@ TILFELLER = [
     ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [1, 3]}), ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [0, 1, 2]}),
     ("annotasjon", {"etasje": E, "art": "detalj", "punkter": [[0, 0], [1, 1]], "ekstra": {"Nummer": "D9", "Skala": 5}}), ("tegninger", {}),
     ("lagreSnittdetalj", {"kilde": "finnesikke", "boks": [0, 0, 1, 1]}), ("lagreSnittdetalj", {"kilde": "plan-x", "boks": [0, 0, 0, 0]}), ("slettSnittdetalj", {"id": "finnesikke"}),
+    ("angreTil", {"antall": 999}), ("angreTil", {"antall": -999}), ("angreTil", {"antall": "x"}), ("historikk", {}),
     ("leggBildePaaLayout", {"layout": "finnesikke", "data": "data:image/png;base64,AAAA"}), ("leggBildePaaLayout", {"layout": "x", "data": "tull"}),
     ("trekkInnDekke", {"id": "finnesikke"}), ("trekkInnDekke", {"id": VEGG}),
     ("trappehull", {}), ("trappehull", {"id": "finnesikke"}),

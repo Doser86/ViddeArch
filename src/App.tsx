@@ -858,6 +858,7 @@ export default function App() {
         <span className="va-skille" />
         <button className="va-ikonknapp" onClick={() => kommando("angre")} disabled={!status?.kanAngre} title={t("Angre") + " (Ctrl+Z)"}><Ikon d="M9 7L4 12l5 5 M4 12h11a5 5 0 0 1 0 10h-3" /></button>
         <button className="va-ikonknapp" onClick={() => kommando("gjorOm")} disabled={!status?.kanGjorOm} title={t("Gjør om") + " (Ctrl+Shift+Z)"}><Ikon d="M15 7l5 5-5 5 M20 12H9a5 5 0 0 0 0 10h3" /></button>
+        <Historikkliste kjor={kjor} motor={motor} av={!status?.kanAngre && !status?.kanGjorOm} />
         <span className="va-skille" />
         <button className="va-ikonknapp" onClick={() => kommando("tilpass")} title={t("Vis alt") + " (Ctrl+Shift+H)"}><Ikon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></button>
         <button className={sam.aktiv ? "va-sam på" : "va-sam"} onClick={() => { settSamDialog(true); hentSam(); }} title={t("Flere redigerer samme modell")}>
@@ -1840,3 +1841,28 @@ function Rekkverkfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
 
 /** D1 → D2, A → B: neste detaljnummer. */
 function nesteDetalj(n: string) { const m = n.match(/^(.*?)(\d+)$/); return m ? m[1] + (parseInt(m[2]) + 1) : n + "2"; }
+
+
+/** Angrehistorikk: liste over stegene, klikk et steg for å gå tilbake (eller fram) dit med ett klikk. */
+function Historikkliste({ kjor, motor, av }: { kjor: (c: string, a?: any) => Promise<any>; motor: (c: string, a?: any) => Promise<any>; av: boolean }) {
+  const [apen, settApen] = useState<{ x: number; y: number } | null>(null);
+  const [h, settH] = useState<{ angre: string[]; gjorOm: string[] }>({ angre: [], gjorOm: [] });
+  const apne = async (e: React.MouseEvent) => {
+    if (apen) { settApen(null); return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    try { settH(await motor("historikk")); } catch { settH({ angre: [], gjorOm: [] }); }
+    settApen({ x: r.left, y: r.bottom + 4 });
+  };
+  const ga = async (antall: number) => { settApen(null); if (antall) await kjor("angreTil", { antall }); };
+  const angre = [...h.angre].reverse(); // nyeste først
+  return <span className="va-nedtrekk">
+    <button className="va-ikonknapp va-histknapp" disabled={av} onClick={apne} title={t("Angrehistorikk")}>▾</button>
+    {apen && <div className="va-nedtrekk-panel va-historikk" style={{ left: apen.x, top: apen.y }} onMouseLeave={() => settApen(null)}>
+      {h.gjorOm.length > 0 && <div className="va-hist-tittel">{t("Kan gjøres om")}</div>}
+      {[...h.gjorOm].reverse().map((n, i, l) => <button key={"g" + i} className="va-hist-rad framtid" onClick={() => ga(-(l.length - i))} title={t("Gjør om hit")}>{t(n)}</button>)}
+      <div className="va-hist-naa">{t("Nå")}</div>
+      {angre.map((n, i) => <button key={"a" + i} className="va-hist-rad" onClick={() => ga(i + 1)} title={t("Angre hit")}>{t(n)}</button>)}
+      {angre.length === 0 && <div className="va-hist-tom">{t("Ingenting å angre ennå.")}</div>}
+    </div>}
+  </span>;
+}

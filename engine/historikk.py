@@ -1,0 +1,65 @@
+"""Angrehistorikk med navn på hvert steg, så brukeren kan se hva som angres og hoppe flere steg tilbake."""
+
+# Navn på kommandoer som endrer modellen (vises i historikklisten; oversettes i grensesnittet)
+STEGNAVN = {
+    "vegg": "Vegg", "buetVegg": "Buet vegg", "glassfasade": "Glassfasade", "soyle": "Søyle", "profilsoyle": "Søyle",
+    "bjelke": "Bjelke", "profilbjelke": "Bjelke", "dekke": "Dekke", "tak": "Tak", "takvindu": "Takvindu", "trapp": "Trapp",
+    "trappLop": "Trapp", "rekkverk": "Rekkverk", "rampe": "Rampe", "himling": "Himling", "terreng": "Terreng",
+    "terrengpunkt": "Terreng", "dorvindu": "Dør/vindu", "aapning": "Åpning", "hull": "Hull", "rom": "Rom",
+    "romAutomatisk": "Rom", "sone": "Sone", "sonegrense": "Sonegrense", "objekt": "Objekt", "akse": "Akse",
+    "nesteAkse": "Akse", "annotasjon": "Annotasjon", "endreAnnotasjon": "Endre annotasjon", "slettAnnotasjon": "Slett annotasjon",
+    "flytt": "Flytt", "kopier": "Kopier", "flerkopi": "Kopier", "kopierFull": "Kopier", "kopierTilEtasjer": "Kopier til etasjer",
+    "roter": "Roter", "speil": "Speil", "slett": "Slett", "strekkVegg": "Strekk vegg", "delVegg": "Del vegg",
+    "forskyv": "Forskyv", "snuVegg": "Snu vegg", "veggTilVegg": "Forleng/kutt vegg", "vegghoyde": "Vegghøyde",
+    "tilpassTilTak": "Tilpass til tak", "toppkobling": "Toppkobling", "endreOmriss": "Endre omriss", "forskyvKant": "Forskyv kant",
+    "avrundHjorner": "Avrund hjørner", "juster": "Juster", "fordel": "Fordel", "las": "Lås", "byttType": "Bytt type",
+    "endreAapning": "Endre åpning", "endreTak": "Endre tak", "endreTrapp": "Endre trapp", "endreRekkverk": "Endre rekkverk",
+    "endreRom": "Endre rom", "endreSone": "Endre sone", "endreEtasje": "Endre etasje", "nyEtasje": "Ny etasje",
+    "norskeEtasjenavn": "Etasjenavn", "settFelt": "Endre egenskap", "navn": "Endre navn", "settOverflater": "Overflater",
+    "settMaterialegenskaper": "Materialegenskaper", "settMmi": "MMI", "settStatus": "Renoveringsstatus", "lagType": "Ny type",
+    "sammeType": "Samme type", "gruppeAv": "Grupper", "opphevGruppe": "Opphev gruppe", "losriv": "Løsriv",
+    "nummerer": "Nummerer", "nummererRom": "Nummerer rom", "flyttTilLag": "Flytt til lag", "settLaginnstilling": "Laginnstilling",
+    "bruksenhet": "Bruksenhet", "slettBruksenhet": "Slett bruksenhet", "trappehull": "Trappehull", "trekkInnDekke": "Trekk inn dekke",
+    "elpunkt": "Elektropunkt", "kabel": "Kabel", "ventil": "Ventil", "kanal": "Kanal", "aggregat": "Aggregat",
+    "situasjonselement": "Situasjonsplan", "plasserModul": "Modul", "lagModul": "Modul", "leggTilModul": "Modul",
+    "lagKurs": "Kurs", "endreKurs": "Kurs", "slettKurs": "Kurs", "tilKurs": "Kurs", "importer": "Import",
+    "settProsjektinfo": "Prosjektinfo", "nyttSnitt": "Snitt", "lagreSnittdetalj": "Detalj", "slettSnittdetalj": "Slett detalj",
+    "lagreVisning": "Visning", "slettVisning": "Slett visning", "lagBelegg": "Belegg",
+}
+
+
+class Steg(set):
+    """Et angresteg: settet med berørte GlobalId, pluss navnet på handlingen."""
+    def __init__(self, ider=(), navn="Endring"):
+        super().__init__(ider)
+        self.navn = navn
+
+
+class Historikk:
+    def _stegnavn(self):
+        k = getattr(self, "_kommando", None)
+        return STEGNAVN.get(k, "Endring")
+
+    def historikk(self):
+        """Angre-stegene fra eldst til nyest, og stegene som kan gjøres om (nærmeste først)."""
+        navn = lambda s: getattr(s, "navn", "Endring")
+        return {"angre": [navn(s) for s in self.angre], "gjorOm": [navn(s) for s in reversed(self.gjor_om)]}
+
+    def angre_til(self, antall):
+        """Angrer de siste `antall` stegene (negativt tall: gjør om så mange)."""
+        try:
+            antall = int(antall or 0)
+        except (TypeError, ValueError):
+            raise ValueError("Antall steg må være et heltall.")
+        berort = set()
+        if antall > 0:
+            if antall > len(self.angre):
+                raise ValueError("Det er ikke så mange steg å angre.")
+            for _ in range(antall):
+                berort |= set(self.angre_en())
+        elif antall < 0:
+            if -antall > len(self.gjor_om):
+                raise ValueError("Det er ikke så mange steg å gjøre om.")
+            for _ in range(-antall):
+                berort |= set(self.gjor_om_en())
+        return list(berort)

@@ -63,8 +63,9 @@ from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
+from historikk import Historikk, Steg  # noqa: E402
 
-VERSJON = "0.29.1"
+VERSJON = "0.30.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -87,7 +88,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -187,7 +188,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             self.f.undo()
             raise
         self.f.end_transaction()
-        self.angre.append(set(berort))
+        self.angre.append(Steg(berort, self._stegnavn()))
         self.gjor_om.clear()
         self.endret = True
         return res, berort
@@ -1256,6 +1257,8 @@ KOMMANDOER = {
     "lagBelegg": lambda a: med_geometri(M.lag_belegg(a["ids"], a.get("gulv", True), a.get("himling", True))),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
+    "historikk": lambda a: M.historikk(),
+    "angreTil": lambda a: {"geometri": M.geometri(M.angre_til(a.get("antall"))), "status": M.status()},
 }
 
 
@@ -1294,6 +1297,7 @@ def main():
         mid = msg.get("id")
         try:
             fn = KOMMANDOER.get(msg.get("cmd"))
+            M._kommando = msg.get("cmd")
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
             if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
