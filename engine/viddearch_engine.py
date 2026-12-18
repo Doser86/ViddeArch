@@ -59,8 +59,9 @@ from bruksenheter import Bruksenheter  # noqa: E402
 from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
 from omriss import Omriss  # noqa: E402
+from ordne import Ordne  # noqa: E402
 
-VERSJON = "0.15.0"
+VERSJON = "0.16.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -83,7 +84,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1113,6 +1114,11 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
+    "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
+    "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
+    "finn": lambda a: M.finn(a.get("klasse", ""), a.get("typenavn", ""), a.get("lag", ""), a.get("materiale", ""), a.get("egenskap", ""), a.get("verdi", ""), a.get("etasje")),
+    "avrundHjorner": lambda a: med_geometri(M.avrund_hjorner(a["id"], a["radius"], a.get("fas", False), a.get("hjorner"))),
     "endreOmriss": lambda a: med_geometri(M.endre_omriss(a["id"], a["punkter"])),
     "forskyvKant": lambda a: med_geometri(M.forskyv_kant(a["id"], a["indeks"], a["avstand"])),
     "sonegrense": lambda a: med_geometri(M.sonegrense(a.get("punkter") or [], a["etasje"])),
@@ -1178,6 +1184,28 @@ KOMMANDOER = {
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
 }
+
+
+# låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
+_ENDRER = ("slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+           "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
+
+
+def _vakt(navn, fn):
+    def inn(a):
+        a = a or {}
+        if navn == "speil" and a.get("kopi"):
+            return fn(a)
+        ids = list(a.get("ids") or []) + ([a["id"]] if isinstance(a.get("id"), str) else [])
+        if ids and M.f is not None:
+            M.sjekk_ulast(ids)
+        return fn(a)
+    return inn
+
+
+for _n in _ENDRER:
+    if _n in KOMMANDOER:
+        KOMMANDOER[_n] = _vakt(_n, KOMMANDOER[_n])
 
 
 def main():

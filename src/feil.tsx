@@ -34,6 +34,7 @@ const DYN: [RegExp, string][] = [
   [/^Det ligger allerede et rom her \((.+)\)\..*$/, "Det ligger allerede et rom her ({0}). Velg det og endre det i stedet."],
   [/^Romnummer (.+) er allerede i bruk i etasjen$/, "Romnummer {0} er allerede i bruk i etasjen"],
   [/^Bruksenhetsnummeret (.+) er allerede brukt$/, "Bruksenhetsnummeret {0} er allerede brukt"],
+  [/^(.+) er låst\. Lås den opp først \(Rediger → Lås opp\)\.$/, "{0} er låst. Lås den opp først (Rediger → Lås opp)."],
 ];
 
 function oversett(m: string) {

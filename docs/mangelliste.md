@@ -8,12 +8,12 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.15.0) **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
 - ◐ (0.15.0) **Hjørnehåndtak på flater:** dekke, rom, himling og sonegrense: flytt hjørne, nytt hjørne midt på kant, Delete fjerner hjørne. ☐ Tak, terreng og hull mangler.
 - ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ☐ Bue en kant, forskyv alle kanter.
-- ☐ **Hev/senk valgte deler (Elevate)** og justering i høyden.
-- ☐ **Juster og fordel:** linje opp deler mot en kant, lik avstand mellom dem.
-- ☐ **Avrund og fas hjørner** (fillet/chamfer) på vegger og flater.
+- ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
+- ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.
+- ◐ (0.16.0) **Avrund og fas hjørner** på flater. ☐ Vegghjørner.
 - ☐ **Kutt mot linje / trim** for flater og linjer (vegger har Forleng/kutt og Del vegg).
-- ☐ **Lås deler** så de ikke kan endres ved et uhell.
-- ☐ **Finn og velg** etter klasse, type, lag, egenskap eller materiale.
+- ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
+- ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
 - ☐ **Angrehistorikk** som liste (angre og gjør om finnes, ett steg om gangen).
 - ? Endre type, tykkelse og høyde på eksisterende dekke, tak, trapp, rekkverk og himling etter plassering.
 - ? Kopier/lim inn mellom etasjer og prosjekter (kopierTilEtasjer finnes i motoren).
@@ -43,6 +43,9 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ Snittboks i 3D (kutteplan finnes for plan, ikke fri snittboks i 3D)
 - ☐ Delvis visning av konstruksjon (bare kjerne / uten kledning), som ArchiCADs Partial Structure Display
 - ☐ Lagrede visninger (etasje + lagkombinasjon + pennsett + målestokk), som ArchiCADs View Map
+
+## Feil funnet underveis
+- ✓ (0.16.0) «Lagre som favoritt» brukte window.prompt, som ikke virker i Electron – knappen gjorde ingenting. Erstattet med egen dialog.
 
 ## 5. Allerede bygget (til sammenligning)
 Vegg, glassfasade, søyle, bjelke (profiler), dekke, tak, trapp, rekkverk, dør, vindu, objekt, rampe, himling, terreng,

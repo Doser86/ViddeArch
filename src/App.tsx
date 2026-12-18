@@ -108,6 +108,8 @@ import { Prosjektinfo, Byggesoknad } from "./norsk";
 import { Laginnstillinger } from "./lag";
 import { Bruksenheter } from "./bruksenheter";
 import { Grafikk } from "./grafikk";
+import { Inndata, type Sporsmal } from "./inndata";
+import { FinnOgVelg } from "./finn";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, type FeilInfo } from "./feil";
 import { Veileder, type Hint } from "./veileder";
@@ -176,6 +178,8 @@ export default function App() {
   const [lagDialog, settLagDialog] = useState(false);
   const [beDialog, settBeDialog] = useState(false);
   const [grafDialog, settGrafDialog] = useState(false);
+  const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
+  const [finnDialog, settFinnDialog] = useState(false);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
   const [importDialog, settImportDialog] = useState<null | { sti?: string | null }>(null);
   const [modulDialog, settModulDialog] = useState(false);
@@ -613,6 +617,7 @@ export default function App() {
       if (mod && k === "y") { e.preventDefault(); kommandoRef.current("gjorOm"); return; }
       if (mod && k === "g") { e.preventDefault(); const ids = tf.current ? [...tf.current.valgt] : []; if (ids.length) kjor(e.shiftKey ? "opphevGruppe" : "grupper", { ids }); return; }
       if (mod && k === "t") { e.preventDefault(); settInnstillinger(true); return; }
+      if (mod && k === "f") { e.preventDefault(); settFinnDialog(true); return; }
       if (mod && k === "a") { e.preventDefault(); tf.current?.velgAlle(); return; }
       if (mod && e.shiftKey && k === "h") { e.preventDefault(); kommandoRef.current("tilpass"); return; }
       if (e.key === "F1") { e.preventDefault(); settTaster(true); return; }
@@ -716,6 +721,26 @@ export default function App() {
       { navn: t("Kopier til etasjer …"), av: !valgt.length, gjor: () => settEtasjeDialog(true) },
       { navn: t("Moduler (like leiligheter) …"), gjor: () => settModulDialog(true) },
       { navn: t("Velg alle av samme type"), av: valgt.length !== 1, gjor: async () => { const r = await motor("sammeType", { id: valgt[0] }); tf.current?.settValgt(r.ids); } },
+      { navn: t("Finn og velg …"), tast: "Ctrl+F", gjor: () => settFinnDialog(true) },
+      { skille: true, navn: "" },
+      { navn: t("Hev/senk …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Hev/senk valgte deler"), tekst: t("Positiv verdi hever, negativ senker."), enhet: "mm", verdi: "0", tall: true, ok: (v) => kjor("flytt", { ids: valgt, dx: 0, dy: 0, dz: Number(v) / 1000 }) }) },
+      { navn: t("Juster"), av: valgt.length < 2, under: [
+        { navn: t("Venstre kant"), gjor: () => kjor("juster", { ids: valgt, kant: "venstre" }) },
+        { navn: t("Høyre kant"), gjor: () => kjor("juster", { ids: valgt, kant: "hoyre" }) },
+        { navn: t("Øvre kant"), gjor: () => kjor("juster", { ids: valgt, kant: "topp" }) },
+        { navn: t("Nedre kant"), gjor: () => kjor("juster", { ids: valgt, kant: "bunn" }) },
+        { navn: t("Midt vannrett"), gjor: () => kjor("juster", { ids: valgt, kant: "midtY" }) },
+        { navn: t("Midt loddrett"), gjor: () => kjor("juster", { ids: valgt, kant: "midtX" }) },
+      ] },
+      { navn: t("Fordel"), av: valgt.length < 3, under: [
+        { navn: t("Lik avstand vannrett"), gjor: () => kjor("fordel", { ids: valgt, akse: "x" }) },
+        { navn: t("Lik avstand loddrett"), gjor: () => kjor("fordel", { ids: valgt, akse: "y" }) },
+      ] },
+      { navn: t("Avrund hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Avrund hjørner"), tekst: t("Gjelder alle hjørnene i flaten. Angre (Ctrl+Z) hvis resultatet ikke ble som ønsket."), enhet: "mm", verdi: "500", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000 }) }) },
+      { navn: t("Fas hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Fas hjørner"), tekst: t("Avstanden fra hjørnet langs hver kant."), enhet: "mm", verdi: "300", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000, fas: true }) }) },
+      { skille: true, navn: "" },
+      { navn: t("Lås"), av: !valgt.length, gjor: () => kjor("las", { ids: valgt, last: true }) },
+      { navn: t("Lås opp"), av: !valgt.length, gjor: () => kjor("las", { ids: valgt, last: false }) },
       { skille: true, navn: "" },
       ...verktoyPunkter(4),
     ] },
@@ -1083,7 +1108,7 @@ export default function App() {
               </div>
             </div>
             <div className="va-rad va-slutt">
-              <button onClick={() => { const n = prompt(t("Navn på favoritten")); if (n) lagreFavoritt(n); }}>★ {t("Lagre som favoritt")}</button>
+              <button onClick={() => settSporsmal({ tittel: t("Navn på favoritten"), verdi: "", ok: (n) => { if (n.trim()) lagreFavoritt(n.trim()); } })}>★ {t("Lagre som favoritt")}</button>
               <button className="hoved" onClick={() => settInnstillinger(false)}>{t("OK")}</button>
             </div>
           </div>
@@ -1133,6 +1158,8 @@ export default function App() {
       {modulDialog && <Moduler motor={motor} kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} lukk={() => settModulDialog(false)} melding={settMelding} />}
       {etasjeDialog && <KopierEtasjer kjor={kjor} valgt={valgt} etasjer={(status?.etasjer || []).map((e) => ({ id: e.id, navn: e.navn }))} aktiv={etasjeId} lukk={() => settEtasjeDialog(false)} />}
       {prosjektDialog && <Prosjektinfo motor={motor} kjor={kjor} lukk={() => settProsjektDialog(false)} />}
+      {sporsmal && <Inndata s={sporsmal} lukk={() => settSporsmal(null)} />}
+      {finnDialog && <FinnOgVelg motor={motor} etasje={etasjeId} lukk={() => settFinnDialog(false)} velg={(ids, leggTil) => tf.current?.settValgt(leggTil ? [...new Set([...valgt, ...ids])] : ids)} />}
       {grafDialog && <Grafikk motor={motor} kjor={kjor} lukk={() => settGrafDialog(false)} />}
       {beDialog && <Bruksenheter motor={motor} kjor={kjor} valgt={valgt} klasseAv={(id) => tf.current?.klasseAv(id) || ""} lukk={() => settBeDialog(false)} />}
       {lagDialog && <Laginnstillinger motor={motor} kjor={kjor} valgt={valgt} lukk={() => settLagDialog(false)} endret={brukLag} />}
