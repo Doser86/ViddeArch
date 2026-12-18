@@ -582,6 +582,7 @@ export default function App() {
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
       forleng: async (vegg, mal) => { await kjor("veggTilVegg", { id: vegg, mal }); },
+      forlengLinje: async (id, punkt, mal, malPunkt) => { const r = await kjor("forlengLinje", { id, punkt, mal, malPunkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); },
       kontekst: (x, y, id) => settKontekst({ x, y, id }),
       strekk: async (vegg, ende, punkt) => { await kjor("strekkVegg", { id: vegg, ende, punkt }); },
       endreOmriss: async (id, punkter) => { await kjor("endreOmriss", { id, punkter }); },
@@ -939,6 +940,7 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
+      case "forleng" as any: return t("Vegg: klikk veggen som skal forlenges eller kuttes, så veggen den skal møte. 2D-linje: klikk nær enden som skal forlenges, så linjen eller veggen den skal treffe.");
       case "trim": return t("Klikk på den delen av en 2D-linje, et dekke, et rom eller en skravur som skal bort. Den kuttes langs kryssende linjer og veggflater.");
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");

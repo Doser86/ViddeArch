@@ -1,6 +1,7 @@
 # ViddeArch – 2D-elementer (tekst, linjer, mål, koter, skyer, situasjonselementer) kan flyttes, roteres, speiles,
 # kopieres og endres som alle andre deler. Punktene ligger i elementets egenskapssett, så de transformeres der.
 import json
+import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.element as uel
 
@@ -204,4 +205,68 @@ class Trim:
                 ny_id = n.GlobalId
                 berort.add(ny_id)
             return {"id": el.GlobalId, "ny": ny_id, "deler": len(deler)}, berort
+        return self.kjor(fn)
+
+
+class ForlengLinje:
+    def forleng_linje(self, gid, punkt, mal_id, mal_punkt=None):
+        """Forlenger (eller kutter) enden av en 2D-linje nærmest punktet til den treffer målet: en annen 2D-linje eller
+        en vegg (veggflaten nærmest). Som Forleng i ArchiCAD."""
+        el = self.f.by_guid(gid)
+        a = self._anno_punkter(el)
+        if not a or len(a[1]) < 2:
+            raise ValueError("Klikk på en 2D-linje først")
+        pset, pts = a
+        pts = [np.array(p[:2], float) for p in pts]
+        P = np.array(punkt[:2], float)
+        start = np.linalg.norm(pts[0] - P) <= np.linalg.norm(pts[-1] - P)
+        e0, e1 = (pts[1], pts[0]) if start else (pts[-2], pts[-1])
+        d = e1 - e0
+        if np.linalg.norm(d) < 1e-9:
+            raise ValueError("Linjen er for kort")
+        d = d / np.linalg.norm(d)
+        # målsegmentene
+        seg = []
+        m = self.f.by_guid(mal_id)
+        ma = self._anno_punkter(m)
+        if ma:
+            q = [np.array(p[:2], float) for p in ma[1]]
+            seg = list(zip(q, q[1:]))
+        elif m.is_a("IfcWall"):
+            om = self._veggprofil_verden(m) if hasattr(self, "_veggprofil_verden") else None
+            if om:
+                q = [np.array(p, float) for p in om] + [np.array(om[0], float)]
+                seg = list(zip(q, q[1:]))
+        if not seg:
+            raise ValueError("Klikk på en 2D-linje eller en vegg som linjen skal forlenges til")
+        MP = np.array((mal_punkt or punkt)[:2], float)
+        beste = None
+        for p0, p1 in seg:
+            v = p1 - p0
+            den = d[0] * v[1] - d[1] * v[0]
+            if abs(den) < 1e-12:
+                continue
+            w = p0 - e1
+            t = (w[0] * v[1] - w[1] * v[0]) / den  # langs linjen fra enden
+            s = (w[0] * d[1] - w[1] * d[0]) / den  # langs målsegmentet (uendelig forlenget)
+            X = e1 + d * t
+            # målsegmentet nærmest der man klikket, ellers nærmeste kryss
+            avst = float(np.linalg.norm((p0 + v * min(max(s, 0), 1)) - MP)) if ma or True else 0.0
+            if t < -float(np.linalg.norm(e1 - e0)) + 1e-6:
+                continue
+            k = (avst, abs(t))
+            if beste is None or k < beste[0]:
+                beste = (k, X)
+        if beste is None:
+            raise ValueError("Linjen treffer ikke målet – de er parallelle")
+        X = beste[1]
+
+        def fn():
+            ny = [list(map(float, p)) for p in pts]
+            if start:
+                ny[0] = [float(X[0]), float(X[1])]
+            else:
+                ny[-1] = [float(X[0]), float(X[1])]
+            self._sett_anno_punkter(el, pset, ny)
+            return {"id": gid}, {gid}
         return self.kjor(fn)

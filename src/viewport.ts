@@ -36,6 +36,7 @@ export type Hendelser = {
   speil: (ids: string[], p1: [number, number], p2: [number, number]) => Promise<void>;
   /** Forleng eller kutt veggen mot målveggen. */
   forleng: (vegg: string, mal: string) => Promise<void>;
+  forlengLinje?: (id: string, punkt: [number, number], mal: string, malPunkt: [number, number]) => Promise<void>;
   /** Nytt omriss for en flate etter at et hjørne er flyttet, satt inn eller fjernet (håndtak på valgt dekke, rom, himling …). */
   endreOmriss?: (id: string, punkter: number[][]) => Promise<void>;
   /** Forskyv kanten nr. indeks parallelt (meter, + utover). */
@@ -1218,6 +1219,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   lagAv(id: string) { return this.elementer.get(id)?.pakke.ifcLag || ""; }
   settLagFilter(f: ((klasse: string) => boolean) | null) { this.lagFilter = f; this.oppdaterSynlighet(); this.rendre(); }
   private forlengVegg: string | null = null;
+  private forlengLinje: { id: string; punkt: [number, number] } | null = null;
   /** Veggen nærmest punktet (innenfor 12 skjermpunkter fra veggkroppen). */
   private veggVed(P: THREE.Vector3) {
     let best: string | null = null, bd = 12 * this.meterPerPx();
@@ -1653,7 +1655,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       }
     }
   }
+  private sisteKlikk: PointerEvent | null = null;
   private async klikkVerktoy(e: PointerEvent) {
+    this.sisteKlikk = e;
     if (this.verktoy === "del") {
       const id = this.treffId(e); const p = this.planPunkt(e);
       if (id && p && this.elementer.get(id)?.pakke.akse) await this.h.del?.(id, [p.x, p.y]);
@@ -1722,6 +1726,14 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       }
       this.punkter.push(p);
     } else if (v === "forleng") {
+      // 2D-linjer: klikk enden som skal forlenges, så linjen eller veggen den skal treffe
+      const an = this.sisteKlikk ? this.annoVed(this.sisteKlikk) : undefined;
+      if (this.forlengLinje) {
+        const mal = an || this.veggVed(p); const kilde = this.forlengLinje; this.forlengLinje = null; this.settValgt([]);
+        if (mal && mal !== kilde.id) await this.h.forlengLinje?.(kilde.id, kilde.punkt, mal, xy(p));
+        this.h.hint(v); return;
+      }
+      if (an && !this.forlengVegg && (this.annoListe as any[]).find((a: any) => a.id === an && a.art === "linje")) { this.forlengLinje = { id: an, punkt: xy(p) }; this.settValgt([an]); this.h.hint(v); return; }
       const w = this.veggVed(p); if (!w) return;
       if (!this.forlengVegg) { this.forlengVegg = w; this.settValgt([w]); this.h.hint(v); return; }
       const a = this.forlengVegg; this.forlengVegg = null; this.settValgt([]); if (a !== w) await this.h.forleng(a, w); this.h.hint(v); return;
