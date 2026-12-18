@@ -1,0 +1,140 @@
+# ViddeArch – hjørne- og kantredigering av flater (dekke, rom, himling, flate tak, sonegrense m.fl.), som ArchiCADs
+# «pet palette»: flytt et hjørne, sett inn et hjørne midt på en kant, fjern et hjørne, forskyv en kant.
+# Omrisset leses fra og skrives til profilet i IfcExtrudedAreaSolid, så IFC-fila får den nye formen direkte.
+import numpy as np
+import ifcopenshell.api
+import ifcopenshell.util.placement as upl
+import ifcopenshell.util.element as uel
+
+API = ifcopenshell.api.run
+KLASSER = ("IfcSlab", "IfcSpace", "IfcCovering", "IfcRoof", "IfcFooting", "IfcBuildingElementProxy")
+
+
+class Omriss:
+    def _omriss_info(self, el):
+        if not el.is_a() in KLASSER:
+            return None
+        rep = getattr(el, "Representation", None)
+        if rep is None or not getattr(el, "ObjectPlacement", None):
+            return None
+        body = [r for r in rep.Representations if r.RepresentationIdentifier == "Body"]
+        if len(body) != 1 or len(body[0].Items) != 1:
+            return None
+        solid = body[0].Items[0]
+        if not solid.is_a("IfcExtrudedAreaSolid"):
+            return None
+        d = solid.ExtrudedDirection.DirectionRatios
+        if abs(d[0]) > 1e-6 or abs(d[1]) > 1e-6:
+            return None
+        prof = solid.SweptArea
+        if not prof.is_a("IfcArbitraryClosedProfileDef") or prof.is_a("IfcArbitraryProfileDefWithVoids"):
+            return None
+        kurve = prof.OuterCurve
+        if kurve.is_a("IfcPolyline"):
+            lok = [tuple(p.Coordinates[:2]) for p in kurve.Points]
+        elif kurve.is_a("IfcIndexedPolyCurve"):
+            cl = kurve.Points.CoordList
+            if not kurve.Segments:
+                lok = [tuple(p[:2]) for p in cl]
+            elif all(sg.is_a("IfcLineIndex") for sg in kurve.Segments):
+                idx = []
+                for sg in kurve.Segments:
+                    for k in sg.wrappedValue:
+                        if not idx or idx[-1] != k:
+                            idx.append(k)
+                lok = [tuple(cl[k - 1][:2]) for k in idx]
+            else:
+                return None  # buede kanter redigeres ikke med hjørnehåndtak ennå
+        else:
+            return None
+        if len(lok) > 1 and np.allclose(lok[0], lok[-1]):
+            lok = lok[:-1]
+        if len(lok) < 3:
+            return None
+        Mpl = upl.get_local_placement(el.ObjectPlacement)
+        Msp = upl.get_axis2placement(solid.Position) if solid.Position else np.eye(4)
+        M = Mpl @ Msp
+        # bare profiler som ligger i et vannrett plan
+        if abs(M[2][2]) < 0.999:
+            return None
+        s = 1.0 / self.tilp(1.0)
+        verden = [((M @ np.array([x, y, 0.0, 1.0]))[:2] * s).tolist() for x, y in lok]
+        return solid, M, verden
+
+    def omriss_av(self, el):
+        try:
+            i = self._omriss_info(el)
+        except Exception:
+            return None
+        return [[round(x, 4), round(y, 4)] for x, y in i[2]] if i else None
+
+    def endre_omriss(self, gid, punkter):
+        from shapely.geometry import Polygon
+        try:
+            el = self.f.by_guid(gid)
+        except RuntimeError:
+            raise ValueError("Delen finnes ikke lenger")
+        info = self._omriss_info(el)
+        if info is None:
+            raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
+        navn = {"IfcSlab": "Dekket", "IfcSpace": "Rommet", "IfcCovering": "Himlingen", "IfcRoof": "Taket"}.get(el.is_a(), "Flaten")
+        punkter = self._sjekk_omriss(punkter, navn)
+
+        def fn():
+            solid, M, _gammel = info
+            Mi = np.linalg.inv(M)
+            P = self.tilp
+            lok = [(Mi @ np.array([P(x), P(y), M[2][3], 1.0]))[:2] for x, y in punkter]
+            if Polygon(lok).exterior.is_ccw is False:
+                lok = lok[::-1]
+            pts = [self.f.createIfcCartesianPoint([float(x), float(y)]) for x, y in lok]
+            pl = self.f.createIfcPolyline(pts + [pts[0]])
+            gammel = solid.SweptArea
+            ny = self.f.createIfcArbitraryClosedProfileDef("AREA", gammel.ProfileName, pl)
+            solid.SweptArea = ny
+            try:
+                uel.remove_deep2(self.f, gammel)
+            except Exception:
+                pass
+            poly = Polygon(punkter)
+            if el.is_a("IfcSpace"):
+                q = uel.get_pset(el, "Qto_SpaceBaseQuantities") or {}
+                if q.get("id"):
+                    API("pset.edit_qto", self.f, qto=self.f.by_id(q["id"]), properties={"NetFloorArea": poly.area, "GrossFloorArea": poly.area, "NetPerimeter": P(poly.length)})
+            berort = {gid}
+            for rel in getattr(el, "HasOpenings", []) or []:
+                berort.add(rel.RelatedOpeningElement.GlobalId)
+            return {"id": gid, "areal": round(poly.area, 3)}, berort
+        return self.kjor(fn)
+
+    def forskyv_kant(self, gid, indeks, avstand):
+        """Forskyver kant nr. indeks (fra hjørne indeks til indeks+1) parallelt utover (+) eller innover (−)."""
+        el = self.f.by_guid(gid) if gid else None
+        info = self._omriss_info(el) if el is not None else None
+        if info is None:
+            raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
+        pts = [np.array(p) for p in info[2]]
+        n = len(pts)
+        i, j = int(indeks) % n, (int(indeks) + 1) % n
+        from shapely.geometry import Polygon
+        ccw = Polygon(info[2]).exterior.is_ccw
+        d = pts[j] - pts[i]
+        L = np.linalg.norm(d)
+        if L < 1e-9:
+            raise ValueError("Kanten er for kort")
+        nrm = np.array([d[1], -d[0]]) / L if ccw else np.array([-d[1], d[0]]) / L  # utover
+        a0, a1 = pts[i] + nrm * float(avstand), pts[j] + nrm * float(avstand)
+
+        def skjaer(p, r, q, s_):
+            # skjæringen mellom linjen p + t·r og linjen q + u·s_; parallelle linjer gir bare forskjøvet punkt
+            k = r[0] * s_[1] - r[1] * s_[0]
+            if abs(k) < 1e-9:
+                return None
+            t = ((q[0] - p[0]) * s_[1] - (q[1] - p[1]) * s_[0]) / k
+            return p + t * r
+        forrige, neste = pts[(i - 1) % n], pts[(j + 1) % n]
+        ni = skjaer(a0, d, forrige, pts[i] - forrige)
+        nj = skjaer(a0, d, pts[j], neste - pts[j])
+        pts[i] = ni if ni is not None else a0
+        pts[j] = nj if nj is not None else a1  # nabokantene beholder retningen sin, som i ArchiCAD
+        return self.endre_omriss(gid, [p.tolist() for p in pts])

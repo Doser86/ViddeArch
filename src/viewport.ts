@@ -11,7 +11,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 export type ElementPakke = {
-  id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string;
+  id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string; omriss?: number[][] | null;
   v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
@@ -34,6 +34,10 @@ export type Hendelser = {
   speil: (ids: string[], p1: [number, number], p2: [number, number]) => Promise<void>;
   /** Forleng eller kutt veggen mot målveggen. */
   forleng: (vegg: string, mal: string) => Promise<void>;
+  /** Nytt omriss for en flate etter at et hjørne er flyttet, satt inn eller fjernet (håndtak på valgt dekke, rom, himling …). */
+  endreOmriss?: (id: string, punkter: number[][]) => Promise<void>;
+  /** Forskyv kanten nr. indeks parallelt (meter, + utover). */
+  forskyvKant?: (id: string, indeks: number, avstand: number) => Promise<void>;
   /** Strekk: endepunktet til en vegg er dratt til et nytt punkt (håndtak på valgt vegg). */
   strekk?: (vegg: string, ende: "start" | "slutt", punkt: [number, number]) => Promise<void>;
   /** Del vegg ved punktet. */
@@ -705,6 +709,14 @@ export class Tegneflate {
       const v = a.p.clone().project(this.orto);
       ut.push(`<div class="anno" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px">${esc(a.tekst)}</div>`);
     }
+    if (this.modus === "plan" && this.verktoy === "velg" && this.valgt.size === 1) for (const id of this.valgt) {
+      const om = this.elementer.get(id)?.pakke.omriss; if (!om) continue;
+      const pos = (x: number, y: number) => { const v = new THREE.Vector3(x, y, this.etasje?.kote ?? 0).project(this.orto); return `left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px`; };
+      for (let i = 0; i < om.length; i++) {
+        const q = om[(i + 1) % om.length];
+        ut.push(`<div class="grep" style="${pos(om[i][0], om[i][1])}"></div>`, `<div class="grep midt" style="${pos((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2)}"></div>`);
+      }
+    }
     if (this.modus === "plan" && this.verktoy === "velg") for (const id of this.valgt) {
       const a = this.elementer.get(id)?.pakke.akse; if (!a) continue;
       for (const [x, y] of [[a[0], a[1]], [a[2], a[3]]]) {
@@ -930,7 +942,22 @@ export class Tegneflate {
       const z = (this.etasje?.kote ?? 0) + 0.02;
       const g = new THREE.Group();
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(this.grep.fast.x, this.grep.fast.y, z), new THREE.Vector3(p.x, p.y, z)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
-      l.renderOrder = 9; g.add(l); this.settForhand(g);
+      l.renderOrder = 9; g.add(l);
+      if (this.grep.node?.forskyv) {
+        const n = this.grep.node; const a = n.pts[n.i], b = n.pts[(n.i + 1) % n.pts.length];
+        const dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L;
+        const d = (p.x - a[0]) * nx + (p.y - a[1]) * ny;
+        g.clear(); const l3 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0] + nx * d, a[1] + ny * d, z), new THREE.Vector3(b[0] + nx * d, b[1] + ny * d, z)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+        l3.renderOrder = 9; g.add(l3);
+        this.settForhand(g); this.merkelapp.innerHTML = `<span><i>d</i>${Math.round(Math.abs(d) * 1000)}<i>mm</i></span>`; this.merkelapp.style.display = "flex";
+        this.visHjelpelinjer(); this.rendre(); return;
+      }
+      if (this.grep.node) {
+        const n = this.grep.node; const q = n.midt ? n.pts[(n.i + 1) % n.pts.length] : n.pts[(n.i + 1) % n.pts.length];
+        const l2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(p.x, p.y, z), new THREE.Vector3(q[0], q[1], z)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
+        l2.renderOrder = 9; g.add(l2);
+      }
+      this.settForhand(g);
       const L = Math.hypot(p.x - this.grep.fast.x, p.y - this.grep.fast.y);
       this.merkelapp.innerHTML = `<span><i>L</i>${Math.round(L * 1000)}<i>mm</i></span>`; this.merkelapp.style.display = "flex";
       this.visHjelpelinjer(); this.rendre(); return;
@@ -1051,10 +1078,23 @@ export class Tegneflate {
     if (this.verktoy === "velg") {
       if (this.grep) {
         const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
+        if (g.node?.forskyv) {
+          const a = g.node.pts[g.node.i], b = g.node.pts[(g.node.i + 1) % g.node.pts.length];
+          const dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1;
+          let ar = 0; for (let k = 0; k < g.node.pts.length; k++) { const p1 = g.node.pts[k], p2 = g.node.pts[(k + 1) % g.node.pts.length]; ar += p1[0] * p2[1] - p2[0] * p1[1]; }
+          const ut = ar > 0 ? [dy / L, -dx / L] : [-dy / L, dx / L]; // utover-normalen
+          const d = (this.markor.x - a[0]) * ut[0] + (this.markor.y - a[1]) * ut[1];
+          await this.h.forskyvKant?.(g.id, g.node.i, d); return;
+        }
+        if (g.node) {
+          const pts = g.node.pts.map((q) => [q[0], q[1]]); const ny = [this.markor.x, this.markor.y];
+          if (g.node.midt) pts.splice(g.node.i + 1, 0, ny); else pts[g.node.i] = ny;
+          await this.h.endreOmriss?.(g.id, pts); return;
+        }
         await this.h.strekk?.(g.id, g.ende, [this.markor.x, this.markor.y]); return;
       }
       const g = this.grepVed(e);
-      if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint("strekk" as Verktoy); return; }
+      if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.node ? (g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
       this.velgVed(e); return;
     }
     if (this.verktoy === "del") {
@@ -1175,6 +1215,7 @@ export class Tegneflate {
   }
   antallPunkter() { return this.punkter.length; }
   kjorPipette(id: string) { this.h.pipette?.(id); }
+  holderHjorne() { return !!this.grep?.node; }
   klasseAv(id: string) { return this.elementer.get(id)?.pakke.klasse || ""; }
   /** Ctrl+A: alt synlig i etasjen (plan) eller hele modellen (3D), uten referansemodeller. */
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
@@ -1189,10 +1230,23 @@ export class Tegneflate {
 
   private hoyreNed: [number, number] | null = null;
   /** Håndtak på valgte vegger: endepunktene kan dras (klikk, flytt, klikk) med fangpunkter og sporing. */
-  private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3 } | null = null;
+  private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3; node?: { i: number; midt: boolean; pts: number[][]; forskyv?: boolean } } | null = null;
   private grepVed(e: PointerEvent) {
     if (this.modus !== "plan") return null;
     const r = this.vert.getBoundingClientRect();
+    const z0 = this.etasje?.kote ?? 0;
+    const skjerm = (x: number, y: number) => { const v = new THREE.Vector3(x, y, z0).project(this.orto); return [((v.x + 1) / 2) * this.vert.clientWidth + r.left, ((1 - v.y) / 2) * this.vert.clientHeight + r.top]; };
+    if (this.valgt.size === 1) for (const id of this.valgt) {
+      const om = this.elementer.get(id)?.pakke.omriss; if (!om || om.length < 3) continue;
+      for (let i = 0; i < om.length; i++) {
+        const [sx, sy] = skjerm(om[i][0], om[i][1]);
+        if (Math.hypot(sx - e.clientX, sy - e.clientY) < 9) return { id, ende: "start" as const, fast: new THREE.Vector3(om[(i - 1 + om.length) % om.length][0], om[(i - 1 + om.length) % om.length][1], z0), node: { i, midt: false, pts: om } };
+      }
+      for (let i = 0; i < om.length; i++) {
+        const q = om[(i + 1) % om.length]; const [sx, sy] = skjerm((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2);
+        if (Math.hypot(sx - e.clientX, sy - e.clientY) < 8) return { id, ende: "start" as const, fast: new THREE.Vector3(om[i][0], om[i][1], z0), node: { i, midt: true, pts: om, forskyv: e.altKey || e.ctrlKey } };
+      }
+    }
     for (const id of this.valgt) {
       const a = this.elementer.get(id)?.pakke.akse; if (!a) continue;
       const z = this.etasje?.kote ?? 0;
@@ -1282,6 +1336,12 @@ export class Tegneflate {
   private tast = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.closest?.("input, textarea, select")) return;
     this.shift = e.shiftKey;
+    if ((e.key === "Delete" || e.key === "Backspace") && this.grep?.node && !this.grep.node.midt) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
+      const pts = g.node!.pts.filter((_, i) => i !== g.node!.i);
+      void this.h.endreOmriss?.(g.id, pts); return;
+    }
     if (e.key === "Escape") { if (this.grep) { this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
     if (!this.punkter.length || this.verktoy === "velg") return;
     if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }

@@ -4,10 +4,10 @@ Gjennomgang av alle verktøy og kommandoer i programmet mot ArchiCADs verktøyka
 Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men brukerflyten er ikke sjekket ende til ende.
 
 ## 1. Grunnleggende redigering (viktigst – rammer alt annet)
-- ☐ **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
-- ☐ **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
-- ☐ **Hjørnehåndtak på flater:** dekke, tak, rom, himling, terreng og hull kan ikke få flyttet, lagt til eller slettet hjørner (ArchiCADs «pet palette»). Bare veggender har håndtak.
-- ☐ **Kanter på flater:** forskyve en kant, bue en kant, forskyve alle kanter (offset).
+- ✓ (0.15.0) **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
+- ✓ (0.15.0) **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
+- ◐ (0.15.0) **Hjørnehåndtak på flater:** dekke, rom, himling og sonegrense: flytt hjørne, nytt hjørne midt på kant, Delete fjerner hjørne. ☐ Tak, terreng og hull mangler.
+- ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ☐ Bue en kant, forskyv alle kanter.
 - ☐ **Hev/senk valgte deler (Elevate)** og justering i høyden.
 - ☐ **Juster og fordel:** linje opp deler mot en kant, lik avstand mellom dem.
 - ☐ **Avrund og fas hjørner** (fillet/chamfer) på vegger og flater.
@@ -23,7 +23,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ☐ Hjørnevindu
 - ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
 - ☐ Takplan med flere flater, valm, arker og takopplett satt sammen automatisk
-- ◐ Sonegrense – ferdig i dag
+- ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
 - ☐ Buet og segmentert bjelke, hull i bjelke
 - ☐ Parametriske vinduer og dører med karm, ramme, sprosser, foring og terskel vist i 3D

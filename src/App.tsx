@@ -356,6 +356,8 @@ export default function App() {
       forleng: async (vegg, mal) => { await kjor("veggTilVegg", { id: vegg, mal }); },
       kontekst: (x, y, id) => settKontekst({ x, y, id }),
       strekk: async (vegg, ende, punkt) => { await kjor("strekkVegg", { id: vegg, ende, punkt }); },
+      endreOmriss: async (id, punkter) => { await kjor("endreOmriss", { id, punkter }); },
+      forskyvKant: async (id, indeks, avstand) => { await kjor("forskyvKant", { id, indeks, avstand }); },
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
       pipette: async (id) => {
         try {
@@ -621,7 +623,7 @@ export default function App() {
       if (e.key === "F6") { e.preventDefault(); settModus("kontroll"); return; }
       if (e.key === "F7") { e.preventDefault(); settModus("render"); return; }
       if (mod || e.altKey) return;
-      if ((e.key === "Delete" || (e.key === "Backspace" && tf.current?.verktoy === "velg")) && tf.current?.valgt.size) { e.preventDefault(); kommandoRef.current("slett"); return; }
+      if ((e.key === "Delete" || (e.key === "Backspace" && tf.current?.verktoy === "velg")) && tf.current?.valgt.size && !tf.current?.holderHjorne()) { e.preventDefault(); kommandoRef.current("slett"); return; }
       if (tf.current && tf.current.verktoy !== "velg" && /^[0-9,]$/.test(e.key)) return; // lengde skrives inn
       const v = VERKTOY.find((x) => x.tast.toLowerCase() === k); if (v) { settVerktoy(v.id); }
     };
@@ -648,6 +650,9 @@ export default function App() {
       case "grense": return t("Klikk hjørnene i eiendomsgrensen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "nabobygg": return t("Klikk hjørnene i nabobygget. Sett mønehøyden i infoboksen.");
       case "vei": return t("Klikk punktene langs veikanten. Trykk Enter for å avslutte.");
+      case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
+      case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten.");
+      case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
       case "sonegrense": return t("Klikk punktene der rommet skal deles, fra vegg til vegg. Trykk Enter for å avslutte. Bruk så Rom med «klikk i rom» på hver side.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
       case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");

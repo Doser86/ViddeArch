@@ -58,8 +58,9 @@ from lag import Lag  # noqa: E402
 from bruksenheter import Bruksenheter  # noqa: E402
 from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
+from omriss import Omriss  # noqa: E402
 
-VERSJON = "0.14.0"
+VERSJON = "0.15.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -82,7 +83,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -864,7 +865,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el),
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1112,6 +1113,8 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "endreOmriss": lambda a: med_geometri(M.endre_omriss(a["id"], a["punkter"])),
+    "forskyvKant": lambda a: med_geometri(M.forskyv_kant(a["id"], a["indeks"], a["avstand"])),
     "sonegrense": lambda a: med_geometri(M.sonegrense(a.get("punkter") or [], a["etasje"])),
     "settPennsett": lambda a: {**M.sett_pennsett(a["navn"]), "status": M.status()},
     "settOverstyringer": lambda a: {**M.sett_overstyringer(a.get("regler") or [], a.get("farger")), "status": M.status()},
