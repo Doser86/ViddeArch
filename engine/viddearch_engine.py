@@ -66,7 +66,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.37.0"
+VERSJON = "0.38.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending

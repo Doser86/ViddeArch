@@ -89,10 +89,13 @@ class Layoutbok:
         if len(skalaer) > 1:
             ramme = ramme.replace(f"1:{int(skala0)} ({ark})", "Som vist (" + ark + ")")
         deler = []
+        stil = lay.get("tittelstil") or "standard"
+        nr = 0
         for p in lay["tegninger"]:
             tdef = alle.get(p["tegning"])
             if tdef is None:
                 continue
+            nr += 1
             t = self.tegn({**tdef, "skala": p["skala"]})
             x0, y0, x1, y1 = self._grenser(t["prim"])
             k = 1000.0 / p["skala"]
@@ -101,9 +104,7 @@ class Layoutbok:
             ty = p["y"] + (y1 - y0) * k + 6
             tittel = html.escape(t.get("navn") or p.get("navn") or "")
             deler.append(f'<g data-tegning="{html.escape(p["tegning"])}">{innhold}'
-                         f'<text x="{p["x"]:.2f}" y="{ty:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
-                         f'<text x="{p["x"]:.2f}" y="{ty + 4.2:.2f}" font-size="2.4" fill="#444">1:{p["skala"]}</text>'
-                         f'<line x1="{p["x"]:.2f}" y1="{ty + 1.2:.2f}" x2="{p["x"] + min(70, (x1 - x0) * k):.2f}" y2="{ty + 1.2:.2f}" stroke="#111" stroke-width="0.35"/></g>')
+                         + self._tegningstittel(stil, p["x"], ty, tittel, p["skala"], str(p.get("nr") or nr), min(70, (x1 - x0) * k)) + '</g>')
         # bilder på arket (illustrasjoner, render, kart, logo) – kan dras som tegningene
         for b in lay.get("bilder") or []:
             d = str(b.get("data") or "")
@@ -115,6 +116,25 @@ class Layoutbok:
                          + "</g>")
         i = ramme.rfind("</svg>")
         return {"svg": ramme[:i] + "".join(deler) + ramme[i:], "ark": ark, "navn": lay["navn"]}
+
+    @staticmethod
+    def _tegningstittel(stil, x, y, tittel, skala, nr, bredde):
+        """Tegningstittel under hver tegning på arket. standard: tittel, strek og målestokk. nummer: sirkel med
+        tegningsnummeret til venstre, tittel over streken og målestokk under (vanlig i norske tegningssett). ingen: uten tittel."""
+        if stil == "ingen":
+            return ""
+        if stil == "nummer":
+            r = 4.2
+            cx, cy = x + r, y + 3.0  # sirkelen holder seg under tegningen (også under tekst helt nederst)
+            tx = x + 2 * r + 2.5
+            return (f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{r:.2f}" fill="none" stroke="#111" stroke-width="0.5"/>'
+                    f'<text x="{cx:.2f}" y="{cy + 1.4:.2f}" font-size="4" font-weight="700" fill="#111" text-anchor="middle">{html.escape(nr)}</text>'
+                    f'<text x="{tx:.2f}" y="{cy - 1.2:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
+                    f'<line x1="{tx:.2f}" y1="{cy:.2f}" x2="{tx + max(40, bredde - 2 * r - 2.5):.2f}" y2="{cy:.2f}" stroke="#111" stroke-width="0.35"/>'
+                    f'<text x="{tx:.2f}" y="{cy + 3.6:.2f}" font-size="2.4" fill="#444">1:{skala}</text>')
+        return (f'<text x="{x:.2f}" y="{y:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
+                f'<text x="{x:.2f}" y="{y + 4.2:.2f}" font-size="2.4" fill="#444">1:{skala}</text>'
+                f'<line x1="{x:.2f}" y1="{y + 1.2:.2f}" x2="{x + bredde:.2f}" y2="{y + 1.2:.2f}" stroke="#111" stroke-width="0.35"/>')
 
     def legg_bilde_paa_layout(self, layout_id, data, bredde=80.0, hoyde=None, tekst=""):
         """Legger et bilde (data-URI, PNG/JPG/SVG) på arket. Høyden følger bildets sideforhold når den er oppgitt fra brukerflaten."""
