@@ -143,8 +143,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
             title={t("Gir merke bare til dører og vinduer som mangler det")}>{t("Nummerer de uten merke")}</button>
         </>}
         {fane === "overflater" && of && <>
-          <button disabled={!valgte.length} onClick={async () => { const r = await kjor("lagBelegg", { ids: valgte }); settMelding(t("Laget {0} gulv og himlinger", (r?.nye || []).length)); }}
-            title={t("Lager gulvbelegg og himling som egne deler i de valgte rommene")}>{t("Lag gulv og himling")}</button>
+          <button disabled={!valgte.length} onClick={async () => { const r = await kjor("lagBelegg", { ids: valgte }); settMelding(t("Laget {0} gulv, himlinger og gulvlister", (r?.nye || []).length)); }}
+            title={t("Lager gulvbelegg, himling og gulvlister (avbrutt ved dørene) som egne deler i de valgte rommene")}>{t("Lag gulv, himling og lister")}</button>
         </>}
         <div className="va-fyll" />
         {laster && <span className="va-tom">{t("Regner …")}</span>}

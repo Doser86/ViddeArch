@@ -111,8 +111,50 @@ class Interior:
         rader.sort(key=lambda r: (r["etasje"], r["nummer"]))
         return {"rader": rader, "bibliotek": self.overflate_bibliotek()}
 
-    def lag_belegg(self, ids, gulv=True, himling=True):
-        """Lager gulvbelegg og himling som egne deler (IfcCovering) i rommene, med overflaten som materiale."""
+    def _fotlist(self, sp, poly, kote, navn, beh):
+        """Gulvlist rundt rommet (IfcCovering SKIRTINGBOARD), avbrutt ved dørene. Tykkelse og høyde fra navnet (12 × 58)."""
+        import re
+        from shapely.geometry import MultiPoint
+        P = self.tilp
+        h, farge = OVERFLATER["list"].get(navn, (0.058, (0.95, 0.95, 0.95)))
+        tykk = 0.012
+        m = re.search(r"(\d+)\s*[×x]\s*(\d+)", navn)
+        if m:
+            tykk, h = int(m.group(1)) / 1000, int(m.group(2)) / 1000
+        if h <= 0:
+            return None
+        ring = poly.difference(poly.buffer(-tykk, join_style=2))
+        # dørene: alt innenfor dørbladets fotavtrykk (og litt til) tas bort
+        for d in self.alle("IfcDoor"):
+            mh = self._mesh(d)
+            if not mh:
+                continue
+            v, f = mh
+            if v[:, 2].min() > kote + 0.3 or v[:, 2].max() < kote:
+                continue
+            fot = MultiPoint([tuple(q) for q in v[:, :2]]).convex_hull.buffer(0.01)
+            if fot.intersects(ring):
+                ring = ring.difference(fot)
+        deler = [g for g in getattr(ring, "geoms", [ring]) if g.area > 1e-6]
+        if not deler:
+            return None
+        sb = self._sb()
+        items = []
+        for g_ in deler:
+            pts = [(P(x), P(y)) for x, y in list(g_.exterior.coords)[:-1]]
+            items.append(sb.extrude(sb.profile(sb.polyline(pts, closed=True)), magnitude=P(h)))
+        el = API("root.create_entity", self.f, ifc_class="IfcCovering", name=f"Gulvlist – {navn}")
+        el.PredefinedType = "SKIRTINGBOARD"
+        API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, items))
+        self._plasser_si(el, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote], [0, 0, 0, 1]], float))
+        API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
+        self._sett_materiale(el, navn, "finish", farge)
+        lengde = sum(g.length for g in deler) / 2  # ytre og indre kant
+        self._pset(el, "ViddeArch_Belegg", {"Rom": sp.GlobalId, "Art": "list", "Lengde": round(float(lengde), 3)})
+        return el
+
+    def lag_belegg(self, ids, gulv=True, himling=True, lister=True):
+        """Lager gulvbelegg, himling og gulvlister som egne deler (IfcCovering) i rommene, med overflaten som materiale."""
         def fn():
             nye = set()
             P = self.tilp
@@ -123,6 +165,18 @@ class Interior:
                     continue
                 beh = sp.Decomposes[0].RelatingObject if getattr(sp, "Decomposes", None) else self._beholder(sp)
                 o = self.overflater(sp)
+                if lister and o["list"] and o["list"] != "Ingen":
+                    for el in list(self.alle("IfcCovering")):
+                        d = uel.get_pset(el, "ViddeArch_Belegg") or {}
+                        if d.get("Rom") == gid and d.get("Art") == "list":
+                            API("root.remove_product", self.f, product=el)
+                    g = getattr(poly, "geoms", None)
+                    hoved = max(g, key=lambda p: p.area) if g else poly
+                    # listen står oppå gulvbelegget når det er laget
+                    gt = OVERFLATER["gulv"].get(o["gulv"], (0.0, None))[0] if gulv and o["gulv"] else 0.0
+                    el = self._fotlist(sp, hoved, kote + max(gt, 0.003 if gulv and o["gulv"] else 0.0), o["list"], beh)
+                    if el is not None:
+                        nye.add(el.GlobalId)
                 for art, z, navn in (("gulv", kote, o["gulv"]), ("himling", kote + H, o["himling"])):
                     if (art == "gulv" and not gulv) or (art == "himling" and not himling) or not navn:
                         continue

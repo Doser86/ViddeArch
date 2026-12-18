@@ -105,7 +105,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.102.0"
+VERSJON = "0.103.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1805,7 +1805,7 @@ KOMMANDOER = {
     "pipette": lambda a: M.pipette(a["id"]),
     "sammeType": lambda a: M.samme_type(a["id"]),
     "settOverflater": lambda a: {**M.sett_overflater(a["ids"], a["verdier"]), "status": M.status()},
-    "lagBelegg": lambda a: med_geometri(M.lag_belegg(a["ids"], a.get("gulv", True), a.get("himling", True))),
+    "lagBelegg": lambda a: med_geometri(M.lag_belegg(a["ids"], a.get("gulv", True), a.get("himling", True), a.get("lister", True))),
     "angre": lambda a: {"geometri": M.geometri(M.angre_en()), "status": M.status()},
     "gjorOm": lambda a: {"geometri": M.geometri(M.gjor_om_en()), "status": M.status()},
     "historikk": lambda a: M.historikk(),
