@@ -342,6 +342,10 @@ class Tilleggsverktoy:
             prim.append({"t": "linje", "a": a, "b": b, "lag": "maal"})
             prim.append({"t": "kotemerke", "p": a, "lag": "maal"})
             tekst = d.get("Tekst") or ""
+            if d.get("Innhold") == "nokkel" and d.get("Kode"):
+                # nøkkelnotat: koden i en ramme, teksten står i nøkkellisten
+                prim.append({"t": "tekst", "p": (b[0] + 0.1, b[1]), "tekst": str(d["Kode"]), "h": 2.5, "lag": "tekst", "anker": "start", "ramme": True})
+                return prim
             if d.get("Element"):
                 try:
                     tekst = self._etikett_innhold(self.f.by_guid(d["Element"]), d.get("Innhold") or "oppbygging", d.get("Sjikt"))

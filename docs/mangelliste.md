@@ -35,7 +35,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.38.0) Tegningstittel kan velges per layout: Standard, Med nummer (sirkel med automatisk tegningsnummer) eller Ingen. ✓ (0.39.0) Snittmarkører i planene, med type som kan velges for prosjektet: ISO 128, bare ender, sirkel. ☐ Valgbar type for detaljmerker.
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
-- ☐ Nøkkelnotater (keynotes)
+- ✓ (0.50.0) Nøkkelnotater: egne koder med tekst (Dokument → Nøkkelnotater), etikett med innhold «Nøkkelnotat», og Nøkkelliste i Tegningsboken som kan legges på arket.
 - ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ☐ Etiketter i fasader (etiketter med sjiktoppbygging finnes i plan og kommer med i detaljer fra plan)
 
 ## 4. Visning

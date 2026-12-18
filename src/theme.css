@@ -451,3 +451,5 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-arkmerke { position: absolute; left: 50%; top: 128px; transform: translateX(-50%); z-index: 5; pointer-events: none; font-size: 12px; padding: 3px 10px; border-radius: 10px; background: var(--bg-raised); color: var(--muted); border: 1px solid var(--border); }
 /* verktøylinjen over tegningsarket bryter over flere rader i stedet for å rulle */
 .va-tegning-midt > .va-info { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; }
+.va-nokler { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin: 8px 0; }
+.va-nokler .va-rad { display: flex; gap: 6px; align-items: center; }

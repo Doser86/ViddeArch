@@ -157,7 +157,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -196,6 +196,9 @@ export default function App() {
   const [mittBibl, settMittBibl] = useState<any[]>([]);
   const forslagImport = useRef<ImportValg | null>(null);
   const [forskyv, settForskyv] = useState<null | { ids: string[]; avstand: string; kopi: boolean }>(null);
+  const [nokkelDialog, settNokkelDialog] = useState(false);
+  const [nokler, settNokler] = useState<{ kode: string; tekst: string }[]>([]);
+  const noklerRef = useRef(nokler); noklerRef.current = nokler;
   const [bjh, settBjh] = useState<null | { id: string; form: string; d: string; b: string; h: string; avst: string; senter: string }>(null);
   const [hjv, settHjv] = useState<null | { ids: string[]; b1: string; b2: string; h: string; br: string; plass: string }>(null);
   const [soknadDialog, settSoknadDialog] = useState(false);
@@ -239,6 +242,7 @@ export default function App() {
   }, []);
   const hentMittBibl = useCallback(async () => { try { const m = await window.vidde.bibliotekMappe(); const r = await motor("mittBibliotek", { mappe: m }); settMittBibl(r.objekter); } catch { /* */ } }, [motor]);
   useEffect(() => { hentMittBibl(); }, [hentMittBibl]);
+  useEffect(() => { motor("nokkelnotater").then((r: any) => settNokler(r.nokkelnotater || [])).catch(() => {}); }, [motor, status?.sti, nokkelDialog]);
   const brukGeometri = (g?: Geometri) => {
     if (!g || !tf.current) return;
     settGeoTeller((n) => n + 1);
@@ -423,7 +427,10 @@ export default function App() {
           }
           let ekstra: Record<string, string> | undefined;
           if (art === "detalj") { tekst = p.detaljNavn || ""; ekstra = { Nummer: p.detaljNr || "D1", Skala: String(p.detaljSkala || 10) }; settParam({ ...p, detaljNr: nesteDetalj(p.detaljNr || "D1") }); }
-          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold, ...(r.sjikt != null ? { Sjikt: r.sjikt } : {}) }; } catch (x: any) { if (x?.art === "bruker") { settFeil(t(x.message)); return; } tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
+          if (art === "etikett" && p.etikettInnhold === "nokkel") {
+            const kode = p.etikettKode || noklerRef.current[0]?.kode; if (!kode) { settFeil(t("Lag nøkkelnotater under Dokument → Nøkkelnotater først.")); return; }
+            tekst = kode; ekstra = { Innhold: "nokkel", Kode: kode };
+          } else if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold, ...(r.sjikt != null ? { Sjikt: r.sjikt } : {}) }; } catch (x: any) { if (x?.art === "bruker") { settFeil(t(x.message)); return; } tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
           if (art === "akse") {
             const [a2, b2] = punkter; const loddrett = Math.abs(b2[1] - a2[1]) > Math.abs(b2[0] - a2[0]);
             let navn = loddrett ? "1" : "A"; try { navn = (await motor("nesteAkse", { retning: loddrett ? "tall" : "bokstav" })).tekst; } catch { /* */ }
@@ -813,6 +820,7 @@ export default function App() {
     { navn: t("Design"), punkter: verktoyPunkter(1) },
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
+      { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       ...verktoyPunkter(3),
       { skille: true, navn: "" },
       { navn: t("Gi etasjene norske navn (01, 02, K1 …)"), gjor: () => kjor("norskeEtasjenavn") },
@@ -995,8 +1003,11 @@ export default function App() {
           <label className="va-hake"><input type="checkbox" checked={param.bjBaer} onChange={(e) => settParam({ ...param, bjBaer: e.target.checked })} />{t("Bærende")}</label>
           <label className="va-hake"><input type="checkbox" checked={param.bjUte} onChange={(e) => settParam({ ...param, bjUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
+        {verktoy === "etikett" && param.etikettInnhold === "nokkel" && <Felt tittel={t("Kode")}><select value={param.etikettKode} onChange={(e) => settParam({ ...param, etikettKode: e.target.value })}>
+          {!nokler.length && <option value="">{t("Ingen koder – lag dem under Dokument → Nøkkelnotater")}</option>}
+          {nokler.map((x) => <option key={x.kode} value={x.kode}>{x.kode} – {x.tekst}</option>)}</select></Felt>}
         {verktoy === "etikett" && <Felt tittel={t("Innhold")}><select value={param.etikettInnhold} onChange={(e) => settParam({ ...param, etikettInnhold: e.target.value })}>
-          <option value="oppbygging">{t("Type og oppbygging")}</option><option value="sjikt">{t("Materiale i sjiktet")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
+          <option value="oppbygging">{t("Type og oppbygging")}</option><option value="sjikt">{t("Materiale i sjiktet")}</option><option value="nokkel">{t("Nøkkelnotat (kode)")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
           <option value="overflater">{t("Overflater (rom)")}</option><option value="uverdi">{t("U-verdi")}</option><option value="brann">{t("Brannklasse")}</option></select></Felt>}
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>
@@ -1233,6 +1244,7 @@ export default function App() {
           </div>
         </div>
       )}
+      {nokkelDialog && <Nokkeldialog liste={nokler} lukk={() => settNokkelDialog(false)} lagre={async (l) => { const r = await kjor("settNokkelnotater", { liste: l }); if (r) { settNokler(r.nokkelnotater); settNokkelDialog(false); } }} />}
       {bjh && (
         <div className="va-dialog-bak" onClick={() => settBjh(null)}>
           <div className="va-dialog" style={{ width: 380 }} onClick={(e) => e.stopPropagation()}>
@@ -1946,4 +1958,25 @@ function Historikkliste({ kjor, motor, av }: { kjor: (c: string, a?: any) => Pro
       {angre.length === 0 && <div className="va-hist-tom">{t("Ingenting å angre ennå.")}</div>}
     </div>}
   </span>;
+}
+
+
+/** Prosjektets nøkkelnotater: kode og tekst (for eksempel postnummer fra beskrivelsen). Etiketter viser koden, nøkkellisten forklarer den. */
+function Nokkeldialog({ liste, lukk, lagre }: { liste: { kode: string; tekst: string }[]; lukk: () => void; lagre: (l: { kode: string; tekst: string }[]) => void }) {
+  const [l, settL] = useState(liste.length ? liste : [{ kode: "", tekst: "" }]);
+  const sett = (i: number, k: "kode" | "tekst", v: string) => settL(l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return <div className="va-dialog-bak" onClick={lukk}>
+    <div className="va-dialog" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+      <h3>{t("Nøkkelnotater")}</h3>
+      <p className="va-tom">{t("Koder med tekst, for eksempel postnummer fra beskrivelsen. Etiketter med innhold «Nøkkelnotat» viser koden, og «Nøkkelliste» i Tegningsboken kan legges på arket.")}</p>
+      <div className="va-nokler">
+        {l.map((x, i) => <div key={i} className="va-rad">
+          <input style={{ width: 90 }} placeholder={t("Kode")} value={x.kode} onChange={(e) => sett(i, "kode", e.target.value)} />
+          <input style={{ flex: 1 }} placeholder={t("Tekst")} value={x.tekst} onChange={(e) => sett(i, "tekst", e.target.value)} />
+          <button title={t("Fjern")} onClick={() => settL(l.filter((_, j) => j !== i))}>×</button></div>)}
+      </div>
+      <button className="va-lenke" onClick={() => settL([...l, { kode: "", tekst: "" }])}>+ {t("Ny kode")}</button>
+      <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={() => lagre(l)}>{t("Lagre")}</button></div>
+    </div>
+  </div>;
 }

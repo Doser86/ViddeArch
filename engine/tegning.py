@@ -1150,6 +1150,8 @@ class Tegning:
         ut += [{**x, "type": "fasade"} for x in self.fasader()]
         ut += [{**x, "id": "snitt-" + x["id"], "snittId": x["id"], "type": "snitt"} for x in self.snitt()]
         ut += [{"id": "ark-" + a["id"], "type": "arbeidsark", "navn": a["navn"], "ark": a["id"]} for a in self.arbeidsark()]
+        if self.nokkelnotater():
+            ut.append({"id": "nokkelliste", "type": "nokkelliste", "navn": "Nøkkelliste"})
         try:
             ut += self.oppriss_defs()
         except Exception:
@@ -1286,6 +1288,8 @@ class Tegning:
             return self._tegn_situasjon()
         if def_["type"] == "arbeidsark":
             return self.tegn_arbeidsark(def_["ark"])
+        if def_["type"] == "nokkelliste":
+            return self.tegn_nokkelliste()
         if def_["type"] == "detalj" and def_.get("kilde"):
             # detalj fra snitt eller fasade: kildetegningen med alle sjikt og koter, klippet til rammen
             kilde = next((t for t in self.tegninger() if t["id"] == def_["kilde"]), None)
