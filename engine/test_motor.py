@@ -784,3 +784,8 @@ print("Vinkelhus ok")
 _ls = M.dekke([(1500, 0), (1510, 0), (1510, 6), (1500, 6)], M.status()["etasjer"][0]["id"], _sty["Trebjelkelag 250"])[0]["id"]
 assert [x for x in M.regelkontroll()["funn"] if x["id"] == "bjelke-spenn" and _ls in x["ids"]], "6 m spenn med 48×223 skal varsles"
 print("Bjelkespenn ok")
+# lekter kommer automatisk på tak med lektesjikt, med avstand etter tekkingen
+_at = M.lag_med_type(lambda: M.tak([(1600, 0), (1608, 0), (1608, 6), (1600, 6)], M.status()["etasjer"][0]["id"], "saltak", 30, 0.35), "tak", "Saltak, stålplater, sperretak 223")[0]["id"]
+_ld = M.lekter_data(M.f.by_guid(_at))
+assert _ld and abs(_ld["cc"] - 0.6) < 1e-6, _ld
+print("Automatiske lekter ok")

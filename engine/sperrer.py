@@ -354,6 +354,21 @@ class Sperrer:
             acc += t
         return None
 
+    def _lekteavstand(self, tak):
+        """Vanlig lekteavstand etter taktekkingen (øverste sjikt): takstein 350, skifer 300, stålplater og shingel 600."""
+        try:
+            m = uel.get_material(tak, should_inherit=True)
+            if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+                m = m.ForLayerSet
+            navn = (m.MaterialLayers[0].Material.Name or "").lower() if m is not None and m.is_a("IfcMaterialLayerSet") else ""
+        except Exception:
+            navn = ""
+        if "skifer" in navn:
+            return 0.3
+        if "stål" in navn or "plate" in navn or "shingel" in navn:
+            return 0.6
+        return 0.35
+
     def lekter_data(self, tak):
         a = [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]
         if not a:
@@ -468,6 +483,7 @@ class Sperrer:
                 b |= self._fjern_samling(a)
             if not b:
                 raise ValueError("Taket har ikke lekter")
+            self._pset(tak, PSET_L, {"Av": True})
             return {"fjernet": len(b)}, b | {tak.GlobalId}
         return self.kjor(fn)
 
@@ -486,6 +502,13 @@ class Sperrer:
                 if tak.is_a("IfcRoof") and not self._sperrer_for(g) and (uel.get_pset(tak, PSET) or {}).get("Av") is not True and self._sperresjikt(tak) is not None:
                     try:
                         b, _r = self._bygg_sperrer(tak)
+                        ut |= b
+                    except Exception:
+                        pass
+                har_l = any((uel.get_pset(x, PSET_L) or {}).get("Tak") == g for x in self.f.by_type("IfcElementAssembly"))
+                if tak.is_a("IfcRoof") and not har_l and (uel.get_pset(tak, PSET_L) or {}).get("Av") is not True and self._lektesjikt(tak) is not None:
+                    try:
+                        b, _r = self._bygg_lekter(tak, self._lekteavstand(tak))
                         ut |= b
                     except Exception:
                         pass
