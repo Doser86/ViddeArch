@@ -74,7 +74,7 @@ from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.60.0"
+VERSJON = "0.61.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1494,6 +1494,7 @@ KOMMANDOER = {
     "avrundVegghjorne": lambda a: med_geometri(M.avrund_vegghjorne(a["id1"], a["id2"], a["radius"])),
     "avrundHjorner": lambda a: med_geometri(M.avrund_hjorner(a["id"], a["radius"], a.get("fas", False), a.get("hjorner"))),
     "endreOmriss": lambda a: med_geometri(M.endre_omriss(a["id"], a["punkter"])),
+    "forskyvOmriss": lambda a: med_geometri(M.forskyv_omriss(a.get("id"), a.get("avstand", 0))),
     "bueKant": lambda a: med_geometri(M.bue_kant(a["id"], a["indeks"], a["punkt"])),
     "forskyvKant": lambda a: med_geometri(M.forskyv_kant(a["id"], a["indeks"], a["avstand"])),
     "sonegrense": lambda a: med_geometri(M.sonegrense(a.get("punkter") or [], a["etasje"])),
@@ -1568,7 +1569,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

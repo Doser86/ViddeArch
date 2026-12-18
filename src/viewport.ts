@@ -560,11 +560,16 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.rendre();
   }
 
+  private solRetn: THREE.Vector3 | null = null;
+  /** Retningen mot sola (null = standard). Sola under horisonten gir ingen direkte sol. */
+  settSol(retn: [number, number, number] | null) { this.solRetn = retn ? new THREE.Vector3(...retn) : null; this.tilpassSkygge(); this.rendre(); }
   /** Solens skyggekamera dekker hele modellen (ellers blir skyggene kuttet eller grove). */
   private tilpassSkygge() {
     const b = new THREE.Box3().setFromObject(this.modell); if (b.isEmpty()) return;
     const c = b.getCenter(new THREE.Vector3()); const r = Math.max(5, b.getSize(new THREE.Vector3()).length() / 2);
-    const retn = new THREE.Vector3(-0.62, -0.55, 0.56).normalize(); // ettermiddagssol fra sørvest
+    // sol- og skyggestudie: retningen fra solposisjonen; ellers ettermiddagssol fra sørvest
+    const retn = this.solRetn ? this.solRetn.clone().normalize() : new THREE.Vector3(-0.62, -0.55, 0.56).normalize();
+    this.sol.intensity = this.solRetn && this.solRetn.z <= 0.01 ? 0 : 2.2;
     this.sol.position.copy(c).addScaledVector(retn, r * 3); this.sol.target.position.copy(c);
     this.bakke.position.set(c.x, c.y, b.min.z - 0.02);
     const k = this.sol.shadow.camera; k.left = -r; k.right = r; k.top = r; k.bottom = -r; k.near = 0.1; k.far = r * 6; k.updateProjectionMatrix();

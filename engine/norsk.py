@@ -14,7 +14,7 @@ import ifcopenshell.util.placement as upl
 API = ifcopenshell.api.run
 
 PROSJEKTFELT = ["byggnavn", "adresse", "gnrbnr", "eiendomsnr", "byggnr", "tiltak", "tiltakshaver", "ansvarlig", "firma", "tegnet",
-                "nordvinkel", "kote0", "terreng", "prefiks", "nummerering", "mmi", "referansenivaer", "koteref", "gpt"]
+                "nordvinkel", "breddegrad", "lengdegrad", "kote0", "terreng", "prefiks", "nummerering", "mmi", "referansenivaer", "koteref", "gpt"]
 TYPEKODE = {"plan": "20", "oppriss": "30", "snitt": "40", "fasade": "40"}
 ETASJEMONSTER = re.compile(r"^(K\d|U\d|\d{2}|M\d|L\d|T\d)$")
 ROMMONSTER = re.compile(r"^[A-Z]?\d{3,6}$")
@@ -69,7 +69,7 @@ class Norsk:
             for k in PROSJEKTFELT:
                 if k in verdier:
                     v = verdier[k]
-                    if k in ("nordvinkel", "kote0", "terreng", "gpt"):
+                    if k in ("nordvinkel", "breddegrad", "lengdegrad", "kote0", "terreng", "gpt"):
                         v = None if v in (None, "") else float(v)
                     elif k == "referansenivaer":
                         v = json.dumps([{"navn": str(r.get("navn", "")).strip(), "z": float(r.get("z", 0))} for r in (v or []) if str(r.get("navn", "")).strip()], ensure_ascii=False)
@@ -77,6 +77,16 @@ class Norsk:
                         v = None if v in (None, "") else str(v)
                     egs[k[0].upper() + k[1:]] = v
             API("pset.edit_pset", self.f, pset=ps, properties=egs)
+            # posisjonen på tomta i IFC (RefLatitude/RefLongitude), brukes også av sol- og skyggestudien
+            for k, attr in (("breddegrad", "RefLatitude"), ("lengdegrad", "RefLongitude")):
+                if k in verdier and verdier[k] not in (None, ""):
+                    try:
+                        import ifcopenshell.util.geolocation as ugeo
+                        dms = ugeo.dd2dms(float(verdier[k]), use_us=True)
+                        for site in self.f.by_type("IfcSite"):
+                            setattr(site, attr, tuple(int(x) for x in dms))
+                    except Exception:
+                        pass
             # sann nord i IFC: TrueNorth på geometrisk kontekst
             if "nordvinkel" in verdier and verdier["nordvinkel"] not in (None, ""):
                 a = math.radians(float(verdier["nordvinkel"]))

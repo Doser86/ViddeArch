@@ -184,6 +184,29 @@ class Omriss:
         pts[i + 1:i + 1] = nye
         return self.endre_omriss(gid, pts)
 
+    def forskyv_omriss(self, gid, avstand):
+        """Forskyver alle kantene på en flate (dekke, rom, himling, tak, terreng, skravur) parallelt: + utover, − innover.
+        Hjørnene holdes skarpe (gjæret), buer følger med."""
+        from shapely.geometry import Polygon
+        try:
+            el = self.f.by_guid(gid)
+        except RuntimeError:
+            raise ValueError("Delen finnes ikke lenger") from None
+        d = float(avstand)
+        if abs(d) < 1e-4:
+            raise ValueError("Avstanden kan ikke være null")
+        om = self.omriss_av(el)
+        if not om or len(om) < 3:
+            raise ValueError("Denne delen har ikke et omriss som kan forskyves")
+        p = Polygon(om)
+        if not p.is_valid:
+            p = p.buffer(0)
+        ny = p.buffer(d, join_style=2, mitre_limit=10.0)
+        if ny.is_empty or ny.geom_type != "Polygon" or ny.area < 0.01:
+            raise ValueError("Flaten blir borte eller deles i flere biter med så stor forskyvning innover")
+        pts = [[round(x, 4), round(y, 4)] for x, y in list(ny.exterior.coords)[:-1]]
+        return self.endre_omriss(gid, pts)
+
     def forskyv_kant(self, gid, indeks, avstand):
         """Forskyver kant nr. indeks (fra hjørne indeks til indeks+1) parallelt utover (+) eller innover (−)."""
         try:

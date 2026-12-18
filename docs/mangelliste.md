@@ -136,3 +136,9 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Klikk på en del i en gruppe velger hele gruppen (takopplett, egne grupper); Alt-klikk velger bare delen
 - [x] (0.59.0) Endre takopplett etter plassering (taktype, bredde, fronthøyde, vinkel, utstikk, vindu); sletting av én del sletter hele opplettet med åpningen i taket, og kan angres
 - [ ] Takopplett på valmtak og over flere takflater
+
+## Sol, skygge og flater (0.61.0)
+- [x] Sol og skygge (Vis-menyen): dato (snarveier for jevndøgn, sankthans, vintersolverv), klokkeslett, bredde-/lengdegrad (lagres i prosjektet og som IfcSite RefLatitude/RefLongitude), sann nord fra prosjektinformasjonen
+- [x] Skyggediagram: lagrer bilder av 3D-visningen for valgte klokkeslett
+- [x] Forskyv alle kanter på dekker, rom, himlinger, tak og terreng (hurtigmeny)
+- [ ] Skyggediagram sett ovenfra med situasjonsplan på ark

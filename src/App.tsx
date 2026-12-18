@@ -4,6 +4,7 @@ import { SPRAK, settSprak, sprak, t, klasseNavn, type Sprak } from "./i18n";
 import Lister from "./Lister";
 import Kontroll from "./Kontroll";
 import Render from "./Render";
+import { solposisjon, solretning } from "./sol";
 import { Typevelger, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -167,6 +168,7 @@ export default function App() {
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
+  const [solPanel, settSolPanel] = useState(false);
   const altNede = useRef(false); const gruppeUtvider = useRef(false);
   useEffect(() => { const ned = (e: KeyboardEvent | PointerEvent) => { altNede.current = e.altKey; }; window.addEventListener("keydown", ned); window.addEventListener("keyup", ned); window.addEventListener("pointerdown", ned, true); return () => { window.removeEventListener("keydown", ned); window.removeEventListener("keyup", ned); window.removeEventListener("pointerdown", ned, true); }; }, []);
   const [verktoyB, settVerktoyB0] = useState(() => lesUi("verktoy", 84));
@@ -175,6 +177,7 @@ export default function App() {
   const settVerktoyB = (b: number) => { settVerktoyB0(b); skrivUi("verktoy", b); };
   const settSideB = (b: number) => { settSideB0(b); skrivUi("side", b); };
   const settUiZoom = (z: number) => { const f = (window.vidde as any).settZoom?.(z) ?? z; settUiZoom0(f); skrivUi("zoom", f); setTimeout(() => window.dispatchEvent(new Event("resize")), 50); };
+  useEffect(() => { const r = document.documentElement.style; r.setProperty("--va-verktoy-b", verktoyB + "px"); r.setProperty("--va-side-b", sideB + "px"); }, [verktoyB, sideB]);
   useEffect(() => { const z = startZoom(); const f = (window.vidde as any).settZoom?.(z) ?? 1; settUiZoom0(f); }, []);
   const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky" | "fasade"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
@@ -864,6 +867,7 @@ export default function App() {
       { navn: t("Render"), tast: "F7", haket: modus === "render", gjor: () => settModus("render") },
       { skille: true, navn: "" },
       { navn: t("Vis alt"), tast: "Ctrl+Shift+H", gjor: () => kommando("tilpass") },
+      { navn: t("Sol og skygge …"), haket: solPanel, gjor: () => { if (solPanel) { settSolPanel(false); tf.current?.settSol(null); } else { settModus("3d"); settSolPanel(true); } } },
       { navn: t("Snittboks i 3D"), haket: snittboks, gjor: () => { if (snittboks) tf.current?.settSnittboks(null); else { settModus("3d"); setTimeout(() => tf.current?.settSnittboks("modell"), 50); } } },
       { navn: t("Snittboks rundt valgte deler"), av: !valgt.length, gjor: () => { settModus("3d"); setTimeout(() => tf.current?.snittboksRundtValgte(), 50); } },
       { skille: true, navn: "" },
@@ -943,6 +947,7 @@ export default function App() {
       ] as MenyPunkt[] : []),
       { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
       { navn: t("Multipliser …"), gjor: () => aapneMulti(ids) },
+      ...(ids.length === 1 && /Slab|Space|Covering|Roof|Geographic/.test(tf.current?.klasseAv(ids[0]) || "") ? [{ navn: t("Forskyv alle kanter …"), gjor: () => settSporsmal({ tittel: t("Forskyv alle kanter"), tekst: t("Alle kantene flyttes parallelt. Pluss = utover, minus = innover."), enhet: "mm", verdi: "100", tall: true, ok: (v) => kjor("forskyvOmriss", { id: ids[0], avstand: Number(v) / 1000 }) }) }] : []),
       { navn: t("Kopier til etasjer …"), gjor: () => settEtasjeDialog(true) },
       { navn: t("Lag modul (like leiligheter) …"), gjor: () => settModulDialog(true) },
       { navn: t("Grupper"), tast: "Ctrl+G", av: ids.length < 2, gjor: () => kjor("grupper", { ids }) },
@@ -987,6 +992,7 @@ export default function App() {
           const e0 = r?.status?.etasjer?.[0]; if (r && etasjeRef.current === a.id && e0) apneFane({ id: "plan:" + e0.id, navn: e0.navn, modus: "plan", etasje: e0.id });
         } },
       ]} />}
+      {solPanel && modus === "3d" && <Solpanel motor={motor} kjor={kjor} flate={() => tf.current} lukk={() => { settSolPanel(false); tf.current?.settSol(null); }} melding={settMelding} />}
       {paaArk && modus === "plan" && (() => { const a = ((status as any)?.arbeidsark || []).find((x: any) => x.id === etasjeId);
         return a?.kilde ? <div className="va-arkmerke">{t("2D på tegningen «{0}»", String(a.navn).replace(/^2D – /, ""))} · <button className="va-lenke" onClick={() => { settModus("tegning"); }}>{t("Tilbake til tegningen")}</button></div>
           : <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>; })()}
@@ -2076,6 +2082,44 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
 }
 
 /** Taket kan endres etter plassering: taktype, vinkel, tykkelse, utstikk og høyde for takfoten. Hjørnehåndtakene endrer omrisset. */
+/** Sol- og skyggestudie: solen etter dato, klokkeslett og tomtas posisjon; skyggediagram som bilder (vanlig i byggesaker). */
+function Solpanel({ motor, kjor, flate, lukk, melding }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; flate: () => any; lukk: () => void; melding: (m: string) => void }) {
+  const idag = new Date(); const [dato, settDato] = useState(`${idag.getFullYear()}-06-23`);
+  const [kl, settKl] = useState(15); const [pos, settPos] = useState({ b: "59.91", l: "10.75", nord: 0 });
+  const [tider, settTider] = useState("09 12 15 18");
+  useEffect(() => { motor("prosjektinfo").then((p: any) => settPos({ b: p.breddegrad != null ? String(p.breddegrad) : "59.91", l: p.lengdegrad != null ? String(p.lengdegrad) : "10.75", nord: Number(p.nordvinkel) || 0 })).catch(() => {}); }, [motor]);
+  const tidspunkt = (timer: number) => { const [y, m, d] = dato.split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1, Math.floor(timer), Math.round((timer % 1) * 60)); };
+  const sp = solposisjon(tidspunkt(kl), parseFloat(pos.b) || 0, parseFloat(pos.l) || 0);
+  useEffect(() => { flate()?.settSol(solretning(sp.asimut, sp.hoyde, pos.nord)); }, [dato, kl, pos.b, pos.l, pos.nord]);
+  const klTekst = (x: number) => `${String(Math.floor(x)).padStart(2, "0")}:${String(Math.round((x % 1) * 60)).padStart(2, "0")}`;
+  const lagrePos = (b: string, l: string) => { if (!isNaN(parseFloat(b)) && !isNaN(parseFloat(l))) kjor("settProsjektinfo", { verdier: { breddegrad: parseFloat(b), lengdegrad: parseFloat(l) } }); };
+  const diagram = async () => {
+    const mappe = await (window as any).vidde.velgMappe(); if (!mappe) return;
+    const liste = tider.split(/[\s,;]+/).map((x) => parseFloat(x.replace(":", "."))).filter((x) => x >= 0 && x <= 24);
+    let n = 0;
+    for (const timer of liste) {
+      const p = solposisjon(tidspunkt(timer), parseFloat(pos.b) || 0, parseFloat(pos.l) || 0);
+      flate()?.settSol(solretning(p.asimut, p.hoyde, pos.nord)); await new Promise((r) => setTimeout(r, 120));
+      const data = flate()?.bilde(); if (!data) continue;
+      await (window as any).vidde.lagreBase64(`${mappe}/Skygge ${dato} kl ${klTekst(timer).replace(":", "")}.png`, data); n++;
+    }
+    flate()?.settSol(solretning(sp.asimut, sp.hoyde, pos.nord));
+    melding(t("{0} skyggebilder lagret i {1}", n, mappe));
+  };
+  return <div className="va-solpanel">
+    <div className="va-solpanel-topp"><b>{t("Sol og skygge")}</b><button className="va-lenke" onClick={lukk}>×</button></div>
+    <label>{t("Dato")}<input type="date" value={dato} onChange={(e) => settDato(e.target.value)} /></label>
+    <div className="va-solknapper">{[["03-21", "Vårjevndøgn"], ["06-23", "Sankthans"], ["09-23", "Høstjevndøgn"], ["12-21", "Vintersolverv"]].map(([md, n]) =>
+      <button key={md} onClick={() => settDato(`${dato.slice(0, 4)}-${md}`)} className={dato.endsWith(md) ? "aktiv" : ""}>{t(n)}</button>)}</div>
+    <label>{t("Klokkeslett")} <b>{klTekst(kl)}</b><input type="range" min={3} max={23} step={0.25} value={kl} onChange={(e) => settKl(parseFloat(e.target.value))} /></label>
+    <div className="va-solrad"><label>{t("Breddegrad")}<input value={pos.b} onChange={(e) => settPos({ ...pos, b: e.target.value })} onBlur={() => lagrePos(pos.b, pos.l)} /></label>
+      <label>{t("Lengdegrad")}<input value={pos.l} onChange={(e) => settPos({ ...pos, l: e.target.value })} onBlur={() => lagrePos(pos.b, pos.l)} /></label></div>
+    <p className="va-dempet"><small>{sp.hoyde > 0 ? t("Sola står i {0}° (fra nord) og {1}° over horisonten.", Math.round(sp.asimut), Math.round(sp.hoyde)) : t("Sola er under horisonten.")} {t("Lokal tid på denne maskinen. Sann nord fra prosjektinformasjonen ({0}°).", pos.nord)}</small></p>
+    <label>{t("Skyggediagram kl.")}<input value={tider} onChange={(e) => settTider(e.target.value)} /></label>
+    <button className="hoved" onClick={diagram}>{t("Lagre skyggediagram …")}</button>
+  </div>;
+}
+
 /** Buet vegg: radien kan endres; endene står fast. */
 function Bueradius({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const r0 = String(Math.round((e as any).bueradius * 1000)); const [r, settR] = useState(r0);
