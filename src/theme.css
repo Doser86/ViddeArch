@@ -686,3 +686,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-el-liste::-webkit-scrollbar, .va-el-tre::-webkit-scrollbar, .va-el-detalj::-webkit-scrollbar { width: 6px; }
 .va-el-liste::-webkit-scrollbar-thumb, .va-el-tre::-webkit-scrollbar-thumb, .va-el-detalj::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
 .va-el-liste::-webkit-scrollbar-track, .va-el-tre::-webkit-scrollbar-track, .va-el-detalj::-webkit-scrollbar-track { background: transparent; }
+.va-el-lag { table-layout: fixed; width: 100%; }
+.va-el-lag td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.va-el-lag td:last-child { width: 64px; text-align: right; white-space: nowrap; }
+.va-el-detalj { overflow-x: hidden; }

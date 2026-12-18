@@ -2491,6 +2491,7 @@ const O: Record<string, [string, string, string]> = {
   "Overgurt": ["Top chord", "Obergurt", "Pas górny"],
   "Undergurt": ["Bottom chord", "Untergurt", "Pas dolny"],
   "Diagonal": ["Web", "Diagonale", "Krzyżulec"],
+  "Ny type …": ["New type …", "Neuer Typ …", "Nowy typ …"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

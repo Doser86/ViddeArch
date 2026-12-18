@@ -2005,9 +2005,9 @@ export default function App() {
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
-      {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => { settTypebeh(null); settTypebehStart(null); }} startId={typebehStart} />}
       {elementDlg && <Elementdialog typer={(status?.typer || []) as TypeInfo[]} vt={vtyper} kjor={kjor} lukk={() => settElementDlg(false)}
         rediger={(k, id) => { settTypebehStart(id || null); settTypebeh(k); }} bruk={brukElement} />}
+      {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => { settTypebeh(null); settTypebehStart(null); }} startId={typebehStart} />}
       {multi && (() => {
         const kjorMulti = async () => { const m = multi; settMulti(null); const r = await kjor("multipliser", { ids: m.ids, art: m.art, antall: parseInt(m.antall) || 0, dx: (parseFloat(m.dx) || 0) / 1000, dy: (parseFloat(m.dy) || 0) / 1000, vinkel: parseFloat(m.vinkel) || 0, senter: [(parseFloat(m.cx) || 0) / 1000, (parseFloat(m.cy) || 0) / 1000], fordel: m.fordel }); if (r?.nye) settMelding(t("{0} kopier laget", r.nye.length)); };
         const n = parseInt(multi.antall) || 0;
@@ -3013,12 +3013,12 @@ function Elementdialog({ typer, vt, kjor, lukk, rediger, bruk }: { typer: TypeIn
           <div className="va-el-stortbilde"><TypeBilde ti={v.ti} bredde={220} hoyde={90} /></div>
           <h4>{t(v.ti.navn)}</h4>
           <p className="va-tom">{t(v.kat.navn)}{v.ti.gruppe ? " · " + t(v.ti.gruppe) : ""}{v.ti.tykkelse ? ` · ${Math.round(v.ti.tykkelse * 1000)} mm` : ""}{v.ti.bredde ? ` · ${Math.round(v.ti.bredde * 1000)} × ${Math.round((v.ti.hoyde || 0) * 1000)} mm` : ""}</p>
-          {!!v.ti.lag?.length && <table className="va-tabell"><tbody>{v.ti.lag.map((l, i) => <tr key={i}><td>{t(l.materiale)}</td><td style={{ textAlign: "right" }}>{Math.round(l.tykkelse * 10000) / 10} mm</td></tr>)}</tbody></table>}
+          {!!v.ti.lag?.length && <table className="va-tabell va-el-lag"><tbody>{v.ti.lag.map((l, i) => <tr key={i}><td title={t(l.materiale)}>{t(l.materiale)}</td><td>{Math.round(l.tykkelse * 10000) / 10} mm</td></tr>)}</tbody></table>}
           <div className="va-el-knapper">
             <button className="hoved" onClick={() => bruk(v.kat.v, v.ti, v.bibliotek)}>{t("Bruk i tegningen")}</button>
             {kanRedigere(v) && <button onClick={() => rediger(v.kat.k, v.ti.id)}>{t("Rediger …")}</button>}
             {(v.ti.lag?.length || !v.bibliotek) && <button onClick={() => kopier(v)}>{v.bibliotek ? t("Lag egen kopi") : t("Dupliser")}</button>}
-            {[...sjikt, "IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(v.kat.k) && <button onClick={() => rediger(v.kat.k)}>{t("Ny {0} …", t(v.kat.navn).toLowerCase())}</button>}
+            {[...sjikt, "IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(v.kat.k) && <button onClick={() => rediger(v.kat.k)}>{t("Ny type …")}</button>}
           </div>
           {v.bibliotek && !v.ti.lag?.length && <p className="va-tom">{t("Elementet kommer fra biblioteket. Innstillingene endres i verktøyet når du bruker det.")}</p>}
           {!!grupper.length && <><h4>{t("Mine grupper")}</h4>
