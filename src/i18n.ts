@@ -1556,6 +1556,7 @@ const O: Record<string, [string, string, string]> = {
   "Linjen er for kort": ["The line is too short", "Die Linie ist zu kurz", "Linia jest za krótka"],
   "Klikk på en 2D-linje eller en vegg som linjen skal forlenges til": ["Click a 2D line or a wall to extend the line to", "Klicken Sie eine 2D-Linie oder Wand, bis zu der verlängert werden soll", "Kliknij linię 2D lub ścianę, do której przedłużyć linię"],
   "Linjen treffer ikke målet – de er parallelle": ["The line does not reach the target – they are parallel", "Die Linie trifft das Ziel nicht – sie sind parallel", "Linia nie trafia w cel – są równoległe"],
+  "Dra for å trykke eller trekke sideflaten": ["Drag to push or pull the side face", "Ziehen, um die Seitenfläche zu drücken oder zu ziehen", "Przeciągnij, aby wcisnąć lub wyciągnąć ścianę boczną"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

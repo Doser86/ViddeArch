@@ -193,7 +193,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Bjelketyper: dekkes av profilbiblioteket og favoritter (★) i Bjelke-verktøyet
 - [x] Morph og terrengflater: dra hjørner og kanter i planen (som dekker)
 - [x] Høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned (hele centimeter), høyden vises mens du drar (0.67.0)
-- [x] (0.84.0) Morph: skrå toppflater med hjørnehøyder; sideflater trykkes/trekkes med kanthåndtakene i planen (Alt + kant). [ ] Dra flater direkte i 3D.
+- [x] (0.84.0) Morph: skrå toppflater med hjørnehøyder; sideflater trykkes/trekkes med kanthåndtakene i planen (Alt + kant). [x] (0.89.0) Sideflatene trykkes/trekkes direkte i 3D (blå håndtak midt på hver flate når morphen er valgt); toppen med det gule høydehåndtaket.
 - [x] Feil: skravuren for byggets fotavtrykk fra situasjonsplanen ble vist inne i bygget i nederste etasje (0.66.1)
 
 ## USA-enheter (0.68.0)

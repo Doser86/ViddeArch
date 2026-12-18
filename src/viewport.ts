@@ -289,7 +289,59 @@ export class Tegneflate {
     this.rendre();
   }
 
-  rendre() { this.skalRendre = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); }
+  rendre() { this.skalRendre = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); this.plasserFlateGrep(); }
+
+  // ---------- trykk/trekk sideflatene på en valgt morph i 3D (som Push/Pull i ArchiCAD) ----------
+  private flateGrep: HTMLDivElement[] = [];
+  private flateDel(): Element | null {
+    if (this.modus !== "3d" || this.valgt.size !== 1) return null;
+    const el = this.elementer.get([...this.valgt][0]);
+    return el && !el.pakke.ref && el.pakke.klasse === "IfcBuildingElementProxy" && /^Morph/.test(el.pakke.navn || "") && (el.pakke as any).omriss?.length >= 3 ? el : null;
+  }
+  private plasserFlateGrep() {
+    const el = this.flateDel();
+    const om: number[][] = el ? (el.pakke as any).omriss : [];
+    while (this.flateGrep.length < om.length) {
+      const d = document.createElement("div"); d.className = "va-flategrep"; d.title = t("Dra for å trykke eller trekke sideflaten");
+      const i = this.flateGrep.length; d.addEventListener("pointerdown", (e) => this.dragFlate(e, i)); this.vert.appendChild(d); this.flateGrep.push(d);
+    }
+    this.flateGrep.forEach((d, i) => { if (i >= om.length) d.style.display = "none"; });
+    if (!el) return;
+    const b = new THREE.Box3().setFromObject(el.gruppe); const zm = (b.min.z + b.max.z) / 2;
+    om.forEach((a, i) => {
+      const c = om[(i + 1) % om.length]; const q = new THREE.Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, zm);
+      const v = q.project(this.perspektiv); const d = this.flateGrep[i];
+      if (v.z > 1) { d.style.display = "none"; return; }
+      d.style.display = "block"; d.style.left = `${((v.x + 1) / 2) * this.vert.clientWidth}px`; d.style.top = `${((1 - v.y) / 2) * this.vert.clientHeight}px`;
+    });
+  }
+  private dragFlate(e: PointerEvent, i: number) {
+    const el = this.flateDel(); if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    const om: number[][] = (el.pakke as any).omriss; const a = om[i], c = om[(i + 1) % om.length];
+    // utover-normalen til kanten (omrisset går mot klokka)
+    let areal = 0; for (let k = 0; k < om.length; k++) { const p = om[k], q = om[(k + 1) % om.length]; areal += p[0] * q[1] - q[0] * p[1]; }
+    const ux = c[0] - a[0], uy = c[1] - a[1], L = Math.hypot(ux, uy) || 1; const sg = areal >= 0 ? 1 : -1;
+    const n = new THREE.Vector3(sg * uy / L, -sg * ux / L, 0);
+    const b = new THREE.Box3().setFromObject(el.gruppe); const start = new THREE.Vector3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (b.min.z + b.max.z) / 2);
+    const plan = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1), start);
+    const pkt = (ev: PointerEvent) => { this.ray.setFromCamera(this.ndc(ev), this.perspektiv); const q = new THREE.Vector3(); return this.ray.ray.intersectPlane(plan, q) ? q : null; };
+    const p0 = pkt(e); if (!p0) return;
+    this.kontroll3d.enabled = false; const id = el.pakke.id; let dd = 0;
+    const flytt = (ev: PointerEvent) => {
+      const q = pkt(ev); if (!q) return;
+      dd = Math.round(q.clone().sub(p0).dot(n) * 100) / 100;
+      const g = this.flateGrep[i]; const v = start.clone().add(n.clone().multiplyScalar(dd)).project(this.perspektiv);
+      g.style.left = `${((v.x + 1) / 2) * this.vert.clientWidth}px`; g.style.top = `${((1 - v.y) / 2) * this.vert.clientHeight}px`;
+      if (this.hoydeLapp) { this.hoydeLapp.textContent = `${dd >= 0 ? "+" : ""}${visLengde(dd)} ${enhetNavn()}`; this.hoydeLapp.style.display = "block"; this.hoydeLapp.style.left = g.style.left; this.hoydeLapp.style.top = `${parseFloat(g.style.top) - 34}px`; }
+    };
+    const slipp = () => {
+      window.removeEventListener("pointermove", flytt); window.removeEventListener("pointerup", slipp); this.kontroll3d.enabled = true;
+      if (this.hoydeLapp) this.hoydeLapp.style.display = "none";
+      if (Math.abs(dd) > 0.004) void this.h.forskyvKant?.(id, i, dd); else this.rendre();
+    };
+    window.addEventListener("pointermove", flytt); window.addEventListener("pointerup", slipp);
+  }
 
   // ---------- høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned ----------
   private hoydeGrep: HTMLDivElement | null = null;
