@@ -107,9 +107,9 @@ class Takrenner:
             utstikk = float(td["utstikk"]) if td else 0.0
             for p0, p1, n in linjer:
                 u = (p1 - p0) / np.linalg.norm(p1 - p0)
-                senter = lambda p: p + n * (r + 0.02)
-                L = float(np.linalg.norm(p1 - p0)) + 2 * (r + 0.02)
-                start = senter(p0) - u * (r + 0.02)
+                senter = lambda p: p + n * (r + 0.035)  # fri av takfotbordet (23 mm)
+                L = float(np.linalg.norm(p1 - p0)) + 2 * (r + 0.035)
+                start = senter(p0) - u * (r + 0.035)
                 prof = []
                 for i in range(17):
                     v = math.pi * i / 16
@@ -138,7 +138,7 @@ class Takrenner:
                 sirk = self.f.createIfcCircleHollowProfileDef("AREA", "Nedløp", None, P(rr), P(0.0006))
                 topp = zmin - r + 0.01
                 # nedløpet går fra rennen, i en svanehals inn til veggen og ned langs veggen
-                inn = max(0.0, (r + 0.02) + utstikk - (rr + 0.03))
+                inn = max(0.0, (r + 0.035) + utstikk - (rr + 0.03))
                 vegg = q - n * inn
                 z1 = topp - 0.15
                 z2 = z1 - inn  # 45°

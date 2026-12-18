@@ -245,3 +245,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.112.0) Attikk på flate tak (velg taket → Attikk): lav vegg langs takkanten med beslag på toppen (standard 400 mm over takflaten), følger taket når det endres. IFC: IfcWall PARAPET.
 - ✓ (0.113.0) Forskyv (offset) for 2D: linjer og polylinjer forskyves parallelt (med gjærede hjørner), skravurer og revisjonsskyer vokser eller krymper – også som kopi, som ArchiCADs Offset.
 - ✓ (0.114.0) Sjakt (Bygningsdeler → Sjakt): tegn omrisset, og det lages hull i alle dekker og tak fra etasjen opp til valgt etasje (standard: helt opp og gjennom taket). Gulvet i nederste etasje beholdes.
+- ✓ (0.115.0) Vindskier og takfotbord (velg taket → Vindskier og takfotbord): bord utenpå alle ytterkanter av taket – takfotbord på vannrette kanter, vindskier på skrå gavlkanter – som dekker takets endeflate. Følger taket når det endres; takrennene ligger fri av bordet.

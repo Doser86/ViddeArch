@@ -3028,6 +3028,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
     <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
     <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
+    <Kantbordfelt id={e.id} d={(e as any).kantbord} kjor={kjor} />
     {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Kanter")}</h4>
@@ -3055,6 +3056,19 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Vindskier og takfotbord langs takkantene. */
+function Kantbordfelt({ id, d, kjor }: { id: string; d: { hoyde: number | null; tykkelse: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  return <>
+    <h4>{t("Vindskier og takfotbord")}</h4>
+    {!d && <><p className="va-dempet"><small>{t("Bord utenpå takkantene: takfotbord langs takfoten og vindskier langs gavlene. Høyden dekker takets endeflate.")}</small></p>
+      <button onClick={() => kjor("kantbord", { id })}>{t("Legg på vindskier")}</button></>}
+    {d && <>
+      <MmFelt tittel="Tykkelse" verdi={d.tykkelse} send={(v) => kjor("kantbord", { id, hoyde: d.hoyde, tykkelse: v })} />
+      <button onClick={() => kjor("fjernKantbord", { id })}>{t("Fjern vindskier")}</button>
+    </>}
   </>;
 }
 
