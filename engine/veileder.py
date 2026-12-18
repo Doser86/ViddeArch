@@ -212,6 +212,16 @@ class Veileder:
         except Exception:
             pass
 
+        # trapp gjennom dekke uten hull
+        try:
+            gj = self._trapp_gjennom_dekker()
+            if gj:
+                legg("trappehull", "viktig", "Trappen går gjennom dekket uten hull",
+                     "Trappen og dekket kolliderer, og dekket telles med der trappeåpningen skal være. Lag hull i dekket over trappen.",
+                     [t.GlobalId for t, _s, _o in gj], handling="trappehull", knapp="Lag trappehull")
+        except Exception:
+            pass
+
         # bruksenheter: når prosjektet har enheter, skal alle rom ligge i en (fellesareal er også en enhet)
         try:
             soner = [z for z in self.f.by_type("IfcZone") if z.ObjectType == "BRUKSENHET"]

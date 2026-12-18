@@ -80,6 +80,9 @@ class Dokument:
                 if it.is_a("IfcExtrudedAreaSolid") and abs(it.Depth - self.tilp(hoyde[beh.GlobalId])) > 1e-6:
                     it.Depth = self.tilp(hoyde[beh.GlobalId])
                     berort.add(w.GlobalId)
+        # dekket over stopper veggen (underkant dekke), så veggen ikke går inn i etasjeskillet
+        if berort and hasattr(self, "tilpass_vegger_til_dekker"):
+            berort |= self.tilpass_vegger_til_dekker([self.f.by_guid(g) for g in berort])
         return berort
 
     # ---------- merker ----------

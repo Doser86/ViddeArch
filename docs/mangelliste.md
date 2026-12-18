@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+- ✓ (0.24.0) Vegger gikk inn i dekket over (etasjeskillet) – volumet ble telt dobbelt og IFC-modellen hadde kollisjoner. Nå stopper veggen under dekket, også når etasjehøyden endres.
+- ✓ (0.24.0) Trapp gjennom dekke uten hull: veilederen varsler og lager trappehullet med ett klikk. Et typisk hus (L, T-skjøter, dør, vindu, to dekker, valmtak, trapp) har nå 0 kollisjoner.
 - ✓ (0.23.0) En vegg tegnet inn til midten av en annen vegg (T-skjøt) gikk tvers gjennom den andre veggen ut til fasaden, i plan og i 3D. Nå kobles T-skjøter og veggen kuttes mot innsiden.
 - ✓ (0.21.0) Sirkel og spline fra verktøylinjen ble ikke lagret (bare via kommando) – rettet og testet med ekte klikk.
 - ✓ (0.21.0) Situasjonsplanen var ikke med i Prosjektkartet – lagt til.

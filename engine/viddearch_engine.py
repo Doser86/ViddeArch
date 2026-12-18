@@ -62,8 +62,9 @@ from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
+from skjoter import Skjoter, Trappehull  # noqa: E402
 
-VERSJON = "0.23.0"
+VERSJON = "0.24.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -86,7 +87,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -482,6 +483,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 self._pset(v, "ViddeArch_Topp", {"TilEtasjenOver": True})
             berort = {v.GlobalId}
             berort |= self._koble_hjorner(v)
+            berort |= self.tilpass_vegger_til_dekker([v])
             return {"id": v.GlobalId}, berort
         return self.kjor(fn)
 
@@ -582,7 +584,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             m[0][3], m[1][3], m[2][3] = self.tilp(ox), self.tilp(oy), self.tilp(kote - tykkelse)
             API("geometry.edit_object_placement", self.f, product=s, matrix=m, is_si=False)
             API("spatial.assign_container", self.f, relating_structure=e, products=[s])
-            return {"id": s.GlobalId}, {s.GlobalId}
+            berort = {s.GlobalId} | self.tilpass_vegger_til_dekker(None, [s])
+            return {"id": s.GlobalId}, berort
         return self.kjor(fn)
 
     def aapning(self, vegg_id, avstand, bredde, hoyde, brystning, art="dor", type_id=None, slag="SINGLE_SWING_LEFT", speil=False, egen=None):
@@ -1161,6 +1164,7 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "trappehull": lambda a: med_geometri(M.trappehull(a.get("id"))),
     "visninger": lambda a: M.visninger(),
     "lagreVisning": lambda a: M.lagre_visning(a.get("visning") or {}),
     "slettVisning": lambda a: M.slett_visning(a.get("navn", "")),
