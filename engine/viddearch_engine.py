@@ -70,7 +70,7 @@ from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
 
-VERSJON = "0.51.0"
+VERSJON = "0.52.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1119,6 +1119,21 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 mats, mid = ny
         except Exception:
             pass
+        # materialkategori (tre, mur, betong, metall …) brukes i 3D til mønster: stående kledning, teglrader, takplater
+        kat = {m_.Name: (m_.Category or "") for m_ in self.f.by_type("IfcMaterial")}
+        eget = ""
+        try:
+            mm_ = uel.get_material(el, should_skip_usage=True)
+            if mm_ is not None and mm_.is_a("IfcMaterial"):
+                eget = mm_.Category or ""
+            elif mm_ is not None and mm_.is_a("IfcMaterialLayerSet") and mm_.MaterialLayers:
+                eget = mm_.MaterialLayers[0].Material.Category or ""
+            elif mm_ is not None and mm_.is_a("IfcMaterialProfileSet") and mm_.MaterialProfiles:
+                eget = mm_.MaterialProfiles[0].Material.Category or ""
+        except Exception:
+            pass
+        for m_ in mats:
+            m_["kategori"] = kat.get(m_.get("navn") or "", "") or eget
         beh = self._beholder(el)
         ekstra = {}
         if el.is_a("IfcWall"):

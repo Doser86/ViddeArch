@@ -12,7 +12,7 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 export type ElementPakke = {
   id: string; klasse: string; navn: string; etasje: string | null; ifcLag?: string; omriss?: number[][] | null; hull?: { id: string; omriss: number[][] }[];
-  v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string }[];
+  v: string; f: string; m: string; mat: { farge: number[]; gjennomsiktig: number; navn: string; kategori?: string }[];
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
@@ -72,7 +72,8 @@ export class Tegneflate {
   private kontrollPlan: OrbitControls;
   private elementer = new Map<string, Element>();
   private matCache = new Map<string, THREE.Material>();
-  private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  // baksider (synlige der modellen er kuttet): skjøvet litt bort, så de aldri tegnes over forsiden på tynne deler (dørblad, karmer)
+  private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
   // tynne, dempede kanter i 3D (som ArchiCADs konturer), så materialene og lyset bærer bildet
   private kantMat = new THREE.LineBasicMaterial({ color: 0x3a3d4a, transparent: true, opacity: 0.18 });
@@ -115,11 +116,13 @@ export class Tegneflate {
   private lagHimmel(mork: boolean) {
     const c = document.createElement("canvas"); c.width = 2; c.height = 256; const g = c.getContext("2d")!;
     const gr = g.createLinearGradient(0, 0, 0, 256);
-    if (mork) { gr.addColorStop(0, "#1c2340"); gr.addColorStop(0.55, "#3a4466"); gr.addColorStop(1, "#5d6680"); }
+    // dagslyshimmel også i mørkt tema: modellen skal se ut som i virkeligheten, bare litt dempet
+    if (mork) { gr.addColorStop(0, "#5f7fae"); gr.addColorStop(0.6, "#a9bdd6"); gr.addColorStop(1, "#d9dcd8"); }
     else { gr.addColorStop(0, "#8fb4e8"); gr.addColorStop(0.6, "#d6e4f5"); gr.addColorStop(1, "#f3f1ec"); }
     g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
+  private taake = new THREE.Fog(0xd9dcd8, 90, 380);
   private composer: EffectComposer | null = null;
   private gtao: GTAOPass | null = null;
   /** Pen 3D: skygger og ambient occlusion. Kan slås av på svake maskiner. */
@@ -173,7 +176,8 @@ export class Tegneflate {
     const mot = new THREE.DirectionalLight(0xdfe8ff, 0.45); mot.position.set(-30, 40, 20); this.scene.add(mot);
     // himmel og bakke i 3D (skjules i plan)
     this.himmel = this.lagHimmel(true);
-    this.bakke = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0xc9ccc2, roughness: 1 }));
+    this.bakke = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1 }));
+    this.leggTilMonster(this.bakke.material as THREE.MeshStandardMaterial, 4);
     this.bakke.receiveShadow = true; this.bakke.position.z = -0.02; this.bakke.renderOrder = -10; this.scene.add(this.bakke);
 
     this.rutenett = new THREE.GridHelper(200, 200, 0x6366f1, 0x6366f1);
@@ -227,7 +231,8 @@ export class Tegneflate {
     if (this.planData) this.settPlanvisning(this.planData);
     this.renderer.setClearColor(mork ? 0x131521 : 0xf8fafc);
     this.himmel = this.lagHimmel(mork); if (this.modus === "3d") this.scene.background = this.himmel;
-    (this.bakke.material as THREE.MeshStandardMaterial).color.set(mork ? 0x6f746c : 0xc9ccc2);
+    this.taake.color.set(mork ? 0xd9dcd8 : 0xf3f1ec);
+    (this.bakke.material as THREE.MeshStandardMaterial).color.set(mork ? 0x6b7563 : 0x9aa58a);
     this.kantMat.color.set(mork ? 0x05060a : 0x1b1e2b); this.kantMat.opacity = mork ? 0.45 : 0.28;
     this.bakMat.color.set(mork ? 0x4a4f6e : 0x3b3f58);
     this.rendre();
@@ -260,6 +265,8 @@ export class Tegneflate {
       this.kutt.constant = this.etasje.kote + this.kuttHoyde;
       this.renderer.clippingPlanes = [this.kutt];
     } else this.renderer.clippingPlanes = [];
+    // dis mot horisonten i 3D, så bakken ikke slutter med en hard kant
+    this.scene.fog = this.modus === "3d" ? this.taake : null;
     if (this.modus === "3d" && this.pen3d) {
       if (!this.composer) {
         try {
@@ -341,15 +348,61 @@ export class Tegneflate {
   }
 
   // ---------- elementer ----------
-  private materiale(farge: number[], gjennomsiktig: number) {
-    const key = farge.map((x) => x.toFixed(3)).join(",") + "|" + gjennomsiktig.toFixed(2);
+  /** Hvilket overflatemønster et materiale får i 3D, ut fra materialkategori, navn og hva slags del det er. */
+  private monsterFor(klasse: string, m: { navn: string; kategori?: string; gjennomsiktig: number }): number {
+    const k = (m.kategori || "").toLowerCase(), n = (m.navn || "").toLowerCase();
+    if (m.gjennomsiktig > 0.3) return 0;
+    if (/roof/i.test(klasse)) return /metal|steel|stål|plate/.test(k + n) ? 5 : /ceramic|stein|tegl|tile/.test(k + n) ? 2 : 6;
+    if (/kledning|panel/.test(n) || (k === "wood" && /wall/i.test(klasse))) return 1;
+    if (/brick|masonry|tegl|mur/.test(k + n)) return 3;
+    if (/concrete|betong/.test(k + n)) return 4;
+    return 0;
+  }
+  /** Prosedyremønstre i verdenskoordinater (delene har ikke teksturkoordinater): 1 stående kledning, 2 takstein,
+   *  3 tegl i forband, 4 betong, 5 stålplater med falser, 6 takpapp. */
+  private leggTilMonster(m: THREE.MeshStandardMaterial, mon: number) {
+    if (!mon) return;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.vaMon = { value: mon };
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vaPos; varying vec3 vaN;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvaPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vaN = normalize(mat3(modelMatrix) * objectNormal);");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vaPos; varying vec3 vaN; uniform int vaMon;
+float vaH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vaStoy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(vaH(i), vaH(i + vec2(1, 0)), f.x), mix(vaH(i + vec2(0, 1)), vaH(i + vec2(1, 1)), f.x), f.y); }
+float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 1.0 - b, g); }`)
+        .replace("#include <color_fragment>", `#include <color_fragment>
+{
+  vec3 n = normalize(vaN); float loddrett = 1.0 - smoothstep(0.55, 0.8, abs(n.z));
+  float u = abs(n.x) > abs(n.y) ? vaPos.y : vaPos.x; float z = vaPos.z; float f = 1.0;
+  if (abs(n.z) > 0.8 && vaMon == 4) { u = vaPos.x; z = vaPos.y; } // vannrette flater: mønster i planet, ikke striper
+  if (vaMon == 1) { float b = u / 0.148; float g = fract(b);
+    f = mix(1.0, mix(0.62, 1.0, vaFuge(g, 0.035)) * (0.94 + 0.1 * vaH(vec2(floor(b), 3.0))) * (0.96 + 0.06 * vaStoy(vec2(b * 4.0, z * 1.5))), loddrett); }
+  else if (vaMon == 2) { float r = z / 0.085; float g = fract(r); float rad = floor(r);
+    float s = fract(u / 0.3 + 0.5 * mod(rad, 2.0)); f = mix(0.68, 1.0, vaFuge(g, 0.12)) * mix(0.8, 1.0, vaFuge(s, 0.03)) * (0.92 + 0.12 * vaH(vec2(rad, floor(u / 0.3)))); }
+  else if (vaMon == 3) { float r = z / 0.075; float rad = floor(r); float s = fract(u / 0.25 + 0.5 * mod(rad, 2.0));
+    f = mix(1.0, mix(0.7, 1.0, vaFuge(fract(r), 0.12) * vaFuge(s, 0.04)) * (0.88 + 0.18 * vaH(vec2(rad, floor(u / 0.25 + 0.5 * mod(rad, 2.0))))), loddrett); }
+  else if (vaMon == 4) { f = 0.93 + 0.1 * vaStoy(vec2(u, z) * 7.0) + 0.04 * vaStoy(vec2(u, z) * 40.0); }
+  else if (vaMon == 5) { float s = fract(u / 0.475); f = mix(0.78, 1.0, vaFuge(s, 0.02)) * (0.97 + 0.04 * vaStoy(vec2(u, z) * 3.0)); }
+  else if (vaMon == 6) { f = 0.9 + 0.12 * vaStoy(vec2(u, z) * 25.0); }
+  diffuseColor.rgb *= f;
+}`);
+    };
+    m.customProgramCacheKey = () => "vaMon" + mon;
+  }
+  private materiale(farge: number[], gjennomsiktig: number, monster = 0) {
+    const key = farge.map((x) => x.toFixed(3)).join(",") + "|" + gjennomsiktig.toFixed(2) + "|" + monster;
     let m = this.matCache.get(key);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0,
-        color: new THREE.Color().setRGB(farge[0], farge[1], farge[2], THREE.SRGBColorSpace), side: THREE.FrontSide,
-        transparent: gjennomsiktig > 0.01, opacity: 1 - gjennomsiktig, depthWrite: gjennomsiktig < 0.5,
+      const glass = gjennomsiktig > 0.3;
+      m = new THREE.MeshStandardMaterial({ roughness: glass ? 0.04 : monster === 5 ? 0.45 : 0.82, metalness: glass ? 0.0 : monster === 5 ? 0.35 : 0,
+        color: new THREE.Color().setRGB(farge[0], farge[1], farge[2], THREE.SRGBColorSpace), side: glass ? THREE.DoubleSide : THREE.FrontSide,
+        transparent: gjennomsiktig > 0.01, opacity: glass ? Math.max(0.28, 1 - gjennomsiktig) : 1 - gjennomsiktig, depthWrite: gjennomsiktig < 0.5,
+        envMapIntensity: glass ? 2.2 : 1.0,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       });
+      this.leggTilMonster(m as THREE.MeshStandardMaterial, monster);
       this.matCache.set(key, m);
     }
     return m;
@@ -376,7 +429,7 @@ export class Tegneflate {
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const erRom = p.klasse === "IfcSpace";
-      const mats = p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig)) : [this.materiale([0.8, 0.8, 0.8], 0)];
+      const mats = p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig, this.monsterFor(p.klasse, m))) : [this.materiale([0.8, 0.8, 0.8], 0)];
       const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
       const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(geo, erRom ? this.romMateriale((p as any).rom?.farge) : mats); mesh.userData.id = p.id;
       const masker: THREE.Mesh[] = [mesh];

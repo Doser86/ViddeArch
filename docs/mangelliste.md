@@ -49,10 +49,12 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ Mål i 3D: klikk to punkter på modellen (fester seg til hjørner), viser lengde og høydeforskjell; Esc fjerner.
 - ✓ Origo (prosjektets nullpunkt) vises i plan og 3D med X/Y/Z-akser.
 - ✓ Vinduer og dører har IFC-stiler: glass gjennomsiktig blått, karm/ramme/sprosser/foring hvite, terskel eik.
-- ◐ 3D-utseende: tynnere og lysere kantlinjer. ☐ Teksturer, bedre materialer på vegger og tak, vurdering på maskin med skjermkort.
+- ✓ (0.52.0) 3D-utseende: mønstre etter materiale (stående kledning, takstein, tegl, betong, stålplater, takpapp), glass med refleks, dagslyshimmel med dis, gress på bakken. ☐ Ekte teksturer fra bilder, vurdering på maskin med skjermkort.
 - ☐ Målene fra planen vist i 3D.
 
 ## Feil funnet underveis
+
+- ✓ (0.52.0) Dører, karmer og andre tynne deler ble mørkeblå i 3D (baksidematerialet ble trukket fram foran forsiden).
 
 - ✓ (0.51.0) Lagret visning/kamera ble ikke tegnet før musa ble beveget (settKameraTilstand tegnet ikke på nytt).
 
