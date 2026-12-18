@@ -20,7 +20,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 2. Design-verktøy som mangler
 - ✓ (0.19.0) Takvindu i takflaten med åpning gjennom taket (vanlige størrelser, egne mål)
-- ☐ Hjørnevindu
+- ✓ (0.45.0) Hjørnevindu: to glassfelt som møtes i hjørnet uten post, veggene åpnes ut i hjørnet (Rediger → Hjørnevindu med to vegger valgt). Egen geometri, 0 kollisjoner.
 - ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ☐ Arker og takopplett.
 - ✓ (0.15.0) Sonegrense

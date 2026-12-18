@@ -196,6 +196,7 @@ export default function App() {
   const [mittBibl, settMittBibl] = useState<any[]>([]);
   const forslagImport = useRef<ImportValg | null>(null);
   const [forskyv, settForskyv] = useState<null | { ids: string[]; avstand: string; kopi: boolean }>(null);
+  const [hjv, settHjv] = useState<null | { ids: string[]; b1: string; b2: string; h: string; br: string; plass: string }>(null);
   const [soknadDialog, settSoknadDialog] = useState(false);
   const [kuttHoyde, settKuttHoyde] = useState(1.2);
   const [sporing, settSporing] = useState(true);
@@ -760,6 +761,7 @@ export default function App() {
         { navn: t("Lik avstand loddrett"), gjor: () => kjor("fordel", { ids: valgt, akse: "y" }) },
       ] },
       { navn: t("Avrund hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Avrund hjørner"), tekst: t("Gjelder alle hjørnene i flaten. Angre (Ctrl+Z) hvis resultatet ikke ble som ønsket."), enhet: "mm", verdi: "500", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000 }) }) },
+      { navn: t("Hjørnevindu …"), av: valgt.length !== 2, gjor: () => settHjv({ ids: valgt, b1: "1500", b2: "1500", h: "1400", br: "800", plass: "senter" }) },
       { navn: t("Avrund vegghjørne …"), av: valgt.length !== 2, gjor: () => settSporsmal({ tittel: t("Avrund vegghjørne"), tekst: t("Velg to vegger som møtes i et hjørne. Veggene kortes inn og en buet vegg av samme type settes inn mellom dem. Radien måles til referanselinjen."), enhet: "mm", verdi: "1500", tall: true, ok: (v) => kjor("avrundVegghjorne", { id1: valgt[0], id2: valgt[1], radius: Number(v) / 1000 }) }) },
       { navn: t("Fas hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Fas hjørner"), tekst: t("Avstanden fra hjørnet langs hver kant."), enhet: "mm", verdi: "300", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000, fas: true }) }) },
       { skille: true, navn: "" },
@@ -844,6 +846,7 @@ export default function App() {
         { navn: t("Snu veggretning"), gjor: () => kjor("snuVegg", { ids }) },
         { navn: t("Referanselinje"), under: [["ute", "Ytterkant"], ["senter", "Senter"], ["inne", "Innerkant"]].map(([k, n]) => ({ navn: t(n), gjor: () => kjor("byttReferanse", { ids, ref: k }) })) },
         { navn: t("Del vegg"), gjor: () => settVerktoy("del") },
+        ...(ids.length === 2 ? [{ navn: t("Hjørnevindu …"), gjor: () => settHjv({ ids, b1: "1500", b2: "1500", h: "1400", br: "800", plass: "senter" }) }] : []),
       ] as MenyPunkt[] : []),
       { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
       { navn: t("Kopier til etasjer …"), gjor: () => settEtasjeDialog(true) },
@@ -1220,6 +1223,21 @@ export default function App() {
             <label className="va-hake"><input type="checkbox" checked={forskyv.kopi} onChange={(e) => settForskyv({ ...forskyv, kopi: e.target.checked })} />{t("Lag kopi")}</label>
             <div className="va-dialog-knapper"><button onClick={() => settForskyv(null)}>{t("Avbryt")}</button>
               <button className="hoved" onClick={async () => { const f = forskyv; settForskyv(null); await kjor("forskyv", { ids: f.ids, avstand: (parseFloat(f.avstand) || 0) / 1000, kopi: f.kopi }); }}>{t("Forskyv")}</button></div>
+          </div>
+        </div>
+      )}
+      {hjv && (
+        <div className="va-dialog-bak" onClick={() => settHjv(null)}>
+          <div className="va-dialog" style={{ width: 380 }} onClick={(e) => e.stopPropagation()}>
+            <h3>{t("Hjørnevindu")}</h3>
+            <p className="va-tom">{t("To glassfelt som møtes i hjørnet uten post. Veggene åpnes helt ut i hjørnet. Bredden måles fra der glassene møtes.")}</p>
+            {([["b1", "Bredde langs første vegg"], ["b2", "Bredde langs andre vegg"], ["h", "Høyde"], ["br", "Brystning"]] as const).map(([k, n]) => (
+              <label key={k}>{t(n)}<input type="number" step="10" value={(hjv as any)[k]} onChange={(e) => settHjv({ ...hjv, [k]: e.target.value })} /><i>mm</i></label>))}
+            <label>{t("Plassering i veggen")}<select value={hjv.plass} onChange={(e) => settHjv({ ...hjv, plass: e.target.value })}>
+              <option value="utvendig">{t("Mot utside (i vindsperreplanet)")}</option><option value="senter">{t("Senter")}</option><option value="innvendig">{t("Mot innside")}</option></select></label>
+            <div className="va-dialog-knapper"><button onClick={() => settHjv(null)}>{t("Avbryt")}</button>
+              <button className="hoved" onClick={async () => { const d = hjv; settHjv(null); const n = (x: string) => (parseFloat(x) || 0) / 1000;
+                await kjor("hjornevindu", { id1: d.ids[0], id2: d.ids[1], bredde1: n(d.b1), bredde2: n(d.b2), hoyde: n(d.h), brystning: n(d.br), plassering: d.plass }); }}>{t("Sett inn")}</button></div>
           </div>
         </div>
       )}
