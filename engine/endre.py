@@ -92,7 +92,7 @@ class Endre:
         except Exception:
             return False
 
-    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None, sprosser=None, foring=None, terskel=None):
+    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None, sprosser=None, foring=None, terskel=None, speil_ny=None):
         """Endrer mål og slagretning på en dør eller et vindu. Delen bygges på nytt på samme sted med samme egenskaper."""
         el = self.f.by_guid(gid)
         if not (el.is_a("IfcDoor") or el.is_a("IfcWindow")):
@@ -119,7 +119,7 @@ class Endre:
                 "felt": getattr(el, "PartitioningType", None), "apning": egen_ps.get("Apning"), "terskel": terskel if terskel is not None else egen_ps.get("Terskel"),
                 "sprosser": sprosser if sprosser is not None else egen_ps.get("Sprosser"),
                 "foring": foring if foring is not None else egen_ps.get("Foring", True)}
-        speil = self._er_speilet(el, vegg)
+        speil = self._er_speilet(el, vegg) if speil_ny is None else bool(speil_ny)
         slag = slag or getattr(el, "OperationType", None) or "SINGLE_SWING_LEFT"
         merke, navn = el.Tag, el.Name
         mid = float(avstand) if avstand is not None else midt
@@ -129,6 +129,46 @@ class Endre:
             ny = self.f.by_guid(res["id"])
             ny.Tag, ny.Name = merke, navn or ny.Name
             return res, set(b1) | set(b2)
+        return self.kjor(fn)
+
+
+SIDEBYTTE = {"SINGLE_SWING_LEFT": "SINGLE_SWING_RIGHT", "SINGLE_SWING_RIGHT": "SINGLE_SWING_LEFT",
+             "DOUBLE_SWING_LEFT": "DOUBLE_SWING_RIGHT", "DOUBLE_SWING_RIGHT": "DOUBLE_SWING_LEFT",
+             "SLIDING_TO_LEFT": "SLIDING_TO_RIGHT", "SLIDING_TO_RIGHT": "SLIDING_TO_LEFT"}
+
+
+class SnuAapning:
+    def snu_aapninger(self, ids, hva="inn_ut"):
+        """Snur dører og vinduer som i ArchiCAD. hva = 'inn_ut': slår til den andre siden av veggen;
+        'venstre_hoyre': hengslene på den andre siden (slagretning speiles)."""
+        if hva not in ("inn_ut", "venstre_hoyre"):
+            raise ValueError("Ukjent måte å snu på")
+        deler = [self.f.by_guid(g) for g in ids or []]
+        deler = [d for d in deler if d.is_a("IfcDoor") or d.is_a("IfcWindow")]
+        if not deler:
+            raise ValueError("Velg dørene eller vinduene som skal snus")
+
+        def fn():
+            berort = set()
+            nye = []
+            for el in deler:
+                if hva == "inn_ut":
+                    vegg = self._aapning_data(el)[0]
+                    res, b = self.endre_aapning(el.GlobalId, speil_ny=not self._er_speilet(el, vegg))
+                elif el.is_a("IfcDoor"):
+                    gammel = getattr(el, "OperationType", None) or "SINGLE_SWING_LEFT"
+                    ny = SIDEBYTTE.get(gammel)
+                    if ny is None:
+                        continue  # dobbeltdører er like på begge sider
+                    res, b = self.endre_aapning(el.GlobalId, slag=ny)
+                else:
+                    d = uel.get_pset(el, "ViddeArch_Aapning") or {}
+                    hs = "hoyre" if d.get("Hengsel", "venstre") == "venstre" else "venstre"
+                    self._pset(el, "ViddeArch_Aapning", {"Hengsel": hs})
+                    res, b = {"id": el.GlobalId}, {el.GlobalId}
+                nye.append(res["id"])
+                berort |= set(b)
+            return {"ids": nye, "antall": len(nye)}, berort
         return self.kjor(fn)
 
 

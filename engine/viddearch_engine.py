@@ -61,7 +61,7 @@ from penner import Penner  # noqa: E402
 from anno2d import Anno2D, Trim  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne, VeggHjorne  # noqa: E402
-from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
+from endre import Endre, EndreTak, Takvindu, EndreTrapp, SnuAapning  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
@@ -70,12 +70,21 @@ from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
 from maalstil import Maalstil, AssosiativeMaal  # noqa: E402
+from automaal import Automaal  # noqa: E402
+from etasjeoppsett import Etasjeoppsett  # noqa: E402
+from hjornekasse import Hjornekasser  # noqa: E402
+from vegg_snu import VeggSnu  # noqa: E402
+from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 from sjikt3d import Sjikt3D  # noqa: E402
+from verktoytyper import Verktoytyper  # noqa: E402
+from typebehandler import Typebehandler  # noqa: E402
+from innstillinger import Innstillinger  # noqa: E402
+from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.63.0"
+VERSJON = "0.64.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -98,7 +107,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -120,7 +129,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         self.angre, self.gjor_om = [], []
         self.endret = False
 
-    def ny(self, etasjer=2, etasjehoyde=3.0, navn="Nytt prosjekt"):
+    def ny(self, etasjer=2, etasjehoyde=3.0, navn="Nytt prosjekt", rader=None, nederste=0.0):
         f = API("project.create_file", version="IFC4")
         self.f = f
         self.ref = {}
@@ -142,8 +151,15 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         API("aggregate.assign_object", f, relating_object=tomt, products=[bygg])
         self.sti = None
         self._etter_lasting()
-        for i in range(int(etasjer)):
-            self._ny_etasje(f"Plan {i + 1}", i * float(etasjehoyde), bygg)
+        if rader:
+            kote = float(nederste or 0.0)
+            for r in rader:
+                e = self._ny_etasje(str(r.get("navn") or "Plan"), kote, bygg)
+                self._pset(e, "ViddeArch_Etasje", {"Hoyde": float(r.get("hoyde") or 3.0)})
+                kote += float(r.get("hoyde") or 3.0)
+        else:
+            for i in range(int(etasjer)):
+                self._ny_etasje(f"Plan {i + 1}", i * float(etasjehoyde), bygg)
         self._standardtyper()
         self.f.set_history_size(200)
         self.angre, self.gjor_om = [], []
@@ -261,7 +277,13 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut.append({"id": e.GlobalId, "navn": e.Name or "", "kote": self.tilm(kote or 0)})
         ut.sort(key=lambda x: x["kote"])
         for i, e in enumerate(ut):
-            e["hoyde"] = (ut[i + 1]["kote"] - e["kote"]) if i + 1 < len(ut) else 3.0
+            if i + 1 < len(ut):
+                e["hoyde"] = ut[i + 1]["kote"] - e["kote"]
+            else:
+                try:
+                    e["hoyde"] = self._lagret_hoyde(self.f.by_guid(e["id"])) or 3.0
+                except Exception:
+                    e["hoyde"] = 3.0
         return ut
 
     def etasje(self, gid):
@@ -364,7 +386,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 
     def typer(self):
         ut = []
-        for klasse in ("IfcWallType", "IfcSlabType", "IfcDoorType", "IfcWindowType", "IfcDoorStyle", "IfcWindowStyle"):
+        for klasse in ("IfcWallType", "IfcSlabType", "IfcRoofType", "IfcDoorType", "IfcWindowType", "IfcDoorStyle", "IfcWindowStyle"):
             for t in self.alle(klasse):
                 d = uel.get_pset(t, "ViddeArch_Type") or {}
                 mat = uel.get_material(t)
@@ -376,7 +398,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ut.append({"id": t.GlobalId, "klasse": {"IfcDoorStyle": "IfcDoorType", "IfcWindowStyle": "IfcWindowType"}.get(klasse, klasse),
                            "navn": t.Name or "", "tykkelse": self.type_tykkelse(t), "gruppe": d.get("Gruppe") or "", "lag": lag,
                            "bredde": d.get("Bredde"), "hoyde": d.get("Hoyde"), "brystning": d.get("Brystning"),
-                           "slag": getattr(t, "OperationType", None), "type": uel.get_predefined_type(t)})
+                           "slag": getattr(t, "OperationType", None), "type": uel.get_predefined_type(t),
+                           "brukt": len(uel.get_types(t) or []), "egen": d.get("Gruppe") == "Egne typer"})
         return ut
 
     def _mat_farge(self, m):
@@ -1055,9 +1078,16 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 e.Name = navn
             if kote is not None:
                 e.Elevation = self.tilp(float(kote))
-                m = upl.get_local_placement(e.ObjectPlacement).copy()
-                m[2][3] = self.tilp(float(kote))
-                API("geometry.edit_object_placement", self.f, product=e, matrix=m, is_si=False)
+                # som i ArchiCAD: delene i etasjen følger med når koten endres (de er plassert relativt til etasjen)
+                rp = e.ObjectPlacement.RelativePlacement if e.ObjectPlacement else None
+                if rp is not None and rp.is_a("IfcAxis2Placement3D"):
+                    x, y = rp.Location.Coordinates[0], rp.Location.Coordinates[1]
+                    foreldre = upl.get_local_placement(e.ObjectPlacement.PlacementRelTo)[2][3] if e.ObjectPlacement.PlacementRelTo else 0.0
+                    rp.Location = self.f.createIfcCartesianPoint((float(x), float(y), float(self.tilp(float(kote)) - foreldre)))
+                else:
+                    m = upl.get_local_placement(e.ObjectPlacement).copy()
+                    m[2][3] = self.tilp(float(kote))
+                    API("geometry.edit_object_placement", self.f, product=e, matrix=m, is_si=False)
             berort = {x.GlobalId for x in uel.get_decomposition(e) if x.is_a("IfcProduct")} if kote is not None else set()
             if kote is not None:
                 berort |= self._oppdater_toppkobling()
@@ -1345,9 +1375,11 @@ def h_eksporter(a):
 
 KOMMANDOER = {
     "ping": lambda a: {"versjon": VERSJON, "ifcopenshell": ifcopenshell.version},
-    "ny": lambda a: (M.ny(a.get("etasjer", 2), a.get("etasjehoyde", 3.0), a.get("navn") or "Nytt prosjekt"), M.status())[1],
-    "aapne": lambda a: (M.aapne(a["sti"]), M.status())[1],
-    "lagre": lambda a: {"sti": M.lagre(a.get("sti")), **M.status()},
+    "ny": lambda a: (M.ny(a.get("etasjer", 2), a.get("etasjehoyde", 3.0), a.get("navn") or "Nytt prosjekt", a.get("rader"), a.get("nederste", 0.0)), M.status())[1],
+    "aapne": lambda a: ({**M.aapne_prosjekt(a["sti"]), **M.status()} if er_prosjektfil(a["sti"]) else (M.aapne(a["sti"]), M.status())[1]),
+    "lagre": lambda a: {"sti": (M.lagre_prosjekt(a.get("sti") or M.sti, a.get("miniatyr"), a.get("ui")) if (a.get("sti") or M.sti or "").lower().endswith(".vidarch") else M.lagre(a.get("sti"))), **M.status()},
+    "eksporterIfc": lambda a: {"sti": M.eksporter_ifc(a["sti"], a.get("versjon", "IFC4"))},
+    "miniatyr": lambda a: {"bilde": M.miniatyr_av(a["sti"])},
     "status": h_status,
     "geometri": lambda a: M.geometri(a.get("ids"), strom=a.get("strom", False)),
     "vegg": lambda a: med_geometri(M.vegg(a["p1"], a["p2"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
@@ -1359,15 +1391,28 @@ KOMMANDOER = {
     "navn": lambda a: med_geometri(M.sett_navn(a["id"], a["navn"])),
     "vegghoyde": lambda a: med_geometri(M.sett_vegghoyde(a["id"], a["hoyde"])),
     "nyEtasje": lambda a: {**M.ny_etasje(a["navn"], a["kote"]), "status": M.status()},
+    "hjornekasser": lambda a: med_geometri(M.hjornekasser(a["etasje"], a.get("bredde", 0.123), a.get("tykkelse", 0.023), a.get("farge", "hvit"), a.get("innvendige", False), a.get("list", 0.034), a.get("ids"))),
+    "fjernHjornekasser": lambda a: med_geometri(M.fjern_hjornekasser(a["etasje"])),
+    "etasjeoppsett": lambda a: {**M.etasjeoppsett(a["rader"], a.get("nederste"), a.get("slettInnhold", False)), "status": M.status()},
     "endreEtasje": lambda a: {**M.endre_etasje(a["id"], a.get("navn"), a.get("kote")), "status": M.status()},
     "lagType": lambda a: {**M.lag_type(a["klasse"], a["navn"], a["lag"]), "status": M.status()},
     "egenskaper": lambda a: M.egenskaper(a["id"]),
-    "soyle": lambda a: med_geometri(M.soyle(a["punkt"], a["etasje"], a.get("form", "rektangel"), a.get("bredde", 0.2), a.get("dybde", 0.2), a.get("hoyde"), a.get("materiale", "betong"))),
+    "soyle": lambda a: med_geometri(M.lag_med_type(lambda: M.soyle(a["punkt"], a["etasje"], a.get("form", "rektangel"), a.get("bredde", 0.2), a.get("dybde", 0.2), a.get("hoyde"), a.get("materiale", "betong")), "soyle", a.get("typeNavn"))),
+    "verktoytyper": lambda a: M.verktoytyper(),
+    "vegetasjon": lambda a: med_geometri(M.vegetasjon(a.get("punkt") or [0, 0], a.get("etasje"), a.get("art", "lovtre"), a.get("hoyde"), a.get("krone"), a.get("lengde"), a.get("retning", 0))),
+    "terrengflate": lambda a: med_geometri(M.terrengflate(a.get("punkter") or [], a.get("etasje"), a.get("art", "gress"), a.get("hoyde"))),
+    "vegetasjonsarter": lambda a: M.vegetasjonsarter(),
+    "hoydeinfo": lambda a: M.hoydeinfo(a.get("id")),
+    "settHoyder": lambda a: med_geometri(M.sett_hoyder(a.get("id"), a.get("underkant"), a.get("overkant"), a.get("hoyde"))),
+    "nyType": lambda a: {**M.ny_type(a.get("klasse"), a.get("navn"), a.get("lag"), a.get("gruppe", "")), "status": M.status()},
+    "endreType": lambda a: med_geometri(M.endre_type(a.get("id"), a.get("navn"), a.get("lag"), a.get("gruppe"))),
+    "dupliserType": lambda a: {**M.dupliser_type(a.get("id")), "status": M.status()},
+    "slettType": lambda a: {**M.slett_type(a.get("id")), "status": M.status()},
     "bjelke": lambda a: med_geometri(M.bjelke(a["p1"], a["p2"], a["etasje"], a.get("bredde", 0.115), a.get("hoyde", 0.36), a.get("overkant"), a.get("materiale", "tre"))),
-    "tak": lambda a: med_geometri(M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"), a.get("gavler"))),
+    "tak": lambda a: med_geometri(M.lag_med_type(lambda: M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"), a.get("gavler")), "tak", a.get("typeNavn"), a.get("typeId"))),
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
-    "trappLop": lambda a: med_geometri(M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
-    "rekkverk": lambda a: med_geometri(M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0))),
+    "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
+    "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "finnRom": lambda a: {"punkter": M.finn_rom(a["punkt"], a["etasje"])},
     "rom": lambda a: med_geometri(M.rom(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("hoyde"))),
     "endreRom": lambda a: med_geometri(M.endre_rom(a["id"], a.get("navn"), a.get("nummer"))),
@@ -1433,14 +1478,14 @@ KOMMANDOER = {
     "samHent": lambda a: {**M.samarbeid_hent(), "status": M.status()},
     "samFrigi": lambda a: {**M.samarbeid_frigi(a.get("ids")), **M.samarbeid_status()},
     "samReserver": lambda a: {**M.samarbeid_reserver(a["ids"]), **M.samarbeid_status()},
-    "revisjoner": lambda a: {"revisjoner": M.revisjoner()},
+    "revisjoner": lambda a: {"revisjoner": M.revisjoner(), "skyer": M.revisjonsskyer()},
     "settRevisjoner": lambda a: {**M.sett_revisjoner(a["liste"]), "status": M.status()},
     "akse": lambda a: {**M.lagre_akse(a["p1"], a["p2"], a["tekst"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "nesteAkse": lambda a: {"tekst": M.neste_akse(a.get("retning", "tall"))},
     "speil": lambda a: med_geometri(M.speil(a["ids"], a["p1"], a["p2"], a.get("kopi", False))),
     "flerkopi": lambda a: med_geometri(M.flerkopi(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
     "veggTilVegg": lambda a: med_geometri(M.vegg_til_vegg(a["id"], a["mal"])),
-    "glassfasade": lambda a: med_geometri(M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15))),
+    "glassfasade": lambda a: med_geometri(M.lag_med_type(lambda: M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15)), "glassfasade", a.get("typeNavn"))),
     "etikettTekst": lambda a: dict(zip(("id", "tekst", "sjikt"), M.etikett_tekst(a["punkt"], a["etasje"], a.get("innhold", "oppbygging")))),
     "overflater": lambda a: M.overflateliste(),
     "hull": lambda a: med_geometri(M.hull(a["punkter"], a["etasje"])),
@@ -1489,6 +1534,8 @@ KOMMANDOER = {
     "buetBjelke": lambda a: med_geometri(M.buet_profilbjelke(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"),
                                                           a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False))),
     "byttGjennomgaende": lambda a: med_geometri(M.bytt_gjennomgaende(a.get("id"), a.get("punkt"))),
+    "automaalUtvendig": lambda a: {**M.automaal_utvendig(a["etasje"], a.get("sider"), a.get("kjeder"), a.get("avstand", 1.0), a.get("mellomrom", 0.6), a.get("erstatt", True)), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "automaalInnvendig": lambda a: {**M.automaal_innvendig(a["etasje"], a["p1"], a["p2"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "maalstil": lambda a: {"maalstil": M.maalstil_standard()},
     "settMaalstil": lambda a: {**M.sett_maalstil_standard(a.get("stil")), "status": M.status()},
     "endreMaal": lambda a: {**M.endre_maal(a.get("id"), a.get("stil"), a.get("plass"), a.get("tekstplass")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
@@ -1545,7 +1592,8 @@ KOMMANDOER = {
     "delVegg": lambda a: med_geometri(M.del_vegg(a["id"], a["punkt"])),
     "strekkVegg": lambda a: med_geometri(M.strekk_vegg(a["id"], a["ende"], a["punkt"])),
     "forskyv": lambda a: med_geometri(M.forskyv(a["ids"], a["avstand"], a.get("kopi", False))),
-    "snuVegg": lambda a: med_geometri(M.snu_vegg(a["ids"])),
+    "snuVegg": lambda a: med_geometri(M.snu_vegger(a["ids"], a.get("aapninger", True))),
+    "snuAapning": lambda a: med_geometri(M.snu_aapninger(a["ids"], a.get("hva", "inn_ut"))),
     "byttReferanse": lambda a: med_geometri(M.bytt_referanselinje(a["ids"], a["ref"])),
     "grupper": lambda a: {**M.grupper(a["ids"], a.get("navn", "Gruppe")), "status": M.status()},
     "opphevGruppe": lambda a: {**M.opphev_gruppe(a["ids"]), "status": M.status()},
@@ -1574,7 +1622,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settHoyder", "endreType", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 
@@ -1611,7 +1659,7 @@ def main():
             M._kommando = msg.get("cmd")
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "miniatyr", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except RuntimeError as e:

@@ -5,7 +5,106 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "./i18n";
 
 export type Lag = { materiale: string; tykkelse: number; farge: number[] | null };
-export type TypeInfo = { id: string; klasse: string; navn: string; tykkelse: number | null; gruppe?: string; lag?: Lag[]; bredde?: number | null; hoyde?: number | null; brystning?: number | null; slag?: string | null; type?: string | null };
+export type TypeInfo = { id: string; klasse: string; navn: string; tykkelse: number | null; gruppe?: string; lag?: Lag[]; bredde?: number | null; hoyde?: number | null; brystning?: number | null; slag?: string | null; type?: string | null; bilde?: Record<string, any>; p?: Record<string, any>; brukt?: number; egen?: boolean };
+
+const MATFARGE: Record<string, string> = { betong: "#b8b8b8", "stål": "#8a9099", tre: "#d9b37a" };
+/** Lite forhåndsbilde av en type: sjikt for vegger, dekker og tak; oppriss for dører og vinduer; tverrsnitt for
+ * søyler; oppriss for rekkverk og glassfasader; plan for trapper. */
+export function TypeBilde({ ti, bredde = 54, hoyde = 30 }: { ti: TypeInfo; bredde?: number; hoyde?: number }) {
+  const W = bredde, H = hoyde; const strek = "currentColor";
+  if (ti.lag?.length) return <LagSnitt lag={ti.lag} bredde={W} hoyde={Math.min(H, 18)} vertikal={ti.klasse === "IfcSlabType" || ti.klasse === "IfcRoofType" || ti.bilde?.art === "lag" ? false : false} />;
+  const b = ti.bilde || {};
+  const svg = (barn: any) => <svg className="va-typebilde" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>{barn}</svg>;
+  if (ti.klasse === "IfcDoorType") {
+    const dobbel = /DOUBLE/.test(ti.slag || ""), skyve = /SLIDING/.test(ti.slag || "");
+    const x0 = W / 2 - (dobbel ? 14 : 9), w = dobbel ? 28 : 18;
+    return svg(<g fill="none" stroke={strek} strokeWidth="1"><rect x={x0} y={2} width={w} height={H - 3} fill="rgba(217,179,122,.35)" />
+      {dobbel && <line x1={W / 2} y1={2} x2={W / 2} y2={H - 1} />}
+      {skyve ? <path d={`M${x0 + 3} ${H / 2} h${w - 6} m-3 -2 l3 2 l-3 2`} /> : <circle cx={dobbel ? W / 2 - 3 : x0 + w - 3} cy={H / 2 + 2} r="1" fill={strek} />}
+      {dobbel && <circle cx={W / 2 + 3} cy={H / 2 + 2} r="1" fill={strek} />}</g>);
+  }
+  if (ti.klasse === "IfcWindowType") {
+    const bb = ti.bredde || 1, hh = ti.hoyde || 1; const k = Math.min((W - 6) / bb, (H - 6) / hh);
+    const w = bb * k, h = hh * k, x = (W - w) / 2, y = (H - h) / 2;
+    return svg(<g fill="rgba(140,190,220,.45)" stroke={strek} strokeWidth="1"><rect x={x} y={y} width={w} height={h} />
+      {bb >= 1.6 && <line x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} />}{hh >= 1.6 && <line x1={x} y1={y + h * 0.7} x2={x + w} y2={y + h * 0.7} />}</g>);
+  }
+  if (b.art === "soyle") {
+    const f = MATFARGE[b.mat] || "#bbb";
+    return svg(<g stroke={strek} strokeWidth="1">{b.form === "rund" ? <circle cx={W / 2} cy={H / 2} r={H / 2 - 3} fill={f} /> : <rect x={W / 2 - H / 2 + 3} y={3} width={H - 6} height={H - 6} fill={f} />}
+      {b.mat === "tre" && <path d={`M${W / 2 - 6} ${H / 2 - 3} q6 3 12 0 M${W / 2 - 6} ${H / 2 + 3} q6 3 12 0`} fill="none" strokeWidth="0.6" />}</g>);
+  }
+  if (b.art === "rekkverk") {
+    const f = MATFARGE[b.mat] || "#888";
+    const poster = [4, W / 2, W - 4];
+    return svg(<g stroke={f} strokeWidth="2" fill="none"><line x1={2} y1={5} x2={W - 2} y2={5} />
+      {b.fylling !== "ingen" && poster.map((x) => <line key={x} x1={x} y1={5} x2={x} y2={H - 2} />)}
+      {b.fylling === "spiler" && Array.from({ length: 9 }, (_, i) => <line key={i} x1={6 + i * (W - 12) / 8} y1={6} x2={6 + i * (W - 12) / 8} y2={H - 4} strokeWidth="0.8" />)}
+      {b.fylling === "glass" && <><rect x={6} y={7} width={W / 2 - 9} height={H - 11} fill="rgba(140,190,220,.5)" stroke="none" /><rect x={W / 2 + 3} y={7} width={W / 2 - 9} height={H - 11} fill="rgba(140,190,220,.5)" stroke="none" /></>}
+      {b.fylling === "ingen" && <><line x1={10} y1={5} x2={10} y2={10} strokeWidth="1" /><line x1={W - 10} y1={5} x2={W - 10} y2={10} strokeWidth="1" /><line x1={2} y1={10} x2={W - 2} y2={10} stroke="#999" strokeWidth="1" strokeDasharray="2 2" /></>}</g>);
+  }
+  if (b.art === "glassfasade") {
+    const n = b.felt || 3; const ramme = b.tre ? "#b08a5a" : "#9aa0a6";
+    return svg(<g><rect x={2} y={2} width={W - 4} height={H - 4} fill="rgba(140,190,220,.45)" stroke={ramme} strokeWidth="2" />
+      {Array.from({ length: n - 1 }, (_, i) => <line key={i} x1={2 + (i + 1) * (W - 4) / n} y1={2} x2={2 + (i + 1) * (W - 4) / n} y2={H - 2} stroke={ramme} strokeWidth="1.5" />)}
+      {b.losholt && <line x1={2} y1={H * 0.68} x2={W - 2} y2={H * 0.68} stroke={ramme} strokeWidth="1.5" />}</g>);
+  }
+  if (b.art === "elsymbol") {
+    const c = "currentColor"; const x = W / 2, y = H / 2, r = Math.min(W, H) * 0.28;
+    const S: Record<string, React.ReactNode> = {
+      "stikkontakt": <g><path d={`M${x - r} ${y} a${r} ${r} 0 0 1 ${2 * r} 0`} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x - r * 1.3} ${y} H${x + r * 1.3} M${x} ${y} V${y + r}`} stroke={c} strokeWidth={1.6} /></g>,
+      "dobbel stikkontakt": <g><path d={`M${x - r} ${y} a${r} ${r} 0 0 1 ${2 * r} 0`} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x - r * 0.7} ${y - r * 0.2} a${r * 0.7} ${r * 0.7} 0 0 1 ${1.4 * r} 0`} fill="none" stroke={c} strokeWidth={1.2} /><path d={`M${x - r * 1.3} ${y} H${x + r * 1.3} M${x} ${y} V${y + r}`} stroke={c} strokeWidth={1.6} /></g>,
+      "datauttak": <g><path d={`M${x - r} ${y + r * 0.6} L${x} ${y - r} L${x + r} ${y + r * 0.6} Z`} fill="none" stroke={c} strokeWidth={1.6} /><text x={x} y={y + r * 0.45} fontSize={r * 0.9} textAnchor="middle" fill={c}>D</text></g>,
+      "bryter": <g><circle cx={x} cy={y + r * 0.3} r={r * 0.45} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x + r * 0.3} ${y} L${x + r * 1.2} ${y - r} l${r * 0.3} ${r * 0.25}`} fill="none" stroke={c} strokeWidth={1.6} /></g>,
+      "dimmer": <g><circle cx={x} cy={y + r * 0.3} r={r * 0.45} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x + r * 0.3} ${y} L${x + r * 1.2} ${y - r}`} stroke={c} strokeWidth={1.6} /><path d={`M${x - r * 1.2} ${y + r} L${x - r * 0.5} ${y - r * 0.6}`} stroke={c} strokeWidth={1.2} markerEnd="" /><path d={`M${x - r * 0.75} ${y - r * 0.6} h${r * 0.3} v${r * 0.3}`} fill="none" stroke={c} strokeWidth={1.2} /></g>,
+      "lampe": <g><circle cx={x} cy={y} r={r} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x - r * 0.7} ${y - r * 0.7} L${x + r * 0.7} ${y + r * 0.7} M${x + r * 0.7} ${y - r * 0.7} L${x - r * 0.7} ${y + r * 0.7}`} stroke={c} strokeWidth={1.6} /></g>,
+      "spot": <g><circle cx={x} cy={y} r={r * 0.55} fill={c} /><circle cx={x} cy={y} r={r} fill="none" stroke={c} strokeWidth={1} /></g>,
+      "røykvarsler": <g><circle cx={x} cy={y} r={r} fill="none" stroke={c} strokeWidth={1.6} /><text x={x} y={y + r * 0.4} fontSize={r * 1.1} textAnchor="middle" fill={c} fontWeight={700}>R</text></g>,
+      "koblingsboks": <g><rect x={x - r * 0.7} y={y - r * 0.7} width={r * 1.4} height={r * 1.4} fill="none" stroke={c} strokeWidth={1.6} /><circle cx={x} cy={y} r={r * 0.2} fill={c} /></g>,
+      "tavle": <g><rect x={x - r * 1.4} y={y - r * 0.7} width={r * 2.8} height={r * 1.4} fill="none" stroke={c} strokeWidth={1.6} /><path d={`M${x - r * 1.4} ${y + r * 0.7} L${x + r * 1.4} ${y - r * 0.7} V${y + r * 0.7} Z`} fill={c} /></g>,
+    };
+    return svg(<g style={{ color: "var(--text)" }}>{S[b.sym] || S["koblingsboks"]}</g>);
+  }
+  if (b.art === "vvs") {
+    const f = b.farge || "#3b82f6";
+    return svg(<g>{b.form === "kanal" ? <rect x={6} y={H * 0.3} width={W - 12} height={H * 0.4} rx={b.rund ? H * 0.2 : 2} fill={f} opacity={0.85} />
+      : b.form === "ventil" ? <g><circle cx={W / 2} cy={H / 2} r={H * 0.32} fill="none" stroke={f} strokeWidth={2} /><circle cx={W / 2} cy={H / 2} r={H * 0.14} fill={f} /><path d={b.pil === "inn" ? `M${W / 2} ${H * 0.05} v${H * 0.12}` : `M${W / 2} ${H * 0.17} v-${H * 0.12}`} stroke={f} strokeWidth={2} /></g>
+      : <rect x={6} y={H / 2 - b.d} width={W - 12} height={b.d * 2} rx={b.d} fill={f} />}</g>);
+  }
+  if (b.art === "flate") {
+    const m = b.monster;
+    return svg(<g>
+      <rect x={2} y={2} width={W - 4} height={H - 4} rx={3} fill={b.farge} />
+      {m === "heller" && [0, 1, 2].map((r) => <path key={r} d={`M2 ${4 + r * (H - 8) / 3} H${W - 2}`} stroke="#ffffff66" />)}
+      {m === "heller" && [0, 1, 2, 3, 4].map((k) => <path key={"v" + k} d={`M${6 + k * (W - 8) / 5} 2 V${H - 2}`} stroke="#ffffff44" />)}
+      {(m === "grus" || m === "sand") && Array.from({ length: 18 }, (_, i) => <circle key={i} cx={5 + (i * 37) % (W - 10)} cy={5 + (i * 23) % (H - 10)} r={1} fill="#00000033" />)}
+      {(m === "gress" || m === "plen_kunst") && Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${5 + (i * 29) % (W - 10)} ${H - 6 - (i * 13) % (H - 14)} l1.5 -4 l1.5 4`} stroke="#ffffff55" fill="none" />)}
+      {m === "vann" && [0.35, 0.6].map((f, i) => <path key={i} d={`M6 ${H * f} q6 -4 12 0 t12 0 t12 0`} stroke="#ffffffaa" fill="none" />)}
+      {m === "fjell" && <path d={`M6 ${H - 6} L${W * 0.35} ${H * 0.4} L${W * 0.55} ${H * 0.6} L${W * 0.75} ${H * 0.3}`} stroke="#ffffff55" fill="none" />}
+    </g>);
+  }
+  if (b.art === "vegetasjon") {
+    const g = b.lys ? "#7fb04a" : b.form === "kjegle" ? "#2f6b3e" : "#4f8a3c";
+    return svg(<g>
+      {b.form !== "busk" && b.form !== "hekk" && <rect x={W / 2 - 1.5} y={H * (b.form === "paraply" ? 0.35 : 0.55)} width={3} height={H * 0.45} fill={b.lys ? "#e8e2d6" : "#7a5534"} />}
+      {b.form === "kule" && <circle cx={W / 2} cy={b.lav ? H * 0.5 : H * 0.4} r={b.lav ? H * 0.3 : H * 0.36} fill={g} />}
+      {b.form === "egg" && <ellipse cx={W / 2} cy={H * 0.4} rx={H * 0.26} ry={H * 0.38} fill={g} />}
+      {b.form === "kjegle" && <path d={`M${W / 2} 1 L${W / 2 + H * 0.38} ${H * 0.82} H${W / 2 - H * 0.38} Z`} fill={g} />}
+      {b.form === "paraply" && <ellipse cx={W / 2} cy={H * 0.24} rx={H * 0.5} ry={H * 0.2} fill={g} />}
+      {b.form === "busk" && <ellipse cx={W / 2} cy={H * 0.62} rx={H * 0.5} ry={H * 0.34} fill={g} />}
+      {b.form === "hekk" && <rect x={4} y={H * 0.3} width={W - 8} height={H * 0.62} rx={4} fill={g} />}
+    </g>);
+  }
+  if (b.art === "trapp") {
+    const trinn = (x: number, y: number, w: number, h: number, n: number, vert = false) => Array.from({ length: n }, (_, i) => vert
+      ? <line key={i} x1={x} y1={y + (i * h) / n} x2={x + w} y2={y + (i * h) / n} /> : <line key={i} x1={x + (i * w) / n} y1={y} x2={x + (i * w) / n} y2={y + h} />);
+    return svg(<g fill="none" stroke={strek} strokeWidth="0.8">
+      {b.form === "rett" && <><rect x={3} y={H / 2 - 6} width={W - 6} height={12} />{trinn(3, H / 2 - 6, W - 6, 12, 10)}<path d={`M6 ${H / 2} H${W - 8} m-3 -2 l3 2 l-3 2`} strokeWidth="1" /></>}
+      {b.form === "L" && <><path d={`M3 ${H - 3} V${H - 13} H${W - 16} V3 H${W - 4} V${H - 3} Z`} />{trinn(3, H - 13, W - 19, 10, 7)}{trinn(W - 16, 3, 12, H - 16, 5, true)}</>}
+      {b.form === "U" && <><rect x={4} y={3} width={W - 8} height={H - 6} />{trinn(4, 3, W - 18, (H - 6) / 2 - 1, 7)}{trinn(4, H / 2 + 1, W - 18, (H - 6) / 2 - 1, 7)}<line x1={4} y1={H / 2} x2={W - 14} y2={H / 2} /></>}</g>);
+  }
+  return <span className="va-typeikon" />;
+}
 
 const rgb = (f: number[] | null | undefined, standard = "#ccc") => (f ? `rgb(${Math.round(f[0] * 255)},${Math.round(f[1] * 255)},${Math.round(f[2] * 255)})` : standard);
 const isolasjon = (m: string) => /isolasjon|mineralull|eps|stendere|bjelkelag|sperrer/i.test(m);
@@ -38,7 +137,7 @@ export function LagSnitt({ lag, bredde = 120, hoyde = 36, vertikal = false, merk
 }
 
 /** Nedtrekk for type (vegg, dekke, dør, vindu) med snitt av oppbyggingen og gruppering som i ArchiCAD. */
-export function Typevelger({ typer, verdi, sett, onNy }: { typer: TypeInfo[]; verdi: string; sett: (id: string, t?: TypeInfo) => void; onNy?: () => void }) {
+export function Typevelger({ typer, verdi, sett, onNy, onBehandle }: { typer: TypeInfo[]; verdi: string; sett: (id: string, t?: TypeInfo) => void; onNy?: () => void; onBehandle?: () => void }) {
   const [apen, settApen] = useState(false);
   const [sok, settSok] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -54,7 +153,7 @@ export function Typevelger({ typer, verdi, sett, onNy }: { typer: TypeInfo[]; ve
   return (
     <div className="va-typevelger" ref={ref}>
       <button className="va-typeknapp" onClick={apne} title={valgt?.navn}>
-        {valgt?.lag?.length ? <LagSnitt lag={valgt.lag} bredde={44} hoyde={16} /> : <span className="va-typeikon" />}
+        {valgt ? <TypeBilde ti={valgt} bredde={44} hoyde={22} /> : <span className="va-typeikon" />}
         <span className="va-typenavn">{valgt?.navn || t("Uten type")}</span>
         {valgt?.tykkelse ? <small>{mm(valgt.tykkelse)}</small> : null}
         <i>▾</i>
@@ -68,7 +167,7 @@ export function Typevelger({ typer, verdi, sett, onNy }: { typer: TypeInfo[]; ve
                 <h5>{t(g)}</h5>
                 {liste.map((x) => (
                   <button key={x.id} className={x.id === verdi ? "på" : ""} onClick={() => { sett(x.id, x); settApen(false); }}>
-                    {x.lag?.length ? <LagSnitt lag={x.lag} bredde={90} hoyde={18} /> : <span className="va-typeikon" />}
+                    <TypeBilde ti={x} bredde={90} hoyde={34} />
                     <span>{x.navn}</span>
                     <small>{x.tykkelse ? `${mm(x.tykkelse)} mm` : x.bredde ? `${mm(x.bredde)} × ${mm(x.hoyde)}` : ""}</small>
                   </button>
@@ -77,7 +176,8 @@ export function Typevelger({ typer, verdi, sett, onNy }: { typer: TypeInfo[]; ve
             ))}
             {!grupper.length && <p className="va-tom">{t("Ingen treff")}</p>}
           </div>
-          {onNy && <button className="va-lenke" onClick={() => { settApen(false); onNy(); }}>+ {t("Ny type")}</button>}
+          <div className="va-typeliste-bunn">{onNy && <button className="va-lenke" onClick={() => { settApen(false); onNy(); }}>+ {t("Ny type")}</button>}
+            {onBehandle && <button className="va-lenke" onClick={() => { settApen(false); onBehandle(); }}>{t("Typer og sjikt …")}</button>}</div>
         </div>
       )}
     </div>
@@ -177,9 +277,11 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
   const [lukket, settLukket] = useState<Record<string, boolean>>({});
   // rommenes interiøroppriss er lukket til de åpnes, alt annet er åpent
   const erLukket = (id: string) => (id.startsWith("i:") ? lukket[id] !== false : !!lukket[id]);
-  const gren = (id: string, tittel: string, barn: ReactNode) => (
-    <li className="va-gren"><button className="va-gren-tittel" onClick={() => settLukket({ ...lukket, [id]: !erLukket(id) })}>{erLukket(id) ? "▸" : "▾"} {tittel}</button>{!erLukket(id) && <ul>{barn}</ul>}</li>
-  );
+  const gren = (id: string, tittel: string, barn: ReactNode, tom?: string) => {
+    const ingen = Array.isArray(barn) && barn.length === 0;
+    return <li className="va-gren"><button className="va-gren-tittel" onClick={() => settLukket({ ...lukket, [id]: !erLukket(id) })}>{erLukket(id) ? "▸" : "▾"} {tittel}{ingen && <small className="va-gren-antall">0</small>}</button>
+      {!erLukket(id) && <ul>{ingen && tom ? <li className="va-gren-tom">{tom}</li> : barn}</ul>}</li>;
+  };
   const blad = (f: Fane, ikon: string) => <li key={f.id} className={aktiv === f.id ? "på" : ""} onClick={() => apne(f)}><span className="va-blad-ikon">{ikon}</span>{f.navn}</li>;
   const etasjer = [...(status?.etasjer || [])].reverse();
   return (
@@ -190,8 +292,8 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
         <ul className="va-tre">
           {gren("p", status?.navn || t("Prosjekt"), <>
             {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}
-            {gren("s", t("Snitt"), tegninger.filter((x) => x.type === "snitt").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")))}
-            {gren("f", t("Fasader"), tegninger.filter((x) => x.type === "fasade").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊡")))}
+            {gren("s", t("Snitt"), tegninger.filter((x) => x.type === "snitt").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟")), t("Ingen snitt ennå – tegn en snittlinje med Snitt-verktøyet"))}
+            {gren("f", t("Fasader"), tegninger.filter((x) => x.type === "fasade").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊡")), t("Fasadene kommer når bygget har vegger"))}
             {tegninger.some((x) => x.type === "oppriss") && gren("i", t("Interiøroppriss"), (() => {
               const per = new Map<string, { id: string; navn: string }[]>();
               for (const x of tegninger.filter((y) => y.type === "oppriss")) { const [r, v] = x.navn.replace(/^Oppriss\s+/, "").split(" – "); (per.get(r) || per.set(r, []).get(r)!).push({ id: x.id, navn: v || x.navn }); }

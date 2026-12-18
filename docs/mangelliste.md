@@ -145,3 +145,29 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 
 ## Feil funnet underveis (0.63.0)
 - ✓ Utsiden av vegger kunne vises med innvendig materiale (gips) og innsiden med kledning i 3D – fargen ble valgt etter flatens retning, ikke hvor sjiktet ligger. Nå bestemmes materialet av sjiktets plassering.
+
+## Typer, verktøylinje, prosjektfil og eksport (0.64.0)
+- [x] Typer og sjikt (Design-menyen og fra typevelgeren): lag, endre, dupliser og slett egne typer for vegger, dekker og tak; sjikt fra materialbiblioteket, rekkefølge, tykkelse, forhåndsvisning; endringer slår gjennom på alle deler av typen
+- [x] Ferdige typer med forhåndsbilder for tak (7, med sjikt), glassfasade, trapp og rekkverk; ekte IFC-typer (IfcRoofType, IfcStairType, IfcRailingType, IfcCurtainWallType)
+- [x] Forhåndsbilder i typevelgeren også for dører og vinduer
+- [x] Tak viser sjiktene i 3D (taktekking oppå, gips under, sperrer i kanten)
+- [x] Rekkverk: spiler, glassfelt eller håndløper alene; stål eller tre. Trapp: tre, betong eller stål
+- [x] Verktøylinjen i kategorier som kan foldes sammen, to kolonner når den er bred
+- [x] Høyre panel: fanene får plass (tallet på Veileder kuttes ikke), tomme grupper viser hva som mangler
+- [ ] Egne typer for søyler, bjelker, dører og vinduer i typebehandleren
+- [ ] Egne objekter (bibliotekdeler) laget fra modellen
+- [x] Innstillinger for delen (Ctrl+T, dobbeltklikk, høyreklikk): høyder (underkant/overkant/høyde), type, sjikt og egenskaper samlet i én boks
+- [x] Trær, busker og hekker (løvtre, bjørk, gran, furu, frukttre, busk, hekk) som står på terrenget, med symbol i plan og situasjonsplan
+- [x] Terrengflater: gress, kunstgress, grus, sand, asfalt, belegningsstein, fjell i dagen og vann – følger terrenget eller planeres i valgt høyde
+- [x] Eget prosjektformat .vidarch (modell, innstillinger, referanser og miniatyr i én fil; trygg lagring med sikkerhetskopi .bak). IFC eksporteres
+- [x] Eksport: IFC, glTF (.glb), OBJ, STL, USDZ og illustrasjonsbilder fra 3D (HD, 4K, A3/A4 300 dpi)
+- [x] Automatisk målsetting rundt bygget (åpninger, sprang, totalmål) og innvendig målkjede gjennom rommene; målene følger veggene
+- [x] Hjørnekasser på utvendige hjørner (overlappende bord, lik synlig bredde) og hjørnelister innvendig
+- [x] Etasjeinnstillinger: bygg opp etasjene selv – sett inn over/under, slett, navn, høyder og kote på nederste; innholdet følger med når koter endres
+- [x] Nytt prosjekt: velg antall etasjer, etasjehøyde, kjeller og loft
+- [x] Snu vegger (sjiktene bytter side, dører og vinduer følger med, hjørnene beholdes), dører og vinduer (inn/ut og hengselside) – også mens en tegner (F / Shift+F)
+- [x] Revisjoner per ark: alle ark, ark med revisjonssky eller valgte ark; tittelfeltet får arkets siste revisjon
+- [x] Søk etter funksjon (Ctrl+K), også med vanlige ord som «flippe», «etg», «dimensjon»
+- [x] Elektro med symbolbilder, ferdige kanal-, rør- og ventiltyper for VVS
+- [ ] Hjørnekasser og terrengflater i lister og mengder (lengde, areal)
+- [ ] Høydepunkter i terrenget redigeres i innstillingsboksen

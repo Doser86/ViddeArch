@@ -124,6 +124,17 @@ class Maalstil:
         if L < 1e-6:
             return []
         u = (b - a) / L
+        ret = (d or {}).get("Retning")
+        if ret:
+            # fast retning (automatiske mål): kjeden ligger parallelt med fasaden selv om første og siste punkt ikke gjør det
+            try:
+                r_ = np.array([float(x) for x in str(ret).split(",")[:2]])
+                if np.linalg.norm(r_) > 1e-6:
+                    u = r_ / np.linalg.norm(r_)
+                    if float((b - a) @ u) < 0:
+                        u = -u
+            except ValueError:
+                pass
         n = np.array([-u[1], u[0]])
         off = float((np.array(plass[:2], float) - a) @ n)
         sg = 1.0 if off >= 0 else -1.0

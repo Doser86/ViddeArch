@@ -128,7 +128,7 @@ class Trapper:
                      "vinkel": (math.degrees(math.atan2(u0[1], u0[0])) + 90) % 180 - 90})
         return prim
 
-    def trapp_lop(self, punkter, etasje_id, bredde=1.0, hoyde=None, maks_opptrinn=0.19):
+    def trapp_lop(self, punkter, etasje_id, bredde=1.0, hoyde=None, maks_opptrinn=0.19, materiale="tre"):
         """Trapp langs senterlinjen punkter (nederst først). Hvert knekkpunkt får et repos på bredde × bredde.
         To punkter = rett trapp, tre = L-trapp, fire = U-trapp. Gir trappeformelen 2 × opptrinn + inntrinn tilbake."""
         pts = [np.array(p, float) for p in punkter]
@@ -178,7 +178,7 @@ class Trapper:
             API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, items))
             self._plasser_si(el, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote], [0, 0, 0, 1]], float))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
-            self._sett_materiale(el, "Tre trapp", "wood", (0.80, 0.66, 0.46))
+            self._sett_materiale(el, *{"betong": ("Betong trapp", "concrete", (0.72, 0.72, 0.72)), "stål": ("Stål trapp med tretrinn", "steel", (0.45, 0.47, 0.5))}.get(materiale, ("Tre trapp", "wood", (0.80, 0.66, 0.46))))
             g = min(inntrinn)
             self._pset(el, "Pset_StairCommon", {"NumberOfRiser": n, "NumberOfTreads": n - len(ekte), "RiserHeight": P(r), "TreadLength": P(g)})
             self._pset(el, "ViddeArch_Trapp", {"Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in pts), "Bredde": b, "Hoyde": H, "MaksOpptrinn": float(maks_opptrinn)})

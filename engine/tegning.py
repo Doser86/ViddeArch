@@ -32,6 +32,11 @@ STREK = {"snittlinje": 0.18, "snittmerke": 0.7, "sjikt": 0.13, "kutt": 0.5, "pro
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
+def _terreng(el):
+    """Terrenget (ikke trær, busker og andre landskapsobjekter, som også er IfcGeographicElement)."""
+    return el.is_a("IfcGeographicElement") and (bool(uel.get_pset(el, "ViddeArch_Terreng")) or getattr(el, "PredefinedType", None) == "TERRAIN")
+
+
 UTEN_KUTT = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcSite", "IfcGrid", "IfcVirtualElement", "IfcGeographicElement")
 
 
@@ -246,6 +251,10 @@ class Tegning:
         prim += self._hull_plan(elementer)
         if kote <= 0.5:
             prim += self._terreng_plan()
+            try:
+                prim += self._terrengflater_plan() + self._vegetasjon_plan()  # flater, trær, busker og hekker sett ovenfra
+            except Exception:
+                pass
         for d in [x for x in elementer if x.is_a("IfcDoor") or x.is_a("IfcWindow")]:
             prim += self._merke_plan(d)
         # Elektro: symboler i stedet for selve boksene. VVS: omriss sett ovenfra, stiplet over kuttet
@@ -398,7 +407,7 @@ class Tegning:
         grense = kote + 1.2
         deler = [el for el in uel.get_decomposition(e) if el.is_a() in ("IfcSlab", "IfcCovering", "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcFooting")
                  and getattr(el, "Representation", None) and not (el.is_a("IfcCovering") and uel.get_predefined_type(el) == "CEILING")]
-        deler += [el for el in self.f.by_type("IfcGeographicElement") if getattr(el, "Representation", None)]
+        deler += [el for el in self.f.by_type("IfcGeographicElement") if getattr(el, "Representation", None) and _terreng(el)]
         best = None
         for _id, (_k, v, f, *_r) in self._nett(deler).items():
             for t in f:
@@ -498,7 +507,7 @@ class Tegning:
             s = 0.32
             tri = [(c[0] - s, c[1] - s * 0.6), (c[0] + s, c[1] - s * 0.6), (c[0], c[1] + s * 0.9)]
             prim.append({"t": "flate", "ytre": tri, "hull": [], "fyll": "#fff", "lag": "rev"})
-            prim.append({"t": "tekst", "p": (c[0], c[1] - s * 0.15), "tekst": rev, "h": 2.2, "lag": "tekst", "dy": 0.8})
+            prim.append({"t": "tekst", "p": (c[0], c[1] - s * 0.15), "tekst": rev, "h": 2.2, "lag": "tekst", "dy": 0.8, "revkode": rev})
         return prim
 
     # ---------- revisjonsliste (lagres i prosjektet i IFC-fila) ----------
@@ -510,6 +519,35 @@ class Tegning:
             return _json.loads((d or {}).get("Liste") or "[]")
         except Exception:
             return []
+
+    def revisjoner_for(self, tegning):
+        """Revisjonene som gjelder én tegning (som i ArchiCAD): omfang «alle» gjelder alle ark, «skyer» bare tegninger
+        der en revisjonssky med samme kode er synlig, «valgte» tegningene som er krysset av (og der det er skyer)."""
+        alle = self.revisjoner()
+        navn = (tegning or {}).get("navn", "")
+        koder = {str(q.get("revkode")) for q in (tegning or {}).get("prim", []) if q.get("revkode")}
+        ut = []
+        for r in alle:
+            omf = r.get("omfang") or "alle"
+            if omf == "alle" or str(r.get("rev")) in koder or (omf == "valgte" and navn in (r.get("tegninger") or [])):
+                ut.append(r)
+        return ut
+
+    def revisjonsskyer(self):
+        """Alle revisjonsskyer i prosjektet, sortert på revisjonskode, med hvor de ligger."""
+        ut = {}
+        for a in self.f.by_type("IfcAnnotation"):
+            d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
+            if d.get("Art") != "sky":
+                continue
+            beh = None
+            try:
+                beh = self._beholder(a)
+            except Exception:
+                pass
+            ark = self._ark_av(a) if hasattr(self, "_ark_av") else None
+            ut.setdefault(d.get("Tekst") or "", []).append({"id": a.GlobalId, "sted": (ark.Name if ark is not None else (beh.Name if beh is not None else ""))})
+        return ut
 
     def sett_revisjoner(self, liste):
         import json as _json
@@ -683,7 +721,7 @@ class Tegning:
                 if not (dd.min() < 0 < dd.max()):
                     continue
                 seg = self._kuttsegmenter(v, f, se, float(se @ o))
-                if el.is_a("IfcGeographicElement"):
+                if _terreng(el):
                     # eksisterende terreng: bare overflaten, stiplet (planert terreng tegnes som heltrukken linje)
                     bunn = float(v[:, 2].min())
                     topp = []
@@ -702,11 +740,11 @@ class Tegning:
         else:
             # fasade: eksisterende terreng tegnes stiplet der bakken treffer fasadelivet (som kommunene krever),
             # snittet legges gjennom byggets nærmeste fasadeflate
-            bygg = [dyp(v).min() for _, (kl, v, f, el) in nett.items() if len(f) and not el.is_a("IfcGeographicElement") and kl.startswith(("IfcWall", "IfcSlab", "IfcColumn", "IfcCurtainWall"))]
+            bygg = [dyp(v).min() for _, (kl, v, f, el) in nett.items() if len(f) and not _terreng(el) and kl.startswith(("IfcWall", "IfcSlab", "IfcColumn", "IfcCurtainWall"))]
             if bygg:
                 d_liv = float(min(bygg)) + 0.01
                 for eid, (klasse, v, f, el) in nett.items():
-                    if not (len(f) and el.is_a("IfcGeographicElement")):
+                    if not (len(f) and _terreng(el)):
                         continue
                     dd = dyp(v)
                     if not (dd.min() < d_liv < dd.max()):
@@ -723,7 +761,7 @@ class Tegning:
                         x_, z_ = max((p for ab in topp for p in ab), key=lambda q: q[0])
                         prim.append({"t": "tekst", "p": (x_ + 0.3, z_), "tekst": "Eksisterende terreng", "h": 2.0, "lag": "maal", "anker": "start"})
                         # høyden på eksisterende terreng der det møter byggets hjørner (kommunene ber om høyder i skjæringspunktene)
-                        xs_b = [tilvis(q)[0] for _, (kl, v2, f2, el2) in nett.items() if len(f2) and not el2.is_a("IfcGeographicElement")
+                        xs_b = [tilvis(q)[0] for _, (kl, v2, f2, el2) in nett.items() if len(f2) and not _terreng(el2)
                                 and kl.startswith(("IfcWall", "IfcCurtainWall", "IfcColumn")) for q in v2]
                         if xs_b:
                             for xh in (min(xs_b), max(xs_b)):
@@ -737,7 +775,7 @@ class Tegning:
         # Bak kuttet: male fra bakerst til fremst (malerens metode), med hvite flater og kantlinjer
         bak = []
         for eid, (klasse, v, f, el) in nett.items():
-            if len(f) == 0 or el.is_a("IfcGeographicElement"):
+            if len(f) == 0 or _terreng(el):
                 continue  # terrenget vises som terrenglinje, ikke som en kloss foran eller bak bygget
             dd = dyp(v)
             if dd.max() <= (0 if (kutt or klipp) else -1e9) or dd.min() > dybde:
@@ -1470,14 +1508,14 @@ class Tegning:
         venstre, marg = 20, 10
         _revs = felt.get("revisjoner")
         if _revs is None and self.f is not None:
-            _revs = self.revisjoner()
+            _revs = self.revisjoner_for(tegning)
         rev_h = (4.5 * (min(4, len(_revs)) + 1) + 1) if _revs else 0
         fri_w, fri_h = W - venstre - marg, H - 2 * marg - tb_h - 4 - rev_h
         tw, th = (x1 - x0) * k, (y1 - y0) * k
         ox = venstre + (fri_w - tw) / 2 - x0 * k
         oy = marg + (fri_h - th) / 2 + y1 * k
         dato = felt.get("dato") or datetime.date.today().strftime("%d.%m.%Y")
-        rev = felt.get("revisjon") or ((self.revisjoner() or [{}])[-1].get("rev", "") if self.f is not None else "")
+        rev = felt.get("revisjon") or (((_revs or [{}])[-1]).get("rev", "") if self.f is not None else "")
         rader = [
             ("Prosjekt", felt.get("prosjekt") or (self.f.by_type("IfcProject")[0].Name or "")),
             ("Tegning", felt.get("tegning") or tegning.get("navn", "")),

@@ -133,21 +133,24 @@ ipcMain.handle("motor-klar", async () => motorKlar);
 
 // ---------- filer ----------
 const IFC = [{ name: "IFC", extensions: ["ifc"] }];
+const PROSJEKT = [{ name: "ViddeArch-prosjekt", extensions: ["vidarch"] }];
+const AAPNE = [{ name: "ViddeArch-prosjekt og IFC", extensions: ["vidarch", "ifc"] }, ...PROSJEKT, ...IFC];
 ipcMain.handle("fil-aapne", async () => {
-  const r = await dialog.showOpenDialog(mainWin, { title: "Åpne IFC", filters: IFC, properties: ["openFile"], defaultPath: profil().sistMappe });
+  const r = await dialog.showOpenDialog(mainWin, { title: "Åpne", filters: AAPNE, properties: ["openFile"], defaultPath: profil().sistMappe });
   if (r.canceled || !r.filePaths[0]) return null;
   settProfil({ sistMappe: path.dirname(r.filePaths[0]) }); leggTilSist(r.filePaths[0]);
   return r.filePaths[0];
 });
 ipcMain.handle("fil-lagre-som", async (_e, forslag) => {
-  const r = await dialog.showSaveDialog(mainWin, { title: "Lagre som", filters: IFC, defaultPath: path.join(profil().sistMappe || app.getPath("documents"), forslag || "Prosjekt.ifc") });
+  const navn = String(forslag || "Prosjekt").replace(/\.(ifc|vidarch)$/i, "") + ".vidarch";
+  const r = await dialog.showSaveDialog(mainWin, { title: "Lagre som", filters: PROSJEKT, defaultPath: path.join(profil().sistMappe || app.getPath("documents"), navn) });
   if (r.canceled || !r.filePath) return null;
-  const sti = /\.ifc$/i.test(r.filePath) ? r.filePath : r.filePath + ".ifc";
+  const sti = /\.vidarch$/i.test(r.filePath) ? r.filePath : r.filePath.replace(/\.ifc$/i, "") + ".vidarch";
   settProfil({ sistMappe: path.dirname(sti) }); leggTilSist(sti);
   return sti;
 });
 function leggTilSist(sti) { const l = [sti, ...(profil().sist || []).filter((s) => s !== sti)].slice(0, 10); settProfil({ sist: l }); }
-let startFil = process.argv.slice(1).find((a) => /\.ifc$/i.test(a) && fs.existsSync(a)) || null;
+let startFil = process.argv.slice(1).find((a) => /\.(ifc|vidarch)$/i.test(a) && fs.existsSync(a)) || null;
 ipcMain.handle("startfil", () => { const s = startFil; startFil = null; return s; });
 ipcMain.handle("profil", () => profil());
 ipcMain.handle("sett-profil", (_e, p) => settProfil(p || {}));
@@ -246,7 +249,7 @@ function lagVindu() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", (_e, argv) => {
-    const fil = argv.slice(1).find((a) => /\.ifc$/i.test(a) && fs.existsSync(a));
+    const fil = argv.slice(1).find((a) => /\.(ifc|vidarch)$/i.test(a) && fs.existsSync(a));
     if (mainWin) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); if (fil) mainWin.webContents.send("aapne-fil", fil); }
   });
   app.whenReady().then(() => {

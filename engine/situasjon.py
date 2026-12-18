@@ -107,6 +107,10 @@ class Situasjon:
     def _tegn_situasjon(self):
         """Situasjonsplan: eiendomsgrense (strek-prikk), bygningens fotavtrykk med skravur, nabobygg, vei og avstandsmål."""
         prim = []
+        try:
+            prim += self._terrengflater_plan() + self._vegetasjon_plan()
+        except Exception:
+            pass
         sit = self.situasjon()
         fot = self.fotavtrykk()
         if fot is not None:

@@ -68,7 +68,7 @@ class Sjikt3D:
             return None
         L = self._lagrenser_3d(el)
         if not L:
-            return None
+            return self._lagsett_flater(el, v, fc)
         D, O, g, lag = L
         lag_ok = [(m, t) for m, t in lag if m is not None]
         if len(lag_ok) < 2 or len(fc) == 0:
@@ -144,6 +144,31 @@ class Sjikt3D:
                 mat = lag[max(0, min(n_lag - 1, k))][0]
             mid[i] = mat_nr(mat)
         return mats, mid, V.astype(np.float32).ravel(), F.astype(np.uint32).ravel()
+
+    def _lagsett_flater(self, el, v, fc):
+        """Tak (og andre deler) med lagoppbygging fra typen, uten lagbruk: oversiden får ytterste sjikt, undersiden
+        innerste og kantene kjernen – takstein på toppen, gips under, sperrer og isolasjon i snittet."""
+        import ifcopenshell.util.element as uel
+        m = uel.get_material(el)
+        if m is None or not m.is_a("IfcMaterialLayerSet"):
+            return None
+        lag = [l for l in m.MaterialLayers if l.Material is not None]
+        if len(lag) < 2 or len(fc) == 0:
+            return None
+        V = np.asarray(v, float).reshape(-1, 3)
+        F = np.asarray(fc, np.int64).reshape(-1, 3)
+        A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+        n = np.cross(B - A, C - A)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+        kjerne = max(lag, key=lambda l: l.LayerThickness or 0)
+        mats = []
+        for l in (lag[0], lag[-1], kjerne):
+            f = self._mat_farge(l.Material) or [0.8, 0.8, 0.8]
+            mats.append({"farge": [float(x) for x in f], "gjennomsiktig": 0.0, "navn": l.Material.Name, "kategori": l.Material.Category or ""})
+        mid = np.full(len(F), 2, dtype=np.int32)
+        mid[n[:, 2] > 0.2] = 0
+        mid[n[:, 2] < -0.2] = 1
+        return mats, mid, np.asarray(v, np.float32), np.asarray(fc, np.uint32)
 
     def _frie_ender(self, w):
         """Avstanden langs veggaksen (m) til veggendene som ikke er koblet til noen annen vegg."""

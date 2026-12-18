@@ -83,20 +83,27 @@ class Layoutbok:
         ark = lay.get("ark", "A3")
         skala0 = lay["tegninger"][0]["skala"] if lay["tegninger"] else 100
         harplan = any((alle.get(p["tegning"]) or {}).get("type") == "plan" for p in lay["tegninger"])
-        ramme = self.svg_ark({"prim": [], "navn": lay["navn"], "type": "plan" if harplan else "layout"}, skala0, ark,
-                             {**self.tittelfelt(None, felt or {}), "tegning": lay["navn"], "nummer": lay.get("nummer") or (felt or {}).get("nummer") or ""})
-        skalaer = sorted({p["skala"] for p in lay["tegninger"]})
-        if len(skalaer) > 1:
-            ramme = ramme.replace(f"1:{int(skala0)} ({ark})", "Som vist (" + ark + ")")
         deler = []
         stil = lay.get("tittelstil") or "standard"
         nr = 0
+        tegnet = []
+        koder = set()
         for p in lay["tegninger"]:
             tdef = alle.get(p["tegning"])
             if tdef is None:
                 continue
-            nr += 1
             t = self.tegn({**tdef, "skala": p["skala"]})
+            tegnet.append((p, t))
+            koder |= {str(q.get("revkode")) for q in t["prim"] if q.get("revkode")}
+        # revisjonene som gjelder arket: skyer i tegningene på det, eller arket er valgt i revisjonen
+        revs = self.revisjoner_for({"navn": lay["navn"], "prim": [{"revkode": k} for k in koder]})
+        ramme = self.svg_ark({"prim": [], "navn": lay["navn"], "type": "plan" if harplan else "layout"}, skala0, ark,
+                             {**self.tittelfelt(None, felt or {}), "tegning": lay["navn"], "nummer": lay.get("nummer") or (felt or {}).get("nummer") or "", "revisjoner": revs})
+        skalaer = sorted({p["skala"] for p in lay["tegninger"]})
+        if len(skalaer) > 1:
+            ramme = ramme.replace(f"1:{int(skala0)} ({ark})", "Som vist (" + ark + ")")
+        for p, t in tegnet:
+            nr += 1
             x0, y0, x1, y1 = self._grenser(t["prim"], p["skala"])
             k = 1000.0 / p["skala"]
             ox, oy = p["x"] - x0 * k, p["y"] + y1 * k

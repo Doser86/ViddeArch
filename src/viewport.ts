@@ -19,7 +19,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -47,8 +47,14 @@ export type Hendelser = {
   bueKant?: (id: string, indeks: number, punkt: [number, number]) => Promise<void>;
   /** Snittboksen i 3D er slått av eller på. */
   snittboks?: (paa: boolean) => void;
+  /** Dobbeltklikk på en del: åpne innstillingene for delen. */
+  dobbeltklikk?: (id: string | null) => void;
   /** Esc uten noe på gang: tilbake til Velg-verktøyet. */
   tilVelg?: () => void;
+  /** Brukeren trykket F (snu) eller Shift+F (bytt hengselside) under tegning. */
+  snuUnderTegning?: (hva: "snudd" | "normal" | "side") => void;
+  /** F med noe valgt: snu vegger (sjiktene bytter side) og dører/vinduer (inn/ut); Shift+F bytter hengselside. */
+  snuValgte?: (ids: string[], side: boolean) => Promise<void>;
   /** Målet er dratt: ny plassering av linjen, tekstens forskyvning eller et nytt målepunkt. */
   endreMaal?: (id: string, endring: { plass?: [number, number]; tekstplass?: number; punkter?: number[][] }) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
@@ -241,6 +247,7 @@ export class Tegneflate {
     this.ramme = document.createElement("div"); this.ramme.className = "va-ramme"; this.ramme.style.display = "none"; vert.appendChild(this.ramme);
     window.addEventListener("pointermove", (e) => this.rammeFlytt(e));
     window.addEventListener("pointerup", (e) => this.rammeSlutt(e));
+    c.addEventListener("dblclick", (e) => { if (this.verktoy !== "velg" || this.punkter.length) return; const id = this.annoVed(e as any) || this.treffId(e as any); if (id) { this.settValgt([id]); this.h.dobbeltklikk?.(id); } });
     // håndtak kan også dras: trykk, dra og slipp (klikk–flytt–klikk virker fortsatt)
     c.addEventListener("pointerup", (e) => {
       if (e.button !== 0 || !this.grep || !this.grepNed) return;
@@ -664,6 +671,30 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     }
     return ut;
   }
+  /** 3D-modellen som fil for andre program: glTF (.glb, f.eks. Blender, Twinmotion, nettvisning), OBJ, STL (3D-print)
+   * eller USDZ (AR på iPhone/iPad). Bare bygningsdeler, ikke rom, åpninger eller referansemodeller. Returnerer base64. */
+  async eksporter3d(format: "glb" | "obj" | "stl" | "usdz", medSkjulte = false): Promise<string> {
+    const scene = new THREE.Scene(); const rot = new THREE.Group(); scene.add(rot);
+    for (const el of this.elementer.values()) {
+      if (el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcVirtualElement/.test(el.pakke.klasse)) continue;
+      if (!medSkjulte && !el.gruppe.visible) continue;
+      const g = new THREE.Group(); g.name = `${el.pakke.navn || el.pakke.klasse} (${el.pakke.klasse})`;
+      for (const m of el.masker) { const k = new THREE.Mesh(m.geometry, m.material); k.name = g.name; k.applyMatrix4(m.matrixWorld); g.add(k); }
+      rot.add(g);
+    }
+    if (!rot.children.length) throw new Error("Modellen har ingen synlige bygningsdeler å eksportere");
+    if (format === "glb" || format === "usdz") rot.rotation.x = -Math.PI / 2; // disse formatene har y opp; modellen har z opp
+    scene.updateMatrixWorld(true);
+    const b64 = (buf: ArrayBuffer | Uint8Array) => { const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+    if (format === "glb") {
+      const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
+      const buf = await new GLTFExporter().parseAsync(scene, { binary: true }) as ArrayBuffer; return b64(buf);
+    }
+    if (format === "obj") { const { OBJExporter } = await import("three/examples/jsm/exporters/OBJExporter.js"); return b64(new TextEncoder().encode(new OBJExporter().parse(scene))); }
+    if (format === "stl") { const { STLExporter } = await import("three/examples/jsm/exporters/STLExporter.js"); const r = new STLExporter().parse(scene, { binary: true }) as unknown as DataView; return b64(new Uint8Array(r.buffer, r.byteOffset, r.byteLength)); }
+    const { USDZExporter } = await import("three/examples/jsm/exporters/USDZExporter.js");
+    return b64(await new USDZExporter().parseAsync(scene));
+  }
   /** Rommene med midtpunkt og gulvhøyde, for kameraer i øyehøyde (interiør). */
   romListe() {
     const ut: { navn: string; x: number; y: number; z: number; bredde: number; dybde: number }[] = [];
@@ -1042,6 +1073,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     return best;
   }
   veggRef: "ute" | "senter" | "inne" = "ute";
+  /** F under tegning: veggen legges på den andre siden av linjen (sjiktene speiles), dører og vinduer slår til motsatt side. */
+  snudd = false;
   /** Antall punkter i trappens senterlinje: 2 = rett, 3 = L, 4 = U. */
   trappPunkter = 2;
   trappBredde = 1.0;
@@ -1251,7 +1284,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private veggOmriss(a: THREE.Vector3, b: THREE.Vector3) {
     const dx = b.x - a.x, dy = b.y - a.y; const L = Math.hypot(dx, dy); if (L < 1e-6) return null;
     const nx = -dy / L, ny = dx / L; const T = this.veggTykkelse;
-    const y0 = this.veggRef === "ute" ? 0 : this.veggRef === "senter" ? -T / 2 : -T;
+    let y0 = this.veggRef === "ute" ? 0 : this.veggRef === "senter" ? -T / 2 : -T;
+    if (this.snudd) y0 = -(y0 + T);
     return [[a.x + nx * y0, a.y + ny * y0], [b.x + nx * y0, b.y + ny * y0], [b.x + nx * (y0 + T), b.y + ny * (y0 + T)], [a.x + nx * (y0 + T), a.y + ny * (y0 + T)]];
   }
 
@@ -1279,7 +1313,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-      if ((["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng", "grense", "nabobygg"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
+      if ((["dekke", "tak", "sky", "skravur", "hull", "himling", "terreng", "terrengflate", "grense", "nabobygg"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
     }
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
     if (this.verktoy === "vegg" && this.tegnemaate !== "bue") {
@@ -1352,7 +1386,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const pts = [P(s0, y0), P(s1, y0), P(s1, y0 + T), P(s0, y0 + T), P(s0, y0)];
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
     linje.renderOrder = 9; this.settForhand(linje);
-    this.aapningForslag = { vegg: best.el.pakke.id, avstand: t, speil: best.side < 0 };
+    this.aapningForslag = { vegg: best.el.pakke.id, avstand: t, speil: (best.side < 0) !== this.snudd };
     this.markor.copy(P(t, y0 + T / 2));
     this.merkelapp.textContent = `${Math.round(s0 * 1000)} | ${Math.round((L - s1) * 1000)} mm`;
     this.merkelapp.style.display = "block";
@@ -1430,6 +1464,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   }
 
   private kjedeKlikk = false;
+  /** Hekk tegnes som en linje (to punkter); trær og busker settes med ett klikk. */
+  vegetasjonLinje = false;
   private async settPunkt(p: THREE.Vector3) {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
     const v = this.verktoy;
@@ -1441,7 +1477,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig((v === "bjelke" ? "buebjelke" : "buevegg") as Verktoy, pts); return; }
     } else if (v === "takvindu" || v === "takopplett") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
-    } else if (v === "rampe" || v === "terrengpunkt") {
+    } else if (v === "rampe" || v === "terrengpunkt" || v === "vegetasjon" || v === "innmaal") {
+      if (v === "vegetasjon" && !this.vegetasjonLinje) { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (v === "terrengpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.3) await this.h.ferdig(v, [xy(a), xy(p)]); return; }
@@ -1489,7 +1526,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     } else if (v === "linje" || v === "skravur") {
       if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "grense" || v === "nabobygg") {
+    } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "terrengflate" || v === "grense" || v === "nabobygg") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei" || v === "sonegrense") {
@@ -1760,6 +1797,15 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     }
     if (e.key === "Escape" && this.verktoy === "maal3d") { this.nullstillMaal3d(); this.oppdaterEtiketter(); return; }
     if (e.key === "Escape") { if (this.grep) { this.grep = null; this.grepNed = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else if (this.verktoy !== "velg") this.h.tilVelg?.(); else this.settValgt([]); return; }
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && this.verktoy === "velg" && this.valgt.size && !this.punkter.length) {
+      e.preventDefault(); e.stopImmediatePropagation(); void this.h.snuValgte?.([...this.valgt].filter((i) => !i.startsWith("ref:")), e.shiftKey); return;
+    }
+    if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && ["vegg", "buevegg", "dor", "vindu"].includes(this.verktoy)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.shiftKey && (this.verktoy === "dor" || this.verktoy === "vindu")) this.h.snuUnderTegning?.("side");
+      else { this.snudd = !this.snudd; this.h.snuUnderTegning?.(this.snudd ? "snudd" : "normal"); }
+      this.forhandTegning(); this.rendre(); return;
+    }
     if (!this.punkter.length || this.verktoy === "velg") return;
     if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }
     const felt = this.aktivtFelt === "lengde" ? "lengdeTekst" : "vinkelTekst";
@@ -1776,7 +1822,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         const v = this.vinkelTekst ? (parseFloat(this.vinkelTekst.replace(",", ".")) * Math.PI) / 180 : Math.atan2(dy, dx);
         this.vinkelTekst = ""; this.aktivtFelt = "lengde";
         this.settPunkt(new THREE.Vector3(a.x + Math.cos(v) * L, a.y + Math.sin(v) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky", "linje", "skravur"].includes(this.verktoy)) this.lukkForm();
+      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky", "linje", "skravur", "terrengflate", "terreng"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };

@@ -249,10 +249,15 @@ class Del2:
         return self.trapp_lop([p1, p2], etasje_id, bredde, hoyde, maks_opptrinn)
 
     # ---------- rekkverk ----------
-    def rekkverk(self, punkter, etasje_id, hoyde=1.0):
+    def rekkverk(self, punkter, etasje_id, hoyde=1.0, fylling="spiler", materiale="stål"):
+        """Rekkverk langs punktene. fylling: spiler (maks 10 cm åpning), glass (glassfelt mellom stolpene) eller ingen
+        (håndløper alene, f.eks. på vegg). materiale: stål eller tre."""
         e, kote, eh = self._etasje_info(etasje_id)
         if len(punkter) < 2:
             raise ValueError("Rekkverket trenger minst to punkter")
+        if fylling not in ("spiler", "glass", "ingen"):
+            raise ValueError("Ukjent fylling for rekkverket")
+        tre = materiale == "tre"
 
         def fn():
             P = self.tilp
@@ -276,29 +281,53 @@ class Del2:
                 prof = sb.profile(sb.rectangle(size=(P(b), P(b)), position=(P(p[0]) - P(b) / 2, P(p[1]) - P(b) / 2)))
                 items.append(sb.extrude(prof, magnitude=P(h)))
 
+            glass_items = []
             lok = [np.array(q, float) - o for q in punkter]
+            sb_ = 0.07 if tre else 0.05   # stolpe og håndlist
             for i in range(len(lok) - 1):
                 p, q = lok[i], lok[i + 1]
                 L = float(np.linalg.norm(q - p))
-                stang(p, q, H, 0.05, 0.05)        # håndlist
-                stang(p, q, 0.1, 0.04, 0.04)      # bunnlist
+                if fylling == "ingen":
+                    stang(p, q, H, 0.045, 0.045)  # håndløper alene
+                    continue
+                stang(p, q, H, sb_ + 0.02 if tre else sb_, 0.05)        # håndlist
                 antall = max(1, math.ceil(L / 1.2))
                 for k in range(antall + 1):
-                    stolpe(p + (q - p) * (k / antall), 0.05, H - 0.05)
-                # spiler med maks 10 cm åpning (TEK17 § 12-17)
-                sp = max(1, math.ceil(L / 0.12))
-                for k in range(1, sp):
-                    stolpe(p + (q - p) * (k / sp), 0.02, H - 0.05)
+                    stolpe(p + (q - p) * (k / antall), sb_, H - 0.05)
+                if fylling == "spiler":
+                    stang(p, q, 0.1, 0.04, 0.04)      # bunnlist
+                    # spiler med maks 10 cm åpning (TEK17 § 12-17)
+                    sp = max(1, math.ceil(L / 0.12))
+                    for k in range(1, sp):
+                        stolpe(p + (q - p) * (k / sp), 0.025 if tre else 0.02, H - 0.05)
+                else:
+                    # glassfelt mellom stolpene, 10 mm herdet/laminert glass, 50 mm over gulv
+                    u = (q - p) / (L or 1)
+                    for k in range(antall):
+                        a_ = p + (q - p) * (k / antall) + u * (sb_ / 2 + 0.01)
+                        b_ = p + (q - p) * ((k + 1) / antall) - u * (sb_ / 2 + 0.01)
+                        Lf = float(np.linalg.norm(b_ - a_))
+                        if Lf < 0.05:
+                            continue
+                        prof = sb.profile(sb.rectangle(size=(P(0.01), P(H - 0.13)), position=(-P(0.005), 0)))
+                        it_ = sb.extrude(prof, magnitude=P(Lf), position=(P(a_[0]), P(a_[1]), P(0.05)),
+                                         position_z_axis=(float(u[0]), float(u[1]), 0.0), position_x_axis=(float(-u[1]), float(u[0]), 0.0))
+                        items.append(it_); glass_items.append(it_)
             rep = sb.get_representation(self.body, items)
+            for it_ in glass_items:
+                try:
+                    API("style.assign_item_style", self.f, item=it_, style=self._overflatestil("Glass", (0.62, 0.76, 0.84), 0.6))
+                except Exception:
+                    pass
             el = API("root.create_entity", self.f, ifc_class="IfcRailing", name="Rekkverk")
             if hasattr(el, "PredefinedType"):
                 el.PredefinedType = "GUARDRAIL"
             API("geometry.assign_representation", self.f, product=el, representation=rep)
             self._plasser_si(el, self._ramme((o[0], o[1], kote), (1, 0)))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
-            self._sett_materiale(el, "Stål", "steel", (0.55, 0.58, 0.62))
+            self._sett_materiale(el, *(("Tre (furu)", "wood", (0.86, 0.72, 0.52)) if tre else ("Stål", "steel", (0.55, 0.58, 0.62))))
             L = sum(float(np.linalg.norm(lok[i + 1] - lok[i])) for i in range(len(lok) - 1))
-            self._pset(el, "ViddeArch_Rekkverk", {"Lengde": L, "Hoyde": H, "Punkter": ";".join(f"{float(x):.4f},{float(y):.4f}" for x, y in [tuple(q)[:2] for q in punkter])})
+            self._pset(el, "ViddeArch_Rekkverk", {"Lengde": L, "Hoyde": H, "Fylling": fylling, "Materiale": materiale, "Punkter": ";".join(f"{float(x):.4f},{float(y):.4f}" for x, y in [tuple(q)[:2] for q in punkter])})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 
