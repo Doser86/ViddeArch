@@ -9,6 +9,7 @@ import ifcopenshell.api
 import ifcopenshell.util.element as uel
 
 API = ifcopenshell.api.run
+GYLDIG = ("BRACE", "CHORD", "COLLAR", "MEMBER", "MULLION", "PLATE", "POST", "PURLIN", "RAFTER", "STRINGER", "STRUT", "STUD")  # IfcMemberTypeEnum i IFC4
 PSET = "ViddeArch_Sperrer"
 
 
@@ -130,6 +131,8 @@ class Sperrer:
             if pol.is_empty:
                 continue
             u0, o0, u1, o1 = pol.bounds
+            if u1 - u0 > 200 or o1 - o0 > 200:
+                raise ValueError("Taket er for stort til sperrer (høyst 200 m)")
             # sperrer c/c langs takfoten, første og siste ved kantene
             pos = [u0 + b / 2]
             k = 1
@@ -186,9 +189,9 @@ class Sperrer:
         barn, lm, ns, nv = [], 0.0, 0, 0
         for navn, predef, sentrum, x, y, lx, ly, lz, lengde in deler:
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
-            try:
+            if predef in GYLDIG:
                 el.PredefinedType = predef
-            except Exception:
+            else:
                 el.PredefinedType = "USERDEFINED"
                 el.ObjectType = navn
             item = self._boks_item(sentrum, x, y, lx, ly, lz)
@@ -196,7 +199,7 @@ class Sperrer:
                 representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item]))
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
             self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
-            self._pset(el, "Qto_MemberBaseQuantities", {"Length": round(lengde, 4)})
+            self._qto_lengde(el, round(lengde, 4))
             self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
             barn.append(el)
             lm += lengde
@@ -216,6 +219,8 @@ class Sperrer:
 
         def fn():
             b, res = self._bygg_sperrer(tak, cc)
+            if (uel.get_pset(tak, PSET) or {}).get("Av"):
+                self._pset(tak, PSET, {"Av": False})
             return res, b
         return self.kjor(fn)
 
@@ -228,6 +233,7 @@ class Sperrer:
                 b |= self._fjern_samling(a)
             if not b:
                 raise ValueError("Taket har ikke sperrer")
+            self._pset(tak, PSET, {"Av": True})
             return {"fjernet": len(b)}, b | {tak.GlobalId}
         return self.kjor(fn)
 
@@ -285,6 +291,8 @@ class Sperrer:
             n_ = n_ / np.linalg.norm(n_)
             xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
             u0, o0, u1, o1 = pol.bounds
+            if u1 - u0 > 200 or o1 - o0 > 200:
+                raise ValueError("Taket er for stort til sperrer (høyst 200 m)")
             # sløyfer over sperrene (samme rytme), nederst i sjiktet
             xs = [u0 + 0.024]
             k = 1
@@ -334,7 +342,7 @@ class Sperrer:
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
             self._sett_materiale(el, "Lekter, impregnert", "wood", (0.72, 0.66, 0.48))
             dim = f"{round(lz * 1000)}×{round(ly * 1000)}"
-            self._pset(el, "Qto_MemberBaseQuantities", {"Length": round(lengde, 4)})
+            self._qto_lengde(el, round(lengde, 4))
             self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
             self._pset(el, "ViddeArch_Kapp", {"Dimensjon": dim})
             barn.append(el)
@@ -375,6 +383,19 @@ class Sperrer:
         ut = set()
         if not berort:
             return ut
+        # nye tak med sperresjikt får sperrer automatisk (når det er slått på), ikke tak der sperrene er fjernet
+        if self.rammeverk_innstillinger()["auto"]:
+            for g in list(berort):
+                try:
+                    tak = self.f.by_guid(g)
+                except RuntimeError:
+                    continue
+                if tak.is_a("IfcRoof") and not self._sperrer_for(g) and (uel.get_pset(tak, PSET) or {}).get("Av") is not True and self._sperresjikt(tak) is not None:
+                    try:
+                        b, _r = self._bygg_sperrer(tak)
+                        ut |= b
+                    except Exception:
+                        pass
         for a in list(self.f.by_type("IfcElementAssembly")):
             for ps, bygg in ((PSET, self._bygg_sperrer), (PSET_L, self._bygg_lekter)):
                 g = (uel.get_pset(a, ps) or {}).get("Tak")

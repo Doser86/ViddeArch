@@ -303,9 +303,20 @@ class Norsk:
         for x in self.f.by_type("IfcElement"):
             if x.is_a("IfcOpeningElement") or not getattr(x, "ObjectPlacement", None):
                 continue
+            if x.is_a("IfcElementAssembly"):
+                continue  # samlinger har ingen egen form; delene i dem kontrolleres hver for seg
             m = upl.get_local_placement(x.ObjectPlacement)
             t = uel.get_type(x)
-            nok = (x.is_a(), t.id() if t else None, tuple(np.round(m[:3, 3] * self.skala, 3)), tuple(np.round(m[:3, 0], 3)))
+            # deler med formen lagt rett i verdenskoordinater (stendere, sperrer, takutstyr) skilles på formens egen plassering
+            form = None
+            try:
+                it = x.Representation.Representations[0].Items[0]
+                pos = getattr(it, "Position", None)
+                if pos is not None and getattr(pos, "Location", None) is not None:
+                    form = tuple(round(float(c), 3) for c in pos.Location.Coordinates)
+            except Exception:
+                pass
+            nok = (x.is_a(), t.id() if t else None, tuple(np.round(m[:3, 3] * self.skala, 3)), tuple(np.round(m[:3, 0], 3)), form)
             sett.setdefault(nok, []).append(x.GlobalId)
         for ids in sett.values():
             if len(ids) > 1:

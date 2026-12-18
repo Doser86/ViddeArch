@@ -3,18 +3,57 @@
 # rammeverk i veggtypen (f.eks. «Bindingsverk C24 48×198 c/c 600»). Hver del blir et eget IfcMember i et
 # IfcElementAssembly, så de kommer med i IFC, mengder og kappliste.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import math
 import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 
 API = ifcopenshell.api.run
+GYLDIG = ("BRACE", "CHORD", "COLLAR", "MEMBER", "MULLION", "PLATE", "POST", "PURLIN", "RAFTER", "STRINGER", "STRUT", "STUD")  # IfcMemberTypeEnum i IFC4
 PSET = "ViddeArch_Stenderverk"
 OVERLIGGER = 0.148  # høyde på overligger (to 48 mm på høykant), vanlig for småhus
+MAKS_L, MAKS_H = 200.0, 30.0  # grenser så ekstreme vegger ikke gir hundretusenvis av stendere
 KLARING = 0.01  # råhullet er 10 mm større enn karmen på hver side og over (til kiler og fuging)
 
 
 class Stenderverk:
+    def _qto_lengde(self, el, lengde):
+        """Lengden som ekte IFC-mengde (IfcElementQuantity), så kalkyle og mengdelister leser den."""
+        q = API("pset.add_qto", self.f, product=el, name="Qto_MemberBaseQuantities")
+        API("pset.edit_qto", self.f, qto=q, properties={"Length": self.tilp(float(lengde))})
+
+    def _topprofil(self, w, O, X, L, H):
+        """Veggens overkant langs aksen, fra 3D-formen (følger taket når veggen er tilpasset et skrått tak).
+        Gir (topp(x), knekkpunkter); None hvis toppen er vannrett i høyden H."""
+        from shapely.geometry import Polygon, LineString
+        from shapely.ops import unary_union
+        mf = self._mesh(w)
+        if mf is None:
+            return None
+        V, F = mf
+        xs = (V - O) @ X
+        zs = V[:, 2] - O[2]
+        pol = []
+        for f in F:
+            p = [(float(xs[i]), float(zs[i])) for i in f]
+            if abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) > 1e-8:
+                pol.append(Polygon(p).buffer(1e-5))
+        if not pol:
+            return None
+        U = unary_union(pol)
+
+        def topp(x):
+            x = min(max(x, 1e-4), L - 1e-4)
+            S = U.intersection(LineString([(x, -1.0), (x, H + 50.0)]))
+            z = [c[1] for g in getattr(S, "geoms", [S]) for c in getattr(g, "coords", [])]
+            return max(z) if z else H
+        kn = sorted({round(min(max(float(x), 0.0), L), 4) for g in getattr(U, "geoms", [U]) for x, _z in g.exterior.coords} | {0.0, L})
+        if all(abs(topp(x) - H) < 0.005 for x in kn):
+            return None
+        return topp, kn
+
+
     def _rammesjikt(self, w):
         """(ramme, y0, y1): rammeverkssjiktet i veggen og dets plass på tvers av veggen (meter i veggens y-retning)."""
         for rel in getattr(w, "HasAssociations", []) or []:
@@ -68,7 +107,13 @@ class Stenderverk:
                     aap.append((round(a0, 3), round(a1, 3), round(br, 3), round(h, 3)))
                 except Exception:
                     pass
-            return repr((np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
+            try:
+                mf = self._mesh(w)
+                zmax = round(float(mf[0][:, 2].max()), 3) if mf else None
+                nv = len(mf[0]) if mf else 0
+            except Exception:
+                zmax, nv = None, 0
+            return repr((zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
@@ -89,6 +134,8 @@ class Stenderverk:
         H = float(self._vegg_hoyde(w))
         if L < 3 * b or H < 4 * b:
             raise ValueError("Veggen er for liten til stenderverk")
+        if L > MAKS_L or H > MAKS_H:
+            raise ValueError("Veggen er for stor til stenderverk (høyst 200 m lang og 30 m høy)")
         m = upl.get_local_placement(w.ObjectPlacement)
         s = self.skala
         O = m[:3, 3] * s
@@ -97,7 +144,23 @@ class Stenderverk:
         dy = y1 - y0
         ym = (y0 + y1) / 2
         ntopp = max(1, int(r.get("svill") or 2) - 1) if r.get("svill") else 1
-        ztopp = H - ntopp * b  # underkant toppsvill
+        prof = self._topprofil(w, O, X, L, H)
+        ztopp = H - ntopp * b  # underkant toppsvill (vannrett topp)
+        if prof is not None:
+            topp_x, kn = prof
+
+            def zt(x):
+                """Underkant toppsvill ved x (skrå topp): målt loddrett, minst av begge sidene på stenderen."""
+                ut_ = []
+                for xx in (x - b / 2, x + b / 2):
+                    z1, z2 = topp_x(xx - 0.01), topp_x(xx + 0.01)
+                    c = math.cos(math.atan2(z2 - z1, 0.02))
+                    ut_.append(topp_x(xx) - ntopp * b / max(c, 0.2))
+                return min(ut_)
+            ztopp = min(zt(x_) for x_ in kn)  # laveste punkt, brukes som tak for åpningene
+        else:
+            def zt(x):
+                return H - ntopp * b
 
         deler = []  # (navn, predef, x0, x1, z0, z1)
 
@@ -128,8 +191,15 @@ class Stenderverk:
                 ligg("Bunnsvill", x, a0, 0.0)
                 x = a1
         ligg("Bunnsvill", x, L, 0.0)
-        for k in range(ntopp):
-            ligg("Toppsvill", 0.0, L, ztopp + k * b)
+        skraa_svill = []  # (xa, za, xb, zb, lag): skrå toppsvill under overkanten
+        if prof is None:
+            for k in range(ntopp):
+                ligg("Toppsvill", 0.0, L, ztopp + k * b)
+        else:
+            for xa, xb in zip(kn, kn[1:]):
+                if xb - xa > 0.01:
+                    for k in range(ntopp):
+                        skraa_svill.append((xa, topp_x(xa), xb, topp_x(xb), k))
 
         def i_aapning(xm):
             return any(a0 - b - 1e-6 < xm + b / 2 and xm - b / 2 < a1 + b + 1e-6 for a0, a1, *_ in aap)
@@ -143,22 +213,22 @@ class Stenderverk:
         pos.append(L - b / 2)
         for xm in pos:
             if not i_aapning(xm):
-                staa("Stender", xm, b, ztopp)
+                staa("Stender", xm, b, zt(xm))
         for a0, a1, br, tp, dor in aap:
             # karmstendere (hele høyden) og dobbeltstendere (bærer overliggeren)
-            staa("Karmstender", a0 - 1.5 * b, b, ztopp)
-            staa("Karmstender", a1 + 1.5 * b, b, ztopp)
+            staa("Karmstender", a0 - 1.5 * b, b, zt(a0 - 1.5 * b))
+            staa("Karmstender", a1 + 1.5 * b, b, zt(a1 + 1.5 * b))
             staa("Dobbeltstender", a0 - b / 2, b, tp)
             staa("Dobbeltstender", a1 + b / 2, b, tp)
-            ok = min(tp + OVERLIGGER, ztopp)
+            ok = min(tp + OVERLIGGER, min(zt(a0), zt(a1)))
             ligg("Overligger", a0 - b, a1 + b, tp, ok - tp, "LINTEL")
             if not dor and br > 2 * b:
                 ligg("Losholt", a0, a1, br - b)
             # kortstendere over overliggeren og under losholtet, på c/c-rytmen
             kort = sorted({round(k_ * cc, 4) for k_ in range(0, int(L / cc) + 2) if a0 + b / 2 < k_ * cc < a1 - b / 2})
             for xm in kort:
-                if ztopp - ok > 0.02:
-                    staa("Kortstender", xm, ok, ztopp)
+                if zt(xm) - ok > 0.02:
+                    staa("Kortstender", xm, ok, zt(xm))
                 if not dor and br > 2 * b:
                     staa("Kortstender", xm, b, br - b)
 
@@ -187,19 +257,42 @@ class Stenderverk:
                     item = self._boks_item(sentrum, X, Y, x1 - x0, dy, z1 - z0)
                     lengde = x1 - x0
                 el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
-                try:
+                if predef in GYLDIG:
                     el.PredefinedType = predef
-                except Exception:
+                else:
                     el.PredefinedType = "USERDEFINED"
                     el.ObjectType = navn
                 API("geometry.assign_representation", self.f, product=el,
                     representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item]))
                 API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
                 self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
-                self._pset(el, "Qto_MemberBaseQuantities", {"Length": round(lengde, 4)})
+                self._qto_lengde(el, round(lengde, 4))
                 self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
                 barn.append(el)
                 lm += lengde
+            for xa, za, xb, zb, k in skraa_svill:
+                d2 = np.array([xb - xa, zb - za])
+                Ls = float(np.linalg.norm(d2))
+                d2 = d2 / Ls
+                opp2 = np.array([-d2[1], d2[0]])  # normal opp fra overkanten
+                if opp2[1] < 0:
+                    opp2 = -opp2
+                dx3 = X * d2[0] + np.array([0.0, 0.0, d2[1]])
+                nz3 = X * opp2[0] + np.array([0.0, 0.0, opp2[1]])
+                yy = Y if float(np.cross(dx3, Y) @ nz3) > 0 else -Y
+                mid = np.array([(xa + xb) / 2, (za + zb) / 2]) - opp2 * b * (k + 1)
+                sentrum = O + X * mid[0] + Y * ym + np.array([0.0, 0.0, mid[1]])
+                item = self._boks_item(sentrum, dx3, yy, Ls, dy, b)
+                el = API("root.create_entity", self.f, ifc_class="IfcMember", name="Toppsvill")
+                el.PredefinedType = "PLATE"
+                API("geometry.assign_representation", self.f, product=el,
+                    representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item]))
+                API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+                self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
+                self._qto_lengde(el, round(Ls, 4))
+                self._pset(el, "Pset_MemberCommon", {"Reference": f"Toppsvill {dim}"})
+                barn.append(el)
+                lm += Ls
             if barn:
                 API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
             self._pset(asm, PSET, {"Vegg": w.GlobalId, "Cc": cc, "Stendere": ant, "Lopemeter": round(lm, 2),
@@ -246,6 +339,46 @@ class Stenderverk:
             return {"fjernet": len(b)}, b
         return self.kjor(fn)
 
+    # ---------- innstillinger: automatisk og visning i 2D ----------
+    def rammeverk_innstillinger(self):
+        p = self.f.by_type("IfcProject")[0]
+        d = uel.get_pset(p, "ViddeArch_Rammeverk") or {}
+        return {"auto": d.get("Auto", True) is not False, "vis2d": bool(d.get("Vis2D", False))}
+
+    def sett_rammeverk(self, auto=None, vis2d=None):
+        p = self.f.by_type("IfcProject")[0]
+
+        def fn():
+            v = {}
+            if auto is not None:
+                v["Auto"] = bool(auto)
+            if vis2d is not None:
+                v["Vis2D"] = bool(vis2d)
+            self._pset(p, "ViddeArch_Rammeverk", v)
+            b = set()
+            if auto:
+                # slått på: legg stenderverk i alle vegger med stendersjikt som ikke er slått av for seg
+                for w in self.f.by_type("IfcWall"):
+                    if (uel.get_pset(w, PSET) or {}).get("Aktiv") is not False and not self._stenderverk_for(w) and self._rammesjikt(w) is not None:
+                        try:
+                            b |= self._bygg_stenderverk(w)
+                        except Exception:
+                            pass
+            return self.rammeverk_innstillinger(), b | {p.GlobalId}
+        return self.kjor(fn)
+
+    def rammedel_skjult_2d(self, el):
+        """Stendere, sviller, sperrer og lekter tegnes ikke i plan og snitt med mindre det er slått på (de ligger inne i veggen og taket)."""
+        if not (el.is_a("IfcMember") or el.is_a("IfcElementAssembly")):
+            return False
+        agg = el if el.is_a("IfcElementAssembly") else uel.get_aggregate(el)
+        if agg is None:
+            return False
+        ps = uel.get_psets(agg) or {}
+        if not any(k in ps for k in ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter")):
+            return False
+        return not self.rammeverk_innstillinger()["vis2d"]
+
     def oppdater_stenderverk(self, berort):
         """Stenderverket bygges på nytt når veggen eller dørene/vinduene i den endres, og fjernes med veggen."""
         ut = set()
@@ -277,11 +410,16 @@ class Stenderverk:
                     vegger.add(self._aapning_data(el)[0])
                 except Exception:
                     pass
+        auto = self.rammeverk_innstillinger()["auto"]
         for w in vegger:
             d = uel.get_pset(w, PSET) or {}
+            if d.get("Aktiv") is None and auto and self._rammesjikt(w) is not None:
+                d = {"Aktiv": True}  # nye vegger med stendersjikt får stenderverk automatisk
             if d.get("Aktiv") and (d.get("Signatur") != self._stender_signatur(w) or not self._stenderverk_for(w)):
                 try:
                     ut |= self._bygg_stenderverk(w, d.get("Cc"))
                 except Exception:
                     ut |= self._fjern_stenderverk(w)
+            elif d.get("Aktiv") and self._rammesjikt(w) is None:
+                ut |= self._fjern_stenderverk(w)
         return ut

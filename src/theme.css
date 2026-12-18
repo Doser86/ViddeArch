@@ -645,3 +645,44 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-skjema label.va-tf { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; text-align: left; }
 .va-skjema label.va-tf > span { text-align: left; }
 .va-skjema input, .va-skjema select { width: 100%; }
+
+/* verktøykasse som liste (som ArchiCAD): ikon og navn på samme linje, smale rader */
+.va-verktoy.liste { padding: 4px 4px 8px; gap: 0; }
+.va-verktoy.liste button:not(.va-verktoy-seksjon) { flex-direction: row !important; justify-content: flex-start; align-items: center; gap: 8px; height: 26px; min-height: 26px; padding: 0 8px !important; border-radius: 5px; font-size: 12.5px !important; color: var(--text); text-align: left; }
+.va-verktoy.liste button:not(.va-verktoy-seksjon) svg { width: 17px; height: 17px; flex: 0 0 17px; opacity: .85; }
+.va-verktoy.liste button:not(.va-verktoy-seksjon) span { font-size: 12.5px !important; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-verktoy.liste button:not(.va-verktoy-seksjon):hover { background: var(--hover, rgba(127,127,127,.12)); }
+.va-verktoy.liste button.på { background: var(--active); color: var(--accent-text); }
+.va-verktoy.liste button.va-verktoy-seksjon { justify-content: flex-start !important; text-align: left; padding: 9px 6px 3px !important; font-size: 10.5px !important; font-weight: 600; }
+.va-verktoy button.va-elementknapp { margin: 2px 0 6px; border: 1px solid var(--border-strong) !important; background: var(--sunken); color: var(--text); font-weight: 600; }
+.va-verktoy.liste button.va-elementknapp { height: 30px; }
+.va-verktoy button.va-elementknapp:hover { border-color: var(--accent) !important; }
+/* Elementer-vinduet */
+.va-dialog.va-elementer { width: min(1180px, 94vw); height: min(760px, 88vh); display: flex; flex-direction: column; padding: 14px 16px; }
+.va-el-topp { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+.va-el-topp h3 { margin: 0; }
+.va-el-sok { flex: 1; max-width: 420px; height: 30px; }
+.va-el-kropp { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px 1fr 300px; gap: 12px; }
+.va-el-tre { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; border-right: 1px solid var(--border); padding-right: 8px; }
+.va-el-tre button { display: flex; justify-content: space-between; align-items: center; height: 27px; padding: 0 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--text); }
+.va-el-tre button.på { background: var(--active); color: var(--accent-text); }
+.va-el-tre button small { color: var(--subtle); font-size: 11px; }
+.va-el-tre button.va-lenke { justify-content: flex-start; color: var(--accent-text); }
+.va-el-overskrift { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--subtle); padding: 10px 8px 3px; font-weight: 600; }
+.va-el-ny { height: 27px; margin: 1px 0; }
+.va-el-slettgr { margin-top: 8px; color: var(--danger, #e5484d) !important; font-size: 11.5px; }
+.va-el-liste { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; align-content: start; padding-right: 4px; }
+.va-el-kort { display: flex; align-items: center; gap: 10px; padding: 7px 8px; height: auto; text-align: left; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); }
+.va-el-kort:hover { border-color: var(--border-strong); }
+.va-el-kort.på { border-color: var(--accent); background: var(--active); }
+.va-el-bilde { flex: 0 0 66px; display: flex; justify-content: center; }
+.va-el-tekst { display: flex; flex-direction: column; min-width: 0; }
+.va-el-tekst b { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-el-tekst small { color: var(--subtle); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.va-el-detalj { overflow-y: auto; border-left: 1px solid var(--border); padding-left: 12px; }
+.va-el-stortbilde { display: flex; justify-content: center; padding: 10px; background: var(--sunken); border-radius: 8px; margin-bottom: 8px; }
+.va-el-knapper { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.va-el-liste, .va-el-tre, .va-el-detalj { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.va-el-liste::-webkit-scrollbar, .va-el-tre::-webkit-scrollbar, .va-el-detalj::-webkit-scrollbar { width: 6px; }
+.va-el-liste::-webkit-scrollbar-thumb, .va-el-tre::-webkit-scrollbar-thumb, .va-el-detalj::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+.va-el-liste::-webkit-scrollbar-track, .va-el-tre::-webkit-scrollbar-track, .va-el-detalj::-webkit-scrollbar-track { background: transparent; }

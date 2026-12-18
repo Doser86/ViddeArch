@@ -139,7 +139,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.159.0"
+VERSJON = "0.160.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1812,18 +1812,78 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         """Som _innstillinger, men vegger, dekker og tak deles i sjikt med hvert sitt bygningsmateriale (kledning ute, gips inne) i 3D."""
         return self._innstillinger()
 
+    _RAMMESETT = ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter")
+
+    def _rammesamling(self, el):
+        """Samlingen (stenderverk, sperrer, lekter) en stender/sperre hører til – de vises som én del i 3D."""
+        if el.is_a("IfcElementAssembly"):
+            ps = uel.get_psets(el) or {}
+            return el if any(k in ps for k in self._RAMMESETT) else None
+        if not el.is_a("IfcMember"):
+            return None
+        a = uel.get_aggregate(el)
+        if a is None:
+            return None
+        ps = uel.get_psets(a) or {}
+        return a if any(k in ps for k in self._RAMMESETT) else None
+
+    def _pakk_samling(self, asm, nett):
+        """Ett trekantnett for hele stenderverket/sperrene: mange små deler blir én tegning i 3D (raskere), IFC-en har delene hver for seg."""
+        vs, fs, n0 = [], [], 0
+        for v, f in nett:
+            vs.append(v.reshape(-1, 3))
+            fs.append(f.reshape(-1, 3) + n0)
+            n0 += len(v) // 3
+        if not vs:
+            return None
+        v = np.concatenate(vs).astype(np.float32).ravel()
+        fc = np.concatenate(fs).astype(np.uint32).ravel()
+        mid = np.zeros(len(fc) // 3, dtype=np.int32)
+        beh = self._beholder(asm)
+        lekt = bool(uel.get_pset(asm, "ViddeArch_Lekter"))
+        mats = [{"farge": [0.72, 0.66, 0.48] if lekt else [0.86, 0.72, 0.52], "gjennomsiktig": 0.0, "navn": "Konstruksjonsvirke", "kategori": "wood"}]
+        return {"id": asm.GlobalId, "klasse": "IfcElementAssembly", "navn": asm.Name or "", "utsparing": False,
+                "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(asm), "altSkjult": self.skjult_alternativ(asm),
+                "omriss": None, "hull": [], "operator": False, "lys": None, "mvo": self.mvo_kategori(asm), "aapningsbredde": None,
+                "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats}
+
+    def _samlingsnett(self, asm, s):
+        nett = []
+        for rel in getattr(asm, "IsDecomposedBy", []) or []:
+            for d in rel.RelatedObjects:
+                try:
+                    sh = ifcopenshell.geom.create_shape(s, d)
+                    nett.append((np.asarray(sh.geometry.verts, np.float32), np.asarray(sh.geometry.faces, np.uint32)))
+                except Exception:
+                    pass
+        return nett
+
     def geometri(self, ids=None, strom=False):
         """Lager trekantnett. ids=None: alle elementer (strømmes i biter som hendelser). Ellers bare de oppgitte."""
         s = self._visning_innstillinger()
         if ids is not None:
             finnes, borte = [], []
+            samlinger = {}
             for gid in ids:
                 try:
                     el = self.f.by_guid(gid)
-                    finnes.append(el)
                 except Exception:
                     borte.append(gid)
+                    continue
+                a = self._rammesamling(el)
+                if a is not None:
+                    samlinger[a.GlobalId] = a
+                    if el.is_a("IfcMember"):
+                        borte.append(gid)  # vises gjennom samlingen
+                    continue
+                finnes.append(el)
             ut = []
+            for a in samlinger.values():
+                pk = self._pakk_samling(a, self._samlingsnett(a, s))
+                if pk:
+                    ut.append(pk)
+                else:
+                    borte.append(a.GlobalId)
             for el in finnes:
                 if (el.is_a("IfcOpeningElement") and not uel.get_pset(el, "ViddeArch_Utsparing")) or not getattr(el, "Representation", None):
                     borte.append(el.GlobalId)
@@ -1836,10 +1896,17 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             return {"elementer": ut, "borte": borte}
         it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=[o for o in self.alle("IfcOpeningElement") if not uel.get_pset(o, "ViddeArch_Utsparing")])
         biter, antall = [], 0
+        rammer = {}
         if it.initialize():
             while True:
                 try:
-                    biter.append(self._pakk(it.get()))
+                    sh = it.get()
+                    el_ = self.f.by_id(sh.id)
+                    a = self._rammesamling(el_)
+                    if a is not None:
+                        rammer.setdefault(a.GlobalId, [a, []])[1].append((np.asarray(sh.geometry.verts, np.float32), np.asarray(sh.geometry.faces, np.uint32)))
+                    else:
+                        biter.append(self._pakk(sh, el_))
                 except Exception:
                     pass
                 antall += 1
@@ -1848,6 +1915,13 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                     biter = []
                 if not it.next():
                     break
+        for a, nett in rammer.values():
+            try:
+                pk = self._pakk_samling(a, nett)
+                if pk:
+                    biter.append(pk)
+            except Exception:
+                pass
         if strom:
             if biter:
                 send({"event": "meshes", "data": {"elementer": biter}})
@@ -2040,6 +2114,8 @@ KOMMANDOER = {
     "kapplisteCsv": lambda a: {"csv": M.kappliste_csv()},
     "lekter": lambda a: med_geometri(M.lekter(a["id"], a.get("cc"))),
     "fjernLekter": lambda a: med_geometri(M.fjern_lekter(a["id"])),
+    "rammeverk": lambda a: M.rammeverk_innstillinger(),
+    "settRammeverk": lambda a: med_geometri(M.sett_rammeverk(a.get("auto"), a.get("vis2d"))),
     "sperrer": lambda a: med_geometri(M.sperrer(a["id"], a.get("cc"))),
     "fjernSperrer": lambda a: med_geometri(M.fjern_sperrer(a["id"])),
     "torvlist": lambda a: med_geometri(M.torvlist(a["id"], a.get("hoyde"), a.get("cc", 0.6))),
@@ -2309,7 +2385,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("lekter", "fjernLekter", "sperrer", "fjernSperrer", "stenderverk", "fjernStenderverk", "analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "torvlist", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settRammeverk", "lekter", "fjernLekter", "sperrer", "fjernSperrer", "stenderverk", "fjernStenderverk", "analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "torvlist", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

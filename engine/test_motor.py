@@ -17,13 +17,14 @@ M.dekke([(0, 0), (8, 0), (8, 6), (0, 6)], e, ty["Dekke betong 250"])
 M.aapning(vegger[0], 2.0, 1.0, 2.1, 0.0, "dor")
 M.aapning(vegger[0], 6.0, 1.2, 1.2, 0.9, "vindu")
 g = M.geometri(None)
-assert len(g["elementer"]) == 7, len(g["elementer"])
+assert len([x for x in g["elementer"] if x["klasse"] != "IfcElementAssembly"]) == 7, len(g["elementer"])
+assert len([x for x in g["elementer"] if x["klasse"] == "IfcElementAssembly"]) == 4, "stenderverket i hver vegg vises som én del i 3D"
 assert all(x["v"] for x in g["elementer"])
 assert M.angre_en() and M.gjor_om_en()
 sti = os.path.join(tempfile.mkdtemp(), "test.ifc")
 M.lagre(sti)
 M.aapne(sti)
-assert len(M.geometri(None)["elementer"]) == 7
+assert len([x for x in M.geometri(None)["elementer"] if x["klasse"] != "IfcElementAssembly"]) == 7
 # steg 2
 M.ny(); st = M.status(); e = st["etasjer"][0]["id"]; ty = {t["navn"]: t["id"] for t in st["typer"]}
 pts = [(0, 0), (10, 0), (10, 7), (0, 7), (0, 0)]
@@ -304,7 +305,7 @@ _e = M.etasjer()[0]["id"]
 _ty = [x for x in M.typer() if x.get("klasse") == "IfcWallType" and len(x.get("lag") or []) > 2][0]
 _vs = []
 for _a, _b in (([0, 0], [8, 0]), ([8, 0], [8, 6]), ([8, 6], [0, 6]), ([0, 6], [0, 0])):
-    _vs.append(sorted(M.vegg(_a, _b, _e, _ty["id"])[1])[0])
+    _vs.append(M.vegg(_a, _b, _e, _ty["id"])[0]["id"])
 _g = M.geometri([_vs[0]])["elementer"][0]
 assert len(_g["sjikt"]) >= 3
 M.sett_farge([_vs[0]], "Kledning tre", "#9b2d20")
@@ -648,9 +649,9 @@ assert _rs["sperrer"] >= 30 and _rs["vekslinger"] == 2, _rs
 M.endre_tak(_rt, vinkel=35)
 _rt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 400][0]
 assert M.sperre_data(M.f.by_guid(_rt)), "sperrene skal følge med når takvinkelen endres"
-assert len([a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Sperrer")]) == 1
+assert len(M._sperrer_for(_rt)) == 1
 M.slett([_rt])
-assert not [a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Sperrer")]
+assert not [a for a in M.f.by_type("IfcElementAssembly") if (uel.get_pset(a, "ViddeArch_Sperrer") or {}).get("Tak") == _rt]
 print("Sperrer ok")
 
 # kappliste: stykkene fra stenderverk, gruppert, og bestilling i handelslengder
@@ -676,3 +677,25 @@ M.endre_tak(_lt, vinkel=35)
 _lt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 600][0]
 assert M.lekter_data(M.f.by_guid(_lt)), "lektene skal følge med når taket endres"
 print("Lekter ok")
+
+# stenderverk i gavlvegg tilpasset saltak: stenderne og toppsvillene følger takfallet
+_gw = M.vegg((700, 0), (700, 6), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"], 6.0)[0]["id"]
+_gt2 = M.tak([(700, 0), (708, 0), (708, 6), (700, 6)], M.status()["etasjer"][0]["id"], "saltak", 30, 0.35, 0.0)[0]["id"]
+M.tilpass_til_tak([_gw], _gt2)
+M.stenderverk([_gw])
+_gm = [d for a in M._stenderverk_for(M.f.by_guid(_gw)) for r in a.IsDecomposedBy for d in r.RelatedObjects]
+_hoy = [float(M._mesh(d)[0][:, 2].max()) for d in _gm if d.Name == "Stender"]
+_bunn = float(M._mesh(M.f.by_guid(_gw))[0][:, 2].min())
+assert max(_hoy) - _bunn > 4.0 and min(_hoy) - _bunn < 3.2, (_bunn, _hoy)
+assert len([d for d in _gm if d.Name == "Toppsvill"]) >= 2
+print("Stenderverk i gavl ok")
+
+# automatisk stenderverk i nye vegger med stendersjikt, av når brukeren fjerner det, og skjult i plan som standard
+_aw = M.vegg((800, 0), (805, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+assert M.stenderverk_data(M.f.by_guid(_aw)), "nye vegger med bindingsverk skal få stenderverk automatisk"
+M.fjern_stenderverk([_aw]); M.flytt([_aw], 0, 0.5)
+assert not M.stenderverk_data(M.f.by_guid(_aw)), "fjernet stenderverk skal ikke komme tilbake av seg selv"
+_m0 = [d for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Stenderverk") for r in a.IsDecomposedBy for d in r.RelatedObjects][0]
+assert M.rammedel_skjult_2d(_m0)
+M.sett_rammeverk(vis2d=True); assert not M.rammedel_skjult_2d(_m0); M.sett_rammeverk(vis2d=False)
+print("Automatisk stenderverk ok")

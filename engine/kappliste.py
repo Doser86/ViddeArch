@@ -27,6 +27,7 @@ class Kappliste:
             for rel in getattr(a, "IsDecomposedBy", []) or []:
                 for m in rel.RelatedObjects:
                     L = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
+                    L = self.tilm(L) if L else L
                     if L:
                         d_ = dim or (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Dimensjon") or ""
                         ut.append((kilde, m.Name or "", d_, float(L)))

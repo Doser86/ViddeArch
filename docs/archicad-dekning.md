@@ -94,3 +94,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Sperrer og vekslinger i tak (Roof Frame) | Sperrer c/c fra taktypen, vekslinger og vekslingssperrer rundt hull, følger taket | ✓ |
 | Kappliste og bestilling for trevirke | Kappmål fra stenderverk og sperrer, handelslengder, svinn, CSV | ✓ |
 | Sløyfer og lekter på tak | Fra lektesjiktet i taktypen, valgfri lekteavstand, i kapplista | ✓ |
+| Element-bibliotek med egne grupper (Favoritter/Element Settings) | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |

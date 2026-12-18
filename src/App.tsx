@@ -308,11 +308,15 @@ export default function App() {
   const vekslKat = (k: string) => settLukkedeKat((l) => { const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]; try { localStorage.setItem("va.ui.lukkedeKat", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [vtyper, settVtyper] = useState<Record<string, any[]>>({});
   const [typebeh, settTypebeh] = useState<string | null>(null);
+  const [typebehStart, settTypebehStart] = useState<string | null>(null);
+  const [elementDlg, settElementDlg] = useState(false);
+  const [rammeverk, settRammeverk] = useState<{ auto: boolean; vis2d: boolean }>({ auto: true, vis2d: false });
   const [elInnst, settElInnst] = useState(false);
   const [solPanel, settSolPanel] = useState(false);
   const altNede = useRef(false); const gruppeUtvider = useRef(false);
   useEffect(() => { const ned = (e: KeyboardEvent | PointerEvent) => { altNede.current = e.altKey; }; window.addEventListener("keydown", ned); window.addEventListener("keyup", ned); window.addEventListener("pointerdown", ned, true); return () => { window.removeEventListener("keydown", ned); window.removeEventListener("keyup", ned); window.removeEventListener("pointerdown", ned, true); }; }, []);
-  const [verktoyB, settVerktoyB0] = useState(() => lesUi("verktoy", 84));
+  const [verktoyStil, settVerktoyStil] = useState<string>(() => { try { return localStorage.getItem("va.verktoystil") || "liste"; } catch { return "liste"; } });
+  const [verktoyB, settVerktoyB0] = useState(() => { const b = lesUi("verktoy", 168); try { return (localStorage.getItem("va.verktoystil") || "liste") === "liste" && b < 140 ? 168 : b; } catch { return b; } });
   const [sideB, settSideB0] = useState(() => lesUi("side", 300));
   const [uiZoom, settUiZoom0] = useState(1);
   const settVerktoyB = (b: number) => { settVerktoyB0(b); skrivUi("verktoy", b); };
@@ -968,6 +972,18 @@ export default function App() {
     else if (klasse === "IfcDoorType") settParam((p) => ({ ...p, dorType: id, ...(ti?.bredde ? { dorB: ti.bredde, dorH: ti.hoyde || p.dorH } : {}), ...(ti?.slag && /SWING|SLIDING|ROLLINGUP/.test(ti.slag) ? { slag: ti.slag } : {}) }));
     else settParam((p) => ({ ...p, vinduType: id, ...(ti?.bredde ? { vinduB: ti.bredde, vinduH: ti.hoyde || p.vinduH, brystning: ti.brystning ?? p.brystning } : {}) }));
   };
+  /** Bruk et element fra Elementer-vinduet: velg verktøyet og typen. */
+  const brukElement = (v: string, ti: TypeInfo, bibliotek: boolean) => {
+    if (modus !== "plan" && modus !== "3d") settModus("plan");
+    settAktivVariant(null); settVerktoy(v as Verktoy);
+    if (!bibliotek && ["IfcWallType", "IfcSlabType", "IfcDoorType", "IfcWindowType"].includes(ti.klasse)) { velgType(ti.klasse, ti.id, ti); return; }
+    const p = ti.p || {};
+    if (v === "tak") settParam((x) => ({ ...x, takTypeId: bibliotek ? "" : ti.id, typeNavn: { ...x.typeNavn, tak: bibliotek ? ti.navn : "" }, taktykkelse: ti.tykkelse || x.taktykkelse, taktype: /^Flatt|flatt/.test(ti.navn) ? "flatt" : x.taktype === "flatt" ? "saltak" : x.taktype }));
+    else if (v === "glassfasade" && bibliotek) settParam((x) => ({ ...x, typeNavn: { ...x.typeNavn, glassfasade: ti.navn }, glassRute: p.rute, glassLosholt: p.losholt || 0, glassProfil: p.profil, glassDybde: p.dybde }));
+    else if (v === "trapp" && bibliotek) settParam((x) => ({ ...x, typeNavn: { ...x.typeNavn, trapp: ti.navn }, trappForm: p.form, trappB: p.bredde, trappMat: p.materiale }));
+    else if (v === "rekkverk" && bibliotek) settParam((x) => ({ ...x, typeNavn: { ...x.typeNavn, rekkverk: ti.navn }, rekkverkH: p.hoyde, rekkverkFyll: p.fylling, rekkverkMat: p.materiale }));
+    settElementDlg(false); settMelding(t("{0} er valgt. Tegn i planen.", ti.navn));
+  };
   const lagreFavoritt = async (navn: string) => {
     const nokler: Record<string, string[]> = {
       vegg: ["veggType", "hoyde", "veggRef", "tegnemaate"], dekke: ["dekkeType"], dor: ["dorType", "dorB", "dorH", "slag"], vindu: ["vinduType", "vinduB", "vinduH", "brystning"],
@@ -1215,6 +1231,7 @@ export default function App() {
   })();
 
   useEffect(() => { if (status) motor("verktoytyper").then((r: any) => settVtyper(r.typer || {})).catch(() => {}); }, [!!status, motor]);
+  useEffect(() => { if (status) motor("rammeverk").then((r: any) => r && settRammeverk(r)).catch(() => {}); }, [status?.sti, !!status, motor]);
   const typerAv = (k: string) => (status?.typer || []).filter((x) => x.klasse === k);
 
   // ---------- skjermbildet ----------
@@ -1315,6 +1332,9 @@ export default function App() {
     { navn: t("Vis"), punkter: [
       { navn: t("Modellvisning …"), gjor: () => settMvoDialog(true) },
       { navn: t("Avstandshjelp"), haket: avstHjelp, gjor: () => settAvstHjelp((v) => !v) },
+      { navn: t("Verktøykasse som liste (som ArchiCAD)"), haket: verktoyStil === "liste", gjor: () => { const ny = verktoyStil === "liste" ? "ikoner" : "liste"; settVerktoyStil(ny); try { localStorage.setItem("va.verktoystil", ny); } catch { /* */ } settVerktoyB(ny === "liste" ? 168 : 84); } },
+      { navn: t("Stenderverk og sperrer automatisk"), haket: rammeverk.auto, gjor: async () => { const r = await kjor("settRammeverk", { auto: !rammeverk.auto }); if (r) settRammeverk(r); } },
+      { navn: t("Vis stenderverk og sperrer i plan og snitt"), haket: rammeverk.vis2d, gjor: async () => { const r = await kjor("settRammeverk", { vis2d: !rammeverk.vis2d }); if (r) settRammeverk(r); } },
       { navn: t("Plan"), tast: "F2", haket: modus === "plan", gjor: () => settModus("plan") },
       { navn: t("3D-vindu"), tast: "F3", haket: modus === "3d", gjor: () => settModus("3d") },
       { navn: t("Tegninger"), tast: "F4", haket: modus === "tegning", gjor: () => settModus("tegning") },
@@ -1796,9 +1816,10 @@ export default function App() {
       </div>
 
       <div className="va-midt" style={{ ["--va-verktoy-b" as any]: verktoyB + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
-        <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={180} />
+        <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={280} />
         {modus !== "kontroll" && modus !== "render" && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
-        <nav className={"va-verktoy" + (verktoyB >= 140 ? " to-kolonner" : "")}>
+        <nav className={"va-verktoy" + (verktoyStil === "liste" ? " liste" : verktoyB >= 140 ? " to-kolonner" : "")}>
+          <button className="va-elementknapp" onClick={() => settElementDlg(true)} title={t("Alle elementer: se, bruk, rediger, lag nye og egne grupper")}><Ikon d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z" /><span>{t("Elementer")}</span></button>
           {PALETT.map((kat) => {
             const lukket = lukkedeKat.includes(kat.id);
             const info = (p: Palettpost) => typeof p === "string" ? { ...vInfo(p), base: p, param: undefined as Record<string, unknown> | undefined, handling: undefined as string | undefined, tips: undefined as string | undefined } : { tast: "", ...p, base: p.base, param: p.param, handling: p.handling, tips: p.tips };
@@ -1978,7 +1999,9 @@ export default function App() {
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
-      {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => settTypebeh(null)} />}
+      {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => { settTypebeh(null); settTypebehStart(null); }} startId={typebehStart} />}
+      {elementDlg && <Elementdialog typer={(status?.typer || []) as TypeInfo[]} vt={vtyper} kjor={kjor} lukk={() => settElementDlg(false)}
+        rediger={(k, id) => { settTypebehStart(id || null); settTypebeh(k); }} bruk={brukElement} />}
       {multi && (() => {
         const kjorMulti = async () => { const m = multi; settMulti(null); const r = await kjor("multipliser", { ids: m.ids, art: m.art, antall: parseInt(m.antall) || 0, dx: (parseFloat(m.dx) || 0) / 1000, dy: (parseFloat(m.dy) || 0) / 1000, vinkel: parseFloat(m.vinkel) || 0, senter: [(parseFloat(m.cx) || 0) / 1000, (parseFloat(m.cy) || 0) / 1000], fordel: m.fordel }); if (r?.nye) settMelding(t("{0} kopier laget", r.nye.length)); };
         const n = parseInt(multi.antall) || 0;
@@ -2915,6 +2938,92 @@ function Oversendelsesdialog({ motor, kjor, lukk, melding }: { motor: (c: string
   </div></div>;
 }
 
+const ELEMENTKAT: { k: string; v: string; navn: string }[] = [
+  { k: "IfcWallType", v: "vegg", navn: "Vegger" }, { k: "IfcSlabType", v: "dekke", navn: "Dekker" }, { k: "IfcRoofType", v: "tak", navn: "Tak" },
+  { k: "IfcDoorType", v: "dor", navn: "Dører" }, { k: "IfcWindowType", v: "vindu", navn: "Vinduer" }, { k: "IfcColumnType", v: "soyle", navn: "Søyler" },
+  { k: "IfcRailingType", v: "rekkverk", navn: "Rekkverk" }, { k: "IfcCurtainWallType", v: "glassfasade", navn: "Glassfasader" }, { k: "IfcStairType", v: "trapp", navn: "Trapper" },
+];
+type Elementgruppe = { id: string; navn: string; elementer: { k: string; navn: string }[] };
+type Elementrad = { nokkel: string; kat: (typeof ELEMENTKAT)[number]; ti: TypeInfo; bibliotek: boolean };
+
+/** Elementer: alle typer (vegger, dekker, tak, dører, vinduer …) i ett vindu – søk, se, bruk, rediger, lag nye og samle dem i egne grupper. */
+function Elementdialog({ typer, vt, kjor, lukk, rediger, bruk }: { typer: TypeInfo[]; vt: Record<string, any[]>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void;
+  rediger: (klasse: string, id?: string) => void; bruk: (v: string, ti: TypeInfo, bibliotek: boolean) => void }) {
+  const [valgtKat, settValgtKat] = useState<string>("alle");
+  const [sok, settSok] = useState("");
+  const [valgt, settValgt] = useState<string | null>(null);
+  const [grupper, settGrupper] = useState<Elementgruppe[]>([]);
+  const [nyGruppe, settNyGruppe] = useState<string | null>(null);
+  const [omdop, settOmdop] = useState<{ id: string; navn: string } | null>(null);
+  useEffect(() => { void window.vidde.profil().then((p: any) => settGrupper(p.elementgrupper || [])); }, []);
+  const lagreGr = async (g: Elementgruppe[]) => { settGrupper(g); await window.vidde.settProfil({ elementgrupper: g }); };
+  const rader: Elementrad[] = [];
+  for (const kat of ELEMENTKAT) {
+    for (const ti of typer.filter((x) => x.klasse === kat.k)) rader.push({ nokkel: kat.k + "|" + ti.navn, kat, ti, bibliotek: false });
+    for (const x of vt[kat.v] || []) if (!rader.some((r) => r.kat.k === kat.k && r.ti.navn === x.navn))
+      rader.push({ nokkel: kat.k + "|" + x.navn, kat, ti: { id: "vt:" + x.navn, klasse: kat.k, navn: x.navn, tykkelse: x.tykkelse ?? null, gruppe: x.gruppe, lag: x.lag, bilde: x.bilde, p: x.p } as TypeInfo, bibliotek: true });
+  }
+  const gr = grupper.find((g) => "g:" + g.id === valgtKat);
+  const q = sok.trim().toLowerCase();
+  const vis = rader.filter((r) => (valgtKat === "alle" || r.kat.k === valgtKat || (gr && gr.elementer.some((e) => e.k === r.kat.k && e.navn === r.ti.navn))) &&
+    (!q || `${r.ti.navn} ${t(r.ti.navn)} ${r.ti.gruppe || ""} ${t(r.kat.navn)}`.toLowerCase().includes(q)));
+  const v = rader.find((r) => r.nokkel === valgt) || null;
+  const antall = (k: string) => rader.filter((r) => r.kat.k === k).length;
+  const iGruppe = (g: Elementgruppe, r: Elementrad) => g.elementer.some((e) => e.k === r.kat.k && e.navn === r.ti.navn);
+  const veksleGruppe = async (g: Elementgruppe, r: Elementrad) => lagreGr(grupper.map((x) => x.id !== g.id ? x : { ...x, elementer: iGruppe(x, r) ? x.elementer.filter((e) => !(e.k === r.kat.k && e.navn === r.ti.navn)) : [...x.elementer, { k: r.kat.k, navn: r.ti.navn }] }));
+  const kopier = async (r: Elementrad) => {
+    if (r.ti.lag?.length) { const res = await kjor("nyType", { klasse: r.kat.k, navn: `${r.ti.navn} (${t("kopi")})`, gruppe: "Egne typer", lag: r.ti.lag.map((l) => ({ materiale: l.materiale, tykkelse: l.tykkelse })) }); if (res?.id) { settValgt(r.kat.k + "|" + `${r.ti.navn} (${t("kopi")})`); rediger(r.kat.k, res.id); } }
+    else if (!r.bibliotek) { const res = await kjor("dupliserType", { id: r.ti.id }); if (res?.id) rediger(r.kat.k, res.id); }
+  };
+  const sjikt = ["IfcWallType", "IfcSlabType", "IfcRoofType"];
+  const kanRedigere = (r: Elementrad) => !r.bibliotek && [...sjikt, "IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(r.kat.k);
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog va-elementer" onClick={(e) => e.stopPropagation()}>
+    <div className="va-el-topp"><h3>{t("Elementer")}</h3><input className="va-el-sok" placeholder={t("Søk i alle elementer …")} value={sok} onChange={(x) => settSok(x.target.value)} autoFocus /></div>
+    <div className="va-el-kropp">
+      <nav className="va-el-tre">
+        <button className={valgtKat === "alle" ? "på" : ""} onClick={() => settValgtKat("alle")}>{t("Alle elementer")}<small>{rader.length}</small></button>
+        <div className="va-el-overskrift">{t("Kategorier")}</div>
+        {ELEMENTKAT.map((k) => <button key={k.k} className={valgtKat === k.k ? "på" : ""} onClick={() => settValgtKat(k.k)}>{t(k.navn)}<small>{antall(k.k)}</small></button>)}
+        <div className="va-el-overskrift">{t("Mine grupper")}</div>
+        {grupper.map((g) => omdop?.id === g.id
+          ? <input key={g.id} className="va-el-ny" value={omdop.navn} autoFocus onChange={(x) => settOmdop({ ...omdop, navn: x.target.value })}
+              onKeyDown={(x) => { if (x.key === "Enter" && omdop.navn.trim()) { void lagreGr(grupper.map((y) => y.id === g.id ? { ...y, navn: omdop.navn.trim() } : y)); settOmdop(null); } if (x.key === "Escape") settOmdop(null); }} onBlur={() => settOmdop(null)} />
+          : <button key={g.id} className={valgtKat === "g:" + g.id ? "på" : ""} onClick={() => settValgtKat("g:" + g.id)} onDoubleClick={() => settOmdop({ id: g.id, navn: g.navn })} title={t("Dobbeltklikk for å gi nytt navn")}>{g.navn}<small>{g.elementer.length}</small></button>)}
+        {nyGruppe === null ? <button className="va-lenke" onClick={() => settNyGruppe("")}>+ {t("Ny gruppe")}</button>
+          : <input className="va-el-ny" placeholder={t("Navn på gruppen")} value={nyGruppe} autoFocus onChange={(x) => settNyGruppe(x.target.value)} onBlur={() => settNyGruppe(null)}
+              onKeyDown={(x) => { if (x.key === "Enter" && nyGruppe.trim()) { const g = { id: Date.now().toString(36), navn: nyGruppe.trim(), elementer: [] }; void lagreGr([...grupper, g]); settValgtKat("g:" + g.id); settNyGruppe(null); } if (x.key === "Escape") settNyGruppe(null); }} />}
+        {gr && <button className="va-lenke va-el-slettgr" onClick={() => { void lagreGr(grupper.filter((x) => x.id !== gr.id)); settValgtKat("alle"); }}>{t("Slett gruppen «{0}»", gr.navn)}</button>}
+      </nav>
+      <div className="va-el-liste">
+        {!vis.length && <p className="va-tom">{gr ? t("Gruppen er tom. Velg et element og legg det i gruppen med knappen til høyre.") : t("Ingen elementer passer søket.")}</p>}
+        {vis.map((r) => <button key={r.nokkel} className={"va-el-kort" + (valgt === r.nokkel ? " på" : "")} onClick={() => settValgt(r.nokkel)} onDoubleClick={() => bruk(r.kat.v, r.ti, r.bibliotek)}>
+          <span className="va-el-bilde"><TypeBilde ti={r.ti} bredde={64} hoyde={36} /></span>
+          <span className="va-el-tekst"><b>{t(r.ti.navn)}</b><small>{t(r.kat.navn)}{r.ti.gruppe ? " · " + t(r.ti.gruppe) : ""}{r.bibliotek ? " · " + t("bibliotek") : (r.ti.brukt ? " · " + t("i bruk {0}", r.ti.brukt) : "")}</small></span>
+        </button>)}
+      </div>
+      <aside className="va-el-detalj">
+        {!v ? <p className="va-tom">{t("Velg et element for å se det. Dobbeltklikk bruker det i tegningen.")}</p> : <>
+          <div className="va-el-stortbilde"><TypeBilde ti={v.ti} bredde={220} hoyde={90} /></div>
+          <h4>{t(v.ti.navn)}</h4>
+          <p className="va-tom">{t(v.kat.navn)}{v.ti.gruppe ? " · " + t(v.ti.gruppe) : ""}{v.ti.tykkelse ? ` · ${Math.round(v.ti.tykkelse * 1000)} mm` : ""}{v.ti.bredde ? ` · ${Math.round(v.ti.bredde * 1000)} × ${Math.round((v.ti.hoyde || 0) * 1000)} mm` : ""}</p>
+          {!!v.ti.lag?.length && <table className="va-tabell"><tbody>{v.ti.lag.map((l, i) => <tr key={i}><td>{t(l.materiale)}</td><td style={{ textAlign: "right" }}>{Math.round(l.tykkelse * 10000) / 10} mm</td></tr>)}</tbody></table>}
+          <div className="va-el-knapper">
+            <button className="hoved" onClick={() => bruk(v.kat.v, v.ti, v.bibliotek)}>{t("Bruk i tegningen")}</button>
+            {kanRedigere(v) && <button onClick={() => rediger(v.kat.k, v.ti.id)}>{t("Rediger …")}</button>}
+            {(v.ti.lag?.length || !v.bibliotek) && <button onClick={() => kopier(v)}>{v.bibliotek ? t("Lag egen kopi") : t("Dupliser")}</button>}
+            {[...sjikt, "IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(v.kat.k) && <button onClick={() => rediger(v.kat.k)}>{t("Ny {0} …", t(v.kat.navn).toLowerCase())}</button>}
+          </div>
+          {v.bibliotek && !v.ti.lag?.length && <p className="va-tom">{t("Elementet kommer fra biblioteket. Innstillingene endres i verktøyet når du bruker det.")}</p>}
+          {!!grupper.length && <><h4>{t("Mine grupper")}</h4>
+            {grupper.map((g) => <label key={g.id} className="va-sjekk"><input type="checkbox" checked={iGruppe(g, v)} onChange={() => void veksleGruppe(g, v)} />{g.navn}</label>)}</>}
+          {!grupper.length && <p className="va-tom">{t("Lag en gruppe til venstre for å samle elementene du bruker mest.")}</p>}
+        </>}
+      </aside>
+    </div>
+    <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button></div>
+  </div></div>;
+}
+
 /** Kappliste for stenderverk og sperrer, med bestillingsforslag i handelslengder. */
 function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; melding: (s: string) => void }) {
   const [d, settD] = useState<any>(null);
@@ -3264,18 +3373,18 @@ function Vegetasjonfelt({ id, d, kjor }: { id: string; d: { art: string; hoyde: 
 /** Typer og sjikt: lag, endre, dupliser og slett egne typer for vegger, dekker og tak. Endringer slår gjennom på alle
  * deler av typen. Materialene velges fra materialbiblioteket (med farge og egenskaper til mengder og energi). */
 const TB_KLASSER: [string, string][] = [["IfcWallType", "Vegger"], ["IfcSlabType", "Dekker"], ["IfcRoofType", "Tak"], ["IfcDoorType", "Dører"], ["IfcWindowType", "Vinduer"], ["IfcColumnType", "Søyler"]];
-function Typebehandler(props: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+function Typebehandler(props: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; startId?: string | null; startNy?: boolean }) {
   if (["IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(props.klasse)) return <ParamTypebehandler {...props} />;
   return <SjiktTypebehandler {...props} />;
 }
 /** Egne typer for dører, vinduer og søyler: mål, slagretning, ute/inne, tverrsnitt og materiale. Endringer oppdaterer alle delene av typen. */
-function ParamTypebehandler({ klasse, settKlasse, motor, kjor, lukk }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+function ParamTypebehandler({ klasse, settKlasse, motor, kjor, lukk, startId }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; startId?: string | null; startNy?: boolean }) {
   type P = { id?: string; navn: string; gruppe: string; bredde: string; hoyde: string; brystning: string; slag: string; ute: boolean; form: string; dybde: string; materiale: string; brukt?: number };
   const [liste, settListe] = useState<any[]>([]);
   const [valgtId, settValgtId] = useState<string | null>(null);
   const [u, settU] = useState<P | null>(null);
   const [ny, settNy] = useState(false);
-  const last = async (velg?: string | null) => { const r = await motor("paramtyper", { klasse }); settListe(r.typer || []); const v = velg !== undefined ? velg : (r.typer?.[0]?.id ?? null); settValgtId(v); };
+  const last = async (velg?: string | null) => { const r = await motor("paramtyper", { klasse }); settListe(r.typer || []); const v = velg !== undefined ? velg : ((startId && (r.typer || []).some((y: any) => y.id === startId)) ? startId : (r.typer?.[0]?.id ?? null)); settValgtId(v); };
   useEffect(() => { void last(); settNy(false); }, [klasse]);
   const mmS = (v: any) => (v == null || v === "" ? "" : String(Math.round(Number(v) * 1000)));
   useEffect(() => {
@@ -3338,9 +3447,9 @@ function ParamTypebehandler({ klasse, settKlasse, motor, kjor, lukk }: { klasse:
     </div>
   </div>;
 }
-function SjiktTypebehandler({ klasse, settKlasse, typer, motor, kjor, lukk }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+function SjiktTypebehandler({ klasse, settKlasse, typer, motor, kjor, lukk, startId }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; startId?: string | null; startNy?: boolean }) {
   const liste = typer.filter((x) => x.klasse === klasse);
-  const [valgtId, settValgtId] = useState<string | null>(liste[0]?.id || null);
+  const [valgtId, settValgtId] = useState<string | null>((startId && liste.some((x) => x.id === startId) ? startId : null) || liste[0]?.id || null);
   const [utkast, settUtkast] = useState<{ navn: string; gruppe: string; lag: { materiale: string; tykkelse: string; farge?: number[] | null }[] } | null>(null);
   const [mats, settMats] = useState<{ navn: string; farge?: number[]; kategori?: string }[]>([]);
   const [ny, settNy] = useState(false);
