@@ -589,3 +589,32 @@ for _L in range(1, 100):
 _dst = bytearray(); _ed._kopier_literal(bytes(range(23)), 0, 23, _dst)
 assert list(_dst[:7]) == [22, 21, 20, 16, 17, 18, 19]
 print("DWG 2007 ok")
+
+# grønne tak: torvtak og sedumtak, torvlist og regelkontroll for helning
+_gt = M.tak([(200, 0), (208, 0), (208, 6), (200, 6)], M.status()["etasjer"][0]["id"], "saltak", 25)[0]["id"]
+M.bruk_verktoytype(_gt, "tak", "Torvtak, sperretak 223")
+_g = M.gront_tak(M.f.by_guid(_gt))
+assert _g and _g["art"] == "torv" and abs(_g["tykkelse"] - 0.158) < 1e-3 and 2 < _g["last"] < 3, _g
+_tl = M.torvlist(_gt)[0]
+assert _tl["lengde"] > 15 and _tl["kroker"] >= 26, _tl
+assert not [x for x in M.regelkontroll()["funn"] if x["id"].startswith("tak-torv") and _gt in x["ids"]]
+M.endre_tak(_gt, vinkel=15)
+_gt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 200][0]
+assert "torvlist" in M.takutstyr_data(M.f.by_guid(_gt)), "torvlisten skal følge med når taket endres"
+assert [x for x in M.regelkontroll()["funn"] if x["id"] == "tak-torv-slak" and _gt in x["ids"]]
+_st = M.tak([(220, 0), (228, 0), (228, 6), (220, 6)], M.status()["etasjer"][0]["id"], "saltak", 22)[0]["id"]
+M.bruk_verktoytype(_st, "tak", "Sedumtak, skrått, sperretak 223")
+assert M.gront_tak(M.f.by_guid(_st))["art"] == "sedum"
+assert [x for x in M.regelkontroll()["funn"] if x["id"] == "tak-sedum-bratt" and _st in x["ids"]]
+try:
+    M.torvlist(M.tak([(240, 0), (246, 0), (246, 5), (240, 5)], M.status()["etasjer"][0]["id"], "saltak")[0]["id"]); raise AssertionError("torvlist på vanlig tak skal avvises")
+except ValueError:
+    pass
+print("Grønne tak ok")
+# snitt gjennom torvtaket viser gresskravur i torvsjiktet
+M.lagre_snitt("Snitt torv", (204, -2), (204, 8))
+_td = [x for x in M.tegninger() if x.get("navn") == "Snitt torv" or x.get("tittel") == "Snitt torv"]
+if _td:
+    _p = M.tegn({**_td[0], "skala": 50})["prim"]
+    assert any(q.get("lag") == "skravur" for q in _p)
+print("Snitt torv ok")

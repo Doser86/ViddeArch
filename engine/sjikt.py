@@ -22,12 +22,15 @@ STIL = {
     "air": ("#ffffff", None),
     "steel": ("#c9ced8", ("linjer", 45, 0.015)),
     "glass": ("#e3f1f7", None),
+    "soil": ("#e2d6c4", ("prikker", 0, 0.025)),
+    "vegetation": ("#d9e6c4", ("gress", 0, 0.03)),
+    "plastic": ("#3a3b40", None),
 }
 NAVN_KAT = [("isol", "insulation"), ("mineralull", "insulation"), ("eps", "insulation"), ("xps", "insulation"), ("glava", "insulation"),
             ("stender", "insulation"), ("tre", "wood"), ("kledning", "wood"), ("spon", "wood"), ("osb", "wood"), ("kryssfiner", "wood"),
             ("gips", "gypsum"), ("plate", "gypsum"), ("betong", "concrete"), ("påstøp", "concrete"), ("hulldekke", "concrete"),
             ("puss", "plaster"), ("mur", "masonry"), ("tegl", "masonry"), ("leca", "masonry"), ("lettklinker", "masonry"),
-            ("pukk", "aggregate"), ("grus", "aggregate"), ("flis", "ceramic"), ("stein", "ceramic"), ("sperre", "membrane"),
+            ("torv", "vegetation"), ("sedum", "vegetation"), ("vekstmedium", "soil"), ("jord", "soil"), ("drensmatte", "plastic"), ("pukk", "aggregate"), ("grus", "aggregate"), ("flis", "ceramic"), ("stein", "ceramic"), ("sperre", "membrane"),
             ("membran", "membrane"), ("folie", "membrane"), ("papp", "membrane"), ("belegg", "membrane"), ("undertak", "membrane"),
             ("luft", "air"), ("lekt", "air"), ("stål", "steel"), ("steel", "steel"), ("glass", "glass"), ("concrete", "concrete"),
             ("insulation", "insulation"), ("wood", "wood"), ("timber", "wood"), ("gypsum", "gypsum"), ("brick", "masonry")]
@@ -114,9 +117,132 @@ class Sjikt:
         ny = poly.intersection(band)
         return ny if not ny.is_empty else poly
 
+    def _tak_plan(self, el):
+        """Takets øvre flater som plan (enhetsnormal n, punkt O), funnet fra 3D-trekantene (de vendt oppover)."""
+        mf = self._mesh(el) if hasattr(self, "_mesh") else None
+        if mf is None:
+            return []
+        V, F = mf
+        tri = V[F]
+        kr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        A = np.linalg.norm(kr, axis=1)
+        ok = A > 1e-9
+        n = np.zeros_like(kr)
+        n[ok] = kr[ok] / A[ok][:, None]
+        grupper = {}
+        for i in np.nonzero(ok & (n[:, 2] > 0.05))[0]:
+            k = tuple(np.round(n[i], 2))
+            g = grupper.setdefault(k, [np.zeros(3), 0.0, []])
+            g[0] += n[i] * A[i]
+            g[1] += A[i]
+            g[2].append(i)
+        plan = []
+        for k, (ns, a, idx) in grupper.items():
+            if a / 2 < 0.2:
+                continue
+            nn = ns / np.linalg.norm(ns)
+            d = max(float(tri[i].mean(0) @ nn) for i in idx)
+            plan.append((nn, nn * d))
+        return plan
+
+    def _sjikt_tak(self, el, poly, P3, gid):
+        """Sjikt i snitt gjennom tak: hvert takplan får sine lag målt vinkelrett ned fra takflaten (følger mønet og helningen)."""
+        from shapely.geometry import Polygon, LineString
+        try:
+            m = uel.get_material(el, should_inherit=True)
+        except Exception:
+            return None
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            m = m.ForLayerSet
+        if m is None or not m.is_a("IfcMaterialLayerSet") or not m.MaterialLayers:
+            return None
+        lag = [(l.Material, self.tilm(l.LayerThickness or 0)) for l in m.MaterialLayers]
+        plan = self._tak_plan(el)
+        if not plan or sum(t for _, t in lag) < 1e-4:
+            return None
+        q0, qx, qy = np.array([0.0, 0.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0])
+        p0 = P3(q0)
+        ex, ey = P3(qx) - p0, P3(qy) - p0
+        x0, y0, x1, y1 = poly.bounds
+        R = math.hypot(x1 - x0, y1 - y0) + 1.0
+        midt = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+        # f_k(q) = a_k + g_k·q = avstand over takplan k (negativ inne i taket)
+        lin = []
+        for nn, O in plan:
+            g = np.array([float(ex @ nn), float(ey @ nn)])
+            if float(g @ g) < 1e-6:
+                continue
+            lin.append((float((p0 - O) @ nn), g))
+        if not lin:
+            return None
+
+        def halv(a, g):
+            """Stort polygon for {q: a + g·q >= 0}."""
+            gg = float(g @ g)
+            if gg < 1e-12:
+                return Polygon([(x0 - R, y0 - R), (x1 + R, y0 - R), (x1 + R, y1 + R), (x0 - R, y1 + R)]) if a >= 0 else None
+            gn = g / math.sqrt(gg)
+            pr = np.array([-gn[1], gn[0]])
+            b = -a * g / gg
+            b = b + pr * float((midt - b) @ pr)
+            return Polygon([tuple(b - pr * 3 * R), tuple(b + pr * 3 * R), tuple(b + pr * 3 * R + gn * 3 * R), tuple(b - pr * 3 * R + gn * 3 * R)])
+
+        prim = []
+        grenser = [0.0]
+        for _, t in lag:
+            grenser.append(grenser[-1] + t)
+        for k, (ak, gk) in enumerate(lin):
+            omr = poly
+            for j, (aj, gj) in enumerate(lin):
+                if j == k:
+                    continue
+                h = halv(ak - aj, gk - gj)
+                omr = omr.intersection(h) if h is not None else omr.intersection(Polygon())
+            if omr.is_empty or omr.area < 1e-8:
+                continue
+            gg = float(gk @ gk)
+            gn = gk / math.sqrt(gg)
+            pr = np.array([-gn[1], gn[0]])
+
+            def linje(c, ak=ak, gk=gk, gg=gg, pr=pr):
+                b = (-c - ak) * gk / gg  # f = -c (dybden c under takflaten)
+                return b + pr * float((midt - b) @ pr)
+            for i, (mat, t) in enumerate(lag):
+                a, b = linje(grenser[i]), linje(grenser[i + 1])
+                if i > 0 or t < 1e-4:
+                    L = omr.intersection(LineString([tuple(a - pr * R), tuple(a + pr * R)]))
+                    for s_ in getattr(L, "geoms", [L]):
+                        if s_.geom_type == "LineString" and s_.length > 1e-4:
+                            cc = list(s_.coords)
+                            prim.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "sjikt", "el": gid, **({"stiplet": True} if t < 1e-4 else {})})
+                if t < 1e-4:
+                    continue
+                stripe = Polygon([tuple(a - pr * R), tuple(a + pr * R), tuple(b + pr * R), tuple(b - pr * R)])
+                del_ = omr.intersection(stripe)
+                kat = kategori(mat)
+                fyll, sk = STIL.get(kat, STIL["concrete"])
+                for gp in getattr(del_, "geoms", [del_]):
+                    if gp.geom_type != "Polygon" or gp.area < 1e-8:
+                        continue
+                    prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h_.coords) for h_ in gp.interiors],
+                                 "fyll": fyll, "lag": "sjikt", "strek0": True, "el": gid, "kat": kat})
+                    eget = self.materialets_fylltype(mat) if hasattr(self, "materialets_fylltype") else None
+                    if eget:
+                        prim += self.fyll_linjer(gp, eget, el=gid)
+                    elif sk:
+                        prim += self._skravur_i(gp, sk, a, b, pr, gid)
+        if not prim:
+            return None
+        for gp in getattr(poly, "geoms", [poly]):
+            if gp.geom_type == "Polygon":
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h_.coords) for h_ in gp.interiors], "fyll": None, "lag": "kutt", "el": gid})
+        return prim
+
     def _sjikt_prim(self, el, poly, P3, gid):
         """Deler kuttflaten poly (2D i tegningen) i sjikt. P3(q) gir 3D-punktet for et 2D-punkt i tegningen."""
         from shapely.geometry import Polygon
+        if el is not None and el.is_a("IfcRoof"):
+            return self._sjikt_tak(el, poly, P3, gid)
         info = self._lag_bruk(el)
         if info is None:
             return None
@@ -305,6 +431,21 @@ class Sjikt:
                     cc = list(s_.coords)
                     for p, q in zip(cc, cc[1:]):
                         ut.append({"t": "linje", "a": p, "b": q, "lag": "skravur", "el": gid})
+            return ut
+        if art == "gress":
+            # vegetasjon: små gresstuster (to korte streker i V) i et forskjøvet rutenett
+            k = 0
+            y = y0 + avst / 2
+            h = avst * 0.35
+            while y < y1 and k < 3000:
+                x = x0 + (avst / 2 if int((y - y0) / avst) % 2 else 0)
+                while x < x1 and k < 3000:
+                    if gp.contains(Point(x, y)):
+                        ut.append({"t": "linje", "a": (x, y), "b": (x - h * 0.5, y + h), "lag": "skravur", "el": gid})
+                        ut.append({"t": "linje", "a": (x, y), "b": (x + h * 0.5, y + h), "lag": "skravur", "el": gid})
+                        k += 1
+                    x += avst
+                y += avst
             return ut
         if art == "prikker":
             k = 0

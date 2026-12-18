@@ -136,7 +136,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.154.0"
+VERSJON = "0.155.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1568,6 +1568,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["attikk"] = self.attikk_data(el)
             ut["kantbord"] = self.kantbord_data(el)
             ut["takutstyr"] = self.takutstyr_data(el)
+            ut["grontTak"] = self.gront_tak(el)
         if el.is_a("IfcPipeSegment") and uel.get_pset(el, "ViddeArch_Takrenne"):
             ut["takrennedel"] = True
         if el.is_a("IfcChimney"):
@@ -2015,6 +2016,7 @@ KOMMANDOER = {
     "snofangere": lambda a: med_geometri(M.snofangere(a["id"], a.get("avstand", 0.6), a.get("rader", 1), a.get("cc", 0.9), a.get("kanter"))),
     "stigetrinn": lambda a: med_geometri(M.stigetrinn(a["id"], a.get("pipe"), a.get("cc", 0.4), a.get("plattform", True))),
     "kassebord": lambda a: med_geometri(M.kassebord(a["id"], a.get("tykkelse", 0.019), a.get("gavler", True))),
+    "torvlist": lambda a: med_geometri(M.torvlist(a["id"], a.get("hoyde"), a.get("cc", 0.6))),
     "fjernTakutstyr": lambda a: med_geometri(M.fjern_takutstyr(a["id"], a["art"])),
     "settLys": lambda a: med_geometri(M.sett_lys(a["ids"], a.get("lumen"), a.get("kelvin"), a.get("paa"), a.get("spredning"))),
     "settPaneltype": lambda a: med_geometri(M.sett_paneltype(a["ids"], a.get("type") or "")),
@@ -2281,7 +2283,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "torvlist", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

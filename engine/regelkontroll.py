@@ -7,6 +7,9 @@ import math
 import numpy as np
 import ifcopenshell.util.element as uel
 
+# grønne tak (grader): vanlige verdier fra produsenter og takguider
+GRONT = {"torv_min": 20, "torv_maks": 30, "sedum_skli": 15}
+
 REGELSETT = {
     "norge": {"navn": "Norge (TEK17-veiledning)", "opptrinn_maks": 0.20, "inntrinn_min": 0.22, "formel": (0.60, 0.65), "trappbredde": 0.90,
               "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "terskel": 0.025, "rampe": 1 / 20, "dor_karm": 0.10, "dagslys": 0.10,
@@ -141,6 +144,26 @@ class Regelkontroll:
                 bratte.append(r.GlobalId)
         if bratte:
             legg("rampe-stigning", f"{len(bratte)} ramper er brattere enn 1:{round(1 / rs['rampe'])}", bratte)
+        # grønne tak: helning og skliforhindring (vanlige produsentverdier, gjelder ikke som krav)
+        slake, bratte_t, bratte_s = [], [], []
+        for tak in self.f.by_type("IfcRoof"):
+            g = self.gront_tak(tak) if hasattr(self, "gront_tak") else None
+            td = self.tak_data(tak) if g and hasattr(self, "tak_data") else None
+            if not g or not td or td.get("taktype") == "flatt":
+                continue
+            v = float(td["vinkel"])
+            if g["art"] == "torv" and v < GRONT["torv_min"] - 1e-6:
+                slake.append(tak.GlobalId)
+            elif g["art"] == "torv" and v > GRONT["torv_maks"] + 1e-6:
+                bratte_t.append(tak.GlobalId)
+            elif g["art"] == "sedum" and v > GRONT["sedum_skli"] + 1e-6:
+                bratte_s.append(tak.GlobalId)
+        if slake:
+            legg("tak-torv-slak", f"{len(slake)} torvtak er slakere enn {GRONT['torv_min']}° (vanlig anbefalt minste takvinkel for torvtak)", slake)
+        if bratte_t:
+            legg("tak-torv-bratt", f"{len(bratte_t)} torvtak er brattere enn {GRONT['torv_maks']}° og trenger avlastningsrammer eller annen skliforhindring", bratte_t)
+        if bratte_s:
+            legg("tak-sedum-bratt", f"{len(bratte_s)} sedumtak er brattere enn {GRONT['sedum_skli']}°: vurder skliforhindring", bratte_s)
         return {"regelsett": rs["navn"], "funn": funn}
 
     def sett_regelsett(self, valg):

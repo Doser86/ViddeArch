@@ -89,3 +89,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Analytisk konstruksjonsmodell | Tekniske fag → Analytisk konstruksjonsmodell: staver, skallflater, knutepunkter og opplager fra de bærende delene, i IFC (IfcStructuralAnalysisModel), vises i 3D | ✓ |
 | Energiberegning, regelkontroll | ✓ | ✓ |
 | Rendering, solstudie | ✓ | ✓ |
+| Grønne tak (torv og sedum) med lag, last og torvlist | Egne taktyper, regelkontroll for helning, sjikt i snitt | ✓ |

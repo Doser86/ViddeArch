@@ -239,6 +239,7 @@ class EndreTak:
         att = self.attikk_data(el) if hasattr(self, "attikk_data") else None
         kb = self.kantbord_data(el) if hasattr(self, "kantbord_data") else None
         tu = self.takutstyr_data(el) if hasattr(self, "takutstyr_data") else {}
+        typ = uel.get_type(el)  # taktypen (sjiktene) skal følge med når taket bygges på nytt
         # veggene som er ført opp til dette taket, følger med når taket endres
         beh_ = uel.get_container(el)
         tilpassede = []
@@ -261,6 +262,14 @@ class EndreTak:
                 b0 |= set(self._fjern_kantbord(el))
             _r, b1 = self.slett([gid])
             res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"), d.get("vinkler"))
+            if typ is not None:
+                ny = self.f.by_guid(res["id"])
+                API("type.assign_type", self.f, related_objects=[ny], relating_type=typ)
+                if uel.get_material(typ) is not None:
+                    try:
+                        API("material.unassign_material", self.f, products=[ny])
+                    except Exception:
+                        pass
             if renne:
                 try:
                     _r3, b3 = self.takrenner(res["id"], renne["diameter"], renne["nedlop"])
@@ -296,6 +305,8 @@ class EndreTak:
                         _r7, b7 = self.snofangere(res["id"], d_.get("Avstand", 0.6), d_.get("Rader", 1), d_.get("Cc", 0.9))
                     elif art == "stigetrinn":
                         _r7, b7 = self.stigetrinn(res["id"], d_.get("Pipe"), d_.get("Cc", 0.4), d_.get("Plattform", True))
+                    elif art == "torvlist":
+                        _r7, b7 = self.torvlist(res["id"], d_.get("Hoyde"), d_.get("Cc", 0.6))
                     else:
                         _r7, b7 = self.kassebord(res["id"], d_.get("Tykkelse", 0.019), d_.get("Gavler", True))
                     b2 = set(b2) | set(b7)

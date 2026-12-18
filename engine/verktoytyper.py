@@ -11,14 +11,18 @@ TAK = {
     "Saltak, takstein, sperretak 223": ("Skrå tak", [("Takstein", 0.030), ("Lekter og lufting", 0.072), ("Undertak", 0.003), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
     "Saltak, stålplater, sperretak 223": ("Skrå tak", [("Stålplater", 0.010), ("Lekter og lufting", 0.072), ("Undertak", 0.003), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
     "Saltak, takpapp på sutak, sperretak 250": ("Skrå tak", [("Takpapp", 0.005), ("Sutak (rupanel)", 0.023), ("Lufting", 0.048), ("Undertak", 0.003), ("Sperrer og isolasjon", 0.250), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
-    "Torvtak, sperretak 223": ("Skrå tak", [("Torv", 0.150), ("Takbelegg", 0.004), ("Sutak (rupanel)", 0.023), ("Lufting", 0.048), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
+    "Torvtak, sperretak 223": ("Skrå tak", [("Torv", 0.150), ("Drensmatte", 0.008), ("Takbelegg", 0.004), ("Sutak (rupanel)", 0.023), ("Lufting", 0.048), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
+    "Sedumtak, skrått, sperretak 223": ("Skrå tak", [("Sedummatte", 0.030), ("Vekstmedium", 0.020), ("Rotsperre", 0.001), ("Takbelegg", 0.004), ("Sutak (rupanel)", 0.023), ("Lufting", 0.048), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
     "Skifertak, sperretak 223": ("Skrå tak", [("Skifer", 0.020), ("Lekter og lufting", 0.072), ("Undertak", 0.003), ("Sperrer og isolasjon", 0.223), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
     "Flatt tak, takbelegg på 300 isolasjon, betong": ("Flate tak", [("Takbelegg", 0.006), ("Isolasjon med fall", 0.300), ("Dampsperre", 0.0002), ("Betong", 0.220)]),
+    "Sedumtak, flatt, 300 isolasjon, betong": ("Flate tak", [("Sedummatte", 0.030), ("Vekstmedium", 0.050), ("Drensmatte", 0.025), ("Rotsperre", 0.001), ("Takbelegg", 0.006), ("Isolasjon med fall", 0.300), ("Dampsperre", 0.0002), ("Betong", 0.220)]),
+    "Grønt tak, intensivt (gress), betong": ("Flate tak", [("Torv", 0.050), ("Vekstmedium", 0.200), ("Filterduk", 0.002), ("Drensmatte", 0.040), ("Rotsperre", 0.001), ("Takbelegg", 0.006), ("Isolasjon med fall", 0.300), ("Dampsperre", 0.0002), ("Betong", 0.250)]),
     "Flatt tak, takbelegg, trebjelker": ("Flate tak", [("Takbelegg", 0.006), ("Sutak (rupanel)", 0.022), ("Isolasjon med fall", 0.100), ("Bjelkelag og isolasjon", 0.250), ("Dampsperre", 0.0002), ("Gips", 0.0125)]),
 }
 EKSTRA_MAT = {
     "Stålplater": ("steel", (0.32, 0.34, 0.38)), "Takpapp": ("membrane", (0.18, 0.18, 0.2)), "Sutak (rupanel)": ("wood", (0.82, 0.72, 0.55)),
-    "Torv": ("soil", (0.36, 0.48, 0.24)), "Skifer": ("stone", (0.28, 0.30, 0.33)), "Glass": ("glass", (0.62, 0.76, 0.84)),
+    "Torv": ("vegetation", (0.36, 0.48, 0.24)), "Sedummatte": ("vegetation", (0.52, 0.55, 0.30)), "Vekstmedium": ("soil", (0.42, 0.34, 0.26)),
+    "Drensmatte": ("plastic", (0.15, 0.15, 0.16)), "Rotsperre": ("membrane", (0.20, 0.22, 0.24)), "Filterduk": ("membrane", (0.85, 0.85, 0.82)), "Skifer": ("stone", (0.28, 0.30, 0.33)), "Glass": ("glass", (0.62, 0.76, 0.84)),
     "Aluminium": ("aluminium", (0.78, 0.79, 0.8)), "Tre (furu)": ("wood", (0.86, 0.72, 0.52)), "Eik": ("wood", (0.72, 0.55, 0.36)),
 }
 

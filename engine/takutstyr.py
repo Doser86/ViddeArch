@@ -1,5 +1,5 @@
 # ViddeArch – takutstyr: snøfangere langs takfoten, stigetrinn opp til pipa (feieradkomst) med plattform, og
-# gesims/kassebord under takutstikket. Delene følger takets kanter og helning og gir mengder (løpemeter og antall).
+# gesims/kassebord under takutstikket, og torvlist (torvstokk) med torvtakkroker langs takfoten på torv- og sedumtak. Delene følger takets kanter og helning og gir mengder (løpemeter og antall).
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import math
 import numpy as np
@@ -24,7 +24,7 @@ class Takutstyr:
 
     def takutstyr_data(self, tak):
         ut = {}
-        for art in ("snofanger", "stigetrinn", "kassebord"):
+        for art in ("snofanger", "stigetrinn", "kassebord", "torvlist"):
             el = self._takutstyr_for(tak.GlobalId, art)
             if el:
                 d = {k: v for k, v in (uel.get_pset(el[0], PSET) or {}).items() if k not in ("id", "Tak", "Art")}
@@ -256,6 +256,84 @@ class Takutstyr:
                                  "Kassebord, malt gran", (0.94, 0.94, 0.92), kategori="wood", predef="CLADDING")
             self._pset(el, "Qto_CoveringBaseQuantities", {"NetArea": round(areal, 3)})
             return {"id": el.GlobalId, "areal": round(areal, 2)}, berort | {el.GlobalId, tak.GlobalId}
+        return self.kjor(fn)
+
+    # ---------- grønne tak ----------
+    GRONNE = ("torv", "sedum", "vekstmedium", "drensmatte", "filterduk", "jord")
+
+    def gront_tak(self, tak):
+        """Sjiktene over takbelegget på et grønt tak: art (torv/sedum), tykkelse og vannmettet egenvekt (kN/m²). None hvis taket ikke er grønt."""
+        try:
+            m = uel.get_material(tak, should_inherit=True)
+        except Exception:
+            m = None
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            m = m.ForLayerSet
+        if m is None or not m.is_a("IfcMaterialLayerSet"):
+            return None
+        import materialer as MB
+        art, t, last = None, 0.0, 0.0
+        for ly in m.MaterialLayers:
+            navn = (ly.Material.Name if ly.Material else "") or ""
+            lav = navn.lower()
+            if not any(g in lav for g in self.GRONNE):
+                continue
+            d = self.tilm(ly.LayerThickness)
+            t += d
+            if "torv" in lav or "gress" in lav:
+                art = art or "torv"
+            if "sedum" in lav:
+                art = "sedum"
+            o = MB.oppslag(navn) or {}
+            last += float(o.get("rho") or 1200) * d * 9.81 / 1000
+        if art is None:
+            return None
+        return {"art": art, "tykkelse": round(t, 4), "last": round(last, 2)}
+
+    def torvlist(self, tak_id, hoyde=None, cc=0.6):
+        """Torvlist (torvstokk 48 mm) langs takfoten, holdt av torvtakkroker c/c `cc`. Høyden følger torvsjiktet om den ikke er gitt."""
+        tak = self.f.by_guid(tak_id)
+        if not tak.is_a("IfcRoof"):
+            raise ValueError("Velg et tak")
+        g = self.gront_tak(tak)
+        if g is None:
+            raise ValueError("Torvlist passer bare på torvtak og sedumtak (velg en grønn taktype)")
+        cc = float(cc)
+        if not (0.3 <= cc <= 1.2):
+            raise ValueError("Torvtakkrokene må stå mellom 300 og 1200 mm fra hverandre")
+        h = float(hoyde) if hoyde else max(0.05, g["tykkelse"] + 0.02)
+        if not (0.03 <= h <= 0.4):
+            raise ValueError("Torvlisten må være mellom 30 og 400 mm høy")
+        fot = self._takfot_kanter(tak)
+        if not fot:
+            raise ValueError("Taket har ingen takfot å sette torvlist på")
+
+        def fn():
+            berort = set(self._fjern_takutstyr(tak, "torvlist"))
+            items, lm, ant = [], 0.0, 0
+            for a, b, ut, cz in fot:
+                n, opp = self._skraa(ut, cz)
+                e = b - a
+                L = float(np.linalg.norm(e))
+                u = e / L
+                if float(np.dot(np.cross(u, opp), n)) < 0:
+                    u = -u
+                    a, b = b, a
+                bunn = a - n * g["tykkelse"]  # oppå takbelegget, under torva
+                items.append(self._boks_item(bunn + opp * 0.024 + u * (L / 2), u, opp, L, 0.048, h))
+                m = max(2, int(math.floor((L - 0.1) / cc)) + 1)
+                rest = L - (m - 1) * cc
+                for i in range(m):
+                    p = bunn + u * (rest / 2 + i * cc)
+                    # krok: flattstål 40 × 6 fra listen og 200 mm opp under torva
+                    items.append(self._boks_item(p + opp * 0.148, u, opp, 0.04, 0.2, 0.006))
+                    ant += 1
+                lm += L
+            el = self._ny_takdel(tak, "IfcBuildingElementProxy", "Torvlist", items, "torvlist",
+                                 {"Hoyde": round(h, 3), "Cc": cc, "Lengde": round(lm, 2), "Kroker": ant},
+                                 "Torvlist, impregnert furu", (0.55, 0.45, 0.32), kategori="wood", predef="Torvlist")
+            self._pset(el, "Pset_BuildingElementProxyCommon", {"Reference": "Torvlist"})
+            return {"id": el.GlobalId, "lengde": round(lm, 2), "kroker": ant}, berort | {el.GlobalId, tak.GlobalId}
         return self.kjor(fn)
 
     def fjern_takutstyr(self, tak_id, art):

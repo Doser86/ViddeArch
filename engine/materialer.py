@@ -50,6 +50,13 @@ M = {
     "Takbelegg": dict(id="TAK-BL", k="membrane", f=(0.25, 0.25, 0.27), p=60, lam=0.23, rho=1100, c=1000, e="m2", besk="Takbelegg, to lag"),
     # overflater og tak
     "Flis": dict(id="OVF-FL", k="ceramic", f=(0.92, 0.92, 0.95), p=150, lam=1.3, rho=2300, c=840, e="m2", besk="Keramiske fliser med lim"),
+    # grønne tak (densitet = vannmettet vekt, til lastberegning)
+    "Torv": dict(id="GRT-TV", k="vegetation", f=(0.36, 0.48, 0.24), p=450, lam=0.8, rho=1500, c=1500, e="m2", besk="Torv i to lag (gress ned og opp), vannmettet"),
+    "Sedummatte": dict(id="GRT-SM", k="vegetation", f=(0.52, 0.55, 0.30), p=550, lam=0.6, rho=1100, c=1500, e="m2", besk="Ferdig sedummatte, vannmettet"),
+    "Vekstmedium": dict(id="GRT-VM", k="soil", f=(0.42, 0.34, 0.26), p=900, lam=0.6, rho=1300, c=1200, e="m3", besk="Vekstmedium for grønne tak, vannmettet"),
+    "Drensmatte": dict(id="GRT-DR", k="plastic", f=(0.15, 0.15, 0.16), p=90, lam=None, rho=60, c=1300, e="m2", besk="Drens- og vannmagasinmatte"),
+    "Rotsperre": dict(id="GRT-RS", k="membrane", f=(0.20, 0.22, 0.24), p=45, lam=0.2, rho=950, c=1800, e="m2", besk="Rotsperre"),
+    "Filterduk": dict(id="GRT-FD", k="membrane", f=(0.85, 0.85, 0.82), p=20, lam=None, rho=200, c=1300, e="m2", besk="Filterduk"),
     "Takstein betong": dict(id="TAK-ST", k="ceramic", f=(0.40, 0.36, 0.34), p=150, lam=1.5, rho=2100, c=1000, e="m2", besk="Takstein av betong"),
     "Drenerende pukk": dict(id="GRU-PK", k="aggregate", f=(0.60, 0.60, 0.58), p=500, lam=2.0, rho=1800, c=1000, e="m3", besk="Pukk 16–32, drenerende"),
     "Stål S355": dict(id="STL-355", k="steel", f=(0.55, 0.58, 0.62), p=950, lam=50, rho=7850, c=450, e="kg", besk="Konstruksjonsstål S355"),

@@ -8,7 +8,7 @@ type Motor = (c: string, a?: unknown) => Promise<any>;
 const KATEGORIER: [string, string][] = [
   ["concrete", "Betong"], ["masonry", "Mur"], ["plaster", "Puss"], ["wood", "Tre"], ["gypsum", "Gips og plater"], ["mineral", "Mineralplater"],
   ["insulation", "Isolasjon"], ["membrane", "Sperresjikt"], ["ceramic", "Keramikk og stein"], ["aggregate", "Masser"], ["steel", "Stål"],
-  ["glass", "Glass"], ["air", "Luft"], ["finish", "Overflate"],
+  ["glass", "Glass"], ["air", "Luft"], ["finish", "Overflate"], ["vegetation", "Vegetasjon"], ["soil", "Jord og vekstmedium"], ["plastic", "Plast"],
 ];
 const ENHET: Record<string, string> = { m2: "m²", m3: "m³", lm: "lm", kg: "kg", stk: "stk" };
 const farge = (f?: number[] | null) => (f ? `rgb(${f.map((x) => Math.round(x * 255)).join(",")})` : "#ccc");

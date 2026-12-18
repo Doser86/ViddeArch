@@ -3479,7 +3479,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
     <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
     <Kantbordfelt id={e.id} d={(e as any).kantbord} kjor={kjor} />
-    <Takutstyrfelt id={e.id} d={(e as any).takutstyr || {}} kjor={kjor} />
+    <Takutstyrfelt id={e.id} d={(e as any).takutstyr || {}} g={(e as any).grontTak} kjor={kjor} />
     {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Kanter")}</h4>
@@ -3511,7 +3511,7 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
 }
 
 /** Snøfangere, stigetrinn til pipa og gesims/kassebord på taket. */
-function Takutstyrfelt({ id, d, kjor }: { id: string; d: Record<string, any>; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+function Takutstyrfelt({ id, d, g, kjor }: { id: string; d: Record<string, any>; g?: { art: string; tykkelse: number; last: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const rad = (art: string, navn: string, cmd: string, ekstra: React.ReactNode) => <div className="va-rad" style={{ alignItems: "center", gap: 6 }}>
     <span style={{ flex: 1 }}>{t(navn)}{ekstra}</span>
     {d[art] ? <button onClick={() => kjor("fjernTakutstyr", { id, art })}>{t("Fjern")}</button> : <button onClick={() => kjor(cmd, { id })}>{t("Legg på")}</button>}
@@ -3526,6 +3526,11 @@ function Takutstyrfelt({ id, d, kjor }: { id: string; d: Record<string, any>; kj
       {[1, 2, 3].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>}
     {rad("stigetrinn", "Stigetrinn til pipe", "stigetrinn", d.stigetrinn ? ` · ${d.stigetrinn.Trinn} ${t("trinn")}` : "")}
     {rad("kassebord", "Gesims/kassebord", "kassebord", d.kassebord ? ` · ${n(d.kassebord.Areal)} m²` : "")}
+    {g && <>
+      <h4>{t(g.art === "sedum" ? "Sedumtak" : "Torvtak")}</h4>
+      <div className="va-rad"><span>{t("Grønt sjikt")}: {Math.round(g.tykkelse * 1000)} mm · {t("vannmettet egenvekt")} {n(g.last)} kN/m²</span></div>
+      {rad("torvlist", "Torvlist med kroker", "torvlist", d.torvlist ? ` · ${n(d.torvlist.Lengde)} m · ${d.torvlist.Kroker} ${t("kroker")}` : "")}
+    </>}
   </>;
 }
 
