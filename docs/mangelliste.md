@@ -33,7 +33,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ☐ Detalj fra snitt, arbeidsark, materialetiketter i detaljen, ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ☐ Kjerne-til-kjerne etter sjiktprioritet.
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
 - ☐ Tegningstittel og markørtyper som kan velges
-- ☐ Bilde/figur på ark og i tegning
+- ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
 - ☐ Interaktive lister (dør-/vindusliste) som kan redigeres direkte i tabellen
 - ☐ Nøkkelnotater (keynotes)
 - ☐ Nabobygg og eiendomsgrense i fasader; materialetiketter i fasader

@@ -64,7 +64,7 @@ from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 
-VERSJON = "0.27.0"
+VERSJON = "0.28.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1172,6 +1172,7 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "leggBildePaaLayout": lambda a: M.legg_bilde_paa_layout(a["layout"], a.get("data"), a.get("bredde", 80), a.get("hoyde"), a.get("tekst", "")),
     "trekkInnDekke": lambda a: med_geometri(M.trekk_inn_dekke(a["id"], a.get("til", "innside"))),
     "trappehull": lambda a: med_geometri(M.trappehull(a.get("id"))),
     "visninger": lambda a: M.visninger(),

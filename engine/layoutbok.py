@@ -104,5 +104,32 @@ class Layoutbok:
                          f'<text x="{p["x"]:.2f}" y="{ty:.2f}" font-size="3.4" font-weight="600" fill="#111">{tittel}</text>'
                          f'<text x="{p["x"]:.2f}" y="{ty + 4.2:.2f}" font-size="2.4" fill="#444">1:{p["skala"]}</text>'
                          f'<line x1="{p["x"]:.2f}" y1="{ty + 1.2:.2f}" x2="{p["x"] + min(70, (x1 - x0) * k):.2f}" y2="{ty + 1.2:.2f}" stroke="#111" stroke-width="0.35"/></g>')
+        # bilder på arket (illustrasjoner, render, kart, logo) – kan dras som tegningene
+        for b in lay.get("bilder") or []:
+            d = str(b.get("data") or "")
+            if not d.startswith("data:image/"):
+                continue
+            deler.append(f'<g data-tegning="bilde:{html.escape(str(b.get("id")))}"><image href="{html.escape(d)}" x="{float(b.get("x", 25)):.2f}" y="{float(b.get("y", 14)):.2f}" '
+                         f'width="{float(b.get("b", 80)):.2f}" height="{float(b.get("h", 60)):.2f}" preserveAspectRatio="xMidYMid meet"/>'
+                         + (f'<text x="{float(b.get("x", 25)):.2f}" y="{float(b.get("y", 14)) + float(b.get("h", 60)) + 5:.2f}" font-size="3" fill="#111">{html.escape(str(b.get("tekst") or ""))}</text>' if b.get("tekst") else "")
+                         + "</g>")
         i = ramme.rfind("</svg>")
         return {"svg": ramme[:i] + "".join(deler) + ramme[i:], "ark": ark, "navn": lay["navn"]}
+
+    def legg_bilde_paa_layout(self, layout_id, data, bredde=80.0, hoyde=None, tekst=""):
+        """Legger et bilde (data-URI, PNG/JPG/SVG) på arket. Høyden følger bildets sideforhold når den er oppgitt fra brukerflaten."""
+        if not str(data or "").startswith("data:image/"):
+            raise ValueError("Velg et bilde (PNG, JPG eller SVG)")
+        if len(data) > 6_000_000:
+            raise ValueError("Bildet er for stort (over 4 MB). Lagre det mindre og prøv igjen")
+        liste = self.layouter()["layouter"]
+        funnet = False
+        for lay in liste:
+            if lay["id"] == layout_id:
+                funnet = True
+                b = float(bredde)
+                h = float(hoyde) if hoyde else b * 0.75
+                lay.setdefault("bilder", []).append({"id": uuid.uuid4().hex[:8], "data": data, "x": 25.0, "y": 14.0, "b": b, "h": h, "tekst": tekst or ""})
+        if not funnet:
+            raise ValueError("Fant ikke arket")
+        return self.sett_layouter(liste)

@@ -75,6 +75,7 @@ TILFELLER = [
     ("bruksenheter", {}), ("bruksenhet", {"rom": []}), ("bruksenhet", {"rom": ["finnesikke"]}), ("bruksenhet", {"rom": [VEGG]}), ("slettBruksenhet", {"id": "finnesikke"}),
     ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [1, 3]}), ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [0, 1, 2]}),
     ("annotasjon", {"etasje": E, "art": "detalj", "punkter": [[0, 0], [1, 1]], "ekstra": {"Nummer": "D9", "Skala": 5}}), ("tegninger", {}),
+    ("leggBildePaaLayout", {"layout": "finnesikke", "data": "data:image/png;base64,AAAA"}), ("leggBildePaaLayout", {"layout": "x", "data": "tull"}),
     ("trekkInnDekke", {"id": "finnesikke"}), ("trekkInnDekke", {"id": VEGG}),
     ("trappehull", {}), ("trappehull", {"id": "finnesikke"}),
     ("visninger", {}), ("lagreVisning", {}), ("lagreVisning", {"visning": {"navn": "a", "modus": "plan"}}), ("slettVisning", {"navn": "finnesikke"}),

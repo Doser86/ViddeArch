@@ -1531,6 +1531,13 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
             <label>{t("Legg til")}<select value={nyTegning.tegning} onChange={(e) => settNyTegning({ ...nyTegning, tegning: e.target.value })}><option value="">{t("Velg tegning …")}</option>{liste.map((d) => <option key={d.id} value={d.id}>{d.navn}</option>)}</select></label>
             <select value={nyTegning.skala} onChange={(e) => settNyTegning({ ...nyTegning, skala: +e.target.value })}>{SKALAER.map((x) => <option key={x} value={x}>1:{x}</option>)}</select>
             <button disabled={!nyTegning.tegning} onClick={async () => { const r = await kjor("leggPaaLayout", { layout: lay.id, tegning: nyTegning.tegning, skala: nyTegning.skala }); settLayouter(r.layouter); }}>+</button>
+            <button title={t("Legg et bilde på arket: illustrasjon, render, kartutsnitt")} onClick={async () => {
+              const d = await (window as any).vidde.velgBilde(); if (!d) return;
+              const img = new Image(); img.src = d; await img.decode().catch(() => {});
+              const b = 90; const hh = img.naturalWidth ? Math.round(b * img.naturalHeight / img.naturalWidth) : 68;
+              const r = await kjor("leggBildePaaLayout", { layout: lay.id, data: d, bredde: b, hoyde: hh }); if (r?.layouter) settLayouter(r.layouter);
+            }}>{t("Bilde …")}</button>
+            {(lay.bilder || []).map((b: any, i: number) => <button key={b.id} title={t("Fjern bildet fra arket")} onClick={() => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, bilder: (l.bilder || []).filter((x: any) => x.id !== b.id) } : l))}>× {t("Bilde")} {i + 1}</button>)}
             <span className="va-tom">{t("Dra tegningene på arket for å flytte dem.")}</span>
             <button className="hoved" onClick={async () => { const r = await motor("svgLayout", { layout: lay.id, felt }); const [w2, h2] = ARK_MM[r.ark] || ARK_MM.A3; const sti = await window.vidde.lagPdf([{ svg: r.svg, w: w2, h: h2 }], `${lay.navn}.pdf`); settMelding(sti ? t("Lagret") + ": " + sti : ""); }}>PDF</button>
           </>}
@@ -1561,7 +1568,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           <div className="va-ark" style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
             onPointerDown={(e) => {
               if (!lay) return; const g = (e.target as Element).closest?.("g[data-tegning]"); if (!g) return;
-              e.stopPropagation(); const id = g.getAttribute("data-tegning")!; const p = lay.tegninger.find((x: any) => x.tegning === id); if (!p) return;
+              e.stopPropagation(); const id = g.getAttribute("data-tegning")!; const p = lay.tegninger.find((x: any) => x.tegning === id) || (lay.bilder || []).find((x: any) => "bilde:" + x.id === id); if (!p) return;
               const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const mmPerPx = w / r.width;
               dragLay.current = { id, mx: e.clientX, my: e.clientY, x: p.x, y: p.y, mmPerPx }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
@@ -1573,7 +1580,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
             onPointerUp={(e) => {
               const d = dragLay.current; if (!d || !lay) return; e.stopPropagation(); dragLay.current = null;
               const nx = d.x + (e.clientX - d.mx) * d.mmPerPx, ny = d.y + (e.clientY - d.my) * d.mmPerPx;
-              lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tegninger: l.tegninger.map((x: any) => x.tegning === d.id ? { ...x, x: Math.round(nx), y: Math.round(ny) } : x) } : l));
+              lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tegninger: l.tegninger.map((x: any) => x.tegning === d.id ? { ...x, x: Math.round(nx), y: Math.round(ny) } : x),
+                bilder: (l.bilder || []).map((x: any) => "bilde:" + x.id === d.id ? { ...x, x: Math.round(nx), y: Math.round(ny) } : x) } : l));
             }} />
         </div>
       </div>
