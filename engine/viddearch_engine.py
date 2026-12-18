@@ -91,6 +91,7 @@ from anno2d import ForlengLinje  # noqa: E402
 from dokument import Sproyte  # noqa: E402
 from regelkontroll import Regelkontroll  # noqa: E402
 from spiraltrapp import Spiraltrapp  # noqa: E402
+from skjema import Skjema  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -101,7 +102,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.94.0"
+VERSJON = "0.95.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -124,7 +125,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema):
     def __init__(self):
         self.f = None
         self.sti = None

@@ -1366,6 +1366,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.skjema_defs()
+        except Exception:
+            pass
+        try:
             if self.skyggeinnstillinger()["aktiv"]:
                 st = self.skyggeinnstillinger()
                 ut.append({"id": "skyggediagram", "type": "skygge", "navn": "Skyggediagram " + "–".join(st["dato"].split("-")[::-1]).replace("–", ".")})
@@ -1527,6 +1531,8 @@ class Tegning:
             boks = def_["boks"]
             prim = [p for p in self._klipp(t["prim"], boks) if not p.get("detaljmerke")]
             return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
+        if def_["type"] == "liste":
+            return self.tegn_skjema(def_["id"])
         if def_["type"] == "skygge":
             return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":
@@ -1750,7 +1756,7 @@ class Tegning:
                     tb.append(f'<text x="{tx + x_}" y="{y + 3.3}" font-size="2.4" fill="#111">{html.escape(str(v_))[:70]}</text>')
         if felt.get("logo") and not bruk_mal:
             tb.append(f'<image href="{html.escape(felt["logo"])}" x="{tx - 52}" y="{ty + 2}" width="48" height="{tb_h - 4}" preserveAspectRatio="xMidYMid meet"/>')
-        if felt.get("skalastav", True) and prim:
+        if felt.get("skalastav", True) and prim and tegning.get("type") not in ("liste", "nokkelliste"):
             tb.append(self._skalastav(skala, venstre + 4, H - marg - 5))
         innhold = self.svg_tegning(prim, skala, ox, oy)
         # arealtabell (BYA, BTA og BRA per etasje) øverst til venstre i tegnefeltet når den er valgt

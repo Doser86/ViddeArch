@@ -308,7 +308,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
             {tegninger.some((x) => x.type === "situasjon") && blad({ id: "tegning:situasjon", navn: t("Situasjonsplan"), modus: "tegning", tegning: "situasjon" }, "▱")}
             {tegninger.filter((x) => x.type === "skygge").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "◐"))}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
-            {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}
+            {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}{tegninger.filter((x) => x.type === "liste").map((x) => blad({ id: "tegning:" + x.id, navn: t(x.navn) + " " + t("(til ark)"), modus: "tegning", tegning: x.id }, "▦"))}</>)}
             {gren("k", t("Kontroll"), <>{blad({ id: "kontroll", navn: t("Kontroll"), modus: "kontroll" }, "✓")}{blad({ id: "render", navn: t("Render"), modus: "render" }, "☀")}</>)}
           </>)}
         </ul>
