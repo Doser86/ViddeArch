@@ -1876,6 +1876,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const lay = layouter.find((l) => l.id === layout) || null;
   const lagreLayouter = async (l: any[]) => { settLayouter(l); await kjor("settLayouter", { liste: l }); };
   const dragLay = useRef<null | { id: string; mx: number; my: number; x: number; y: number; mmPerPx: number }>(null);
+  // dra en valgt del i snitt, fasade eller oppriss: flyttes langs tegningens retning og i høyden
+  const dragDel = useRef<null | { id: string; mx: number; my: number; enhetPerPx: number; k: number }>(null);
   const [skala, settSkala] = useState(100);
   const [ark, settArk] = useState("A3");
   const [felt, settFelt] = useState<Record<string, string>>({});
@@ -2043,6 +2045,16 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           {detaljRamme && <div className="va-detaljramme" style={{ left: detaljRamme.x, top: detaljRamme.y, width: detaljRamme.w, height: detaljRamme.h }} />}
           <div className={"va-ark" + (velgDetalj ? " va-krysskursor" : "")} style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
             onPointerDown={(e) => {
+              if (!lay && !velgDetalj && def && ["snitt", "fasade", "oppriss"].includes((def as any).type) && (def as any).p1) {
+                const hit = (e.target as Element).closest?.("[data-el]"); const id = hit?.getAttribute("data-el");
+                if (id && valgteDeler.includes(id)) {
+                  const el = (e.currentTarget as HTMLElement).querySelector("svg"); if (el) {
+                    e.stopPropagation(); const r = el.getBoundingClientRect(); const vb = el.viewBox.baseVal;
+                    dragDel.current = { id, mx: e.clientX, my: e.clientY, enhetPerPx: vb.width / r.width, k: +(el.getAttribute("data-k") || 1) };
+                    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return;
+                  }
+                }
+              }
               if (velgDetalj && !lay) { e.stopPropagation(); detaljStart.current = { x: e.clientX, y: e.clientY }; settDetaljRamme({ x: e.clientX, y: e.clientY, w: 0, h: 0 }); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
               if (!lay) return; const g = (e.target as Element).closest?.("g[data-tegning]"); if (!g) return;
               e.stopPropagation(); const id = g.getAttribute("data-tegning")!; const p = lay.tegninger.find((x: any) => x.tegning === id) || (lay.bilder || []).find((x: any) => "bilde:" + x.id === id); if (!p) return;
@@ -2050,12 +2062,29 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
               dragLay.current = { id, mx: e.clientX, my: e.clientY, x: p.x, y: p.y, mmPerPx }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
+              const dd = dragDel.current;
+              if (dd) {
+                e.stopPropagation(); const tx = (e.clientX - dd.mx) * dd.enhetPerPx, ty = (e.clientY - dd.my) * dd.enhetPerPx;
+                (e.currentTarget as HTMLElement).querySelectorAll(`[data-el="${dd.id.replace(/["\\]/g, "")}"]`).forEach((n) => n.setAttribute("transform", `translate(${tx} ${ty})`));
+                const dx = Math.round((tx / dd.k) * 100) / 100, dz = Math.round((-ty / dd.k) * 100) / 100;
+                settMelding(`${t("Flytt")}: ${visLengde(dx)} / ${visLengde(dz)}`); return;
+              }
               if (velgDetalj && detaljStart.current) { e.stopPropagation(); const a = detaljStart.current; settDetaljRamme({ x: Math.min(a.x, e.clientX), y: Math.min(a.y, e.clientY), w: Math.abs(e.clientX - a.x), h: Math.abs(e.clientY - a.y) }); return; }
               const d = dragLay.current; if (!d || !lay) return; e.stopPropagation();
               const g = (e.currentTarget as HTMLElement).querySelector(`g[data-tegning="${d.id}"]`) as SVGGElement | null;
               if (g) g.setAttribute("transform", `translate(${(e.clientX - d.mx) * d.mmPerPx} ${(e.clientY - d.my) * d.mmPerPx})`);
             }}
             onPointerUp={async (e) => {
+              const dd = dragDel.current;
+              if (dd && def) {
+                e.stopPropagation(); dragDel.current = null;
+                const tx = (e.clientX - dd.mx) * dd.enhetPerPx, ty = (e.clientY - dd.my) * dd.enhetPerPx;
+                const dl = Math.round((tx / dd.k) * 100) / 100, dz = Math.round((-ty / dd.k) * 100) / 100; settMelding("");
+                if (Math.abs(dl) < 0.005 && Math.abs(dz) < 0.005) { (e.currentTarget as HTMLElement).querySelectorAll("[data-el]").forEach((n) => n.removeAttribute("transform")); return; }
+                const p1 = (def as any).p1, p2 = (def as any).p2; const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1; const ux = (p2[0] - p1[0]) / L, uy = (p2[1] - p1[1]) / L;
+                await kjor("flytt", { ids: valgteDeler, dx: ux * dl, dy: uy * dl, dz }); settOppfrisk((x: number) => x + 1);
+                return;
+              }
               if (velgDetalj && detaljStart.current && def) {
                 e.stopPropagation(); const a = detaljStart.current; detaljStart.current = null; settDetaljRamme(null);
                 const el = (e.currentTarget as HTMLElement).querySelector("svg"); if (!el) return;

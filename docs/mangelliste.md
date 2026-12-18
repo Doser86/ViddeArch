@@ -110,7 +110,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Shift-klikk velger med hvilket som helst verktøy; Esc går tilbake til Velg
 - [x] «Vis alt» i plan tar med mål og 2D-tegning
 - [x] (0.57.0) Tegne 2D direkte på snitt/fasade/oppriss (Tegn 2D …)
-- [ ] Dra modelldeler direkte i snitt/fasade – foreløpig velge og endre egenskaper
+- [x] Dra modelldeler direkte i snitt, fasade og oppriss: velg delen, dra den sidelengs eller i høyden (hele cm) (0.70.0)
 - [x] (0.58.0) Assosiative mål: punkter på veggens hjørner og på søyler, dører, vinduer, bjelker og dekker følger delen når den flyttes, roteres eller endres
 - [ ] Målstil per pennsett/målestokk
 

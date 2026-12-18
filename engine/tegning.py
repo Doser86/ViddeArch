@@ -820,15 +820,16 @@ class Tegning:
                 if kutt and (dyp(np.array([a, b])) < 0).any():
                     continue
                 kanter.append((tuple(tilvis(a)), tuple(tilvis(b))))
-            bak.append((float(np.median(dd)), flate, kanter, klasse))
+            bak.append((float(np.median(dd)), flate, kanter, klasse, el.GlobalId))
         bak.sort(key=lambda x: -x[0])
-        for _, flate, kanter, klasse in bak:
+        # hver flate og kant merkes med delen, så den kan velges (og dras) i snittet og fasaden
+        for _, flate, kanter, klasse, gid in bak:
             for g in getattr(flate, "geoms", [flate]):
                 if g.geom_type != "Polygon" or g.area < 1e-8:
                     continue
-                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": "#ffffff", "lag": "projeksjon", "strek0": True})
+                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": "#ffffff", "lag": "projeksjon", "strek0": True, "el": gid})
             for a, b in kanter:
-                prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon"})
+                prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon", "el": gid})
         if kutt:
             prim += self._sjiktkoter(kuttfelt, alle_sjikt=getattr(self, "_koter_alle_sjikt", False))
             prim += self._fri_hoyde_og_takvinkel(kuttfelt, o, u)
