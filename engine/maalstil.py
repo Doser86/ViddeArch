@@ -8,7 +8,7 @@ import ifcopenshell.util.element as uel
 STANDARD = {"stil": "skraastrek", "tekst": 2.5, "enhet": "mm", "desimaler": 0, "prefiks": "", "suffiks": "",
             "hjelpelinje": "kort", "hjelpeavstand": 2.0, "total": False}
 STILER = ("skraastrek", "pil", "prikk", "sirkel")
-ENHETER = {"mm": 1000.0, "cm": 100.0, "m": 1.0}
+ENHETER = {"mm": 1000.0, "cm": 100.0, "m": 1.0, "ftin": None, "in": 1 / 0.0254, "ft": 1 / 0.3048}
 
 
 class Maalstil:
@@ -27,7 +27,7 @@ class Maalstil:
             if k == "stil" and v not in STILER:
                 raise ValueError("Ukjent endemerke for målet")
             if k == "enhet" and v not in ENHETER:
-                raise ValueError("Ukjent enhet – bruk mm, cm eller m")
+                raise ValueError("Ukjent enhet – bruk mm, cm, m, fot og tommer, tommer eller fot")
             if k == "hjelpelinje" and v not in ("hel", "kort", "ingen"):
                 raise ValueError("Ukjent valg for hjelpelinjer")
             if k in ("tekst", "hjelpeavstand"):
@@ -93,7 +93,10 @@ class Maalstil:
         return self.kjor(fn)[0]
 
     def _maaltall(self, L, s):
-        v = L * ENHETER.get(s.get("enhet", "mm"), 1000.0)
+        if s.get("enhet") == "ftin":
+            from enheter import fot_tommer
+            return f"{s.get('prefiks', '')}{fot_tommer(L)}{s.get('suffiks', '')}".strip()
+        v = L * (ENHETER.get(s.get("enhet", "mm")) or 1000.0)
         n = int(s.get("desimaler", 0))
         tall = f"{v:.{n}f}".replace(".", ",")
         return f"{s.get('prefiks', '')}{tall}{s.get('suffiks', '')}".strip()

@@ -5,6 +5,7 @@ import Lister from "./Lister";
 import Kontroll from "./Kontroll";
 import Render from "./Render";
 import { solposisjon, solretning } from "./sol";
+import { settImperial, visLengde } from "./enheter";
 import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, type Kommando } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
@@ -751,6 +752,7 @@ export default function App() {
   }, [underlag, motor]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
   const [snudd, settSnudd] = useState(false);
+  settImperial((status as any)?.enheter === "imperial");
   const lagreObjekt = (ids: string[]) => {
     if (!ids.length) { settMelding(t("Velg delene som skal bli et objekt først.")); return; }
     settSporsmal({ tittel: t("Lagre som objekt"), tekst: t("Delene lagres som ett objekt i Mitt bibliotek og kan settes inn igjen med Objekt-verktøyet – også i andre prosjekter. Origo blir nederst i midten."), verdi: "", ok: async (navn: string) => {
@@ -935,6 +937,10 @@ export default function App() {
       { navn: t("Eksporter …"), tast: "Ctrl+E", gjor: () => settEksportDialog(true) },
       { skille: true, navn: "" },
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
+      { navn: t("Enheter"), under: [
+        { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
+        { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
+      ] },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
       { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Bruksenheter …"), gjor: () => settBeDialog(true) },
@@ -1447,7 +1453,7 @@ export default function App() {
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
-        <span className="va-koord" title={t("Markørens posisjon")}><i>X</i><b>{mm(koord[0])}</b><i>Y</i><b>{mm(koord[1])}</b><i>mm</i></span>
+        <span className="va-koord" title={t("Markørens posisjon")}><i>X</i><b>{visLengde(koord[0])}</b><i>Y</i><b>{visLengde(koord[1])}</b><i>{(status as any)?.enheter === "imperial" ? "" : "mm"}</i></span>
         <span className="va-fast-tall">{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
@@ -2234,7 +2240,7 @@ export function Maalvalg({ id, stil, punkter, etasje, kjor, standard }: { id?: s
         {k === "sirkel" && <circle cx="6" cy="6" r="2.2" fill="none" stroke="currentColor" strokeWidth="1" />}</svg></button>)}</div></div>
     <label className="va-tf"><span>{t("Teksthøyde")}</span><select value={String(s.tekst ?? 2.5)} onChange={(e) => sett("tekst", parseFloat(e.target.value))}>
       {[1.8, 2, 2.5, 3, 3.5, 5].map((h) => <option key={h} value={h}>{String(h).replace(".", ",")} mm</option>)}</select></label>
-    <label className="va-tf"><span>{t("Enhet")}</span><select value={s.enhet || "mm"} onChange={(e) => sett("enhet", e.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label>
+    <label className="va-tf"><span>{t("Enhet")}</span><select value={s.enhet || "mm"} onChange={(e) => sett("enhet", e.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="ftin">{t("fot og tommer")}</option><option value="ft">{t("fot (desimal)")}</option><option value="in">{t("tommer")}</option></select></label>
     <label className="va-tf"><span>{t("Desimaler")}</span><select value={String(s.desimaler ?? 0)} onChange={(e) => sett("desimaler", parseInt(e.target.value))}>{[0, 1, 2, 3].map((d) => <option key={d}>{d}</option>)}</select></label>
     <label className="va-tf"><span>{t("Hjelpelinjer")}</span><select value={s.hjelpelinje || "kort"} onChange={(e) => sett("hjelpelinje", e.target.value)}>
       <option value="kort">{t("Korte")}</option><option value="hel">{t("Helt inn (med avstand)")}</option><option value="ingen">{t("Ingen")}</option></select></label>

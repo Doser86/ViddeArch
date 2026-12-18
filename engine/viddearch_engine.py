@@ -76,6 +76,7 @@ from hjornekasse import Hjornekasser  # noqa: E402
 from vegg_snu import VeggSnu  # noqa: E402
 from typebehandler2 import TypebehandlerParam  # noqa: E402
 from morph import Morph  # noqa: E402
+from enheter import Enheter, tolk_lengde  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -86,7 +87,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.67.0"
+VERSJON = "0.68.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -109,7 +110,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1183,6 +1184,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
             "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(alle=True), "typer": self.typer(),
             "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
+            "enheter": self.enhetssystem(),
         }
 
     # ---------- geometri ----------
@@ -1602,6 +1604,9 @@ KOMMANDOER = {
     "settTerrengpunkter": lambda a: med_geometri(M.sett_terrengpunkter(a.get("punkter") or [], a.get("tykkelse"))),
     "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
     "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0))),
+    "enhetssystem": lambda a: {"system": M.enhetssystem()},
+    "settEnhetssystem": lambda a: {**M.sett_enhetssystem(a.get("system")), "status": M.status()},
+    "tolkLengde": lambda a: {"meter": tolk_lengde(a.get("tekst"))},
     "morph": lambda a: med_geometri(M.morph(a.get("punkter") or [], a["etasje"], a.get("hoyde", 1.0), a.get("materiale", "betong"), a.get("underkant", 0.0))),
     "endreMorph": lambda a: med_geometri(M.endre_morph(a["id"], a.get("hoyde"), a.get("underkant"), a.get("materiale"), a.get("punkter"))),
     "tilMorph": lambda a: med_geometri(M.til_morph(a.get("ids") or [])),
@@ -1650,7 +1655,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settHoyder", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settHoyder", "settEnhetssystem", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

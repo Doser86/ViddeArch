@@ -50,6 +50,9 @@ class Norsk:
         except Exception:
             pi = {"kote0": None, "koteref": "prosjekt"}
         rel = f"{('+' if z >= 0 else '')}{z:.3f}".replace(".", ",")
+        if hasattr(self, "enhetssystem") and self.enhetssystem() == "imperial":
+            from enheter import fot_tommer
+            return f"{navn} EL. {('+' if z >= 0 else '')}{fot_tommer(z)}".strip()
         k0 = pi.get("kote0")
         if k0 is None:
             return f"{navn} {rel}".strip()

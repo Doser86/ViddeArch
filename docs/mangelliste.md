@@ -195,3 +195,10 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned (hele centimeter), høyden vises mens du drar (0.67.0)
 - [ ] Morph: dra enkeltflater skrått (fri trykk/trekk av sideflater)
 - [x] Feil: skravuren for byggets fotavtrykk fra situasjonsplanen ble vist inne i bygget i nederste etasje (0.66.1)
+
+## USA-enheter (0.68.0)
+- [x] Fil → Enheter: metrisk (mm) eller imperialt (fot og tommer). Mål, målkjeder, koter (EL.), romarealer (sq ft), koordinater og lengden mens du tegner vises i fot og tommer (1/16")
+- [x] Lengder kan skrives som 12'6", 12' 6 1/2", 6", 3.5', 10ft, 1,2m eller mm-tall mens du tegner
+- [x] Målstilen har også fot og tommer, desimale fot og tommer
+- [ ] Innstillingsfelt (høyde, bredde i verktøylinjen og dialoger) i fot og tommer – står fortsatt i mm
+- [ ] Amerikanske målestokker (1/4" = 1'-0") i tittelfeltet og amerikanske regler (IBC) i kontrollen

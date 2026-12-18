@@ -8,6 +8,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { t } from "./i18n";
+import { imperial, visLengde, enhetNavn, tolkLengde } from "./enheter";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
@@ -322,7 +323,7 @@ export class Tegneflate {
       const q = pkt(ev); if (!q) return;
       let dz = q.z - p0.z; dz = Math.round(dz * 100) / 100; if (H + dz < 0.05) dz = 0.05 - H; // hele centimeter
       this.hoydeDz = dz; el.gruppe.scale.z = (H + dz) / H; el.gruppe.position.z = b.min.z - b.min.z * el.gruppe.scale.z;
-      if (this.hoydeLapp) { this.hoydeLapp.textContent = `${t("Høyde")} ${Math.round((H + dz) * 1000)} mm (${dz >= 0 ? "+" : ""}${Math.round(dz * 1000)})`; this.hoydeLapp.style.display = "block"; this.hoydeLapp.style.left = this.hoydeGrep!.style.left; this.hoydeLapp.style.top = `${parseFloat(this.hoydeGrep!.style.top) - 34}px`; }
+      if (this.hoydeLapp) { this.hoydeLapp.textContent = `${t("Høyde")} ${visLengde(H + dz)} ${enhetNavn()} (${dz >= 0 ? "+" : ""}${visLengde(dz)})`; this.hoydeLapp.style.display = "block"; this.hoydeLapp.style.left = this.hoydeGrep!.style.left; this.hoydeLapp.style.top = `${parseFloat(this.hoydeGrep!.style.top) - 34}px`; }
       this.rendre();
     };
     const slipp = () => {
@@ -953,7 +954,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       } else if (a.art === "maal" && a.punkter.length >= 3) {
         const g = maalGeo(a.punkter); if (!g) continue;
         linje(g.ved(g.tmin), g.ved(g.tmax)); for (const q of a.punkter.slice(0, -1)) linje(q, g.ved((q[0] - g.a[0]) * g.u[0] + (q[1] - g.a[1]) * g.u[1]));
-        this.annoTekster.push({ p: new THREE.Vector3(...g.tekst(0), z), tekst: String(Math.round(g.L * 1000)) });
+        this.annoTekster.push({ p: new THREE.Vector3(...g.tekst(0), z), tekst: visLengde(g.L) });
       } else if (a.art === "linje" || a.art === "skravur") {
         for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
         if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
@@ -984,7 +985,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: "△ " + a.tekst });
       } else if ((a.art === "vinkel" || a.art === "radius") && a.punkter.length >= 2) {
         for (let i = 1; i < a.punkter.length; i++) linje(a.punkter[0], a.punkter[i]);
-        if (a.art === "radius") { const L = Math.hypot(a.punkter[1][0] - a.punkter[0][0], a.punkter[1][1] - a.punkter[0][1]); this.annoTekster.push({ p: new THREE.Vector3((a.punkter[0][0] + a.punkter[1][0]) / 2, (a.punkter[0][1] + a.punkter[1][1]) / 2, z), tekst: "R" + Math.round(L * 1000) }); }
+        if (a.art === "radius") { const L = Math.hypot(a.punkter[1][0] - a.punkter[0][0], a.punkter[1][1] - a.punkter[0][1]); this.annoTekster.push({ p: new THREE.Vector3((a.punkter[0][0] + a.punkter[1][0]) / 2, (a.punkter[0][1] + a.punkter[1][1]) / 2, z), tekst: "R" + visLengde(L) }); }
         else { const [c, p1, p2] = a.punkter; const v = Math.abs(((Math.atan2(p2[1] - c[1], p2[0] - c[0]) - Math.atan2(p1[1] - c[1], p1[0] - c[0]) + Math.PI * 3) % (Math.PI * 2)) - Math.PI); this.annoTekster.push({ p: new THREE.Vector3(c[0], c[1], z), tekst: ((v * 180) / Math.PI).toFixed(1).replace(".", ",") + "°" }); }
       } else if (a.art === "tekst" && a.punkter.length) this.annoTekster.push({ p: new THREE.Vector3(a.punkter[0][0], a.punkter[0][1], z), tekst: a.tekst });
     }
@@ -1125,8 +1126,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (this.modus === "3d") for (const m of this.maalinger3d) {
       const c = m.a.clone().add(m.b).multiplyScalar(0.5).project(this.perspektiv); if (c.z > 1) continue;
       const L = m.a.distanceTo(m.b), dz = m.b.z - m.a.z;
-      const mmTxt = (x: number) => Math.round(x * 1000).toLocaleString("nb-NO");
-      ut.push(`<div class="maal3d" style="left:${((c.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - c.y) / 2) * this.vert.clientHeight}px">${mmTxt(L)} mm${Math.abs(dz) > 0.0005 ? `<span>Δz ${dz > 0 ? "+" : ""}${mmTxt(dz)}</span>` : ""}</div>`);
+      const mmTxt = (x: number) => (imperial ? visLengde(x) : Math.round(x * 1000).toLocaleString("nb-NO"));
+      ut.push(`<div class="maal3d" style="left:${((c.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - c.y) / 2) * this.vert.clientHeight}px">${mmTxt(L)} ${enhetNavn()}${Math.abs(dz) > 0.0005 ? `<span>Δz ${dz > 0 ? "+" : ""}${mmTxt(dz)}</span>` : ""}</div>`);
     }
     this.etiketter.innerHTML = ut.join("");
   }
@@ -1406,9 +1407,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
           const ny = maalGeo(P);
           if (ny) {
             L2(ny.ved(ny.tmin), ny.ved(ny.tmax)); for (let k = 0; k < ny.pts.length; k++) L2(ny.pts[k], ny.ved(ny.ts[k]));
-            if (this.grep.maal.art === "linje") tekst = `<span><i>${t("Avstand")}</i>${Math.round(Math.abs(ny.off) * 1000)}<i>mm</i></span>`;
-            else if (this.grep.maal.art === "punkt") tekst = `<span><i>L</i>${Math.round((ny.tmax - ny.tmin) * 1000)}<i>mm</i></span>`;
-            else { const f = (p.x - geo.a[0]) * geo.u[0] + (p.y - geo.a[1]) * geo.u[1] - (geo.tmin + geo.tmax) / 2; const tp = geo.tekst(f); const r0 = 0.12; L2([tp[0] - r0, tp[1]], [tp[0] + r0, tp[1]]); L2([tp[0], tp[1] - r0], [tp[0], tp[1] + r0]); tekst = `<span><i>${t("Tekst")}</i>${f >= 0 ? "+" : ""}${Math.round(f * 1000)}<i>mm</i></span>`; }
+            if (this.grep.maal.art === "linje") tekst = `<span><i>${t("Avstand")}</i>${visLengde(Math.abs(ny.off))}<i>${enhetNavn()}</i></span>`;
+            else if (this.grep.maal.art === "punkt") tekst = `<span><i>L</i>${visLengde(ny.tmax - ny.tmin)}<i>${enhetNavn()}</i></span>`;
+            else { const f = (p.x - geo.a[0]) * geo.u[0] + (p.y - geo.a[1]) * geo.u[1] - (geo.tmin + geo.tmax) / 2; const tp = geo.tekst(f); const r0 = 0.12; L2([tp[0] - r0, tp[1]], [tp[0] + r0, tp[1]]); L2([tp[0], tp[1] - r0], [tp[0], tp[1] + r0]); tekst = `<span><i>${t("Tekst")}</i>${f >= 0 ? "+" : ""}${visLengde(f)}<i>${enhetNavn()}</i></span>`; }
           }
           this.settForhand(g); this.merkelapp.innerHTML = tekst; this.merkelapp.style.display = tekst ? "flex" : "none";
           this.visHjelpelinjer(); this.rendre(); return;
@@ -1420,7 +1421,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         const d = (p.x - a[0]) * nx + (p.y - a[1]) * ny;
         g.clear(); const l3 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0] + nx * d, a[1] + ny * d, z), new THREE.Vector3(b[0] + nx * d, b[1] + ny * d, z)]), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false }));
         l3.renderOrder = 9; g.add(l3);
-        this.settForhand(g); this.merkelapp.innerHTML = `<span><i>d</i>${Math.round(Math.abs(d) * 1000)}<i>mm</i></span>`; this.merkelapp.style.display = "flex";
+        this.settForhand(g); this.merkelapp.innerHTML = `<span><i>d</i>${visLengde(Math.abs(d))}<i>${enhetNavn()}</i></span>`; this.merkelapp.style.display = "flex";
         this.visHjelpelinjer(); this.rendre(); return;
       }
       if (this.grep.node) {
@@ -1430,7 +1431,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       }
       this.settForhand(g);
       const L = Math.hypot(p.x - this.grep.fast.x, p.y - this.grep.fast.y);
-      this.merkelapp.innerHTML = `<span><i>L</i>${Math.round(L * 1000)}<i>mm</i></span>`; this.merkelapp.style.display = "flex";
+      this.merkelapp.innerHTML = `<span><i>L</i>${visLengde(L)}<i>${enhetNavn()}</i></span>`; this.merkelapp.style.display = "flex";
       this.visHjelpelinjer(); this.rendre(); return;
     }
     if (this.verktoy === "velg") { if (this.fangLapp) this.fangLapp.style.display = "none"; return; }
@@ -1510,9 +1511,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const felt = (navn: string, verdi: string, aktiv: boolean, enhet: string) => `<span class="${aktiv ? "på" : ""}"><i>${navn}</i>${verdi}<i>${enhet}</i></span>`;
     if (this.verktoy === "vegg" && this.tegnemaate === "rektangel") {
       const b = this.markor; const p0 = this.punkter[0];
-      this.merkelapp.innerHTML = felt("B", String(Math.round(Math.abs(b.x - p0.x) * 1000)), false, "") + felt("D", String(Math.round(Math.abs(b.y - p0.y) * 1000)), false, "mm");
+      this.merkelapp.innerHTML = felt("B", visLengde(Math.abs(b.x - p0.x)), false, "") + felt("D", visLengde(Math.abs(b.y - p0.y)), false, enhetNavn());
     } else {
-      this.merkelapp.innerHTML = felt("L", this.lengdeTekst || String(Math.round(L * 1000)), this.aktivtFelt === "lengde", "mm")
+      this.merkelapp.innerHTML = felt("L", this.lengdeTekst || visLengde(L), this.aktivtFelt === "lengde", this.lengdeTekst && imperial ? "" : enhetNavn())
         + felt("∠", this.vinkelTekst || vinkel.toFixed(1).replace(".", ","), this.aktivtFelt === "vinkel", "°");
     }
     this.merkelapp.style.display = "flex";
@@ -1552,7 +1553,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     linje.renderOrder = 9; this.settForhand(linje);
     this.aapningForslag = { vegg: best.el.pakke.id, avstand: t, speil: (best.side < 0) !== this.snudd };
     this.markor.copy(P(t, y0 + T / 2));
-    this.merkelapp.textContent = `${Math.round(s0 * 1000)} | ${Math.round((L - s1) * 1000)} mm`;
+    this.merkelapp.textContent = `${visLengde(s0)} | ${visLengde(L - s1)} ${enhetNavn()}`;
     this.merkelapp.style.display = "block";
   }
 
@@ -1973,8 +1974,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (!this.punkter.length || this.verktoy === "velg") return;
     if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }
     const felt = this.aktivtFelt === "lengde" ? "lengdeTekst" : "vinkelTekst";
-    if (/^[0-9]$/.test(e.key) || ((e.key === "," || e.key === ".") && !this[felt].includes(",")) || (e.key === "-" && felt === "vinkelTekst" && !this[felt])) {
-      this[felt] += e.key === "." ? "," : e.key; if (felt === "lengdeTekst") this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return;
+    const imperialTegn = imperial && felt === "lengdeTekst" && (e.key === "'" || e.key === '"' || e.key === "/" || (e.key === " " && !!this[felt]) || (e.key === "-" && /'$/.test(this[felt])));
+    if (/^[0-9]$/.test(e.key) || imperialTegn || ((e.key === "," || e.key === ".") && !this[felt].includes(",")) || (e.key === "-" && felt === "vinkelTekst" && !this[felt])) {
+      this[felt] += e.key === "." && !imperial ? "," : e.key; if (felt === "lengdeTekst") this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return;
     }
     if (e.key === "Backspace" && this[felt]) { this[felt] = this[felt].slice(0, -1); this.h.lengdeBuffer(this.lengdeTekst); this.forhandTegning(); this.rendre(); e.preventDefault(); return; }
     if (e.key === "Enter") {
@@ -1982,7 +1984,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (this.lengdeTekst || this.vinkelTekst) {
         const a = this.punkter[this.punkter.length - 1];
         let dx = this.markor.x - a.x, dy = this.markor.y - a.y; if (Math.hypot(dx, dy) < 1e-6) { dx = 1; dy = 0; }
-        const L = this.lengdeTekst ? parseFloat(this.lengdeTekst.replace(",", ".")) / 1000 : Math.hypot(dx, dy);
+        const Lt = this.lengdeTekst ? tolkLengde(this.lengdeTekst) : NaN;
+        const L = this.lengdeTekst && Number.isFinite(Lt) ? Lt : Math.hypot(dx, dy);
         const v = this.vinkelTekst ? (parseFloat(this.vinkelTekst.replace(",", ".")) * Math.PI) / 180 : Math.atan2(dy, dx);
         this.vinkelTekst = ""; this.aktivtFelt = "lengde";
         this.settPunkt(new THREE.Vector3(a.x + Math.cos(v) * L, a.y + Math.sin(v) * L, a.z));

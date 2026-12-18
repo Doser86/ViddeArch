@@ -372,7 +372,7 @@ class Tegning:
         hode = " ".join(x for x in ((info["nummer"] if "nummer" in st else ""), (info["navn"] if "navn" in st else "")) if x)
         linjer = []
         if "areal" in st and info["areal"]:
-            linjer.append(f"{info['areal']:.1f} m²".replace(".", ","))
+            linjer.append(self.vis_areal(info['areal']) if hasattr(self, "vis_areal") else f"{info['areal']:.1f} m²".replace(".", ","))
         if "hoyde" in st:
             q = uel.get_pset(r, "Qto_SpaceBaseQuantities") or {}
             if q.get("Height"):
@@ -581,7 +581,7 @@ class Tegning:
         vinkel = math.degrees(math.atan2(u[1], u[0]))
         if vinkel > 90 or vinkel <= -90:
             vinkel += 180
-        prim.append({"t": "tekst", "p": tuple(midt), "tekst": str(int(round(L * 1000))), "h": 2.5, "lag": "maal", "vinkel": vinkel, "dy": -1.2})
+        prim.append({"t": "tekst", "p": tuple(midt), "tekst": (self.vis_lengde(L) if hasattr(self, "vis_lengde") else str(int(round(L * 1000)))), "h": 2.5, "lag": "maal", "vinkel": vinkel, "dy": -1.2})
         return prim
 
     def _automaal(self, nett, dekket):
