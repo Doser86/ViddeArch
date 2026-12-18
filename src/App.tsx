@@ -498,6 +498,8 @@ export default function App() {
   const [biblKat, settBiblKat] = useState<Record<string, BiblObjekt[]>>({});
   const [visRom3d, settVisRom3d] = useState(false);
   const [kveld, settKveld] = useState(false);
+  const [visAnalytisk, settVisAnalytisk] = useState(false);
+  useEffect(() => { if (!visAnalytisk) { (tf.current as any)?.settAnalytisk(null); return; } void motor("analytiskGeometri", {}).then((g: any) => (tf.current as any)?.settAnalytisk(g)).catch(() => {}); }, [visAnalytisk, status]);
   const [mvoDialog, settMvoDialog] = useState(false);
   const [oversDialog, settOversDialog] = useState(false);
   const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp") !== "0"; } catch { return true; } });
@@ -1359,7 +1361,12 @@ export default function App() {
       { navn: t("Fundament under valgte vegger …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Fundament"), tekst: t("Ringmur 250 mm i lettklinker langs ytterkanten av veggene, med såle 500 × 200 mm i betong under. Skriv dybden fra terreng til underkant ringmur (frostfritt)."), enhet: "mm", verdi: "800", tall: true,
         ok: async (v) => { const r = await kjor("fundament", { ids: valgt, dybde: Number(v) / 1000 }); if (r?.lengde != null) settMelding(t("Fundament laget: {0} m såle, underkant på kote {1} m.", String(r.lengde).replace(".", ","), String(r.bunn).replace(".", ","))); } }) },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
-    { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
+    { navn: t("Tekniske fag"), punkter: [...verktoyPunkter(2), { skille: true, navn: "" },
+      { navn: t("Analytisk konstruksjonsmodell"), under: [
+        { navn: t("Lag / oppdater fra de bærende delene"), gjor: async () => { const r = await kjor("analytiskModell", {}); if (r) { settMelding(t("Analytisk modell: {0} staver, {1} flater, {2} knutepunkter, {3} opplager.", r.staver, r.flater, r.knuter, r.opplager)); settModus("3d"); settVisAnalytisk(true); (tf.current as any)?.settAnalytisk(r.geometri3); } } },
+        { navn: t("Vis i 3D"), haket: visAnalytisk, gjor: () => { settModus("3d"); settVisAnalytisk((v) => !v); } },
+        { navn: t("Fjern"), gjor: async () => { const r = await kjor("fjernAnalytiskModell", {}); if (r) { settVisAnalytisk(false); settMelding(t("Den analytiske modellen er fjernet.")); } } },
+      ] }] },
     { navn: t("Dokument"), punkter: [
       { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
       { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
@@ -1767,6 +1774,7 @@ export default function App() {
         </>}
         <div className="va-fyll" />
         {sam.aktiv && <label className="va-hake"><input type="checkbox" checked={visRes} onChange={(e) => settVisRes(e.target.checked)} />{t("Vis reservasjoner")}</label>}
+        {modus === "3d" && <label className="va-hake" title={t("Stavene, flatene og knutepunktene i den analytiske konstruksjonsmodellen")}><input type="checkbox" checked={visAnalytisk} onChange={(e) => settVisAnalytisk(e.target.checked)} />{t("Analytisk modell")}</label>}
         {modus === "3d" && <label className="va-hake" title={t("Demper dagslyset og tenner lampene i modellen med lysstrøm og fargetemperatur")}><input type="checkbox" checked={kveld} onChange={(e) => settKveld(e.target.checked)} />{t("Kveld – lamper på")}</label>}
         {modus === "3d" && <label className="va-hake"><input type="checkbox" checked={visRom3d} onChange={(e) => settVisRom3d(e.target.checked)} />{t("Vis rom")}</label>}
         {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}

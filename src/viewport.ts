@@ -1375,6 +1375,26 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   sporing = true;
   soneForm: "sirkel" | "rektangel" = "sirkel";
   private spor: THREE.Vector3[] = [];
+  private analytiskGruppe: THREE.Group | null = null;
+  /** Analytisk konstruksjonsmodell i 3D: staver (rød), flater (blå) og knutepunkter/opplager (grønn). null skjuler. */
+  settAnalytisk(g: { staver: number[][][]; flater: number[][][]; knuter: { p: number[]; opplager: boolean }[] } | null) {
+    if (this.analytiskGruppe) { this.scene.remove(this.analytiskGruppe); this.analytiskGruppe.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); }); this.analytiskGruppe = null; }
+    if (g) {
+      const gr = new THREE.Group(); const V = (q: number[]) => new THREE.Vector3(q[0], q[1], q[2]);
+      if (g.staver.length) { const pts: THREE.Vector3[] = []; for (const [a, b] of g.staver) pts.push(V(a), V(b));
+        const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false })); l.renderOrder = 11; gr.add(l); }
+      for (const f of g.flater) {
+        const ring = [...f, f[0]].map(V); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: 0x3b82f6, depthTest: false })); l.renderOrder = 11; gr.add(l);
+        if (f.length >= 3) { const pos: number[] = []; for (let i = 1; i < f.length - 1; i++) pos.push(...f[0], ...f[i], ...f[i + 1]);
+          const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+          const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })); m.renderOrder = 10; gr.add(m); }
+      }
+      for (const k of g.knuter) { const m = new THREE.Mesh(k.opplager ? new THREE.ConeGeometry(0.12, 0.2, 4) : new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: k.opplager ? 0x22c55e : 0xfacc15, depthTest: false }));
+        m.position.set(k.p[0], k.p[1], k.p[2] - (k.opplager ? 0.1 : 0)); if (k.opplager) m.rotation.x = -Math.PI / 2; m.renderOrder = 12; gr.add(m); }
+      this.analytiskGruppe = gr; this.scene.add(gr);
+    }
+    this.rendre();
+  }
   private guider: Record<string, number[][]> = {};
   // ---------- punktskyer (underlag) ----------
   private skyer = new Map<string, { punkter: THREE.Points; pos: Float32Array }>();

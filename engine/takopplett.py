@@ -67,27 +67,83 @@ class Takopplett:
         d = self.tak_data(tak) if hasattr(self, "tak_data") else None
         tt = float(taktykkelse) if taktykkelse else (float(d["tykkelse"]) if d else 0.3)
         B2 = bredde / 2
+        # hovedtakets toppflate som funksjon (alle trekanter én gang) – opplettet følger den også over grater og møner
+        import ifcopenshell.geom as _geom
+        _st = _geom.settings()
+        _st.set("use-world-coords", True)
+        _g = _geom.create_shape(_st, tak).geometry
+        _v = np.asarray(_g.verts, float).reshape(-1, 3)
+        _f = np.asarray(_g.faces, int).reshape(-1, 3)
+        _A, _B, _C = _v[_f[:, 0]], _v[_f[:, 1]], _v[_f[:, 2]]
+        _n = np.cross(_B - _A, _C - _A)
+        _ok = _n[:, 2] / np.maximum(np.linalg.norm(_n, axis=1), 1e-12) > 0.05
+        _A, _B, _C = _A[_ok], _B[_ok], _C[_ok]
+        _d0 = (_B[:, 0] - _A[:, 0]) * (_C[:, 1] - _A[:, 1]) - (_C[:, 0] - _A[:, 0]) * (_B[:, 1] - _A[:, 1])
+
+        def zm(xx, ss):
+            q = F + ex * xx + es * ss
+            with np.errstate(divide="ignore", invalid="ignore"):
+                l1 = ((_B[:, 0] - q[0]) * (_C[:, 1] - q[1]) - (_C[:, 0] - q[0]) * (_B[:, 1] - q[1])) / _d0
+                l2 = ((_C[:, 0] - q[0]) * (_A[:, 1] - q[1]) - (_A[:, 0] - q[0]) * (_C[:, 1] - q[1])) / _d0
+            l3 = 1 - l1 - l2
+            inne = (np.abs(_d0) > 1e-12) & (l1 >= -1e-9) & (l2 >= -1e-9) & (l3 >= -1e-9)
+            if not inne.any():
+                return None
+            z = l1 * _A[:, 2] + l2 * _B[:, 2] + l3 * _C[:, 2]
+            return float(z[inne].max())
+
         if taktype == "saltak":
             zr = zt + B2 * tan_d
-            s_bak = (zr - zp) / tan_a
-            s_vange = fronthoyde / tan_a
-        else:
-            s_bak = fronthoyde / (tan_a - tan_d)
-            s_vange = s_bak
+
+        def zd(xx, ss):  # underkant av opplettets tak
+            return zr - abs(xx) * tan_d if taktype == "saltak" else zt + ss * tan_d
+
+        def s_slutt(xx):
+            """Der opplettets tak møter hovedtaket (langs fallet), for punktet xx langs fronten."""
+            forrige = 0.0
+            ss = 0.02
+            while ss < 15.0:
+                z = zm(xx, ss)
+                if z is None:
+                    return None
+                if z >= zd(xx, ss):
+                    lo, hi = forrige, ss
+                    for _ in range(24):
+                        mid = (lo + hi) / 2
+                        zz = zm(xx, mid)
+                        if zz is not None and zz >= zd(xx, mid):
+                            hi = mid
+                        else:
+                            lo = mid
+                    return hi
+                forrige = ss
+                ss += 0.02
+            return None
+
+        s_bak = s_slutt(0.0)
+        s_venstre, s_hoyre = s_slutt(-B2), s_slutt(B2)
+        if s_bak is None or s_venstre is None or s_hoyre is None:
+            raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
+        s_vange = min(s_venstre, s_hoyre)
         if s_vange <= t + 0.05:
             raise ValueError("Fronten er for lav i forhold til takvinkelen – vangene får ingen lengde")
-        if s_bak > 15:
+        if max(s_bak, s_venstre, s_hoyre) > 15:
             raise ValueError("Opplettet blir for dypt – senk fronten eller gjør taket brattere")
-        # hele opplettet må stå på samme takflate (over en grat eller et møne blir vangene feil)
-        for xx in (-B2, 0.0, B2):
-            for ss in (0.05, s_bak * 0.5, s_bak - 0.05):
-                q = F + ex * xx + es * ss
-                try:
-                    fl2 = self._takflate_ved(tak, float(q[0]), float(q[1]))
-                except Exception:
-                    fl2 = None
-                if fl2 is None or float(np.dot(np.asarray(fl2[1], float) / np.linalg.norm(fl2[1]), np.asarray(n, float) / np.linalg.norm(n))) < 0.999:
+        # møtelinjen mellom opplettets tak og hovedtaket, prøvd ut over hele bredden (også utstikket)
+        utover = B2 + u
+        xs_ = np.linspace(-utover, utover, 25)
+        mote = []
+        for xx in xs_:
+            sx = s_slutt(float(xx))
+            if sx is None:
+                if abs(xx) <= B2 + 1e-9:
                     raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
+                sx = s_hoyre if xx > 0 else s_venstre  # utstikket over en grat: takfoten slutter ved vangen
+            mote.append((float(xx), sx))
+        if taktype == "saltak":
+            mote = sorted(set(mote + [(0.0, s_bak)]))
+        mote_inne = [(xx, sx) for xx, sx in mote if -B2 - 1e-9 <= xx <= B2 + 1e-9]
+        mote_inne = sorted(set(mote_inne + [(-B2, s_venstre), (B2, s_hoyre)]))
         e = uel.get_container(tak)
         vb = float(vindu_bredde) if vindu_bredde else max(0.5, bredde - 2 * t - 0.4)
         vh = float(vindu_hoyde) if vindu_hoyde else max(0.4, fronthoyde - float(brystning) - 0.15)
@@ -137,48 +193,47 @@ class Takopplett:
             # vangene: følger takflaten nederst og opplettets tak øverst
             for side in (-1, 1):
                 xs = side * B2
-                # vangen butter mot innsiden av fronten (ingen overlapp i hjørnet; 1 mm fuge)
+                # vangen butter mot innsiden av fronten (ingen overlapp i hjørnet; 1 mm fuge); underkanten følger
+                # hovedtaket (også over en grat), overkanten følger opplettets tak
                 s0 = t + 0.001
-                if taktype == "saltak":
-                    vange = [W(xs, s0, zp + s0 * tan_a), W(xs, s_vange, zt), W(xs, s0, zt)]
-                else:
-                    vange = [W(xs, s0, zp + s0 * tan_a), W(xs, s_bak, zp + s_bak * tan_a), W(xs, s0, zt + s0 * tan_d)]
+                se = s_hoyre if side > 0 else s_venstre
+                bunn = [W(xs, ss, zm(xs, ss)) for ss in list(np.arange(s0, se, 0.1)) + [se] if zm(xs, ss) is not None]
+                vange = bunn + [W(xs, s0, zd(xs, s0))]
                 retn = -side * ex3  # tykkelsen innover
                 solid_i_plan("Vange " + ("venstre" if side < 0 else "høyre"), "IfcWall", vange, retn, t, *kl)
             # opplettets tak (bunnflaten hviler på veggene, tykkelse tt oppover langs normalen)
             tk = ("Takstein", "ceramic", (0.42, 0.25, 0.2))
+            def flate(pts):
+                pts = [np.asarray(q, float) for q in pts]
+                nv = np.zeros(3)
+                for k in range(len(pts)):  # Newells metode
+                    a_, b_ = pts[k], pts[(k + 1) % len(pts)]
+                    nv += np.array([(a_[1] - b_[1]) * (a_[2] + b_[2]), (a_[2] - b_[2]) * (a_[0] + b_[0]), (a_[0] - b_[0]) * (a_[1] + b_[1])])
+                nv /= np.linalg.norm(nv)
+                if nv[2] < 0:
+                    nv, pts = -nv, pts[::-1]
+                return pts, nv
             if taktype == "saltak":
                 for side in (-1, 1):
                     xe = side * (B2 + u)
                     z_e = zt - u * tan_d
-                    s_e = (z_e - zp) / tan_a
-                    pts = [W(0, -u, zr), W(xe, -u, z_e), W(xe, s_e, z_e), W(0, s_bak, zr)]
-                    if side > 0:
-                        pts = [pts[0], pts[3], pts[2], pts[1]]
-                    nvec = np.cross(pts[1] - pts[0], pts[3] - pts[0])
-                    nvec /= np.linalg.norm(nvec)
-                    if nvec[2] < 0:
-                        nvec = -nvec
-                        pts = [pts[0], pts[3], pts[2], pts[1]]
+                    bak = [(xx, sx) for xx, sx in mote if (xx * side) >= -1e-9]
+                    bak = sorted(bak, key=lambda q: abs(q[0]), reverse=True)
+                    pts = [W(0, -u, zr), W(xe, -u, z_e)] + [W(xx, sx, zd(xx, sx)) for xx, sx in bak]
+                    pts, nvec = flate(pts)
                     solid_i_plan("Tak " + ("venstre" if side < 0 else "høyre"), "IfcRoof", pts, nvec, tt, *tk)
             else:
                 z_f = zt - u * tan_d
-                pts = [W(-B2 - u, -u, z_f), W(B2 + u, -u, z_f), W(B2 + u, s_bak, zt + s_bak * tan_d), W(-B2 - u, s_bak, zt + s_bak * tan_d)]
-                nvec = np.cross(pts[1] - pts[0], pts[3] - pts[0])
-                nvec /= np.linalg.norm(nvec)
-                if nvec[2] < 0:
-                    nvec = -nvec
-                    pts = [pts[0], pts[3], pts[2], pts[1]]
+                bak = sorted(mote, key=lambda q: -q[0])
+                pts = [W(-B2 - u, -u, z_f), W(B2 + u, -u, z_f)] + [W(xx, sx, zd(xx, sx)) for xx, sx in bak]
+                pts, nvec = flate(pts)
                 solid_i_plan("Tak", "IfcRoof", pts, nvec, tt, *tk)
             # åpning i hovedtaket under opplettet (loddrett prisme)
-            if taktype == "saltak":
-                hull = [(-B2, 0), (B2, 0), (B2, s_vange), (0, s_bak), (-B2, s_vange)]
-            else:
-                hull = [(-B2, 0), (B2, 0), (B2, s_bak), (-B2, s_bak)]
+            hull = [(-B2, 0), (B2, 0)] + [(xx, sx) for xx, sx in sorted(mote_inne, key=lambda q: -q[0])]
             z0 = zp - tt * 3 - 0.5
             ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Åpning takopplett")
             kurve = sb.polyline([(P(a), P(b)) for a, b in hull], closed=True)
-            solid = sb.extrude(kurve, magnitude=P((zr if taktype == "saltak" else zt + s_bak * tan_d) - z0 + 1.0))
+            solid = sb.extrude(kurve, magnitude=P(max(zd(xx, sx) for xx, sx in mote) + 1.0 - z0 + (B2 * tan_d if taktype == "saltak" else 0.0)))
             API("geometry.assign_representation", self.f, product=ap, representation=sb.get_representation(self.body, [solid]))
             Mo = np.eye(4)
             Mo[:3, 0], Mo[:3, 1], Mo[:3, 2], Mo[:3, 3] = ex3, es3, opp, W(0, 0, z0)

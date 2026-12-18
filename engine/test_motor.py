@@ -547,3 +547,18 @@ assert _ps["antall"] == _n and abs(_ps["maks"][0] - 4.99) < 0.01
 open(os.path.join(_d, "t.xyz"), "w").write("1 2 3\n4 5 6\n")
 assert M.les_punktsky(os.path.join(_d, "t.xyz"))["antall"] == 2
 print("Punktsky ok")
+
+# Analytisk konstruksjonsmodell
+_e3 = M.status()["etasjer"][0]["id"]
+_ty3 = {t["navn"]: t["id"] for t in M.status()["typer"]}
+for _a, _b in (((140, 0), (148, 0)), ((148, 0), (148, 6))):
+    M.vegg(list(_a), list(_b), _e3, _ty3["Yttervegg bindingsverk 198"])
+M.bjelke([140, 3], [148, 3], _e3, 0.09, 0.36, 2.8)
+_an = M.analytisk_modell()
+assert _an["staver"] >= 1 and _an["flater"] >= 2 and _an["opplager"] >= 2, _an
+_ag = M.analytisk_geometri()
+assert len(_ag["staver"]) == _an["staver"]
+assert M.f.by_type("IfcStructuralAnalysisModel")
+M.fjern_analytisk_modell()
+assert not M.f.by_type("IfcStructuralCurveMember")
+print("Analytisk modell ok")

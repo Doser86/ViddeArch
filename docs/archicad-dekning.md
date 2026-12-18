@@ -9,7 +9,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Vegg (rett, buet, trapes, polygon, skrå, dobbeltskrå) | Vegg, buevegg, skrå vegg, komplekse profiler | ✓ |
 | Søyle, bjelke (segmentert, buet, hull) | Søyle, bjelke, profiler, buet bjelke, bjelkehull | ✓ |
 | Dekke, tak (enkelt, flerplan, valm, gavl), skall | Dekke, tak med vinkel per kant, gavler, skall | ✓ |
-| Takvindu, takopplett | Takvindu, takopplett (ikke over grat) | ◐ |
+| Takvindu, takopplett | Takvindu, takopplett som følger hovedtaket (vanger og møtelinje regnes mot den faktiske takflaten, også valmflater og utstikk over grat) | ✓ |
 | Glassfasade (rutenett, paneler, poster, dører) | Glassfasade med losholter og felttyper | ✓ |
 | Trapp (løp, repos, vendetrinn, spiral) | Rett, L, U, vendetrinn, spiral | ✓ |
 | Rekkverk (på trapp, fritt, typer) | Rekkverk, rekkverk på trapp, rampe, stakitt | ✓ |
@@ -86,6 +86,6 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Hotlink-moduler | Moduler | ✓ |
 | Teamwork | Samarbeid | ◐ |
 | Punktsky | Fil → Punktsky: LAS, PLY, XYZ/PTS/TXT med egen leser, vises i 3D og som snitt ved kutthøyden i planen, kan festes til | ✓ |
-| Analytisk konstruksjonsmodell | – | ☐ |
+| Analytisk konstruksjonsmodell | Tekniske fag → Analytisk konstruksjonsmodell: staver, skallflater, knutepunkter og opplager fra de bærende delene, i IFC (IfcStructuralAnalysisModel), vises i 3D | ✓ |
 | Energiberegning, regelkontroll | ✓ | ✓ |
 | Rendering, solstudie | ✓ | ✓ |
