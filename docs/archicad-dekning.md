@@ -71,7 +71,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Layoutbok, ark, tittelfelt, autotekst | ✓ | ✓ |
 | Masterark (felles mal for mange ark) | Masterark med autotekst (0.133) | ✓ |
 | Publisering (alle ark som PDF) | ✓ | ✓ |
-| Oversendelser (Transmittal) | – | ☐ |
+| Oversendelser (Transmittal) | Dokument → Oversendelser: logg over ark sendt til hvem, når, formål og revisjon; brev som PDF og CSV; «ny revisjon siden sist» per ark | ✓ |
 | Revisjoner | ✓ | ✓ |
 | Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
 | Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer, skravurer og linjetyper (0.128–0.131) | ✓ |

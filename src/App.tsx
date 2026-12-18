@@ -499,6 +499,7 @@ export default function App() {
   const [visRom3d, settVisRom3d] = useState(false);
   const [kveld, settKveld] = useState(false);
   const [mvoDialog, settMvoDialog] = useState(false);
+  const [oversDialog, settOversDialog] = useState(false);
   const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("va.avsthjelp", avstHjelp ? "1" : "0"); } catch { /* */ } if (tf.current) (tf.current as any).avstandshjelpPaa = avstHjelp; }, [avstHjelp]);
   const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
@@ -1360,6 +1361,7 @@ export default function App() {
       { navn: t("Bruk linjetype på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("linjetyper"); settSporsmal({ tittel: t("Linjetype"), tekst: t("Navnet på linjetypen: {0}", r.typer.map((x: any) => t(x.navn)).join(", ")), verdi: "Stiplet", ok: (v) => kjor("settLinjetype", { ids: valgt, linjetype: v.trim() }) }); } },
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
+      { navn: t("Oversendelser …"), gjor: () => settOversDialog(true) },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
       { navn: t("Aksesystem …"), gjor: () => settAksDialog(true) },
       { navn: t("Innvendig målkjede"), gjor: () => { settModus("plan"); settVerktoy("innmaal" as any); } },
@@ -2031,6 +2033,7 @@ export default function App() {
         melding={(m, feil) => (feil ? settFeil(m) : settMelding(m))} />}
       {etasjeDialog2 && status && <Etasjedialog etasjer={status.etasjer as any} kjor={kjor} lukk={() => settEtasjeDialog2(false)} ferdig={() => { void lastHele(); }} />}
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
+      {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
       {mvoDialog && <Modellvisningsdialog motor={motor} kjor={kjor} lukk={() => settMvoDialog(false)} bruk={(sk) => (tf.current as any)?.settModellvisning?.(sk)} />}
       {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} angre={async (n) => { for (let i = 0; i < n; i++) await kjor("angre"); const r = await motor("annotasjoner", { etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}
@@ -2816,6 +2819,47 @@ function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
  *  eller for materialet i hele prosjektet. */
+/** Oversendelser (som Transmittals i ArchiCAD): hvilke ark som er sendt til hvem, når og med hvilken revisjon. */
+function Oversendelsesdialog({ motor, kjor, lukk, melding }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; melding: (s: string) => void }) {
+  const [d, settD] = useState<any>(null);
+  const [valgte, settValgte] = useState<string[]>([]);
+  const [f, settF] = useState({ mottaker: "", firma: "", formal: "Til orientering", format: "PDF", merknad: "" });
+  const hent = async () => { const r = await motor("oversendelser", {}); settD(r); };
+  useEffect(() => { void hent(); }, []);
+  if (!d) return null;
+  const ark = (d.ark || []) as any[];
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 720, maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Oversendelser")}</h3>
+    {!ark.length && <p className="va-tom">{t("Prosjektet har ingen ark ennå. Lag ark i Tegningsbok først.")}</p>}
+    {!!ark.length && <>
+      <h4>{t("Ark")}</h4>
+      <table className="va-tabell"><thead><tr><th></th><th>{t("Nr.")}</th><th>{t("Ark")}</th><th>{t("Rev.")}</th><th>{t("Sist sendt")}</th></tr></thead><tbody>
+        {ark.map((a) => <tr key={a.id}><td><input type="checkbox" checked={valgte.includes(a.id)} onChange={(x) => settValgte(x.target.checked ? [...valgte, a.id] : valgte.filter((y) => y !== a.id))} /></td>
+          <td>{a.nummer || "–"}</td><td>{a.navn}</td><td>{a.rev || "–"}</td>
+          <td>{a.sist ? `${a.sist.dato} · ${a.sist.mottaker}` : t("Ikke sendt")}{a.endret && <b style={{ color: "#f59e0b" }}> · {t("ny revisjon")}</b>}</td></tr>)}
+      </tbody></table>
+      <div className="va-rad"><button onClick={() => settValgte(ark.map((a) => a.id))}>{t("Velg alle")}</button><button onClick={() => settValgte(ark.filter((a) => !a.sist || a.endret).map((a) => a.id))}>{t("Velg nye og endrede")}</button></div>
+      <h4>{t("Ny oversendelse")}</h4>
+      <div className="va-skjema">
+      <label className="va-tf"><span>{t("Til")}</span><input value={f.mottaker} onChange={(x) => settF({ ...f, mottaker: x.target.value })} /></label>
+      <label className="va-tf"><span>{t("Firma")}</span><input value={f.firma} onChange={(x) => settF({ ...f, firma: x.target.value })} /></label>
+      <label className="va-tf"><span>{t("Formål")}</span><select value={f.formal} onChange={(x) => settF({ ...f, formal: x.target.value })}>{(d.formal || []).map((x: string) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
+      <label className="va-tf"><span>{t("Format")}</span><select value={f.format} onChange={(x) => settF({ ...f, format: x.target.value })}>{["PDF", "DWG", "DXF", "IFC", "Papir"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
+      <label className="va-tf"><span>{t("Merknad")}</span><input value={f.merknad} onChange={(x) => settF({ ...f, merknad: x.target.value })} /></label>
+      </div>
+      <div className="va-dialog-knapper"><button className="hoved" disabled={!valgte.length || !f.mottaker.trim()} onClick={async () => { const r = await kjor("nyOversendelse", { ...f, ark: valgte }); if (r) { melding(t("Oversendelse nr. {0} er registrert.", r.oversendelse.nr)); settValgte([]); await hent(); } }}>{t("Registrer oversendelse")}</button></div>
+    </>}
+    {!!(d.oversendelser || []).length && <><h4>{t("Tidligere oversendelser")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Nr.")}</th><th>{t("Dato")}</th><th>{t("Til")}</th><th>{t("Formål")}</th><th>{t("Ark")}</th><th></th></tr></thead><tbody>
+        {[...d.oversendelser].reverse().map((o: any) => <tr key={o.id}><td>{o.nr}</td><td>{o.dato}</td><td>{o.mottaker}{o.firma ? ` – ${o.firma}` : ""}</td><td>{t(o.formal)}</td><td>{o.ark.length}</td>
+          <td><button onClick={async () => { const r = await motor("oversendelseSvg", { id: o.id }); const sti = await window.vidde.lagPdf([{ svg: r.svg, w: 210, h: 297 }], `${t("Oversendelse")} ${o.nr}.pdf`); if (sti) melding(t("Lagret") + ": " + sti); }}>PDF</button>
+            <button onClick={async () => { const r = await motor("oversendelseCsv", { id: o.id }); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Oversendelse")} ${o.nr}.csv`); if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); melding(t("Lagret") + ": " + sti); } }}>CSV</button>
+            <button onClick={async () => { await kjor("slettOversendelse", { id: o.id }); await hent(); }}>{t("Slett")}</button></td></tr>)}
+      </tbody></table></>}
+    <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button></div>
+  </div></div>;
+}
+
 /** Modellvisning (som Model View Options i ArchiCAD): grupper av deler som vises eller skjules i plan, snitt, fasader og 3D. */
 function Modellvisningsdialog({ motor, kjor, lukk, bruk }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; bruk: (s: string[]) => void }) {
   const [d, settD] = useState<{ kategorier: { id: string; navn: string }[]; skjul: string[] } | null>(null);

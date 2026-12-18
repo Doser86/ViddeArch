@@ -640,3 +640,8 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 /* avstandshjelp: avstander fra markøren til nærmeste kant */
 .va-avstand { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-size: 10.5px; padding: 1px 4px; border-radius: 4px;
   background: rgba(8, 47, 73, .85); color: #a5f3fc; white-space: nowrap; z-index: 4; font-variant-numeric: tabular-nums; }
+
+.va-skjema { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.va-skjema label.va-tf { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; text-align: left; }
+.va-skjema label.va-tf > span { text-align: left; }
+.va-skjema input, .va-skjema select { width: 100%; }

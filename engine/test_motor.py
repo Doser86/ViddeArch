@@ -523,3 +523,12 @@ M.sett_modellvisning(["takutstyr"])
 assert M.skjult_lag(_sf)
 M.sett_modellvisning([])
 print("Modellvisning ok")
+
+# Oversendelser
+_ly = M.ny_layout("A99 Testark")
+_lid = [l["id"] for l in M.layouter()["layouter"] if l["navn"] == "A99 Testark"][0]
+_ov = M.ny_oversendelse("Ola Testesen", "Eksempel AS", "Til kommentar", [_lid])["oversendelse"]
+assert _ov["ark"][0]["navn"] == "A99 Testark"
+assert "<svg" in M.oversendelse_svg(_ov["id"])["svg"] and "Ola Testesen" in M.oversendelse_csv(_ov["id"])["csv"]
+assert [a for a in M.ark_status()["ark"] if a["id"] == _lid][0]["sist"]["mottaker"] == "Ola Testesen"
+print("Oversendelser ok")
