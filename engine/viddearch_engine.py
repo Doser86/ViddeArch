@@ -64,7 +64,7 @@ from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 
-VERSJON = "0.29.0"
+VERSJON = "0.29.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -871,7 +871,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
             "etasjer": self.etasjer(), "typer": self.typer(),
-            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt()),
+            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt()), "antallDetaljer": len(self._snittdetaljer()),
         }
 
     # ---------- geometri ----------

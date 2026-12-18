@@ -1035,8 +1035,15 @@ class Tegning:
 
     def detalj_defs(self):
         """Detaljtegninger: utsnitt av planen i stor målestokk (1:5, 1:10, 1:20) fra detaljmarkører."""
+        def passer(boks, skala):
+            # minste målestokk (mest detaljert) som får rammen inn på et A3-ark ved siden av tittelfeltet
+            w, h = boks[2] - boks[0], boks[3] - boks[1]
+            for s in sorted({float(skala), 1.0, 2.0, 5.0, 10.0, 20.0, 50.0}):
+                if s >= float(skala) and w * 1000 / s <= 380 and h * 1000 / s <= 215:
+                    return s
+            return 50.0
         ut = [{"id": "sdetalj-" + d["id"], "type": "detalj", "navn": f"Detalj {d.get('nummer') or 'D'} {d.get('navn') or ''}".strip(), "kilde": d["kilde"],
-               "boks": d["boks"], "skala": float(d.get("skala") or 10), "detaljId": d["id"]} for d in self._snittdetaljer()]
+               "boks": d["boks"], "skala": passer(d["boks"], d.get("skala") or 10), "detaljId": d["id"]} for d in self._snittdetaljer()]
         for s in self.etasjer():
             e = self.etasje(s["id"])
             for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
@@ -1049,7 +1056,7 @@ class Tegning:
                 boks = [min(pts[0][0], pts[1][0]), min(pts[0][1], pts[1][1]), max(pts[0][0], pts[1][0]), max(pts[0][1], pts[1][1])]
                 nr = d.get("Nummer") or "D"
                 ut.append({"id": "detalj-" + a.GlobalId, "type": "detalj", "navn": f"Detalj {nr} {d.get('Tekst') or ''}".strip(), "etasje": s["id"],
-                           "boks": boks, "skala": float(d.get("Skala") or 10)})
+                           "boks": boks, "skala": passer(boks, d.get("Skala") or 10)})
         return ut
 
     def _klipp(self, prim, boks):

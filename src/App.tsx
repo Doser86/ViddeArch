@@ -491,7 +491,7 @@ export default function App() {
     };
     tf.current?.settLagFilter(lagKomb === "alle" ? null : grupper[lagKomb]);
   }, [lagKomb]);
-  useEffect(() => { motor("tegninger").then((r) => settTegningsListe(r.tegninger)).catch(() => {}); }, [motor, (status as any)?.antallSnitt, status?.sti, status?.antall]);
+  useEffect(() => { motor("tegninger").then((r) => settTegningsListe(r.tegninger)).catch(() => {}); }, [motor, (status as any)?.antallSnitt, (status as any)?.antallDetaljer, status?.sti, status?.antall]);
   // faner: én for etasjen som er åpen, pluss det du åpner fra navigatoren
   const apneFane = useCallback((f: Fane) => {
     settFaner((l) => (l.find((x) => x.id === f.id) ? l : [...l, f]));
