@@ -69,7 +69,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | ArchiCAD | ViddeArch | Status |
 |---|---|---|
 | Layoutbok, ark, tittelfelt, autotekst | ✓ | ✓ |
-| Masterark (felles mal for mange ark) | Tittelfeltmaler | ◐ |
+| Masterark (felles mal for mange ark) | Masterark med autotekst (0.133) | ✓ |
 | Publisering (alle ark som PDF) | ✓ | ✓ |
 | Oversendelser (Transmittal) | – | ☐ |
 | Revisjoner | ✓ | ✓ |

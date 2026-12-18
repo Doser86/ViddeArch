@@ -2120,6 +2120,9 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const [melding, settMelding] = useState("");
   const [zoom, settZoom] = useState(1);
   const [tfb, settTfb] = useState(false);
+  const [mastere, settMastere] = useState<any[]>([]);
+  const [masterDlg, settMasterDlg] = useState(false);
+  useEffect(() => { motor("masterark").then((r: any) => settMastere(r?.master || [])).catch(() => {}); }, [status?.endret, masterDlg]);
   const [oppfrisk, settOppfrisk] = useState(0);
   const [pan, settPan] = useState<[number, number]>([0, 0]);
   const dra = useRef<[number, number, number, number] | null>(null);
@@ -2197,8 +2200,10 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           {layouter.map((l) => <li key={l.id} className={l.id === layout ? "på" : ""} onClick={() => settLayout(l.id)}><span>{l.nummer ? `${l.nummer} · ` : ""}{l.navn}</span>
             <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); lagreLayouter(layouter.filter((x) => x.id !== l.id)); if (layout === l.id) settLayout(null); }}>×</button></li>)}
         </ul>
-        <button className="va-lenke" onClick={async () => { const r = await kjor("nyLayout", { navn: `${t("Ark")} ${layouter.length + 1}`, ark: "A2", tegninger: def ? [{ tegning: def.id, skala }] : [] }); settLayouter(r.layouter); settLayout(r.layouter.at(-1).id); }}>+ {t("Nytt ark")}</button>
+        <button className="va-lenke" onClick={async () => { const r = await kjor("nyLayout", { navn: `${t("Ark")} ${layouter.length + 1}`, ark: "A2", tegninger: def ? [{ tegning: def.id, skala }] : [], master: (layouter.find((l) => l.id === layout) || layouter.at(-1))?.master || null }); settLayouter(r.layouter); settLayout(r.layouter.at(-1).id); }}>+ {t("Nytt ark")}</button>
         {layout && <button className="va-lenke" onClick={() => settLayout(null)}>← {t("Tilbake til enkelttegning")}</button>}
+        <button className="va-lenke" title={t("Felles mal for mange ark: arkstørrelse, tittelfelt, logo og faste tekster. Endrer du masteren, endres alle arkene som bruker den.")} onClick={() => settMasterDlg(true)}>{t("Masterark …")}</button>
+        {masterDlg && <Masterarkdialog motor={motor} kjor={kjor} lukk={() => { settMasterDlg(false); settOppfrisk((x: number) => x + 1); }} />}
         <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
         <button className="va-lenke" onClick={() => settTfb(true)}>{t("Tittelfeltbygger …")}</button>
@@ -2215,7 +2220,9 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           {lay && <>
             <label>{t("Navn")}<input value={lay.navn} onChange={(e) => settLayouter(layouter.map((l) => l.id === lay.id ? { ...l, navn: e.target.value } : l))} onBlur={() => lagreLayouter(layouter)} /></label>
             <label>{t("Nr.")}<input style={{ width: 120 }} value={lay.nummer || ""} onChange={(e) => settLayouter(layouter.map((l) => l.id === lay.id ? { ...l, nummer: e.target.value } : l))} onBlur={() => lagreLayouter(layouter)} /></label>
-            <label>{t("Ark")}<select value={lay.ark} onChange={(e) => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, ark: e.target.value } : l))}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label>{t("Masterark")}<select value={lay.master || ""} onChange={async (e) => { const r = await kjor("settLayoutMaster", { layouter: [lay.id], master: e.target.value || null }); if (r?.layouter) settLayouter(r.layouter); }}>
+              <option value="">{t("Ingen")}</option>{mastere.map((m) => <option key={m.id} value={m.id}>{m.navn}</option>)}</select></label>
+            <label>{t("Ark")}<select disabled={!!lay.master} title={lay.master ? t("Arkstørrelsen kommer fra masterarket") : undefined} value={lay.ark} onChange={(e) => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, ark: e.target.value } : l))}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
             <label title={t("Tittelen under hver tegning på arket. «Med nummer» gir tegningsnummer i sirkel, som i vanlige tegningssett.")}>{t("Tegningstittel")}<select value={lay.tittelstil || "standard"} onChange={(e) => lagreLayouter(layouter.map((l) => l.id === lay.id ? { ...l, tittelstil: e.target.value } : l))}>
               <option value="standard">{t("Standard")}</option><option value="nummer">{t("Med nummer")}</option><option value="ingen">{t("Ingen tittel")}</option></select></label>
             <label>{t("Legg til")}<select value={nyTegning.tegning} onChange={(e) => settNyTegning({ ...nyTegning, tegning: e.target.value })}><option value="">{t("Velg tegning …")}</option>{liste.map((d) => <option key={d.id} value={d.id}>{d.navn}</option>)}</select></label>
@@ -3340,5 +3347,53 @@ function Attributtdialog({ sti, kjor, lukk }: { sti: string; kjor: (c: string, a
       {t(k.navn)} <span className="va-hint">{t("{0} i fila, {1} med samme navn her", k.elementer.length, k.finnes.length)}</span></label>)}
     {kat && !!kat.length && <label className="va-rad"><input type="checkbox" checked={erstatt} onChange={(e) => settErstatt(e.target.checked)} />{t("Erstatt de som har samme navn")}</label>}
     <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!kat || !Object.values(valgt).some(Boolean)} onClick={async () => { const r = await kjor("hentAttributter", { sti, kategorier: Object.keys(valgt).filter((k) => valgt[k]), erstatt }); if (r) lukk(); }}>{t("Hent")}</button></div>
+  </div></div>;
+}
+
+/** Masterark: felles maler for ark (arkstørrelse, tittelfelt, tittelstil, logo/bilder og faste tekster med autotekst som {prosjekt} og {side}). */
+function Masterarkdialog({ motor, kjor, lukk }: { motor: (c: string, a?: any) => Promise<any>; kjor: (c: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [liste, settListe] = useState<any[]>([]);
+  const [auto, settAuto] = useState<string[]>([]);
+  const [maler, settMaler] = useState<string[]>([]);
+  const [i, settI] = useState(0);
+  useEffect(() => {
+    motor("masterark").then((r: any) => { settListe(r.master || []); settAuto(r.autotekst || []); });
+    motor("tittelfeltmaler").then((r: any) => settMaler([...(r.innebygde || []), ...(r.egne || [])].map((m: any) => m.navn))).catch(() => {});
+  }, []);
+  const m = liste[i];
+  const endre = (f: any) => settListe(liste.map((x, j) => (j === i ? { ...x, ...f } : x)));
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 760 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Masterark")}</h3>
+    <div className="va-rad">
+      <select value={i} onChange={(e) => settI(+e.target.value)} disabled={!liste.length}>{liste.map((x, j) => <option key={j} value={j}>{x.navn}</option>)}</select>
+      <button onClick={() => { settListe([...liste, { navn: `${t("Masterark")} ${liste.length + 1}`, ark: "A2", tittelfelt: "", tittelstil: "standard", skalastav: true, tekster: [], bilder: [] }]); settI(liste.length); }}>{t("Nytt masterark")}</button>
+      {m && <button onClick={() => { settListe(liste.filter((_, j) => j !== i)); settI(0); }}>{t("Slett")}</button>}
+    </div>
+    {m && <>
+      <div className="va-rad">
+        <label>{t("Navn")}<input value={m.navn} onChange={(e) => endre({ navn: e.target.value })} /></label>
+        <label>{t("Ark")}<select value={m.ark} onChange={(e) => endre({ ark: e.target.value })}>{["A4", "A3", "A2", "A1", "A0"].map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label>{t("Tittelfelt")}<select value={m.tittelfelt || ""} onChange={(e) => endre({ tittelfelt: e.target.value })}><option value="">{t("Prosjektets aktive tittelfelt")}</option>{maler.map((n) => <option key={n} value={n}>{t(n)}</option>)}</select></label>
+        <label>{t("Tegningstittel")}<select value={m.tittelstil || "standard"} onChange={(e) => endre({ tittelstil: e.target.value })}><option value="standard">{t("Standard")}</option><option value="nummer">{t("Med nummer")}</option><option value="ingen">{t("Ingen tittel")}</option></select></label>
+        <label className="va-hake"><input type="checkbox" checked={m.skalastav !== false} onChange={(e) => endre({ skalastav: e.target.checked })} />{t("Skalastav")}</label>
+      </div>
+      <h4>{t("Faste tekster")}</h4>
+      <div className="va-hint">{t("Autotekst: {0}", auto.map((a) => `{${a}}`).join(" "))}</div>
+      <table className="va-tabell"><thead><tr><th>{t("Tekst")}</th><th>x (mm)</th><th>y (mm)</th><th>{t("Høyde")} (mm)</th><th>{t("Fet")}</th><th /></tr></thead><tbody>
+        {(m.tekster || []).map((tx: any, j: number) => { const sett = (f: any) => endre({ tekster: m.tekster.map((y: any, k: number) => (k === j ? { ...y, ...f } : y)) });
+          return <tr key={j}><td><input style={{ width: 300 }} value={tx.tekst} onChange={(e) => sett({ tekst: e.target.value })} /></td>
+            {(["x", "y", "h"] as const).map((k) => <td key={k}><input style={{ width: 60 }} value={tx[k]} onChange={(e) => sett({ [k]: e.target.value.replace(",", ".") })} /></td>)}
+            <td><input type="checkbox" checked={!!tx.fet} onChange={(e) => sett({ fet: e.target.checked })} /></td>
+            <td><button onClick={() => endre({ tekster: m.tekster.filter((_: any, k: number) => k !== j) })}>✕</button></td></tr>; })}
+      </tbody></table>
+      <div className="va-rad"><button onClick={() => endre({ tekster: [...(m.tekster || []), { tekst: "{prosjekt} · {ark} · {side}/{antall}", x: 25, y: 17, h: 3, fet: false }] })}>{t("Ny tekst")}</button>
+        <button onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) endre({ bilder: [...(m.bilder || []), { id: Math.random().toString(36).slice(2, 10), data: d, x: 25, y: 14, b: 40, h: 20 }] }); }}>{t("Logo eller bilde …")}</button>
+        {(m.bilder || []).map((b: any, j: number) => <span key={b.id || j}>{t("Bilde")} {j + 1} x<input style={{ width: 50 }} value={b.x} onChange={(e) => endre({ bilder: m.bilder.map((y: any, k: number) => (k === j ? { ...y, x: +e.target.value.replace(",", ".") || 0 } : y)) })} />
+          y<input style={{ width: 50 }} value={b.y} onChange={(e) => endre({ bilder: m.bilder.map((y: any, k: number) => (k === j ? { ...y, y: +e.target.value.replace(",", ".") || 0 } : y)) })} />
+          <button onClick={() => endre({ bilder: m.bilder.filter((_: any, k: number) => k !== j) })}>✕</button></span>)}
+      </div>
+    </>}
+    {!liste.length && <p className="va-tom">{t("Ingen masterark ennå. Et masterark er en felles mal for mange ark.")}</p>}
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => { const r = await kjor("settMasterark", { liste }); if (r) lukk(); }}>{t("Lagre")}</button></div>
   </div></div>;
 }

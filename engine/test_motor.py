@@ -258,3 +258,15 @@ _r = M.hent_attributter(_d + "/a.vidarch", ["linjetyper", "lagkombinasjoner"])
 assert _r["hentet"]["linjetyper"] == 1 and "Testkombi" in M.lagkombinasjoner()
 assert any(x["navn"] == "Testgjerde" for x in M.linjetyper()["typer"])
 print("Attributter ok")
+
+# masterark: arkstørrelse, tittelstil og autotekst kommer fra masteren
+_ms = M.sett_masterark([{"navn": "Testmaster", "ark": "A1", "tittelstil": "nummer", "tekster": [{"tekst": "{prosjekt} side {side}", "x": 25, "y": 17, "h": 3}]}])
+_mid = _ms["master"][0]["id"]
+M.ny_layout("M1 Master", "A3", [{"tegning": "plan-" + M.etasjer()[0]["id"], "skala": 100}], _mid)
+_ml = M.layouter()["layouter"][-1]
+assert _ml["ark"] == "A1" and _ml["master"] == _mid
+_sv = M.svg_layout(_ml["id"])
+assert _sv["ark"] == "A1" and " side " in _sv["svg"] and "{side}" not in _sv["svg"]
+M.sett_masterark([])
+assert not M.layouter()["layouter"][-1].get("master")
+print("Masterark ok")
