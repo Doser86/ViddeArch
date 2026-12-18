@@ -107,6 +107,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
   { id: "maal3d", navn: "Mål i 3D", tast: "", ikon: "M4 20L20 4 M4 20l3-1-2-2z M20 4l-3 1 2 2z M9 15l2 2 M12 12l2 2", gruppe: 3 },
+  { id: "innvendig", navn: "Innvendig oppriss", tast: "", ikon: "M4 4h16v16H4z M12 9l3 3-3 3-3-3z", gruppe: 3 },
   { id: "fasade", navn: "Fasade", tast: "", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M12 14a2 2 0 1 0 0.01 0", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
   { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
@@ -509,6 +510,7 @@ export default function App() {
           if (r) settMelding(t("Takopplett satt inn: {0} mm dypt, takvinkel {1}°", Math.round(r.dybde * 1000), String(r.vinkel).replace(".", ","))); }
         else if (v === "takvindu") await kjor("takvindu", { punkt: pkt[0], bredde: p.tvB / 1000, lengde: p.tvL / 1000 });
         else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
+        else if ((v as string) === "innvendig") { const r = await kjor("innvendigOppriss", { punkt: pkt[0], etasje }); if (r?.vegger) settMelding(t("{0} oppriss laget – se Interiøroppriss i prosjektkartet", r.vegger)); }
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, profil: p.glassProfil, dybde: p.glassDybde, typeNavn: p.typeNavn.glassfasade || null, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
@@ -910,6 +912,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "innvendig" as any: return t("Klikk inne i et rom. Hver vegg blir et oppriss med markør i planen.");
       case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
       case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
       case "innmaal" as any: return t("Klikk to punkter på tvers av rommene. Alle veggflater linjen krysser, måles.");

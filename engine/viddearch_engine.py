@@ -80,6 +80,7 @@ from enheter import Enheter, tolk_lengde  # noqa: E402
 from seo import Bolsk, BolskForm  # noqa: E402
 from skall import Skall, SkallTilpasning  # noqa: E402
 from veggende import Veggende  # noqa: E402
+from oppriss_markor import OpprissMarkor  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -90,7 +91,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.74.0"
+VERSJON = "0.75.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -113,7 +114,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1021,6 +1022,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 if self._transformer_anno(el, lambda p: (p[0] + float(dx), p[1] + float(dy))):
                     berort.add(gid)
                     continue
+                if el.is_a("IfcAnnotation") and self.flytt_markor(gid, float(dx), float(dy)):
+                    berort.add(gid)
+                    continue
                 if (el.is_a("IfcOpeningElement") and not uel.get_pset(el, "ViddeArch_Utsparing")) or not getattr(el, "ObjectPlacement", None):
                     continue
                 if el.is_a("IfcOpeningElement"):
@@ -1454,6 +1458,7 @@ KOMMANDOER = {
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "maal3d": lambda a: M.maal_3d(),
+    "innvendigOppriss": lambda a: med_geometri(M.innvendig_oppriss(a["punkt"], a["etasje"], a.get("navn"))),
     "veggende": lambda a: med_geometri(M.sett_veggende(a.get("ids") or [], a.get("ende", "slutt"), a.get("form", "rund"), a.get("vinkel", 45))),
     "skall": lambda a: med_geometri(M.skall(a.get("art", "tonne"), a.get("punkter") or [], a["etasje"], a.get("pil", 1.5), a.get("tykkelse", 0.25), a.get("fot"), a.get("materiale", "betong"))),
     "endreSkall": lambda a: med_geometri(M.endre_skall(a["id"], a.get("pil"), a.get("tykkelse"), a.get("fot"), a.get("materiale"))),

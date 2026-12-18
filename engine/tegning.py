@@ -311,6 +311,10 @@ class Tegning:
             prim += self._snittmarkorer(getattr(self, "_skala_naa", 100))
         except Exception:
             pass  # markørene skal aldri stoppe tegningen
+        try:
+            prim += self._markor_prim(getattr(self, "_skala_naa", 100), e.GlobalId)
+        except Exception:
+            pass
         if uten_anno:
             return {"prim": prim, "navn": f"Plan – {e.Name or ''}", "type": "plan"}
         # Rom: omriss og navn med areal
@@ -1288,6 +1292,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.markor_oppriss_defs()
+        except Exception:
+            pass
+        try:
             ut += self.detalj_defs()
         except Exception:
             pass
@@ -1439,6 +1447,10 @@ class Tegning:
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         ekstra = [] if def_.get("_uten_2d") else self._visning_prim(def_.get("id"))
+        if def_["type"] == "oppriss" and def_.get("markor"):
+            info = {"kote": def_["kote"], "hoyde": def_["hoyde"], "overflater": {}}
+            t = self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info, sjikt=sjikt)
+            return {**t, "prim": t["prim"] + ekstra}
         if def_["type"] == "oppriss":
             sp = self.f.by_guid(def_["rom"])
             _, kote, H = self._rom_polygon(sp)
