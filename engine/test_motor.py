@@ -730,3 +730,18 @@ _pl = M.plater()
 assert any("Gips" in p["materiale"] and p["antall"] > 0 and p["brutto"] >= p["netto"] for p in _pl), _pl
 assert "Plater" in M.kappliste_csv()
 print("Plater ok")
+# hjørner: stenderverket i to vegger som møtes skal ikke overlappe
+from shapely.geometry import box as _box
+_hp = [(1100, 0), (1106, 0), (1106, 4)]
+_hw = [M.vegg(_hp[i], _hp[i + 1], M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"] for i in range(2)]
+_hb = []
+for _w in _hw:
+    for _a in M._stenderverk_for(M.f.by_guid(_w)):
+        for _m in _a.IsDecomposedBy[0].RelatedObjects:
+            _V = M._mesh(_m)[0]
+            _hb.append((_w, _box(_V[:, 0].min(), _V[:, 1].min(), _V[:, 0].max(), _V[:, 1].max()), _V[:, 2].min(), _V[:, 2].max()))
+assert not [1 for i in range(len(_hb)) for j in range(i + 1, len(_hb)) if _hb[i][0] != _hb[j][0] and _hb[i][1].intersection(_hb[j][1]).area > 1e-5
+            and min(_hb[i][3], _hb[j][3]) - max(_hb[i][2], _hb[j][2]) > 1e-3], "stenderverk kolliderer i hjørnet"
+_hn = [m.Name for _w in _hw for a in M._stenderverk_for(M.f.by_guid(_w)) for m in a.IsDecomposedBy[0].RelatedObjects]
+assert "Hjørnestender" in _hn, "veggen som går gjennom hjørnet skal ha spikerslag for den andre veggen"
+print("Hjørner ok")

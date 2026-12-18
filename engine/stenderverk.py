@@ -122,10 +122,81 @@ class Stenderverk:
                 nv = len(mf[0]) if mf else 0
             except Exception:
                 zmax, nv = None, 0
-            return repr((zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
+            try:
+                nb = sorted((round(p0, 3), round(p1, 3)) for _z, p0, p1 in self._veggnaboer(w))
+            except Exception:
+                nb = []
+            return repr((nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
+
+    def _rammeutstrekning(self, w, O, X, Y, ym, L):
+        """Hvor langt veggkroppen går i stendersjiktet (x fra veggstart): ved hjørner der en annen vegg går gjennom,
+        eller der hjørnet er gjæret, stopper stenderverket der veggen faktisk har sjiktet – ellers kolliderer to vegger i hjørnet."""
+        from shapely.geometry import Polygon, LineString
+        from shapely.ops import unary_union
+        mf = self._mesh(w)
+        if mf is None:
+            return 0.0, L
+        V, F = mf
+        xs = (V - O) @ X
+        ys = (V - O) @ Y
+        pol = []
+        for f in F:
+            p = [(float(xs[i]), float(ys[i])) for i in f]
+            if abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) > 1e-8:
+                pol.append(Polygon(p).buffer(1e-5))
+        if not pol:
+            return 0.0, L
+        S = unary_union(pol).intersection(LineString([(-1.0, ym), (L + 1.0, ym)]))
+        seg = [g for g in getattr(S, "geoms", [S]) if g.geom_type == "LineString" and g.length > 0.05]
+        if not seg:
+            return 0.0, L
+        g = max(seg, key=lambda g: g.length)
+        xa, xb = sorted((g.coords[0][0], g.coords[-1][0]))
+        return max(-0.5, xa), min(L + 0.5, xb)
+
+    def _fotavtrykk(self, w):
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        mf = self._mesh(w)
+        if mf is None:
+            return None, None
+        V, F = mf
+        pol = [Polygon([(float(V[i][0]), float(V[i][1])) for i in f]).buffer(1e-5) for f in F
+               if abs((V[f[1]][0] - V[f[0]][0]) * (V[f[2]][1] - V[f[0]][1]) - (V[f[2]][0] - V[f[0]][0]) * (V[f[1]][1] - V[f[0]][1])) > 1e-8]
+        return (unary_union(pol) if pol else None), V
+
+    def _veggnaboer(self, w):
+        """Vegger i samme etasje som møter denne (L-hjørne eller T-kryss), med hvor de treffer langs aksen (x0, x1)."""
+        ut = []
+        fw, _V = self._fotavtrykk(w)
+        if fw is None:
+            return ut
+        m = upl.get_local_placement(w.ObjectPlacement)
+        O = m[:3, 3] * self.skala
+        X = m[:3, 0] / np.linalg.norm(m[:3, 0])
+        beh = uel.get_container(w)
+        from shapely.geometry import LineString
+        aw = self._vegg_akse(w)
+        lw = LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]) if aw else None
+        for z in self.f.by_type("IfcWall"):
+            if z == w or uel.get_container(z) != beh:
+                continue
+            az = self._vegg_akse(z)
+            if lw is not None and az is not None and lw.distance(LineString([tuple(az[0][:2]), tuple(az[1][:2])])) > 1.5:
+                continue  # langt unna: ikke regn ut formen
+            mz = upl.get_local_placement(z.ObjectPlacement)
+            Xz = mz[:3, 0] / np.linalg.norm(mz[:3, 0])
+            if abs(float(Xz @ X)) > 0.95:
+                continue  # parallelle vegger møtes ikke i hjørne
+            fz, Vz = self._fotavtrykk(z)
+            if fz is None or fz.distance(fw) > 0.01:
+                continue
+            xs = (Vz - O) @ X
+            ut.append((z, float(xs.min()), float(xs.max())))
+        return ut
 
     def _bygg_stenderverk(self, w, cc=None):
         """Lager stenderverket på nytt for veggen. Returnerer berørte id-er."""
@@ -153,6 +224,7 @@ class Stenderverk:
         dy = y1 - y0
         ym = (y0 + y1) / 2
         ntopp = max(1, int(r.get("svill") or 2) - 1) if r.get("svill") else 1
+        xa0, xb0 = self._rammeutstrekning(w, O, X, Y, ym, L)
         prof = self._topprofil(w, O, X, L, H)
         ztopp = H - ntopp * b  # underkant toppsvill (vannrett topp)
         if prof is not None:
@@ -194,18 +266,19 @@ class Stenderverk:
         aap.sort()
 
         # bunnsvill, avbrutt i dører
-        x = 0.0
+        x = xa0
         for a0, a1, br, tp, dor in aap:
             if dor:
                 ligg("Bunnsvill", x, a0, 0.0)
                 x = a1
-        ligg("Bunnsvill", x, L, 0.0)
+        ligg("Bunnsvill", x, xb0, 0.0)
         skraa_svill = []  # (xa, za, xb, zb, lag): skrå toppsvill under overkanten
         if prof is None:
             for k in range(ntopp):
-                ligg("Toppsvill", 0.0, L, ztopp + k * b)
+                ligg("Toppsvill", xa0, xb0, ztopp + k * b)
         else:
-            for xa, xb in zip(kn, kn[1:]):
+            kn2 = sorted({min(max(x_, xa0), xb0) for x_ in kn} | {xa0, xb0})
+            for xa, xb in zip(kn2, kn2[1:]):
                 if xb - xa > 0.01:
                     for k in range(ntopp):
                         skraa_svill.append((xa, topp_x(xa), xb, topp_x(xb), k))
@@ -214,12 +287,18 @@ class Stenderverk:
             return any(a0 - b - 1e-6 < xm + b / 2 and xm - b / 2 < a1 + b + 1e-6 for a0, a1, *_ in aap)
 
         # stendere c/c fra veggstart, endestendere i begge ender
-        pos = [b / 2]
+        pos = [xa0 + b / 2]
         k = 1
-        while k * cc < L - b:
-            pos.append(k * cc)
+        while k * cc < xb0 - b:
+            if k * cc > xa0 + b:
+                pos.append(k * cc)
             k += 1
-        pos.append(L - b / 2)
+        pos.append(xb0 - b / 2)
+        # spikerslag for innvendige plater der andre vegger møter denne (hjørner og T-kryss)
+        for _z, p0, p1 in self._veggnaboer(w):
+            for xm in (p0 - b / 2, p1 + b / 2):
+                if xa0 + b < xm < xb0 - b and not i_aapning(xm) and all(abs(xm - q) >= b for q in pos):
+                    staa("Hjørnestender", xm, b, zt(xm))
         for xm in pos:
             if not i_aapning(xm):
                 staa("Stender", xm, b, zt(xm))
@@ -423,6 +502,11 @@ class Stenderverk:
                 except Exception:
                     pass
         auto = self.rammeverk_innstillinger()["auto"]
+        for w in list(vegger):
+            try:
+                vegger |= {z for z, _a, _b in self._veggnaboer(w)}
+            except Exception:
+                pass
         for w in vegger:
             d = uel.get_pset(w, PSET) or {}
             if d.get("Aktiv") is None and auto and self._rammesjikt(w) is not None:

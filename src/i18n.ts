@@ -2475,6 +2475,7 @@ const O: Record<string, [string, string, string]> = {
   "Velg en vegg": ["Select a wall", "Wählen Sie eine Wand", "Wybierz ścianę"],
   "Plater": ["Boards", "Platten", "Płyty"],
   "Platemål": ["Board size", "Plattenmaß", "Wymiar płyty"],
+  "Hjørnestender": ["Corner stud", "Eckständer", "Słupek narożny"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
