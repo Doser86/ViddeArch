@@ -242,3 +242,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.109.0) Tegningsliste (Prosjektkart → Lister og mengder → Tegningsliste): alle ark med nummer, tittel, arkformat, målestokk og siste revisjon med dato, tegnet fra prosjektet hver gang. Rettet: ark med tegninger krasjet ved visning og PDF siden 0.72.0 (målestokkteksten under tegningene); test lagt til.
 - ✓ (0.110.0) Garasjeport (leddport): slagretning «Leddport (garasjeport)» i dørverktøyet og typene 25×21 og 50×21. Karm og liggende seksjoner i 3D, stiplede skinner i planen, IFC OperationType ROLLINGUP.
 - ✓ (0.111.0) Skravur med areal: «Vis areal» i skravurverktøyet viser arealet i en ramme midt i skravuren, og det følger formen når den endres.
+- ✓ (0.112.0) Attikk på flate tak (velg taket → Attikk): lav vegg langs takkanten med beslag på toppen (standard 400 mm over takflaten), følger taket når det endres. IFC: IfcWall PARAPET.

@@ -3020,6 +3020,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
     <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
     <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
+    {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Kanter")}</h4>
       <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm. Hver kant kan ha egen takvinkel (tomt = taket sin).")}</small></p>
@@ -3046,6 +3047,21 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Attikk langs kanten av flate tak. */
+function Attikkfelt({ id, d, kjor }: { id: string; d: { hoyde: number; tykkelse: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const lag = (x: Record<string, unknown>) => kjor("attikk", { id, ...(d || {}), ...x });
+  return <>
+    <h4>{t("Attikk")}</h4>
+    {!d && <><p className="va-dempet"><small>{t("Lav vegg langs takkanten med beslag på toppen, minst 300 mm over takflaten så tekkingen kan brettes opp.")}</small></p>
+      <button onClick={() => lag({})}>{t("Legg på attikk")}</button></>}
+    {d && <>
+      <MmFelt tittel="Høyde over taket" verdi={d.hoyde} send={(v) => lag({ hoyde: v })} />
+      <MmFelt tittel="Tykkelse" verdi={d.tykkelse} send={(v) => lag({ tykkelse: v })} />
+      <button onClick={() => kjor("fjernAttikk", { id })}>{t("Fjern attikk")}</button>
+    </>}
   </>;
 }
 

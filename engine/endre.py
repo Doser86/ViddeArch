@@ -202,11 +202,14 @@ class EndreTak:
 
         renne = self.takrenne_data(el) if hasattr(self, "takrenne_data") else None
         sol = self.solcelle_data(el) if hasattr(self, "solcelle_data") else None
+        att = self.attikk_data(el) if hasattr(self, "attikk_data") else None
 
         def fn():
             b0 = set(self._fjern_takrenner(el)) if renne else set()
             if sol:
                 b0 |= set(self._fjern_solceller(el))
+            if att:
+                b0 |= set(self._fjern_attikk(el))
             _r, b1 = self.slett([gid])
             res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"), d.get("vinkler"))
             if renne:
@@ -217,6 +220,12 @@ class EndreTak:
                     pass  # taket fikk ingen takfot: rennene faller bort
             if hasattr(self, "oppdater_skorsteiner"):
                 b2 = set(b2) | self.oppdater_skorsteiner()
+            if att:
+                try:
+                    _r5, b5 = self.attikk(res["id"], att["hoyde"], att["tykkelse"])
+                    b2 = set(b2) | set(b5)
+                except ValueError:
+                    pass  # ikke lenger flatt tak: attikken faller bort
             if sol:  # etter pipene, så panelene holder avstand til de nye hullene
                 try:
                     _r4, b4 = self.solceller(res["id"], sol["flate"], sol["staende"], sol["bredde"], sol["hoyde"], sol["kant"], sol["watt"])
