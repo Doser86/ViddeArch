@@ -306,6 +306,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
               {nyttArk && <li className="va-ny" onClick={nyttArk}><span className="va-blad-ikon">+</span>{t("Nytt arbeidsark")}</li>}
             </>)}
             {tegninger.some((x) => x.type === "situasjon") && blad({ id: "tegning:situasjon", navn: t("Situasjonsplan"), modus: "tegning", tegning: "situasjon" }, "▱")}
+            {tegninger.filter((x) => x.type === "takplan").map((x) => blad({ id: "tegning:" + x.id, navn: t(x.navn), modus: "tegning", tegning: x.id }, "⌂"))}
             {tegninger.filter((x) => x.type === "skygge").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "◐"))}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
             {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}{tegninger.filter((x) => x.type === "liste").map((x) => blad({ id: "tegning:" + x.id, navn: t(x.navn) + " " + t("(til ark)"), modus: "tegning", tegning: x.id }, "▦"))}</>)}

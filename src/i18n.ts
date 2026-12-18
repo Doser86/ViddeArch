@@ -1791,6 +1791,7 @@ const O: Record<string, [string, string, string]> = {
   "Stakittgjerde tre 1000": ["Picket fence wood 1000", "Lattenzaun Holz 1000", "Płot sztachetowy drewno 1000"],
   "Stakittgjerde tre 1200": ["Picket fence wood 1200", "Lattenzaun Holz 1200", "Płot sztachetowy drewno 1200"],
   "Gjerde": ["Fence", "Zaun", "Ogrodzenie"],
+  "Takplan": ["Roof plan", "Dachaufsicht", "Rzut dachu"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

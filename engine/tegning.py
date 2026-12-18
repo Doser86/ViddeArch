@@ -1516,6 +1516,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.takplan_def()
+        except Exception:
+            pass
+        try:
             if self.skyggeinnstillinger()["aktiv"]:
                 st = self.skyggeinnstillinger()
                 ut.append({"id": "skyggediagram", "type": "skygge", "navn": "Skyggediagram " + "–".join(st["dato"].split("-")[::-1]).replace("–", ".")})
@@ -1679,6 +1683,8 @@ class Tegning:
             return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
         if def_["type"] == "liste":
             return self.tegn_skjema(def_["id"])
+        if def_["type"] == "takplan":
+            return self.tegn_takplan()
         if def_["type"] == "skygge":
             return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":
