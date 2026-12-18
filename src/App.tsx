@@ -2983,12 +2983,30 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("tykkelse", "Tykkelse", "mm", (n) => n / 1000, d.tykkelse)}
     {felt("utstikk", "Utstikk", "mm", (n) => n / 1000, d.utstikk)}
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
+    <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Gavl på kanter")}</h4>
       <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm.")}</small></p>
       {d.punkter.map((p, i) => { const q = d.punkter[(i + 1) % d.punkter.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); const pa = (d.gavler || []).includes(i);
         return <label key={i} className="va-hake"><span></span><input type="checkbox" checked={pa} onChange={() => endre({ gavler: pa ? d.gavler.filter((x) => x !== i) : [...(d.gavler || []), i] })} />
           {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>; })}
+    </>}
+  </>;
+}
+
+/** Takrenner og nedløp langs takfoten (som takrennene i ArchiCAD). */
+function Takrennefelt({ id, d, kjor, flatt }: { id: string; d: { diameter: number; nedlop: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any>; flatt: boolean }) {
+  const lag = (x: Record<string, unknown>) => kjor("takrenner", { id, diameter: d?.diameter ?? 0.125, nedlop: d?.nedlop ?? 0.075, ...x });
+  return <>
+    <h4>{t("Takrenner")}</h4>
+    {!d && <><p className="va-dempet"><small>{flatt ? t("Flate tak får renner rundt hele kanten. Bruk sluk på taket hvis vannet skal ledes innvendig.") : t("Renner langs takfoten og nedløp ned til bakken (ett nedløp per renne, to når rennen er over 12 m).")}</small></p>
+      <button onClick={() => lag({})}>{t("Legg på takrenner")}</button></>}
+    {d && <>
+      <label><span>{t("Renne")}</span><select value={Math.round(d.diameter * 1000)} onChange={(x) => lag({ diameter: Number(x.target.value) / 1000 })}>
+        {[100, 125, 150, 180].map((n) => <option key={n} value={n}>Ø{n} mm</option>)}</select></label>
+      <label><span>{t("Nedløp")}</span><select value={Math.round(d.nedlop * 1000)} onChange={(x) => lag({ nedlop: Number(x.target.value) / 1000 })}>
+        {[63, 75, 90, 110].map((n) => <option key={n} value={n}>Ø{n} mm</option>)}</select></label>
+      <button onClick={() => kjor("fjernTakrenner", { id })}>{t("Fjern takrenner")}</button>
     </>}
   </>;
 }

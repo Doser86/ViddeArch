@@ -199,10 +199,19 @@ class EndreTak:
         if float(d["tykkelse"]) <= 0:
             raise ValueError("Taket må ha en tykkelse over 0")
 
+        renne = self.takrenne_data(el) if hasattr(self, "takrenne_data") else None
+
         def fn():
+            b0 = set(self._fjern_takrenner(el)) if renne else set()
             _r, b1 = self.slett([gid])
             res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"))
-            return res, set(b1) | set(b2)
+            if renne:
+                try:
+                    _r3, b3 = self.takrenner(res["id"], renne["diameter"], renne["nedlop"])
+                    b2 = set(b2) | set(b3)
+                except ValueError:
+                    pass  # taket fikk ingen takfot: rennene faller bort
+            return res, b0 | set(b1) | set(b2)
         return self.kjor(fn)
 
 
