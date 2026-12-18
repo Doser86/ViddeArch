@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1674,6 +1674,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   vegetasjonLinje = false;
   skallArt: "tonne" | "kuppel" = "tonne";
   bildeAspekt = 1;
+  fallDusj = true;
   private bildeTex = new Map<string, THREE.Texture>();
   private mellomrom = false;
   private async settPunkt(p: THREE.Vector3) {
@@ -1727,6 +1728,11 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (!this.valgt.size) return;
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.speil(ids, xy(a), xy(p)); return; }
+    } else if (v === "fall") {
+      // sluket først; med dusjsone også to hjørner av sonen
+      this.punkter.push(p);
+      if (this.punkter.length >= (this.fallDusj ? 3 : 1)) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig(v, pts); }
+      return;
     } else if (v === "bilde") {
       // to klikk: nedre venstre hjørne og bredden; høyden følger bildets sideforhold
       if (!this.punkter.length) this.punkter.push(p);

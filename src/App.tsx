@@ -107,6 +107,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
   { id: "maal3d", navn: "Mål i 3D", tast: "", ikon: "M4 20L20 4 M4 20l3-1-2-2z M20 4l-3 1 2 2z M9 15l2 2 M12 12l2 2", gruppe: 3 },
+  { id: "fall", navn: "Fall mot sluk", tast: "", ikon: "M4 6h16v12H4z M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M6 8l4 3 M18 8l-4 3 M6 16l4-3 M18 16l-4-3", gruppe: 2 },
   { id: "innvendig", navn: "Innvendig oppriss", tast: "", ikon: "M4 4h16v16H4z M12 9l3 3-3 3-3-3z", gruppe: 3 },
   { id: "fasade", navn: "Fasade", tast: "", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M12 14a2 2 0 1 0 0.01 0", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
@@ -258,6 +259,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    fallMedDusj: true, fallDusjF: 50, fallRomF: 100, fallSlukT: 10,
     veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
@@ -349,6 +351,7 @@ export default function App() {
     inp.click();
   };
   useEffect(() => { if (verktoy === "bilde") { if (tf.current) tf.current.bildeAspekt = param.bildeAspekt || 1; if (!param.bildeData) velgBilde(); } }, [verktoy]);
+  useEffect(() => { if (tf.current) tf.current.fallDusj = !!param.fallMedDusj; }, [param.fallMedDusj]);
   const [profbeh, settProfbeh] = useState(false);
   const [kompProf, settKompProf] = useState<{ navn: string; bruk: string[] }[]>([]);
   const hentKompProf = async () => { try { const r = await window.vidde.motor("kompleksProfiler", {}); if (r.ok) settKompProf(r.result as any); } catch { /* */ } };
@@ -544,6 +547,10 @@ export default function App() {
           if (r) settMelding(t("Takopplett satt inn: {0} mm dypt, takvinkel {1}°", Math.round(r.dybde * 1000), String(r.vinkel).replace(".", ","))); }
         else if (v === "takvindu") await kjor("takvindu", { punkt: pkt[0], bredde: p.tvB / 1000, lengde: p.tvL / 1000 });
         else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
+        else if ((v as string) === "fall") {
+          const r = await kjor("fallMotSluk", { punkt: pkt[0], sluk: pkt[0], etasje, dusj: p.fallMedDusj && pkt.length >= 3 ? [pkt[1], pkt[2]] : null, fallDusj: 1 / (Number(p.fallDusjF) || 50), fallRom: 1 / (Number(p.fallRomF) || 100), tykkelseSluk: (Number(p.fallSlukT) || 10) / 1000 });
+          if (r?.maks != null) settMelding(t("Fallgulv laget: {0} mm høyere ved veggene enn ved sluket", Math.round(r.maks * 1000)));
+        }
         else if ((v as string) === "innvendig") { const r = await kjor("innvendigOppriss", { punkt: pkt[0], etasje }); if (r?.vegger) settMelding(t("{0} oppriss laget – se Interiøroppriss i prosjektkartet", r.vegger)); }
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
@@ -950,6 +957,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "fall" as any: return param.fallMedDusj ? t("Klikk der sluket skal stå, så to hjørner av dusjsonen.") : t("Klikk der sluket skal stå. Rommet finnes fra veggene.");
       case "bilde" as any: return param.bildeData ? t("Klikk nedre venstre hjørne, så bredden. Høyden følger bildet.") : t("Velg bildefilen først (knappen «Velg bilde …» i verktøylinjen).");
       case "innvendig" as any: return t("Klikk inne i et rom. Hver vegg blir et oppriss med markør i planen.");
       case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
@@ -1303,6 +1311,12 @@ export default function App() {
           {param.utNisje && <><Felt tittel={t("Dybde")}><Mm steg={10} verdi={param.utDybde} sett={(v) => settParam({ ...param, utDybde: v === "" ? 0 : v })} /></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
+        </>}
+        {verktoy === ("fall" as any) && <>
+          <label className="va-hake"><input type="checkbox" checked={param.fallMedDusj} onChange={(e) => settParam({ ...param, fallMedDusj: e.target.checked })} />{t("Med dusjsone")}</label>
+          <label title={t("Minst 1:50 i dusjsonen")}>{t("Fall i dusj")} 1:<input type="number" min={10} max={50} step={5} value={param.fallDusjF} onChange={(e) => settParam({ ...param, fallDusjF: Number(e.target.value) })} style={{ width: 56 }} /></label>
+          <label title={t("Minst 1:100 mot sluket ellers i rommet")}>{t("Fall i rommet")} 1:<input type="number" min={10} max={100} step={10} value={param.fallRomF} onChange={(e) => settParam({ ...param, fallRomF: Number(e.target.value) })} style={{ width: 56 }} /></label>
+          <label>{t("Tykkelse ved sluket")}<Mm steg={1} verdi={param.fallSlukT} sett={(v) => settParam({ ...param, fallSlukT: Number(v) || 10 })} /></label>
         </>}
         {verktoy === "bilde" && <>
           <Felt tittel={t("Bilde")}><button onClick={() => velgBilde()}>{param.bildeNavn ? param.bildeNavn : t("Velg bilde …")}</button></Felt>
@@ -2491,6 +2505,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+          {(e as any).fall && <><h4>{t("Fall mot sluk")}</h4><Fallfelt id={e.id} d={(e as any).fall} kjor={kjor} /></>}
           {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
           {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
           {(e as any).terreng && <><h4>{t("Høydepunkter")}</h4><Terrengpunktfelt data={(e as any).terreng} kjor={kjor} /></>}
@@ -2522,6 +2537,14 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Fallfelt({ id, d, kjor }: { id: string; d: { fallDusj: number; fallRom: number; maks: number; dusj: any }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const sett = async (a: Record<string, unknown>) => { const r = await kjor("endreFall", { id, ...a }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
+  return <>
+    {d.dusj && <div><span>{t("Fall i dusj")}</span><select value={Math.round(1 / d.fallDusj)} onChange={(e) => sett({ fallDusj: 1 / Number(e.target.value) })}>{[20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>1:{n}</option>)}</select></div>}
+    <div><span>{t("Fall i rommet")}</span><select value={Math.round(1 / d.fallRom)} onChange={(e) => sett({ fallRom: 1 / Number(e.target.value) })}>{[40, 50, 60, 80, 100].map((n) => <option key={n} value={n}>1:{n}</option>)}</select></div>
+    <div><span>{t("Høydeforskjell")}</span><b>{visLengde(d.maks)} {imperialNaa() ? "" : "mm"}</b></div>
   </>;
 }
 function Veggendefelt({ id, d, kjor }: { id: string; d: { start: string; slutt: string; vinkelStart: number; vinkelSlutt: number; koblet: string[] }; kjor: (c: string, a?: unknown) => Promise<any> }) {

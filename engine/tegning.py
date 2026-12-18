@@ -307,6 +307,11 @@ class Tegning:
                 prim += self._vvs_plan(x, zc)
             elif self.er_trapp_lop(x):
                 prim += self._trapp_plan(x, kote, zc)
+            elif x.is_a("IfcCovering") and uel.get_pset(x, "ViddeArch_Fall"):
+                try:
+                    prim += self._fall_plan(x, getattr(self, "_skala_naa", 100))
+                except Exception:
+                    pass
         try:
             prim += self._snittmarkorer(getattr(self, "_skala_naa", 100))
         except Exception:
