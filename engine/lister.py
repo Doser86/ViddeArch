@@ -270,6 +270,13 @@ class Lister:
                 sett("hoyde", float(v[:, 2].max() - v[:, 2].min()), "beregnet")
             if not fra_ifc("volum", "NetVolume", "GrossVolume") and m():
                 sett("volum", self._mesh_tall(*m())[2], "beregnet")
+        elif k == "IfcBuildingElementProxy" and (getattr(el, "ObjectType", None) or "") == "MORPH":
+            if m():
+                A, n, V = self._mesh_tall(*m())
+                sett("volum", V, "beregnet")
+                sett("arealBrutto", float(A.sum()), "beregnet")   # overflate
+                v = m()[0]
+                sett("hoyde", float(v[:, 2].max() - v[:, 2].min()), "beregnet")
         elif k == "IfcRailing":
             d = uel.get_pset(el, "ViddeArch_Rekkverk") or {}
             if not fra_ifc("lengde", "Length") and d.get("Lengde"):

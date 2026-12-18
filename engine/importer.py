@@ -231,3 +231,93 @@ class Import:
             pass
         json.dump({"navn": navn, "kategori": kategori, "enhet": enhet, "opp": opp, "storrelse": st}, open(mal + ".json", "w"))
         return {"fil": mal}
+
+
+class EgneObjekter:
+    """Egne objekter (som «Lagre utvalg som objekt» i ArchiCAD): delene som er valgt, lagres som én bibliotekdel i
+    Mitt bibliotek (en liten IFC-fil med en type og formen), og kan settes inn igjen med Objekt-verktøyet eller
+    importen – i dette og andre prosjekter. Origo er nederst i midten av utvalget."""
+
+    def lagre_som_objekt(self, ids, mappe, navn, kategori="Egne objekter", klasse="IfcFurnitureType"):
+        import re
+        import ifcopenshell.api as _api
+        navn = str(navn or "").strip()
+        if not navn:
+            raise ValueError("Objektet må ha et navn")
+        if klasse not in ("IfcFurnitureType", "IfcBuildingElementProxyType", "IfcSanitaryTerminalType", "IfcLightFixtureType"):
+            raise ValueError("Ukjent objekttype")
+        deler = []
+        for g in ids or []:
+            try:
+                el = self.f.by_guid(g)
+            except RuntimeError:
+                continue
+            if el.is_a("IfcOpeningElement") or el.is_a("IfcSpace") or el.is_a("IfcAnnotation"):
+                continue
+            mh = self._mesh(el)
+            if mh:
+                deler.append((el, mh[0], mh[1]))
+        if not deler:
+            raise ValueError("Velg delene som skal bli et objekt (vegger, møbler, søyler …)")
+        alle = np.vstack([v for _, v, _ in deler])
+        base = np.array([(alle[:, 0].min() + alle[:, 0].max()) / 2, (alle[:, 1].min() + alle[:, 1].max()) / 2, alle[:, 2].min()])
+        st = (alle.max(axis=0) - alle.min(axis=0)).tolist()
+        os.makedirs(mappe, exist_ok=True)
+        filnavn = re.sub(r"[^\w\- .]", "", navn).strip() or "Objekt"
+        sti = os.path.join(mappe, filnavn + ".ifc")
+        n = 2
+        while os.path.exists(sti):
+            sti = os.path.join(mappe, f"{filnavn} {n}.ifc")
+            n += 1
+        lib = _api.run("project.create_file", version="IFC4")
+        _api.run("root.create_entity", lib, ifc_class="IfcProject", name=navn)
+        mm = _api.run("unit.add_si_unit", lib, unit_type="LENGTHUNIT", prefix="MILLI")
+        _api.run("unit.assign_unit", lib, units=[mm])
+        modell = _api.run("context.add_context", lib, context_type="Model")
+        body = _api.run("context.add_context", lib, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=modell)
+        items = []
+        for el, V, F in deler:
+            pl = lib.createIfcCartesianPointList3D([tuple(float(c) * 1000.0 for c in (p - base)) for p in V])
+            fs = lib.createIfcTriangulatedFaceSet(pl, None, True, [tuple(int(i) + 1 for i in f) for f in F], None)
+            farge = self._farge_av_del(el)
+            try:
+                stil = _api.run("style.add_style", lib, name=f"{el.Name or el.is_a()}")
+                _api.run("style.add_surface_style", lib, style=stil, ifc_class="IfcSurfaceStyleShading",
+                         attributes={"SurfaceColour": {"Name": None, "Red": farge[0], "Green": farge[1], "Blue": farge[2]}})
+                _api.run("style.assign_item_style", lib, item=fs, style=stil)
+            except Exception:
+                pass
+            items.append(fs)
+        rep = lib.createIfcShapeRepresentation(body, "Body", "Tessellation", items)
+        t = _api.run("root.create_entity", lib, ifc_class=klasse, name=navn)
+        _api.run("geometry.assign_representation", lib, product=t, representation=rep)
+        ps = _api.run("pset.add_pset", lib, product=t, name="ViddeArch_Objekt")
+        _api.run("pset.edit_pset", lib, pset=ps, properties={"Kategori": str(kategori or "Egne objekter"), "Deler": len(deler),
+                                                              "Kilde": ", ".join(sorted({el.is_a() for el, _, _ in deler}))})
+        lib.write(sti)
+        json.dump({"navn": navn, "kategori": kategori or "Egne objekter", "enhet": 1.0, "opp": "z", "storrelse": st, "egen": True}, open(sti + ".json", "w"))
+        return {"fil": sti, "navn": navn, "storrelse": st, "deler": len(deler)}
+
+    def _farge_av_del(self, el):
+        m = uel.get_material(el, should_inherit=True)
+        try:
+            if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+                m = m.ForLayerSet
+            if m is not None and m.is_a("IfcMaterialLayerSet") and m.MaterialLayers:
+                m = m.MaterialLayers[0].Material
+            if m is not None and m.is_a("IfcMaterial"):
+                f = self._mat_farge(m)
+                if f:
+                    return f
+        except Exception:
+            pass
+        return [0.8, 0.8, 0.8]
+
+    @staticmethod
+    def slett_fra_bibliotek(fil):
+        if not fil or not os.path.isfile(fil) or os.path.splitext(fil)[1].lower() not in FORMATER:
+            raise ValueError("Fant ikke objektet i biblioteket")
+        os.remove(fil)
+        if os.path.exists(fil + ".json"):
+            os.remove(fil + ".json")
+        return {"slettet": fil}

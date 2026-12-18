@@ -183,3 +183,12 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [ ] Egne typer for bjelker
 - [ ] Egne objekter (bibliotekdeler) laget fra modellen
 - [ ] Morph / fri modellering
+
+## Morph og egne objekter (0.66.0)
+- [x] Morph (fri form): tegn et omriss, velg høyde, underkant og materiale; høyden endres etterpå i innstillingene (Ctrl+T)
+- [x] Gjør om til morph: fryser formen til en hvilken som helst del til en fri form (høyreklikk)
+- [x] Egne objekter: lagre utvalget som objekt i Mitt bibliotek (høyreklikk eller Design-menyen) og sett det inn igjen med Objekt-verktøyet, også i andre prosjekter
+- [x] Morph i mengdelistene (volum, overflate, høyde)
+- [x] Dra-kanten mellom panelene lyser ikke lenger etter at du har dratt; rullefeltet i verktøylinjen vises bare når musen er over
+- [x] Bjelketyper: dekkes av profilbiblioteket og favoritter (★) i Bjelke-verktøyet
+- [ ] Morph: dra i flater og hjørner i 3D (trykk/trekk)

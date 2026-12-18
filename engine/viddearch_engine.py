@@ -46,7 +46,7 @@ from norsk import Norsk  # noqa: E402
 from redigering import Redigering  # noqa: E402
 from sjikt import Sjikt, SjiktSkjot  # noqa: E402
 from moduler import Moduler  # noqa: E402
-from importer import Import  # noqa: E402
+from importer import Import, EgneObjekter  # noqa: E402
 from former import Former  # noqa: E402
 from layoutbok import Layoutbok
 from materialer import Materialer  # noqa: E402
@@ -75,6 +75,7 @@ from etasjeoppsett import Etasjeoppsett  # noqa: E402
 from hjornekasse import Hjornekasser  # noqa: E402
 from vegg_snu import VeggSnu  # noqa: E402
 from typebehandler2 import TypebehandlerParam  # noqa: E402
+from morph import Morph  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -85,7 +86,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.65.0"
+VERSJON = "0.66.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -108,7 +109,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1143,6 +1144,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         _bue = uel.get_pset(el, "ViddeArch_Bue") if el.is_a("IfcWall") else None
         if _bue and _bue.get("Radius"):
             ut["bueradius"] = float(_bue["Radius"])
+        _mo = self.morph_data(gid) if el.is_a("IfcBuildingElementProxy") else None
+        if _mo:
+            ut["morph"] = _mo
         if el.is_a("IfcGeographicElement"):
             _tf = uel.get_pset(el, "ViddeArch_Terrengflate")
             _vg = uel.get_pset(el, "ViddeArch_Vegetasjon")
@@ -1598,7 +1602,12 @@ KOMMANDOER = {
     "settTerrengpunkter": lambda a: med_geometri(M.sett_terrengpunkter(a.get("punkter") or [], a.get("tykkelse"))),
     "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
     "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0))),
+    "morph": lambda a: med_geometri(M.morph(a.get("punkter") or [], a["etasje"], a.get("hoyde", 1.0), a.get("materiale", "betong"), a.get("underkant", 0.0))),
+    "endreMorph": lambda a: med_geometri(M.endre_morph(a["id"], a.get("hoyde"), a.get("underkant"), a.get("materiale"), a.get("punkter"))),
+    "tilMorph": lambda a: med_geometri(M.til_morph(a.get("ids") or [])),
     "mittBibliotek": lambda a: M.mitt_bibliotek(a.get("mappe")),
+    "lagreSomObjekt": lambda a: M.lagre_som_objekt(a.get("ids") or [], a["mappe"], a.get("navn"), a.get("kategori", "Egne objekter"), a.get("klasse", "IfcFurnitureType")),
+    "slettFraBibliotek": lambda a: M.slett_fra_bibliotek(a.get("fil")),
     "leggIBibliotek": lambda a: M.legg_i_bibliotek(a["sti"], a["mappe"], a["navn"], a.get("kategori", "Importert"), a.get("enhet", 1.0), a.get("opp", "z")),
     "kopierFull": lambda a: med_geometri(M.kopier_full(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
     "kopierTilEtasjer": lambda a: med_geometri(M.kopier_til_etasjer(a["ids"], a["etasjer"])),
@@ -1641,7 +1650,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settHoyder", "endreType", "endreParamtype", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settHoyder", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 
@@ -1678,7 +1687,7 @@ def main():
             M._kommando = msg.get("cmd")
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "miniatyr", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "miniatyr", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek", "slettFraBibliotek"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except RuntimeError as e:

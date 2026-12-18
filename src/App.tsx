@@ -68,6 +68,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "takvindu", navn: "Takvindu", tast: "", ikon: "M3 18L12 6l9 12z M9 13h6v4H9z", gruppe: 1 },
   { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
+  { id: "morph", navn: "Morph (fri form)", tast: "", ikon: "M4 18l4-12 8 3 4 9z M8 6l4 9 8 3 M12 15L4 18", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
   { id: "grense", navn: "Eiendomsgrense", tast: "", ikon: "M4 5h16v14H4z M4 5l1 1 M20 5l-1 1 M20 19l-1-1 M4 19l1-1", gruppe: 1 },
@@ -152,6 +153,7 @@ const RORTYPER = [
 const VENTILTYPER = [["Tilluft 30 m³/h", "Tilluft", 30, 0.1], ["Tilluft 60 m³/h", "Tilluft", 60, 0.125], ["Avtrekk bad 54 m³/h", "Avtrekk", 54, 0.125], ["Avtrekk kjøkken 108 m³/h", "Avtrekk", 108, 0.16]]
   .map(([navn, sys, q, d]) => ({ navn: navn as string, gruppe: sys as string, p: { ventilSystem: sys, ventilQ: q, ventilD: d }, bilde: { art: "vvs", form: "ventil", pil: sys === "Tilluft" ? "inn" : "ut", farge: sys === "Tilluft" ? "#3b82f6" : "#f59e0b" } }));
 const SLAG_SPEIL: Record<string, string> = { SINGLE_SWING_LEFT: "SINGLE_SWING_RIGHT", SINGLE_SWING_RIGHT: "SINGLE_SWING_LEFT", DOUBLE_SWING_LEFT: "DOUBLE_SWING_RIGHT", DOUBLE_SWING_RIGHT: "DOUBLE_SWING_LEFT", SLIDING_TO_LEFT: "SLIDING_TO_RIGHT", SLIDING_TO_RIGHT: "SLIDING_TO_LEFT" };
+const MORPHMAT: [string, string][] = [["betong", "Betong"], ["tre", "Tre"], ["stål", "Stål"], ["glass", "Glass"], ["murstein", "Tegl"], ["stein", "Naturstein"], ["hvit", "Hvit overflate"], ["gress", "Gress"]];
 const FLATETYPER = [
   ["gress", "Gress", "#6b9a4d"], ["plen_kunst", "Kunstgress", "#4d9e4d"], ["grus", "Grus", "#b3a894"], ["sand", "Sand", "#dccc9e"],
   ["asfalt", "Asfalt", "#404247"], ["heller", "Belegningsstein", "#9a8f85"], ["fjell", "Fjell i dagen", "#85857f"], ["vann", "Vann", "#4d85b8"],
@@ -188,8 +190,12 @@ function DraKant({ side, bredde, sett, min, maks }: { side: "venstre" | "hoyre";
     onPointerDown={(e) => {
       e.preventDefault(); const x0 = e.clientX, b0 = bredde; const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* ingen aktiv peker */ } el.classList.add("aktiv");
       const flytt = (m: PointerEvent) => { const d = side === "venstre" ? m.clientX - x0 : x0 - m.clientX; sett(Math.round(Math.min(maks, Math.max(min, b0 + d)))); };
-      const slipp = () => { el.removeEventListener("pointermove", flytt); el.removeEventListener("pointerup", slipp); el.classList.remove("aktiv"); window.dispatchEvent(new Event("resize")); };
-      el.addEventListener("pointermove", flytt); el.addEventListener("pointerup", slipp);
+      // slippes musen utenfor vinduet eller fanges pekeren av noe annet, skal kanten likevel slutte å lyse
+      const slipp = () => {
+        el.removeEventListener("pointermove", flytt); el.removeEventListener("pointerup", slipp); el.removeEventListener("pointercancel", slipp); el.removeEventListener("lostpointercapture", slipp);
+        window.removeEventListener("blur", slipp); el.classList.remove("aktiv"); window.dispatchEvent(new Event("resize"));
+      };
+      el.addEventListener("pointermove", flytt); el.addEventListener("pointerup", slipp); el.addEventListener("pointercancel", slipp); el.addEventListener("lostpointercapture", slipp); window.addEventListener("blur", slipp);
     }} />;
 }
 
@@ -234,6 +240,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    morphH: 1000, morphUk: 0, morphMat: "betong",
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
     arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
     utForm: "rektangel", utB: 200, utH: 200, utUk: 1200, utNisje: false, utDybde: 100, utSide: "inne",
@@ -460,6 +467,7 @@ export default function App() {
         else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
           overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte }); if (r?.radius) settMelding(t("Buet bjelke: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: tf.current?.snudd ? pkt[2] : pkt[0], p2: pkt[1], p3: tf.current?.snudd ? pkt[0] : pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
+        else if ((v as string) === "morph") await kjor("morph", { punkter: pkt, etasje, hoyde: p.morphH / 1000, underkant: p.morphUk / 1000, materiale: p.morphMat });
         else if ((v as string) === "innmaal") { const r = await kjor("automaalInnvendig", { etasje, p1: pkt[0], p2: pkt[1] }); if (r?.annotasjoner) tf.current?.settAnnotasjoner?.(r.annotasjoner); }
         else if ((v as string) === "terrengflate") await kjor("terrengflate", { punkter: pkt, etasje, art: p.flateArt, hoyde: p.flatePlan ? p.flateH : null });
         else if ((v as string) === "vegetasjon") {
@@ -742,6 +750,14 @@ export default function App() {
   }, [underlag, motor]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
   const [snudd, settSnudd] = useState(false);
+  const lagreObjekt = (ids: string[]) => {
+    if (!ids.length) { settMelding(t("Velg delene som skal bli et objekt først.")); return; }
+    settSporsmal({ tittel: t("Lagre som objekt"), tekst: t("Delene lagres som ett objekt i Mitt bibliotek og kan settes inn igjen med Objekt-verktøyet – også i andre prosjekter. Origo blir nederst i midten."), verdi: "", ok: async (navn: string) => {
+      if (!navn.trim()) return;
+      try { const mappe = await window.vidde.bibliotekMappe(); const r = await motor("lagreSomObjekt", { ids, mappe, navn: navn.trim() }); await hentMittBibl(); settMelding(t("«{0}» er lagret i Mitt bibliotek ({1} deler)", r.navn, r.deler)); }
+      catch (e) { settFeil(String((e as Error).message)); }
+    } });
+  };
   const [spok, settSpok] = useState<"av" | "under" | "over">(() => { try { return (localStorage.getItem("va.spok") as any) || "av"; } catch { return "av"; } });
   useEffect(() => {
     try { localStorage.setItem("va.spok", spok); } catch { /* */ }
@@ -858,6 +874,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
       case "innmaal" as any: return t("Klikk to punkter på tvers av rommene. Alle veggflater linjen krysser, måles.");
       case "terrengflate" as any: return t("Klikk hjørnene i flaten. Klikk første punkt eller Enter for å lukke.");
       case "vegetasjon" as any: return param.vegArt === "hekk" ? t("Klikk start og slutt på hekken.") : t("Klikk der treet eller busken skal stå. Den settes på terrenget.");
@@ -1013,6 +1030,7 @@ export default function App() {
     { navn: t("Design"), punkter: [...verktoyPunkter(1), { skille: true, navn: "" }, { navn: t("Typer og sjikt …"), gjor: () => settTypebeh("IfcWallType") },
       { navn: t("Etasjeinnstillinger …"), tast: "Ctrl+7", gjor: () => settEtasjeDialog2(true) },
       { navn: t("Hjørnekasser …"), gjor: () => settHjkDialog(true) },
+      { navn: t("Lagre utvalg som objekt …"), av: !valgt.length, gjor: () => lagreObjekt(valgt) },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
@@ -1068,6 +1086,8 @@ export default function App() {
         { navn: t("Bytt hengselside (venstre/høyre)"), tast: "Shift+F", gjor: () => snuDeler(ids, true) },
       ] as MenyPunkt[] : []),
       { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
+      { navn: t("Lagre som objekt i Mitt bibliotek …"), gjor: () => lagreObjekt(ids) },
+      { navn: t("Gjør om til morph (fri form)"), gjor: () => kjor("tilMorph", { ids }) },
       { navn: t("Multipliser …"), gjor: () => aapneMulti(ids) },
       ...(ids.length === 1 && /Slab|Space|Covering|Roof|Geographic/.test(tf.current?.klasseAv(ids[0]) || "") ? [{ navn: t("Forskyv alle kanter …"), gjor: () => settSporsmal({ tittel: t("Forskyv alle kanter"), tekst: t("Alle kantene flyttes parallelt. Pluss = utover, minus = innover."), enhet: "mm", verdi: "100", tall: true, ok: (v) => kjor("forskyvOmriss", { id: ids[0], avstand: Number(v) / 1000 }) }) }] : []),
       { navn: t("Kopier til etasjer …"), gjor: () => settEtasjeDialog(true) },
@@ -1189,6 +1209,12 @@ export default function App() {
           {param.utNisje && <><Felt tittel={t("Dybde")}><input type="number" step="10" value={param.utDybde} onChange={(e) => settParam({ ...param, utDybde: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
+        </>}
+        {verktoy === "morph" && <>
+          <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.morphH} onChange={(e) => settParam({ ...param, morphH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Underkant")}><input type="number" step="10" value={param.morphUk} onChange={(e) => settParam({ ...param, morphUk: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
+          <span className="va-tom">{t("Klikk hjørnene i formen. Høyden kan endres etterpå i innstillingene (Ctrl+T).")}</span>
         </>}
         {verktoy === "terrengflate" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="terrengflate" vt={{ terrengflate: FLATETYPER }} verdi={FLATETYPER.find((x) => x.p.art === param.flateArt)?.navn || ""} sett={(ti) => settParam({ ...param, flateArt: ti.p!.art })} /></Felt>
@@ -2318,6 +2344,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+          {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
           {(e as any).terreng && <><h4>{t("Høydepunkter")}</h4><Terrengpunktfelt data={(e as any).terreng} kjor={kjor} /></>}
           {(e as any).terrengflate && <><h4>{t("Terrengflate")}</h4><Terrengflatefelt id={e.id} d={(e as any).terrengflate} kjor={kjor} /></>}
           {(e as any).vegetasjon && <><h4>{t("Tre, busk eller hekk")}</h4><Vegetasjonfelt id={e.id} d={(e as any).vegetasjon} kjor={kjor} /></>}
@@ -2347,6 +2374,13 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Morphfelt({ id, d, kjor }: { id: string; d: { materiale: string; fri: boolean }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  return <>
+    <div><span>{t("Materiale")}</span><select value={d.materiale || "betong"} onChange={(e) => kjor("endreMorph", { id, materiale: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></div>
+    {d.fri ? <p className="va-tom">{t("Fri form (gjort om fra en annen del). Flytt, roter og speil den med de vanlige verktøyene.")}</p>
+      : <p className="va-tom">{t("Endre høyde og underkant under Høyder over. Formen bygges på nytt.")}</p>}
   </>;
 }
 function Terrengflatefelt({ id, d, kjor }: { id: string; d: { art: string; planert: string; areal: number }; kjor: (c: string, a?: unknown) => Promise<any> }) {

@@ -53,7 +53,8 @@ class Innstillinger:
         ut = {"kan": True, "underkant": round(z0 - kote, 4), "overkant": round(z1 - kote, 4), "hoyde": round(z1 - z0, 4),
               "etasje": beh.Name if beh is not None else "", "etasjekote": kote, "absUnderkant": round(z0, 4), "absOverkant": round(z1, 4)}
         # hva kan endres
-        ut["hoydeEndres"] = el.is_a("IfcWall") or (el.is_a("IfcColumn") and self._ekstrudering(el) is not None) or el.is_a("IfcMember")
+        _mo = self.morph_data(gid) if hasattr(self, "morph_data") and el.is_a("IfcBuildingElementProxy") else None
+        ut["hoydeEndres"] = el.is_a("IfcWall") or (el.is_a("IfcColumn") and self._ekstrudering(el) is not None) or el.is_a("IfcMember") or bool(_mo and not _mo["fri"])
         if el.is_a("IfcRoof") and hasattr(self, "tak_data") and self.tak_data(el):
             ut["takfot"] = self.tak_data(el).get("fot")
         return ut
@@ -65,6 +66,17 @@ class Innstillinger:
         if not info.get("kan"):
             raise ValueError("Fant ikke høyden på denne delen")
         el = self.f.by_guid(gid)
+        mo = self.morph_data(gid) if hasattr(self, "morph_data") and el.is_a("IfcBuildingElementProxy") else None
+        if mo and not mo["fri"]:
+            # morph: underkant og høyde er parametre – formen bygges på nytt
+            uk = float(underkant) if underkant is not None else float(mo["underkant"] or 0.0)
+            h = float(hoyde) if hoyde is not None else float(mo["hoyde"])
+            if overkant is not None and underkant is None and hoyde is None:
+                uk = float(overkant) - h
+            elif overkant is not None:
+                h = float(overkant) - uk
+            res, b = self.endre_morph(gid, hoyde=h, underkant=uk)
+            return {"id": gid, **self.hoydeinfo(gid)}, b
         if hoyde is not None:
             hoyde = float(hoyde)
             if hoyde <= 0.01:
