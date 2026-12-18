@@ -12,6 +12,12 @@ API = ifcopenshell.api.run
 RSI, RSE = 0.13, 0.04
 
 
+def upl_m(el):
+    import ifcopenshell.util.placement as upl
+    m = upl.get_local_placement(el.ObjectPlacement)
+    return m[0][3], m[1][3]
+
+
 class Veileder:
     # ---------------------------------------------------------------- U-verdi
     def uverdi_type(self, t):
@@ -241,6 +247,36 @@ class Veileder:
                     legg("bruksenhet", "anbefalt", "Rom som ikke hører til en bruksenhet",
                          "Areal per bruksenhet (BRA-i) brukes i byggesøknad, salgsoppgave og matrikkel. Trapperom og boder for flere enheter legges i en enhet for fellesareal.",
                          uten, handling="dialog:bruksenheter", knapp="Bruksenheter")
+        except Exception:
+            pass
+
+        # våtrom: rom som heter bad, dusj, vaskerom e.l. skal ha fall mot sluk (regel fra våtromspraksis, ikke standardtekst)
+        try:
+            from shapely.geometry import Point
+            import re as _re
+            vaat = _re.compile(r"\b(bad|baderom|dusj|vaskerom|våtrom|wc/dusj|bath|shower)\b", _re.I)
+            sluk = [w for w in self.f.by_type("IfcWasteTerminal")]
+            slukpkt = []
+            for s_ in sluk:
+                try:
+                    m = upl_m(s_)
+                    slukpkt.append((uel.get_container(s_), Point(m[0] * self.skala, m[1] * self.skala)))
+                except Exception:
+                    pass
+            uten_fall = []
+            for sp in self.f.by_type("IfcSpace"):
+                navn = f"{sp.LongName or ''} {sp.Name or ''}"
+                if not vaat.search(navn):
+                    continue
+                poly, _k, _h = self._rom_polygon(sp)
+                if poly is None:
+                    continue
+                beh = uel.get_container(sp) or uel.get_aggregate(sp)
+                if not any(b == beh and poly.buffer(0.05).contains(p) for b, p in slukpkt):
+                    uten_fall.append(sp.GlobalId)
+            if uten_fall:
+                legg("vaatrom-fall", "viktig", "Våtrom uten sluk og fall", "Bad og dusj skal ha sluk med fall mot sluket – vanlig praksis er minst 1:50 i dusjsonen og minst 1:100 ellers. "
+                     "Bruk verktøyet Fall mot sluk i rommet.", uten_fall)
         except Exception:
             pass
 

@@ -1511,6 +1511,8 @@ const O: Record<string, [string, string, string]> = {
   "Fallet er brattere enn 1:10 – det blir ubehagelig å gå på": ["The fall is steeper than 1:10 – it will be uncomfortable to walk on", "Das Gefälle ist steiler als 1:10 – unangenehm zu begehen", "Spadek jest bardziej stromy niż 1:10 – chodzenie będzie niewygodne"],
   "Delen er ikke et fallgulv": ["The element is not a sloped floor", "Das Element ist kein Gefälleboden", "Element nie jest posadzką ze spadkiem"],
   "Rommet har et ugyldig omriss": ["The room has an invalid outline", "Der Raum hat einen ungültigen Umriss", "Pomieszczenie ma nieprawidłowy obrys"],
+  "Våtrom uten sluk og fall": ["Wet room without drain and fall", "Nassraum ohne Ablauf und Gefälle", "Pomieszczenie mokre bez kratki i spadku"],
+  "Bad og dusj skal ha sluk med fall mot sluket – vanlig praksis er minst 1:50 i dusjsonen og minst 1:100 ellers. Bruk verktøyet Fall mot sluk i rommet.": ["Bathrooms and showers need a drain with fall towards it – common practice is at least 1:50 in the shower zone and at least 1:100 elsewhere. Use the Fall to drain tool in the room.", "Bad und Dusche brauchen einen Ablauf mit Gefälle – üblich sind mindestens 1:50 in der Duschzone und 1:100 im übrigen Raum. Verwenden Sie das Werkzeug Gefälle zum Ablauf im Raum.", "Łazienka i prysznic wymagają kratki ze spadkiem – zwykle co najmniej 1:50 w strefie prysznica i 1:100 w pozostałej części. Użyj narzędzia Spadek do kratki w pomieszczeniu."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
