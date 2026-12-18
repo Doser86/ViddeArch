@@ -651,6 +651,7 @@ export class Tegneflate {
     this.scene.background = m === "3d" ? this.himmel : null;
     if (this.kveld || this.lampeLys.length) this.byggLampelys();
     if (this.guideGruppe) this.guideGruppe.visible = m === "plan";
+    this.byggSkySnitt();
     this.skjulAvstandshjelp();
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
@@ -663,6 +664,7 @@ export class Tegneflate {
     this.etasje = e; this.fangCache = null; this.spor = [];
     if (this.spokEtasje) this.byggSpokelse();
     this.byggGuider();
+    this.byggSkySnitt();
     this.rutenett.position.z = e ? e.kote : 0;
     this.origo.position.z = e ? e.kote + 0.01 : 0;
     this.avsluttTegning();
@@ -1338,7 +1340,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   kuttHoyde = 1.2;
   /** Lagkombinasjon: hvilke klasser som vises. null = alle. */
   lagFilter: ((klasse: string) => boolean) | null = null;
-  settKuttHoyde(h: number) { this.kuttHoyde = h; this.fangCache = null; this.rendre(); }
+  settKuttHoyde(h: number) { this.kuttHoyde = h; this.fangCache = null; this.byggSkySnitt(); this.rendre(); }
   /** lag (IfcPresentationLayer) som er slått av, og lag som er låst (kan ses, men ikke velges eller endres) */
   skjulteLag = new Set<string>(); lasteLag = new Set<string>();
   settLagTilstand(skjult: string[], last: string[]) { this.skjulteLag = new Set(skjult); this.lasteLag = new Set(last); this.oppdaterSynlighet(); this.rendre(); }
@@ -1374,6 +1376,38 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   soneForm: "sirkel" | "rektangel" = "sirkel";
   private spor: THREE.Vector3[] = [];
   private guider: Record<string, number[][]> = {};
+  // ---------- punktskyer (underlag) ----------
+  private skyer = new Map<string, { punkter: THREE.Points; pos: Float32Array }>();
+  private skySnitt: THREE.Points | null = null;
+  private skyFang: THREE.Vector2[] = [];
+  settPunktsky(id: string, b64: string | null, farger?: string | null) {
+    const gml = this.skyer.get(id); if (gml) { this.scene.remove(gml.punkter); gml.punkter.geometry.dispose(); (gml.punkter.material as THREE.Material).dispose(); this.skyer.delete(id); }
+    if (b64) {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const pos = new Float32Array(bin.buffer);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      let mat: THREE.PointsMaterial;
+      if (farger) { const fb = Uint8Array.from(atob(farger), (c) => c.charCodeAt(0)); geo.setAttribute("color", new THREE.BufferAttribute(fb, 3, true)); mat = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true }); }
+      else mat = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0x9aa4b8 });
+      geo.computeBoundingSphere();
+      const p = new THREE.Points(geo, mat); p.renderOrder = 1; this.scene.add(p); this.skyer.set(id, { punkter: p, pos });
+    }
+    this.byggSkySnitt(); this.rendre();
+  }
+  /** I planen vises punktene i et tynt bånd rundt kutthøyden (som et snitt gjennom skyen), og de kan festes til. */
+  private byggSkySnitt() {
+    if (this.skySnitt) { this.hjelp.remove(this.skySnitt); this.skySnitt.geometry.dispose(); this.skySnitt = null; }
+    this.skyFang = [];
+    const plan = this.modus === "plan";
+    for (const s of this.skyer.values()) s.punkter.visible = !plan;
+    if (!plan || !this.skyer.size) return;
+    const zc = (this.etasje?.kote ?? 0) + this.kuttHoyde; const ut: number[] = []; const zv = (this.etasje?.kote ?? 0) + 0.015;
+    for (const s of this.skyer.values()) { const a = s.pos; for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i + 2] - zc) < 0.05) ut.push(a[i], a[i + 1], zv); }
+    if (!ut.length) return;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ut), 3));
+    this.skySnitt = new THREE.Points(geo, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xf472b6, depthTest: false })); this.skySnitt.renderOrder = 7; this.hjelp.add(this.skySnitt);
+    const steg = Math.max(1, Math.floor(ut.length / 3 / 4000)); for (let i = 0; i < ut.length; i += 3 * steg) this.skyFang.push(new THREE.Vector2(ut[i], ut[i + 1]));
+    this.fangCache = null;
+  }
   private guideGruppe: THREE.Group | null = null;
   /** Hjelpelinjene for alle etasjer (fra prosjektet). */
   settHjelpelinjer(l: Record<string, number[][]>) { this.guider = l || {}; this.fangCache = null; this.byggGuider(); this.rendre(); }
@@ -1479,6 +1513,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne");
       }
     }
+    for (const q of this.skyFang) leggP(q.x, q.y, "Punktsky");
     // hjelpelinjer i etasjen: uendelige linjer man fester til, med kryss mot hverandre og delene
     for (const g of this.guideSegmenter()) kanter.push(g);
     // spøkelsesetasjen: hjørner, midtpunkter og kanter kan festes til (art «Etasjen under/over»)

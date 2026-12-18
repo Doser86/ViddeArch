@@ -85,7 +85,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | DWG/DXF inn og ut, PDF-underlag | ✓ | ✓ |
 | Hotlink-moduler | Moduler | ✓ |
 | Teamwork | Samarbeid | ◐ |
-| Punktsky | – | ☐ |
+| Punktsky | Fil → Punktsky: LAS, PLY, XYZ/PTS/TXT med egen leser, vises i 3D og som snitt ved kutthøyden i planen, kan festes til | ✓ |
 | Analytisk konstruksjonsmodell | – | ☐ |
 | Energiberegning, regelkontroll | ✓ | ✓ |
 | Rendering, solstudie | ✓ | ✓ |

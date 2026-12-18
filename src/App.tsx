@@ -986,6 +986,8 @@ export default function App() {
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
   useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
   useEffect(() => { (tf.current as any)?.settKveld?.(kveld); }, [kveld]);
+  // punktskyene i prosjektet lastes når prosjektet åpnes
+  useEffect(() => { void (async () => { try { const r = await motor("punktskyer", {}); for (const p of (r?.punktskyer || []) as any[]) { try { const d = await motor("lesPunktsky", { sti: p.sti, enhet: p.enhet }); (tf.current as any)?.settPunktsky(p.sti, d.punkter, d.farger); } catch { /* filen er flyttet */ } } } catch { /* */ } })(); }, [status?.etasjer?.map((e) => e.id).join()]);
   // modellvisningen følger prosjektet
   useEffect(() => { void motor("modellvisning", {}).then((r: any) => (tf.current as any)?.settModellvisning?.(r?.skjul || [])).catch(() => {}); }, [status?.etasjer?.map((e) => e.id).join()]);
   // hjelpelinjene følger prosjektet (lastes når et prosjekt åpnes eller etasjene endres)
@@ -1219,6 +1221,11 @@ export default function App() {
       { navn: t("Lagre"), tast: "Ctrl+S", gjor: () => kommando("lagre") },
       { navn: t("Lagre som …"), tast: "Ctrl+Shift+S", gjor: () => kommando("lagreSom") },
       { navn: t("Eksporter …"), tast: "Ctrl+E", gjor: () => settEksportDialog(true) },
+      { navn: t("Punktsky …"), gjor: async () => {
+        const sti = await window.vidde.velgFil([{ name: t("Punktsky"), extensions: ["las", "ply", "xyz", "pts", "txt", "csv", "asc"] }]); if (!sti) return;
+        settMelding(t("Leser punktskyen …"));
+        try { const r = await kjor("leggTilPunktsky", { sti }); if (r?.sky) { (tf.current as any)?.settPunktsky(sti, r.sky.punkter, r.sky.farger); settMelding(t("Punktsky «{0}»: {1} punkter vises (av {2}). Snitt ved kutthøyden i planen.", r.sky.navn, r.sky.antall.toLocaleString("nb-NO"), r.sky.originalt.toLocaleString("nb-NO"))); } }
+        catch (e) { settFeil(String((e as Error).message)); } } },
       { skille: true, navn: "" },
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
       { navn: t("Enheter"), under: [

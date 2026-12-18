@@ -532,3 +532,18 @@ assert _ov["ark"][0]["navn"] == "A99 Testark"
 assert "<svg" in M.oversendelse_svg(_ov["id"])["svg"] and "Ola Testesen" in M.oversendelse_csv(_ov["id"])["csv"]
 assert [a for a in M.ark_status()["ark"] if a["id"] == _lid][0]["sist"]["mottaker"] == "Ola Testesen"
 print("Oversendelser ok")
+
+# Punktsky: LAS og XYZ leses med egen kode
+import struct as _struct, tempfile as _tf
+_d = _tf.mkdtemp()
+_n = 500
+_hdr = bytearray(227); _hdr[0:4] = b"LASF"; _hdr[24] = 1; _hdr[25] = 2
+_struct.pack_into("<H", _hdr, 94, 227); _struct.pack_into("<I", _hdr, 96, 227); _hdr[104] = 0; _struct.pack_into("<H", _hdr, 105, 20); _struct.pack_into("<I", _hdr, 107, _n)
+_struct.pack_into("<3d", _hdr, 131, 0.01, 0.01, 0.01); _struct.pack_into("<3d", _hdr, 155, 0.0, 0.0, 0.0)
+_rec = np.zeros(_n, dtype=[("x", "<i4"), ("y", "<i4"), ("z", "<i4"), ("r", "V8")]); _rec["x"] = np.arange(_n); _rec["z"] = 100
+open(os.path.join(_d, "t.las"), "wb").write(bytes(_hdr) + _rec.tobytes())
+_ps = M.les_punktsky(os.path.join(_d, "t.las"))
+assert _ps["antall"] == _n and abs(_ps["maks"][0] - 4.99) < 0.01
+open(os.path.join(_d, "t.xyz"), "w").write("1 2 3\n4 5 6\n")
+assert M.les_punktsky(os.path.join(_d, "t.xyz"))["antall"] == 2
+print("Punktsky ok")
