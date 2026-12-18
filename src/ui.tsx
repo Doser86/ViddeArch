@@ -199,7 +199,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
             })())}
             {tegninger.some((x) => x.type === "detalj") && gren("d", t("Detaljer"), tegninger.filter((x) => x.type === "detalj").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "◳")))}
             {gren("a", t("Arbeidsark"), <>
-              {(status?.arbeidsark || []).map((a: any) => <li key={a.id} className={aktiv === "plan:" + a.id ? "på" : ""} onClick={() => apne({ id: "plan:" + a.id, navn: a.navn, modus: "plan", etasje: a.id })}
+              {(status?.arbeidsark || []).filter((a: any) => !a.kilde).map((a: any) => <li key={a.id} className={aktiv === "plan:" + a.id ? "på" : ""} onClick={() => apne({ id: "plan:" + a.id, navn: a.navn, modus: "plan", etasje: a.id })}
                 onContextMenu={(e) => { e.preventDefault(); arkMeny?.(a.id, a.navn, e.clientX, e.clientY); }} title={t("Høyreklikk for å gi nytt navn eller slette")}><span className="va-blad-ikon">▢</span>{a.navn}</li>)}
               {nyttArk && <li className="va-ny" onClick={nyttArk}><span className="va-blad-ikon">+</span>{t("Nytt arbeidsark")}</li>}
             </>)}

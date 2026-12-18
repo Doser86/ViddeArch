@@ -406,6 +406,10 @@ class Planvisning:
                 t = {**t, "prim": t["prim"] + sg}
         except Exception:
             pass
+        return self._pakk_planvisning(t["prim"])
+
+    def _pakk_planvisning(self, prim):
+        """Pakker tegningsprimitiver til tegneflaten: linjer samlet per lag, flater og tekster."""
         linjer = {}
         flater, tekster = [], []
 
@@ -419,7 +423,7 @@ class Planvisning:
         except Exception:
             regler = []
         overst = {}
-        for p in t["prim"]:
+        for p in prim:
             lag = p.get("lag") or "projeksjon"
             st = bool(p.get("stiplet") or p.get("strekprikk"))
             if p["t"] == "flate" and regler and p.get("el"):

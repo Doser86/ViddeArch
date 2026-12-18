@@ -36,7 +36,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ✓ (0.50.0) Nøkkelnotater: egne koder med tekst (Dokument → Nøkkelnotater), etikett med innhold «Nøkkelnotat», og Nøkkelliste i Tegningsboken som kan legges på arket.
-- ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ☐ Etiketter i fasader (etiketter med sjiktoppbygging finnes i plan og kommer med i detaljer fra plan)
+- ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ✓ (0.57.0) 2D rett på snitt, fasader og oppriss: «Tegn 2D …» på tegningen åpner den i tegneflaten med tegningen som underlag; tekst, etiketter, mål, linjer, skravur og skyer kommer med på arket. ☐ Etiketter som leser materialet fra modellen i fasader (i dag fri tekst).
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
@@ -109,7 +109,8 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Velge deler ved å klikke i tegningsvisningen (plan, snitt, fasade) – egenskapene vises til høyre
 - [x] Shift-klikk velger med hvilket som helst verktøy; Esc går tilbake til Velg
 - [x] «Vis alt» i plan tar med mål og 2D-tegning
-- [ ] Redigere (dra) direkte i snitt/fasade – foreløpig velge og endre egenskaper
+- [x] (0.57.0) Tegne 2D direkte på snitt/fasade/oppriss (Tegn 2D …)
+- [ ] Dra modelldeler direkte i snitt/fasade – foreløpig velge og endre egenskaper
 - [ ] Målstil per pennsett/målestokk; assosiative mål som følger veggen når den flyttes
 
 ## Veggskjøter (0.54.0)

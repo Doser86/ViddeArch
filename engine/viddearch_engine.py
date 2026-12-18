@@ -74,7 +74,7 @@ from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.56.0"
+VERSJON = "0.57.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1105,7 +1105,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         return {
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
-            "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(), "typer": self.typer(),
+            "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(alle=True), "typer": self.typer(),
             "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
         }
 
@@ -1517,7 +1517,8 @@ KOMMANDOER = {
     "sjekkNorsk": lambda a: M.sjekk_norsk(),
     "filnavn": lambda a: {"navn": M.filnavn_forslag()},
     "tegningsnummer": lambda a: {"nummer": M.tegningsnummer(a["tegning"])},
-    "planvisning": lambda a: ({"linjer": [], "flater": [], "tekster": []} if M._er_ark(a.get("etasje")) else (setattr(M, "_konstruksjon", "kjerne" if a.get("konstruksjon") == "kjerne" else "hele"), M.planvisning(a["etasje"], a.get("kutt", 1.2)))[1]),
+    "visningsark": lambda a: {**M.visningsark(a.get("tegning")), "status": M.status()},
+    "planvisning": lambda a: (M.arkvisning(a.get("etasje")) if M._er_ark(a.get("etasje")) else (setattr(M, "_konstruksjon", "kjerne" if a.get("konstruksjon") == "kjerne" else "hele"), M.planvisning(a["etasje"], a.get("kutt", 1.2)))[1]),
     "nyttArbeidsark": lambda a: {**M.nytt_arbeidsark(a.get("navn")), "status": M.status()},
     "endreArbeidsark": lambda a: {**M.endre_arbeidsark(a.get("id"), a.get("navn")), "status": M.status()},
     "slettArbeidsark": lambda a: {**M.slett_arbeidsark(a.get("id")), "status": M.status()},

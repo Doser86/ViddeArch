@@ -1323,12 +1323,15 @@ class Tegning:
             return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
+        ekstra = [] if def_.get("_uten_2d") else self._visning_prim(def_.get("id"))
         if def_["type"] == "oppriss":
             sp = self.f.by_guid(def_["rom"])
             _, kote, H = self._rom_polygon(sp)
             info = {"kote": kote, "hoyde": H, "overflater": self.overflater(sp)}
-            return self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info, sjikt=sjikt)
+            t = self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 8.0), kutt=False, navn=def_.get("navn", ""), klipp=info, sjikt=sjikt)
+            return {**t, "prim": t["prim"] + ekstra}
         t = self.tegn_vertikal(def_["p1"], def_["p2"], def_.get("dybde", 50.0), kutt=def_["type"] == "snitt", navn=def_.get("navn", ""), sjikt=sjikt)
+        t["prim"] = t["prim"] + ekstra
         try:
             t["prim"] = t["prim"] + self._detaljmerker(def_.get("id"))
         except Exception:

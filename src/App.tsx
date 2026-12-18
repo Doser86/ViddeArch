@@ -987,7 +987,9 @@ export default function App() {
           const e0 = r?.status?.etasjer?.[0]; if (r && etasjeRef.current === a.id && e0) apneFane({ id: "plan:" + e0.id, navn: e0.navn, modus: "plan", etasje: e0.id });
         } },
       ]} />}
-      {paaArk && modus === "plan" && <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>}
+      {paaArk && modus === "plan" && (() => { const a = ((status as any)?.arbeidsark || []).find((x: any) => x.id === etasjeId);
+        return a?.kilde ? <div className="va-arkmerke">{t("2D på tegningen «{0}»", String(a.navn).replace(/^2D – /, ""))} · <button className="va-lenke" onClick={() => { settModus("tegning"); }}>{t("Tilbake til tegningen")}</button></div>
+          : <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>; })()}
 
       <div className="va-info" style={modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
         <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
@@ -1190,7 +1192,7 @@ export default function App() {
             </button>
           </Fragment>))}
         </nav>
-        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} valgteDeler={valgt} velgDel={(id) => tf.current?.settValgt(id ? [id] : [])} />}
+        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} valgteDeler={valgt} velgDel={(id) => tf.current?.settValgt(id ? [id] : [])} apne2D={(id) => { settEtasjeId(id); settModus("plan"); settMelding(t("Du tegner nå rett på tegningen. Tekst, etiketter, mål, linjer og skravur kommer med på arket.")); }} />}
         {modus === "lister" && <Lister motor={motor} kjor={kjor} status={status} visDel={visDel} />}
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
@@ -1624,7 +1626,7 @@ type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string;
 const SKALAER = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
-function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void }) {
+function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne2D }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void; apne2D?: (id: string) => void }) {
   const klikkStart = useRef<[number, number] | null>(null);
   const [liste, settListe] = useState<TegningDef[]>([]);
   const [valgt, settValgt] = useState<string | null>(start ?? null);
@@ -1770,6 +1772,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel }: { 
           <button onClick={() => eksporterCad("dxf", false)} disabled={!def}>DXF</button>
           {def && ((def as any).type === "snitt" || (def as any).type === "fasade") && <button className={velgDetalj ? "aktiv" : ""} title={t("Dra en ramme på tegningen for å lage en detalj i stor målestokk")}
             onClick={() => settVelgDetalj(!velgDetalj)}>{velgDetalj ? t("Dra en ramme …") : t("Detalj …")}</button>}
+          {def && ["snitt", "fasade", "oppriss"].includes((def as any).type) && apne2D && <button title={t("Åpner tegningen i tegneflaten, så du kan sette etiketter, tekst, mål, linjer og skravur rett på snittet eller fasaden")}
+            onClick={async () => { const r = await kjor("visningsark", { tegning: def.id }); if (r?.id) apne2D(r.id); }}>{t("Tegn 2D …")}</button>}
           <button onClick={() => eksporterCad("dwg", false)} disabled={!def || !kanDwg} title={kanDwg ? "" : t("DWG-eksport er ikke tilgjengelig i denne installasjonen")}>DWG</button>
           <span className="va-skille" />
           <button onClick={() => eksporterPdf(true)} className="hoved">{t("Publiser alle som PDF")}</button>

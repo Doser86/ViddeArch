@@ -691,6 +691,11 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     bokser.forEach((b, i) => { if (midter[i].distanceTo(m0) <= grense) boks.union(b); });
     // i plan skal også mål og 2D-tegning være med i «Vis alt»
     if (this.modus === "plan" && !boks.isEmpty()) for (const a of this.annoListe) for (const q of a.punkter) if (Math.abs(q[0] - m0.x) < grense && Math.abs(q[1] - m0.y) < grense) boks.expandByPoint(new THREE.Vector3(q[0], q[1], boks.min.z));
+    // arbeidsark og 2D på tegninger: underlaget (snittet/fasaden) og 2D-elementene bestemmer utsnittet
+    if (this.modus === "plan" && boks.isEmpty()) {
+      if (this.planGruppe) { const pb = new THREE.Box3().setFromObject(this.planGruppe); if (!pb.isEmpty()) boks.union(pb); }
+      for (const a of this.annoListe) for (const q of a.punkter) boks.expandByPoint(new THREE.Vector3(q[0], q[1], 0));
+    }
     if (boks.isEmpty()) boks.set(new THREE.Vector3(-8, -8, 0), new THREE.Vector3(8, 8, 3));
     const midt = boks.getCenter(new THREE.Vector3()); const str = boks.getSize(new THREE.Vector3());
     if (this.modus === "plan") {
