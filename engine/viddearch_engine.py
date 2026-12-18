@@ -66,7 +66,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.38.0"
+VERSJON = "0.39.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1101,6 +1101,8 @@ KOMMANDOER = {
     "annotasjoner": lambda a: {"annotasjoner": M.annotasjoner(a["etasje"])},
     "endreAnnotasjon": lambda a: {**M.endre_annotasjon(a["id"], a.get("tekst"), a.get("punkter")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
+    "markorer": lambda a: M.markorinnstillinger(),
+    "settMarkorer": lambda a: {**M.sett_markorer(a.get("snitt")), "status": M.status()},
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
     "underlag": lambda a: M.underlag(a["sti"]),
     "kanDwg": lambda a: {"dwg": M.dxf2dwg_sti() is not None},

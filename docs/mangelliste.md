@@ -32,7 +32,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
 - ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ✓ (0.29.0) Detalj fra snitt og fasade (knappen «Detalj …» og dra en ramme på tegningen). ✓ (0.35.0) Arbeidsark: egne 2D-tegneflater uten modell (Prosjektkartet → Arbeidsark → Nytt arbeidsark; høyreklikk for navn/slett), vises i Tegningsboken og kan legges på ark. ✓ (0.36.0) Materialetiketter: Etikett med innhold «Materiale i sjiktet» viser materialet i sjiktet du peker på, og følger modellen. ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ✓ (0.34.0) Kjerne-til-kjerne etter sjiktprioritet: innerveggens kjerne går gjennom overflatesjiktene (gips, puss, flis, membran) på veggen den møter, så kjernene møtes. Bruker IFC-feltet Priority når det er satt.
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
-- ◐ (0.38.0) Tegningstittel kan velges per layout: Standard, Med nummer (sirkel med automatisk tegningsnummer) eller Ingen. ☐ Markørtyper (snitt- og detaljmerker) som kan velges.
+- ◐ (0.38.0) Tegningstittel kan velges per layout: Standard, Med nummer (sirkel med automatisk tegningsnummer) eller Ingen. ✓ (0.39.0) Snittmarkører i planene, med type som kan velges for prosjektet: ISO 128, bare ender, sirkel. ☐ Valgbar type for detaljmerker.
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ☐ Nøkkelnotater (keynotes)
@@ -45,6 +45,9 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+
+- ✓ (0.39.0) Snittlinjene ble ikke vist på plantegningene i det hele tatt (verken på ark eller i tegneflaten). Nå tegnes de etter NS-EN ISO 128-50, og målekjedene legges utenfor markørene.
+- ✓ (0.39.0) Verktøylinjen over tegningsarket rullet, så PDF-, DXF- og Publiser-knappene lå skjult. Nå brytes den over to rader.
 
 - ✓ (0.32.0) Buede vegger ble tegnet med sjiktene som en rett stripe langs korden i plan og på tegninger – nå følger sjikt og skravur buen.
 - ✓ (0.27.0) Når en del fikk en type, ble delens egen PredefinedType tom (IfcOpenShell flytter den til typen). Programmet leste bare delens egen verdi, så himlinger havnet på laget A-Dekke, søyler laget etter himlingen fikk ikke hull, og gulv på grunn ble ikke med i energiberegningen. Nå leses typen riktig overalt (20 steder).

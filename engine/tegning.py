@@ -28,7 +28,7 @@ def b64(arr, dtype):
     return base64.b64encode(np.asarray(arr, dtype=dtype).tobytes()).decode("ascii")
 
 # Strektykkelser på papiret (mm)
-STREK = {"sjikt": 0.13, "kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35, "akse": 0.18, "sone": 0.25, "skravur": 0.1}
+STREK = {"snittlinje": 0.18, "snittmerke": 0.7, "sjikt": 0.13, "kutt": 0.5, "projeksjon": 0.18, "skjult": 0.13, "rom": 0.13, "symbol": 0.18, "maal": 0.13, "ramme": 0.35, "tekst": 0.18, "elektro": 0.25, "vvs": 0.25, "rev": 0.35, "akse": 0.18, "sone": 0.25, "skravur": 0.1}
 ARK = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420), "A1": (841, 594), "A0": (1189, 841)}
 FYLL_KUTT = {"IfcWall": "#4a4f5c", "IfcColumn": "#4a4f5c", "IfcSlab": "#9aa0ad", "IfcRoof": "#9aa0ad", "IfcBeam": "#7d8391",
              "IfcStair": "#c9ccd4", "IfcDoor": "#ffffff", "IfcWindow": "#ffffff"}
@@ -237,6 +237,10 @@ class Tegning:
                 prim += self._vvs_plan(x, zc)
             elif self.er_trapp_lop(x):
                 prim += self._trapp_plan(x, kote, zc)
+        try:
+            prim += self._snittmarkorer(getattr(self, "_skala_naa", 100))
+        except Exception:
+            pass  # markørene skal aldri stoppe tegningen
         if uten_anno:
             return {"prim": prim, "navn": f"Plan – {e.Name or ''}", "type": "plan"}
         # Rom: omriss og navn med areal
@@ -524,9 +528,22 @@ class Tegning:
             ("v", minx, -1, lambda o: abs(o[0] - minx) < 0.5, lambda o: (o[2], o[3]), miny, maxy),
             ("o", maxx, 1, lambda o: abs(o[1] - maxx) < 0.5, lambda o: (o[2], o[3]), miny, maxy),
         )
+        # snittmarkører utenfor bygget: målekjedene på den siden legges utenfor markørene, så de ikke kolliderer
+        mm = getattr(self, "_skala_naa", 100) / 1000.0
+        ender = []
+        try:
+            for sn in self.snitt():
+                ender += [sn["p1"][:2], sn["p2"][:2]]
+        except Exception:
+            pass
         for navn, kant, fortegn, nar, spenn, s0, s1 in sider:
             kjede = sorted({round(s0, 4), round(s1, 4)} | {round(x, 4) for o in apn if nar(o) for x in spenn(o) if s0 < x < s1})
-            nivaer = ([(kjede, 0.8)] if len(kjede) > 2 else []) + [([s0, s1], 1.6 if len(kjede) > 2 else 0.8)]
+            start = 0.8
+            for x, y in ender:
+                ut_, langs = ((y - kant) * fortegn, x) if navn in ("s", "n") else ((x - kant) * fortegn, y)
+                if 0 < ut_ < 4.0 and s0 - 1.0 <= langs <= s1 + 1.0:
+                    start = max(start, ut_ + 14 * mm)
+            nivaer = ([(kjede, start)] if len(kjede) > 2 else []) + [([s0, s1], start + 0.8 if len(kjede) > 2 else start)]
             for liste, off in nivaer:
                 for i in range(len(liste) - 1):
                     p, q = liste[i], liste[i + 1]
@@ -966,6 +983,65 @@ class Tegning:
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
+    MARKORTYPER = ("iso", "kort", "sirkel")
+
+    def markorinnstillinger(self):
+        d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer") or {} if self.f is not None else {}
+        snitt = d.get("Snitt") if d.get("Snitt") in self.MARKORTYPER else "iso"
+        return {"snitt": snitt, "typer": list(self.MARKORTYPER)}
+
+    def sett_markorer(self, snitt):
+        if snitt not in self.MARKORTYPER:
+            raise ValueError("Ukjent markørtype")
+
+        def fn():
+            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer", {"Snitt": snitt})
+            return self.markorinnstillinger(), set()
+        return self.kjor(fn)[0]
+
+    def _snittmarkorer(self, skala):
+        """Snittlinjer i planen (NS-EN ISO 128-50): tynn strek-prikk-linje, tykk i endene og der den knekker, med piler
+        som viser synsretningen og snittets bokstav. Typen velges for prosjektet: iso, kort (bare endene) eller sirkel (ArchiCAD)."""
+        mm = float(skala) / 1000.0  # én millimeter på papiret, i meter i modellen
+        art = self.markorinnstillinger()["snitt"]
+        prim = []
+        for sn in self.snitt():
+            p1, p2 = np.array(sn["p1"][:2], float), np.array(sn["p2"][:2], float)
+            L = float(np.linalg.norm(p2 - p1))
+            if L < 1e-6:
+                continue
+            u = (p2 - p1) / L
+            se = np.array([-u[1], u[0]])  # synsretningen, som i snittegningen
+            navn = (sn.get("navn") or "").strip()
+            bokstav = navn[6:].strip() if navn.lower().startswith("snitt ") else navn
+            bokstav = bokstav or "A"
+            ende = min(10 * mm, L / 3)
+            if art == "iso":
+                prim.append({"t": "linje", "a": tuple(p1 + u * ende), "b": tuple(p2 - u * ende), "lag": "snittlinje", "strekprikk": True, "snittmerke": True})
+            for p, inn in ((p1, u), (p2, -u)):
+                if art in ("iso", "kort"):
+                    prim.append({"t": "linje", "a": tuple(p), "b": tuple(p + inn * ende), "lag": "snittmerke", "snittmerke": True})
+                    # pil i synsretningen fra enden av linjen
+                    rot = p + inn * (2 * mm)
+                    spiss = rot + se * (7 * mm)
+                    b1 = rot + se * (3.5 * mm) + inn * (1.6 * mm)
+                    b2 = rot + se * (3.5 * mm) - inn * (1.6 * mm)
+                    prim.append({"t": "linje", "a": tuple(rot), "b": tuple(rot + se * (3.5 * mm)), "lag": "snittlinje", "snittmerke": True})
+                    prim.append({"t": "flate", "ytre": [tuple(spiss), tuple(b1), tuple(b2), tuple(spiss)], "hull": [], "fyll": "#111111", "lag": "snittlinje", "snittmerke": True})
+                    tp = p - inn * (3.5 * mm) + se * (3.5 * mm) - np.array([0.0, 1.7 * mm])
+                    prim.append({"t": "tekst", "p": tuple(tp), "tekst": bokstav, "h": 5.0, "lag": "tekst", "anker": "midt", "snittmerke": True})
+                else:  # sirkel med bokstav og en fylt trekant mot synsretningen (som ArchiCAD)
+                    r = 4 * mm
+                    c = p - inn * r
+                    prim.append({"t": "linje", "a": tuple(c + inn * r), "b": tuple(p + inn * ende), "lag": "snittmerke", "snittmerke": True})
+                    prim.append({"t": "sirkel", "p": tuple(c), "r": r, "lag": "snittlinje", "snittmerke": True})
+                    prim.append({"t": "flate", "ytre": [tuple(c + se * (1.9 * r)), tuple(c + inn * r * 0.7 + se * r * 0.714), tuple(c - inn * r * 0.7 + se * r * 0.714), tuple(c + se * (1.9 * r))],
+                                 "hull": [], "fyll": "#111111", "lag": "snittlinje", "snittmerke": True})
+                    prim.append({"t": "tekst", "p": (float(c[0]), float(c[1] - 1.4 * mm)), "tekst": bokstav, "h": 4.0, "lag": "tekst", "anker": "midt", "snittmerke": True})
+            if art == "sirkel":
+                prim.append({"t": "linje", "a": tuple(p1 + u * ende), "b": tuple(p2 - u * ende), "lag": "snittlinje", "strekprikk": True, "snittmerke": True})
+        return prim
+
     def snitt(self):
         ut = []
         for a in self.alle("IfcAnnotation"):
@@ -1113,6 +1189,7 @@ class Tegning:
         sj = def_.get("sjikt", "auto")
         sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
+        self._skala_naa = float(def_.get("skala") or 100)
         self._konstruksjon = "kjerne" if def_.get("konstruksjon") == "kjerne" else "hele"
         if self._konstruksjon == "kjerne":
             sjikt = True  # kjernen vises som sjikt, ellers er det ingenting å skille
@@ -1197,6 +1274,8 @@ class Tegning:
                 ut.append(f'<path d="{d}" fill="{fyll}" fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"{st}/>')
             elif p["t"] == "linje":
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
+                if p.get("strekprikk"):
+                    st = ' stroke-dasharray="8 1.2 0.6 1.2"'  # lang strek – prikk (snittlinje, ISO 128)
                 ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"{st}/>')
             elif p["t"] == "sirkel" and p.get("stiplet"):
                 ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}" stroke-dasharray="1.6 1"/>')

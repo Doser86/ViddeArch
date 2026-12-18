@@ -421,7 +421,7 @@ class Planvisning:
         overst = {}
         for p in t["prim"]:
             lag = p.get("lag") or "projeksjon"
-            st = bool(p.get("stiplet"))
+            st = bool(p.get("stiplet") or p.get("strekprikk"))
             if p["t"] == "flate" and regler and p.get("el"):
                 if p["el"] not in overst:
                     overst[p["el"]] = self.overstyring_for(p["el"], regler)

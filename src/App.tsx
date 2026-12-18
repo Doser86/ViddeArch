@@ -1469,6 +1469,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const [renovering, settRenovering] = useState("");
   const [sjikt, settSjikt] = useState<"auto" | "alltid" | "aldri">("auto");
   const [konstruksjon, settKonstruksjon] = useState<"hele" | "kjerne">("hele");
+  const [markor, settMarkor] = useState("iso");
+  useEffect(() => { motor("markorer").then((r: any) => settMarkor(r.snitt)).catch(() => {}); }, [motor, status?.sti]);
   const [velgDetalj, settVelgDetalj] = useState(false);
   const detaljStart = useRef<null | { x: number; y: number }>(null);
   const [detaljRamme, settDetaljRamme] = useState<null | { x: number; y: number; w: number; h: number }>(null);
@@ -1575,6 +1577,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
           <label title={t("Som ArchiCADs delvis visning av konstruksjon: «Bare kjerne» viser bare stendere, isolasjon, betong og mur – uten gips, kledning og membraner")}>{t("Konstruksjon")}<select value={konstruksjon} onChange={(e) => settKonstruksjon(e.target.value as any)}>
             <option value="hele">{t("Hele")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
+          <label title={t("Hvordan snittlinjer vises i planene: ISO 128 (strek-prikk-linje med tykke ender og piler), bare endene med piler, eller sirkel med bokstav (som ArchiCAD). Gjelder hele prosjektet.")}>{t("Snittmarkør")}<select value={markor} onChange={async (e) => { const v = e.target.value; settMarkor(v); await kjor("settMarkorer", { snitt: v }); settOppfrisk((x: number) => x + 1); }}>
+            <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
           <span className="va-skille" />
