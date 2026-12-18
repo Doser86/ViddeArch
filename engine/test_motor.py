@@ -163,7 +163,11 @@ M.sett_overflater([rid], {"gulv": "Parkett eik 14", "vegg": "Malt hvit", "himlin
 q = M.overflateliste()["rader"][0]["mengde"]
 assert abs(q["gulv"] - 15.56) < 0.02 and abs(q["lister"] - (q["omkrets"] - 0.9)) < 0.01
 assert abs(q["veggNetto"] - (q["veggBrutto"] - 0.9 * 2.1 - 1.2 * 1.2)) < 0.01
-assert len(M.lag_belegg([rid])[0]["nye"]) == 2
+_nye = M.lag_belegg([rid])[0]["nye"]
+assert len(_nye) == 3  # gulv, himling og gulvlist
+_list = next(M.f.by_guid(g) for g in _nye if M.f.by_guid(g).PredefinedType == "SKIRTINGBOARD")
+_L = __import__("ifcopenshell.util.element", fromlist=["x"]).get_pset(_list, "ViddeArch_Belegg")["Lengde"]
+assert q["omkrets"] - 0.9 - 0.3 < _L < q["omkrets"] - 0.9  # listen stopper ved gerikten, litt utenfor døråpningen
 opp = [d for d in M.tegninger() if d["type"] == "oppriss"]
 assert len(opp) == 4 and M.tegn(opp[0])["prim"]
 for b in __import__("bibliotek").BIBLIOTEK:
