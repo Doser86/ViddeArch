@@ -836,3 +836,11 @@ _lt = M.lag_med_type(lambda: M.tak([(1700, 0), (1712, 0), (1712, 14), (1700, 14)
 _lt = _lt[0]["id"] if isinstance(_lt, tuple) else _lt["id"]
 assert [x for x in M.regelkontroll()["funn"] if x["id"] == "sperre-spenn" and _lt in x["ids"]], "lange sperrer skal varsles"
 print("Sperrespenn ok")
+# høye stendere i bærevegg varsles, men ikke i en vanlig innervegg
+_e0 = M.status()["etasjer"][0]["id"]
+_hb = M.vegg((1800, 0), (1804, 0), _e0, _sty["Bærevegg tre 98"], 3.6)[0]["id"]
+_hi = M.vegg((1810, 0), (1814, 0), _e0, _sty["Innervegg 98"], 3.6)[0]["id"]
+M.stenderverk([_hb, _hi])
+_fh = [x for x in M.regelkontroll()["funn"] if x["id"] == "stender-hoyde"]
+assert _fh and _hb in _fh[0]["ids"] and _hi not in _fh[0]["ids"], _fh
+print("Stenderhøyde ok")

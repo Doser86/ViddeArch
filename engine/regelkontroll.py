@@ -205,6 +205,35 @@ class Regelkontroll:
                             lengst = max(lengst, self.tilm(q))
             if lengst > maks + 0.05:
                 lange_s.append(d["Tak"])
+        # stendere i bærende vegger og yttervegger: høye stendere for dimensjonen (tommelfingerregel: lengde ≈ 30 × stenderdybden)
+        hoye = []
+        for a in self.f.by_type("IfcElementAssembly"):
+            d = uel.get_pset(a, "ViddeArch_Stenderverk") or {}
+            if not d.get("Vegg") or "Stendere" not in d:
+                continue
+            try:
+                h = float(str(d.get("Dimensjon", "")).split("×")[1]) / 1000
+            except Exception:
+                continue
+            lengst = 0.0
+            for rel in getattr(a, "IsDecomposedBy", []) or []:
+                for m in rel.RelatedObjects:
+                    if m.Name == "Stender":
+                        q = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
+                        if q:
+                            lengst = max(lengst, self.tilm(q))
+            if lengst > 30 * h + 0.05:
+                try:
+                    w = self.f.by_guid(d["Vegg"])
+                except Exception:
+                    continue
+                wc = uel.get_pset(w, "Pset_WallCommon") or {}
+                ty = uel.get_type(w)
+                tn = (ty.Name or "") if ty else ""
+                if wc.get("LoadBearing") or wc.get("IsExternal") or tn.startswith(("Yttervegg", "Bærevegg")):
+                    hoye.append(d["Vegg"])
+        if hoye:
+            legg("stender-hoyde", f"{len(hoye)} vegger har høyere stendere enn vanlig for dimensjonen (ca. 30 × stenderdybden) – kontroller knekking med statiker eller velg større dimensjon", hoye)
         if lange_s:
             legg("sperre-spenn", f"{len(lange_s)} tak har lengre sperrer enn vanlig for dimensjonen (ca. 22 × sperrehøyden ved c/c 600) – kontroller med spenntabell, snølast eller statiker", lange_s)
         if lange:
