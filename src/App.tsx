@@ -1827,6 +1827,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
         <label><span>{t("Høyde")}</span><input type="number" value={hoyde} onChange={(x) => settHoyde(x.target.value)}
           onBlur={() => hoyde !== mm(e.hoyde) && parseFloat(hoyde) > 0 && kjor("vegghoyde", { id: e.id, hoyde: parseFloat(hoyde) / 1000 })}
           onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>}
+        {(e as any).veggende && <Veggendefelt id={e.id} d={(e as any).veggende} kjor={kjor} />}
         <div><span></span><small>{e.parametrisk ? t("Parametrisk") : t("Kan ikke endres parametrisk (modellen har fri form).")}</small></div>
       </>}
       <label><span>{t("Renovering")}</span><select value={statusAv(e)} onChange={(x) => kjor("settStatus", { ids: [e.id], status: x.target.value })}>
@@ -2466,6 +2467,18 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
   </>;
+}
+function Veggendefelt({ id, d, kjor }: { id: string; d: { start: string; slutt: string; vinkelStart: number; vinkelSlutt: number; koblet: string[] }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const rad = (ende: "start" | "slutt") => {
+    const koblet = d.koblet.includes(ende === "start" ? "ATSTART" : "ATEND");
+    const form = ende === "start" ? d.start : d.slutt; const v = ende === "start" ? d.vinkelStart : d.vinkelSlutt;
+    return <div key={ende} title={koblet ? t("Enden er koblet til en annen vegg") : ""}><span>{ende === "start" ? t("Veggende start") : t("Veggende slutt")}</span>
+      <select disabled={koblet} value={koblet ? "rett" : form} onChange={(x) => kjor("veggende", { ids: [id], ende, form: x.target.value, vinkel: v })}>
+        <option value="rett">{t("Rett")}</option><option value="rund">{t("Rund")}</option><option value="skra">{t("Skrå")}</option></select>
+      {form === "skra" && !koblet && <><input type="number" step="5" min={5} max={75} defaultValue={v} style={{ width: 54 }} onBlur={(x) => { const n = parseFloat(x.target.value); if (n && n !== v) kjor("veggende", { ids: [id], ende, form: "skra", vinkel: n }); }} /><i>°</i></>}
+    </div>;
+  };
+  return <>{rad("start")}{rad("slutt")}</>;
 }
 function Skallfelt({ id, d, kjor }: { id: string; d: { pil: number; tykkelse: number; fot: number; materiale: string }; kjor: (c: string, a?: unknown) => Promise<any> }) {
   const sett = async (a: Record<string, unknown>) => { const r = await kjor("endreSkall", { id, ...a }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
