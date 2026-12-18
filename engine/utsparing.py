@@ -5,6 +5,7 @@ import math
 import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.placement as upl
+import ifcopenshell.util.element as uel
 
 API = ifcopenshell.api.run
 
@@ -70,4 +71,39 @@ class Utsparing:
             self._pset(ap, "ViddeArch_Utsparing", {"Form": form, "Bredde": float(bredde), "Hoyde": float(hoyde), "Underkant": float(underkant),
                                                    "Dybde": float(d) if nisje else 0.0, "Side": side})
             return {"id": ap.GlobalId, "nisje": nisje}, {v.GlobalId, ap.GlobalId}
+        return self.kjor(fn)
+
+    def utsparing_data(self, el):
+        d = uel.get_pset(el, "ViddeArch_Utsparing") or {}
+        vert = next((r.RelatingBuildingElement for r in el.VoidsElements or []), None)
+        senter = None
+        if vert is not None:
+            vm = upl.get_local_placement(vert.ObjectPlacement)
+            om = upl.get_local_placement(el.ObjectPlacement)
+            lok = np.linalg.inv(vm) @ om
+            senter = self.tilm(lok[0][3]) + float(d.get("Bredde") or 0) / 2
+        return {"form": d.get("Form") or "rektangel", "bredde": d.get("Bredde"), "hoyde": d.get("Hoyde"), "underkant": d.get("Underkant"),
+                "dybde": (d.get("Dybde") or None) or None, "side": d.get("Side") or "ute", "vegg": vert.GlobalId if vert is not None else None,
+                "avstand": senter, "nisje": el.PredefinedType == "RECESS"}
+
+    def endre_utsparing(self, gid, bredde=None, hoyde=None, underkant=None, form=None, dybde="uendret", side=None):
+        """Endrer mål og type på en utsparing/nisje: den bygges på nytt på samme sted i veggen."""
+        try:
+            el = self.f.by_guid(gid)
+        except RuntimeError:
+            raise ValueError("Utsparingen finnes ikke lenger") from None
+        if not (el.is_a("IfcOpeningElement") and uel.get_pset(el, "ViddeArch_Utsparing")):
+            raise ValueError("Dette er ikke en utsparing")
+        d = self.utsparing_data(el)
+        if not d["vegg"]:
+            raise ValueError("Utsparingen står ikke i en vegg lenger")
+        ny = {"bredde": float(bredde) if bredde is not None else d["bredde"], "hoyde": float(hoyde) if hoyde is not None else d["hoyde"],
+              "underkant": float(underkant) if underkant is not None else d["underkant"], "form": form or d["form"],
+              "dybde": d["dybde"] if dybde == "uendret" else (float(dybde) if dybde else None), "side": side or d["side"]}
+
+        def fn():
+            vegg = d["vegg"]
+            API("root.remove_product", self.f, product=el)
+            res, berort = self.utsparing(vegg, d["avstand"], ny["bredde"], ny["hoyde"], ny["underkant"], ny["form"], ny["dybde"], ny["side"])
+            return {"id": res["id"], "erstattet": gid}, set(berort) | {gid}
         return self.kjor(fn)

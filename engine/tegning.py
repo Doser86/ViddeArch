@@ -438,6 +438,11 @@ class Tegning:
             except Exception:
                 continue
             if art == "maal" and len(pts) >= 3:
+                if d.get("Tilknytning"):
+                    try:
+                        pts = self.maal_punkter_naa(d, pts)
+                    except Exception:
+                        pass
                 prim += self._maalkjede(pts[:-1], pts[-1], d, getattr(self, "_skala_naa", 100))
             elif art == "tekst" and pts:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
@@ -598,6 +603,11 @@ class Tegning:
                                                    **{k: str(v) for k, v in (ekstra or {}).items()}})
             if ark is not None:
                 API("group.assign_group", self.f, products=[a], group=ark)
+            elif art == "maal":
+                try:
+                    self.knytt_maal(a)  # målet følger veggene og delene det måler til
+                except Exception:
+                    pass
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
@@ -610,7 +620,12 @@ class Tegning:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             if d.get("Art"):
                 pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
-                rad = {"id": a.GlobalId, "art": d.get("Art"), "punkter": pts, "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")}
+                if d.get("Art") == "maal" and len(pts) >= 3 and d.get("Tilknytning"):
+                    try:
+                        pts = [list(p) for p in self.maal_punkter_naa(d, [tuple(p) for p in pts])]
+                    except Exception:
+                        pass
+                rad = {"id": a.GlobalId, "art": d.get("Art"), "punkter": pts, "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde"), "assosiativt": bool(d.get("Tilknytning"))}
                 if d.get("Art") == "maal" and len(pts) >= 3:
                     # tegneflaten viser målet med akkurat de samme linjene som tegningen
                     try:

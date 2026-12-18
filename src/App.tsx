@@ -1583,6 +1583,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRailing" && (e as any).rekkverk && <Rekkverkfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
+      {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {e.lag.length > 0 && <>
         <h4>{t("Lag")}</h4>
         {e.lag.map((l, i) => <div key={i}><span>{l.materiale}</span><b>{mm(l.tykkelse)} mm</b></div>)}
@@ -2073,6 +2074,26 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
 }
 
 /** Taket kan endres etter plassering: taktype, vinkel, tykkelse, utstikk og høyde for takfoten. Hjørnehåndtakene endrer omrisset. */
+/** Utsparing/nisje: mål og type kan endres etter plassering (bygges på nytt på samme sted i veggen). */
+function Utsparingfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const u = (e as any).utsparing; const mm = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 1000)));
+  const [f, settF] = useState({ bredde: mm(u.bredde), hoyde: mm(u.hoyde), underkant: mm(u.underkant), dybde: mm(u.dybde) || "100" });
+  useEffect(() => settF({ bredde: mm(u.bredde), hoyde: mm(u.hoyde), underkant: mm(u.underkant), dybde: mm(u.dybde) || "100" }), [e.id]);
+  const endre = async (ekstra: Record<string, unknown>) => { const r = await kjor("endreUtsparing", { id: e.id, ...ekstra }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
+  const tall = (k: keyof typeof f, navn: string, felt: string) => <label><span>{navn}</span><input type="number" step="10" value={f[k]} onChange={(x) => settF({ ...f, [k]: x.target.value })}
+    onBlur={() => { const v = parseFloat(f[k]); if (v >= 0 && String(f[k]) !== mm(u[felt])) endre({ [felt]: v / 1000 }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
+  return <>
+    <h4>{u.nisje ? t("Nisje") : t("Utsparing")}</h4>
+    <label><span>{t("Form")}</span><select value={u.form} onChange={(x) => endre({ form: x.target.value })}><option value="rektangel">{t("Rektangel")}</option><option value="rund">{t("Rund")}</option></select></label>
+    {tall("bredde", u.form === "rund" ? t("Diameter") : t("Bredde"), "bredde")}
+    {u.form !== "rund" && tall("hoyde", t("Høyde"), "hoyde")}
+    {tall("underkant", t("Underkant"), "underkant")}
+    <label><span>{t("Type")}</span><select value={u.nisje ? "nisje" : "gjennom"} onChange={(x) => endre({ dybde: x.target.value === "nisje" ? (parseFloat(f.dybde) || 100) / 1000 : null })}><option value="gjennom">{t("Gjennomgående")}</option><option value="nisje">{t("Nisje")}</option></select></label>
+    {u.nisje && <>{tall("dybde", t("Dybde"), "dybde")}
+      <label><span>{t("Fra")}</span><select value={u.side} onChange={(x) => endre({ side: x.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></label></>}
+  </>;
+}
+
 function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null; punkter: number[][]; gavler: number[] };
   const [v, settV] = useState({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) });

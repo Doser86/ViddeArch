@@ -69,12 +69,12 @@ from arbeidsark import Arbeidsark  # noqa: E402
 from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
-from maalstil import Maalstil  # noqa: E402
+from maalstil import Maalstil, AssosiativeMaal  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.57.0"
+VERSJON = "0.58.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -97,7 +97,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot, Utsparing, Takopplett):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1086,6 +1086,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                                     "inntrinn": self.tilm(q["TreadLength"]) if q.get("TreadLength") else None})
         if el.is_a("IfcRailing"):
             ut["rekkverk"] = self.rekkverk_data(el)
+        if el.is_a("IfcOpeningElement") and uel.get_pset(el, "ViddeArch_Utsparing"):
+            ut["utsparing"] = self.utsparing_data(el)
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["slag"] = getattr(el, "OperationType", None)
@@ -1352,6 +1354,7 @@ KOMMANDOER = {
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys()), "kategorier": {k: [{"navn": n, "deler": v[2], "farge": v[3]} for n, v in o.items()] for k, o in __import__("bibliotek").KATEGORIER.items()}},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
+    "endreUtsparing": lambda a: med_geometri(M.endre_utsparing(a.get("id"), a.get("bredde"), a.get("hoyde"), a.get("underkant"), a.get("form"), a.get("dybde", "uendret"), a.get("side"))),
     "utsparing": lambda a: med_geometri(M.utsparing(a.get("vegg"), a.get("avstand", 0), a.get("bredde", 0.2), a.get("hoyde", 0.2), a.get("underkant", 0), a.get("form", "rektangel"), a.get("dybde"), a.get("side", "ute"), a.get("navn"))),
     "takopplett": lambda a: med_geometri(M.takopplett(a.get("punkt") or [0, 0], a.get("tak"), a.get("bredde", 2.4), a.get("fronthoyde", 1.6), a.get("taktype", "saltak"), a.get("vinkel"), a.get("veggtykkelse", 0.15), a.get("utstikk", 0.3), a.get("taktykkelse"), a.get("vindu", True), a.get("vinduBredde"), a.get("vinduHoyde"), a.get("brystning", 0.2))),
     "multipliser": lambda a: med_geometri(M.multipliser(a.get("ids") or [], a.get("art", "rekke"), a.get("antall", 3), a.get("dx"), a.get("dy"), a.get("vinkel"), a.get("senter"), a.get("fordel", False))),
@@ -1534,7 +1537,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

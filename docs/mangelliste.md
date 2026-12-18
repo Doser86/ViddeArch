@@ -111,7 +111,8 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] «Vis alt» i plan tar med mål og 2D-tegning
 - [x] (0.57.0) Tegne 2D direkte på snitt/fasade/oppriss (Tegn 2D …)
 - [ ] Dra modelldeler direkte i snitt/fasade – foreløpig velge og endre egenskaper
-- [ ] Målstil per pennsett/målestokk; assosiative mål som følger veggen når den flyttes
+- [x] (0.58.0) Assosiative mål: punkter på veggens hjørner og på søyler, dører, vinduer, bjelker og dekker følger delen når den flyttes, roteres eller endres
+- [ ] Målstil per pennsett/målestokk
 
 ## Veggskjøter (0.54.0)
 - [x] Hjørner bygges som butt-skjøt, ikke gjæring: én vegg går gjennom, den andre butter (3D og IFC-geometri)
@@ -127,7 +128,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Kopiering av vegger tar med dører, vinduer og åpninger (før fulgte de ikke med)
 - [x] Utsparing i vegg (nytt verktøy): rektangulær eller rund gjennomføring, eller nisje med valgt dybde fra inn- eller utsiden – IfcOpeningElement OPENING/RECESS
 - [x] Utsparinger vises som gjennomsiktige bokser og kan velges, flyttes og slettes
-- [ ] Endre mål på en utsparing etter plassering (i dag: slett og sett inn på nytt)
+- [x] (0.58.0) Endre form, mål, underkant og type (gjennomgående/nisje) på en valgt utsparing
 - [ ] Utsparing vist med kryss i plan når den ligger under kuttplanet
 
 ## Tak og grupper (0.56.0)

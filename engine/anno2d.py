@@ -54,6 +54,10 @@ class Anno2D:
                 if len(punkter) != len(a[1]):
                     raise ValueError("Antall punkter kan ikke endres her")
                 self._sett_anno_punkter(el, a[0], [(float(p[0]), float(p[1])) for p in punkter])
+                try:
+                    self.knytt_maal(el)  # nye målepunkter: knyttes på nytt til det de treffer
+                except Exception:
+                    pass
             if tekst is not None:
                 if a[0] == "ViddeArch_Situasjon":
                     el.Name = str(tekst)
