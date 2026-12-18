@@ -499,6 +499,8 @@ export default function App() {
   const [visRom3d, settVisRom3d] = useState(false);
   const [kveld, settKveld] = useState(false);
   const [mvoDialog, settMvoDialog] = useState(false);
+  const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp") !== "0"; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem("va.avsthjelp", avstHjelp ? "1" : "0"); } catch { /* */ } if (tf.current) (tf.current as any).avstandshjelpPaa = avstHjelp; }, [avstHjelp]);
   const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
   const [underlagDialog, settUnderlagDialog] = useState(false);
   const underlagData = useRef<{ sti: string; linjer?: Float32Array; bilde?: HTMLCanvasElement; pw?: number; ph?: number } | null>(null);
@@ -1289,6 +1291,7 @@ export default function App() {
     ] },
     { navn: t("Vis"), punkter: [
       { navn: t("Modellvisning …"), gjor: () => settMvoDialog(true) },
+      { navn: t("Avstandshjelp"), haket: avstHjelp, gjor: () => settAvstHjelp((v) => !v) },
       { navn: t("Plan"), tast: "F2", haket: modus === "plan", gjor: () => settModus("plan") },
       { navn: t("3D-vindu"), tast: "F3", haket: modus === "3d", gjor: () => settModus("3d") },
       { navn: t("Tegninger"), tast: "F4", haket: modus === "tegning", gjor: () => settModus("tegning") },

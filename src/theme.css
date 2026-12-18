@@ -636,3 +636,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 /* dialog som står til høyre uten å dekke planen, så endringene kan ses mens man blar */
 .va-dialog-bak.va-dialog-side { background: transparent; pointer-events: none; display: flex; justify-content: flex-end; align-items: flex-start; padding: 120px 16px 0 0; }
 .va-dialog-bak.va-dialog-side .va-dialog { pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
+
+/* avstandshjelp: avstander fra markøren til nærmeste kant */
+.va-avstand { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-size: 10.5px; padding: 1px 4px; border-radius: 4px;
+  background: rgba(8, 47, 73, .85); color: #a5f3fc; white-space: nowrap; z-index: 4; font-variant-numeric: tabular-nums; }

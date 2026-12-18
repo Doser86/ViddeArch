@@ -14,7 +14,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Trapp (løp, repos, vendetrinn, spiral) | Rett, L, U, vendetrinn, spiral | ✓ |
 | Rekkverk (på trapp, fritt, typer) | Rekkverk, rekkverk på trapp, rampe, stakitt | ✓ |
 | Dør, vindu, hjørnevindu, veggende | Alle, formede vinduer, sidefelt, leddport, åpningsvinkel i 3D, detaljsnitt med karm/glass, utvendig omramming, koblede åpninger | ✓ |
-| Objekt og lampe (bibliotek) | Bibliotek, egne objekter, import | ◐ lamper som lyskilder mangler |
+| Objekt og lampe (bibliotek) | Bibliotek, egne objekter, import , lamper som lyskilder (lumen, kelvin, spredning, kveldsvisning) | ✓ |
 | Sone (rom) | Rom, soner, kategorier, BRA/BTA | ✓ |
 | Terreng (mesh) | Terreng, høydepunkter, terrengflater | ✓ |
 | Morph | Morph med håndtak | ✓ |
@@ -43,7 +43,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Juster og fordel, grupper, lås | ✓ | ✓ |
 | Visningsrekkefølge (legg øverst/nederst) | Rediger → Legg øverst/nederst (0.127) | ✓ |
 | Magisk stav, sporing, hjelpelinjer, festepunkter | ✓ | ✓ |
-| Avstandshjelp (Distance Guides, AC 28) | – | ☐ |
+| Avstandshjelp (Distance Guides, AC 28) | Avstand fra markøren til nærmeste kant i x og y mens du tegner (Vis → Avstandshjelp), hjelpelinjer | ✓ |
 | Bolske operasjoner (Solid Element Operations) | ✓ | ✓ |
 | Tilpass til tak/dekke (Trim to Roof) | ✓ | ✓ |
 
@@ -57,7 +57,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Fylltyper (egne skraveringsmønstre) | Fylltyper med linjefamilier og strek (0.141) | ✓ |
 | Tekststiler | Tekststiler (0.130) | ✓ |
 | Overfør attributter mellom prosjekter (Attribute Manager) | Hent attributter fra prosjekt (0.132) | ✓ |
-| Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon | ◐ |
+| Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon, Vis → Modellvisning (grupper av deler av/på i alle visninger) | ✓ |
 | Renovering | ✓ | ✓ |
 | Favoritter, typer | ✓ | ✓ |
 | Egenskapsbehandler | ✓ | ✓ |

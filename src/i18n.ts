@@ -2276,6 +2276,7 @@ const O: Record<string, [string, string, string]> = {
   "L-elementer i randsonen": ["L-elements in the edge zone", "L-Elemente im Randbereich", "Elementy L w strefie krawędziowej"],
   "Plater og kubbing mellom bjelker": ["Boards and blocking between joists", "Platten und Füllhölzer zwischen Balken", "Płyty i przewiązki między belkami"],
   "Terreng og vegetasjon": ["Terrain and vegetation", "Gelände und Vegetation", "Teren i roślinność"],
+  "Avstandshjelp": ["Distance guides", "Abstandshilfe", "Prowadnice odległości"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

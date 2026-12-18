@@ -651,6 +651,7 @@ export class Tegneflate {
     this.scene.background = m === "3d" ? this.himmel : null;
     if (this.kveld || this.lampeLys.length) this.byggLampelys();
     if (this.guideGruppe) this.guideGruppe.visible = m === "plan";
+    this.skjulAvstandshjelp();
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
     this.kontrollPlan.enabled = m === "plan";
@@ -1294,7 +1295,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   }
 
   // ---------- verktøy ----------
-  settVerktoy(v: Verktoy) {
+  settVerktoy(v: Verktoy) { this.skjulAvstandshjelp();
     this.verktoy = v; this.avsluttTegning(); this.grep = null;
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.h.hint(v);
@@ -1645,7 +1646,45 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (this.verktoy === "dor" || this.verktoy === "vindu" || this.verktoy === "utsparing") this.forhandAapning(p0);
     else this.forhandTegning();
     this.visHjelpelinjer();
+    this.visAvstandshjelp(p);
     this.rendre();
+  }
+
+  // ---------- avstandshjelp (som Distance Guides i ArchiCAD): avstand fra markøren til nærmeste kant i x og y ----------
+  avstandshjelpPaa = true;
+  private avstLapper: HTMLDivElement[] = [];
+  private avstGruppe: THREE.Group | null = null;
+  private skjulAvstandshjelp() {
+    this.avstLapper.forEach((d) => { d.style.display = "none"; });
+    if (this.avstGruppe) { this.hjelp.remove(this.avstGruppe); this.avstGruppe.traverse((o) => (o as THREE.Line).geometry?.dispose()); this.avstGruppe = null; }
+  }
+  private visAvstandshjelp(p: THREE.Vector3) {
+    this.skjulAvstandshjelp();
+    if (!this.avstandshjelpPaa || this.modus !== "plan" || this.verktoy === "velg" || this.verktoy === "dor" || this.verktoy === "vindu" || this.verktoy === "utsparing") return;
+    const fc = this.fangCache; if (!fc) return;
+    const P = new THREE.Vector2(p.x, p.y); const maks = 15;
+    const z = (this.etasje?.kote ?? 0) + 0.025;
+    const g = new THREE.Group(); const mat = new THREE.LineDashedMaterial({ color: 0x22d3ee, dashSize: 0.08, gapSize: 0.06, depthTest: false });
+    let i = 0;
+    for (const d of [new THREE.Vector2(1, 0), new THREE.Vector2(-1, 0), new THREE.Vector2(0, 1), new THREE.Vector2(0, -1)]) {
+      let best = maks;
+      for (const k of fc.kanter) {
+        // stråle P + t·d mot segment a–b
+        const e = k.b.clone().sub(k.a); const den = d.x * e.y - d.y * e.x; if (Math.abs(den) < 1e-9) continue;
+        const w = k.a.clone().sub(P); const t1 = (w.x * e.y - w.y * e.x) / den; const u = (w.x * d.y - w.y * d.x) / den;
+        if (t1 > 0.005 && t1 < best && u >= -1e-6 && u <= 1 + 1e-6) best = t1;
+      }
+      if (best >= maks) continue;
+      const Q = P.clone().addScaledVector(d, best);
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(P.x, P.y, z), new THREE.Vector3(Q.x, Q.y, z)]), mat);
+      ln.computeLineDistances(); ln.renderOrder = 9; g.add(ln);
+      let lapp = this.avstLapper[i];
+      if (!lapp) { lapp = document.createElement("div"); lapp.className = "va-avstand"; this.vert.appendChild(lapp); this.avstLapper[i] = lapp; }
+      const m = this.tilSkjerm((P.x + Q.x) / 2, (P.y + Q.y) / 2, z); const r = this.vert.getBoundingClientRect();
+      lapp.textContent = visLengde(best); lapp.style.left = `${m.x - r.left}px`; lapp.style.top = `${m.y - r.top}px`; lapp.style.display = "block";
+      i++;
+    }
+    if (g.children.length) { this.avstGruppe = g; this.hjelp.add(g); }
   }
 
   /** Veggkroppen for et strekk a–b slik veggen blir med valgt tykkelse og referanselinje. */
