@@ -844,3 +844,8 @@ M.stenderverk([_hb, _hi])
 _fh = [x for x in M.regelkontroll()["funn"] if x["id"] == "stender-hoyde"]
 assert _fh and _hb in _fh[0]["ids"] and _hi not in _fh[0]["ids"], _fh
 print("Stenderhøyde ok")
+_kv = M.kappliste()
+assert _kv["volum"] > 0 and abs(_kv["vekt"] - sum(b["vekt"] for b in _kv["bestilling"])) <= len(_kv["bestilling"]), (_kv["volum"], _kv["vekt"])
+_b = next(b for b in _kv["bestilling"] if b["dimensjon"] == "48×198")
+assert abs(_b["volum"] - 0.048 * 0.198 * _b["brutto"]) < 0.002
+print("Kappliste volum ok")

@@ -344,3 +344,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.180.0) Vis → Bygg alt trevirke på nytt (stenderverk, bjelkelag, sperrer, takstoler og lekter i hele prosjektet, ett angresteg). Gradsperrer (dobbel bredde) og mønebord får riktig dimensjon i kapplista.
 - ✓ (0.181.0) Regelkontrollen varsler lange sperrer for dimensjonen (tommelfingerregel ca. 22 × sperrehøyden ved c/c 600), på fire språk.
 - ✓ (0.182.0) Regelkontrollen varsler høye stendere i bærevegger og yttervegger (tommelfingerregel ca. 30 × stenderdybden). Vanlige innervegger varsles ikke.
+- ✓ (0.183.0) Kapplista viser volum (m³) og vekt (kg, anslag 450 kg/m³) per dimensjon og summert, også i CSV og Excel.

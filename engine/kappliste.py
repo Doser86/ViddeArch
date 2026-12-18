@@ -2,6 +2,7 @@
 # gruppert på dimensjon og lengde, og et bestillingsforslag i handelslengder (kappet med minst mulig svinn).
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import csv
+import re
 import io
 import ifcopenshell.util.element as uel
 
@@ -185,10 +186,15 @@ class Kappliste:
             teller, svinn, lange = self._bestilling(ls)
             netto = sum(ls)
             brutto = sum(h * a for h, a in teller.items()) + lange
+            tall = [float(x) for x in re.findall(r"\d+(?:[.,]\d+)?", dim.replace(",", "."))[:2]]
+            tverr = tall[0] * tall[1] / 1e6 if len(tall) == 2 else 0.0
+            vol = tverr * brutto
             bestilling.append({"dimensjon": dim, "lengder": [{"lengde": h, "antall": a} for h, a in sorted(teller.items())],
+                               "volum": round(vol, 3), "vekt": round(vol * TETTHET_TRE),
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
-        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "plater": self.plater(), "isolasjon": self.isolasjon()}
+        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler),
+                "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)), "plater": self.plater(), "isolasjon": self.isolasjon()}
 
     def kappliste_excel(self, sti):
         from egen_xlsx import skriv_xlsx
@@ -202,12 +208,13 @@ class Kappliste:
         for r in d["rader"]:
             w.writerow([r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], str(r["lm"]).replace(".", ",")])
         w.writerow([])
-        w.writerow(["Bestilling", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %"])
+        w.writerow(["Bestilling", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Volum m³", "Vekt kg"])
         for x in d["bestilling"]:
             for i, l in enumerate(x["lengder"]):
                 w.writerow([x["dimensjon"], str(l["lengde"]).replace(".", ","), l["antall"],
                             str(x["netto"]).replace(".", ",") if i == 0 else "", str(x["brutto"]).replace(".", ",") if i == 0 else "",
-                            str(x["svinn"]).replace(".", ",") if i == 0 else ""])
+                            str(x["svinn"]).replace(".", ",") if i == 0 else "", str(x["volum"]).replace(".", ",") if i == 0 else "",
+                            x["vekt"] if i == 0 else ""])
         w.writerow([])
         w.writerow(["Plater", "Bredde (mm)", "Lengde (mm)", "Antall", "Netto m²", "Brutto m²", "Svinn %"])
         for p in d["plater"]:
@@ -220,12 +227,15 @@ class Kappliste:
         return b.getvalue()
 
 
+TETTHET_TRE = 450  # kg/m³, konstruksjonsvirke C24 med vanlig fuktighet (anslag for transport og løft)
+
+
 def kappliste_ark(d):
     """Kapplista som ark til Excel: kappliste, bestilling, plater og isolasjon."""
     ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Antall", "Løpemeter"],
             "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5]},
-           {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm"],
-            "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"]] for b in d["bestilling"] for l in b["lengder"]], "tall": [1, 2, 3, 4, 5, 6]},
+           {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm", "Volum m³", "Vekt kg"],
+            "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"], b.get("volum", 0), b.get("vekt", 0)] for b in d["bestilling"] for l in b["lengder"]], "tall": [1, 2, 3, 4, 5, 6, 7, 8]},
            {"navn": "Plater", "kolonner": ["Materiale", "Bredde (mm)", "Lengde (mm)", "Antall", "Netto m²", "Brutto m²", "Svinn %"],
             "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
            {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],
