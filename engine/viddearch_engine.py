@@ -70,7 +70,7 @@ from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
 
-VERSJON = "0.50.0"
+VERSJON = "0.51.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -699,6 +699,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ute_ = bool((uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal"))
             if foring or terskel > 0:
                 self._legg_til_foring(r, bredde, hoyde, dybde, yy_, y0, tykkelse, dor, bool(ute_), foring, terskel, speil)
+            try:
+                self._stil_aapning(r, dor)
+            except Exception:
+                pass  # farger er pynt; åpningen skal settes inn uansett
             API("geometry.assign_representation", self.f, product=el, representation=r)
             lok = np.eye(4)
             # plassering i veggtykkelsen: senter, mot utside (ytterste 50 mm innenfor ytterlivet) eller mot innside
@@ -740,6 +744,50 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
         return self.kjor(fn)
+
+    def _overflatestil(self, navn, rgb, gjennomsiktig=0.0):
+        """Én overflatestil per navn (gjenbrukes), så andre IFC-program viser samme farger."""
+        for st in self.f.by_type("IfcSurfaceStyle"):
+            if st.Name == navn:
+                return st
+        stil = API("style.add_style", self.f, name=navn)
+        API("style.add_surface_style", self.f, style=stil, ifc_class="IfcSurfaceStyleShading",
+            attributes={"SurfaceColour": {"Name": None, "Red": rgb[0], "Green": rgb[1], "Blue": rgb[2]}, "Transparency": float(gjennomsiktig)})
+        return stil
+
+    def _stil_aapning(self, rep, dor):
+        """Farger på dør- og vindusgeometrien: glass blått og gjennomsiktig, karm, ramme, sprosser, foring og gerikt
+        malt hvitt, terskel i eik. Glass kjennes igjen som tynne deler midt i åpningen."""
+        import ifcopenshell.geom
+        st = ifcopenshell.geom.settings()
+        boks = []
+        for it in rep.Items:
+            try:
+                v_ = np.array(ifcopenshell.geom.create_shape(st, it).verts).reshape(-1, 3)
+                boks.append((it, v_.min(0), v_.max(0)))
+            except Exception:
+                boks.append((it, None, None))
+        gyldige = [b for b in boks if b[1] is not None]
+        if not gyldige:
+            return
+        Z0 = min(b[1][2] for b in gyldige)
+        glass = self._overflatestil("Glass", (0.62, 0.76, 0.84), 0.65)
+        hvit = self._overflatestil("Malt treverk hvit" if not dor else "Dør hvit", (0.93, 0.93, 0.9) if not dor else (0.92, 0.91, 0.88))
+        eik = self._overflatestil("Eik terskel", (0.72, 0.56, 0.36))
+        for it, lo, hi in boks:
+            if lo is None:
+                continue
+            tynn = (hi[1] - lo[1]) < 0.015 and (hi[0] - lo[0]) > 0.05 and (hi[2] - lo[2]) > 0.05
+            if tynn and not dor:
+                s_ = glass
+            elif dor and hi[2] - Z0 <= 0.045 and lo[2] - Z0 >= -0.001 and (hi[0] - lo[0]) > 0.3:
+                s_ = eik  # terskel: lav og bred helt nederst
+            else:
+                s_ = hvit
+            try:
+                API("style.assign_item_style", self.f, item=it, style=s_)
+            except Exception:
+                pass
 
     def _legg_til_foring(self, rep, bredde, hoyde, dybde, yy, y0, T, dor, ute, foring, terskel, speil):
         """Foring i smygen fra karmen inn til veggflaten, innvendig sålbenk under vinduet, gerikt 12 × 58 rundt på veggen

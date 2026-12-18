@@ -87,6 +87,7 @@ TILFELLER = [
     ("bjelkehull", {"id": "x", "avstand": 1}), ("bjelkehull", {}),
     ("buetBjelke", {"p1": [0, 0], "p2": [1, 0], "p3": [2, 0], "etasje": "x"}),
     ("settNokkelnotater", {"liste": [{"kode": "A"}, {"kode": "A"}]}), ("settNokkelnotater", {"liste": None}),
+    ("endreAapning", {"id": "x", "bredde": 1}),
     ("bueKant", {"id": "x", "indeks": 0, "punkt": [0, 0]}),
     ("endreAapning", {"id": "finnesikke", "sprosser": "2x2"}),
     ("endreAapning", {"id": "finnesikke", "foring": False, "terskel": 0.02}),

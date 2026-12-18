@@ -1080,6 +1080,8 @@ const O: Record<string, [string, string, string]> = {
   "Ny kode": ["New code", "Neuer Code", "Nowy kod"],
   "Nøkkelliste": ["Keynote list", "Schlüsselliste", "Lista notatek"],
   "Ingen nøkkelnotater ennå": ["No keynotes yet", "Noch keine Schlüsselnotizen", "Brak notatek kluczowych"],
+  "Mål i 3D": ["Measure in 3D", "Messen in 3D", "Pomiar w 3D"],
+  "Klikk to punkter på modellen i 3D. Punktet fester seg til nærmeste hjørne. Esc fjerner målene.": ["Click two points on the model in 3D. The point snaps to the nearest corner. Esc clears the measurements.", "Klicken Sie zwei Punkte am Modell in 3D. Der Punkt rastet an der nächsten Ecke ein. Esc entfernt die Messungen.", "Kliknij dwa punkty na modelu w 3D. Punkt przyciąga się do najbliższego narożnika. Esc usuwa pomiary."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

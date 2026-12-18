@@ -44,7 +44,17 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
+## 3D og visning (0.51.0)
+
+- ✓ Mål i 3D: klikk to punkter på modellen (fester seg til hjørner), viser lengde og høydeforskjell; Esc fjerner.
+- ✓ Origo (prosjektets nullpunkt) vises i plan og 3D med X/Y/Z-akser.
+- ✓ Vinduer og dører har IFC-stiler: glass gjennomsiktig blått, karm/ramme/sprosser/foring hvite, terskel eik.
+- ◐ 3D-utseende: tynnere og lysere kantlinjer. ☐ Teksturer, bedre materialer på vegger og tak, vurdering på maskin med skjermkort.
+- ☐ Målene fra planen vist i 3D.
+
 ## Feil funnet underveis
+
+- ✓ (0.51.0) Lagret visning/kamera ble ikke tegnet før musa ble beveget (settKameraTilstand tegnet ikke på nytt).
 
 - ✓ (0.47.0) Bjelker over kuttplanet ble ikke vist i planen i det hele tatt. Nå vises de stiplet med omrisset sett ovenfra (opp til etasjen over), både på arket og i tegneflaten.
 

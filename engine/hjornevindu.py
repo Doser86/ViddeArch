@@ -116,7 +116,12 @@ class Hjornevindu:
             else:
                 gx0, gx1 = (t_m - forlenge_glass) - x0, fx1 - ft
             boks(gx0, gx1, -gt / 2, gt / 2, ft, h - ft)       # glass, stumpt mot glasset i den andre veggen
-            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, items))
+            rep_ = sb.get_representation(self.body, items)
+            try:
+                self._stil_aapning(rep_, False)
+            except Exception:
+                pass
+            API("geometry.assign_representation", self.f, product=el, representation=rep_)
             el.OverallWidth, el.OverallHeight = P(x1 - x0), P(h)
             lok = np.eye(4)
             lok[0][3], lok[1][3], lok[2][3] = P(x0), P(yg), P(br)

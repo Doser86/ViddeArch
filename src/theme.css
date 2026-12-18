@@ -453,3 +453,6 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-tegning-midt > .va-info { flex-wrap: wrap; overflow-x: visible; row-gap: 4px; padding-top: 4px; padding-bottom: 4px; }
 .va-nokler { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin: 8px 0; }
 .va-nokler .va-rad { display: flex; gap: 6px; align-items: center; }
+.va-etiketter div.maal3d { background: #f59e0b; color: #111; font-weight: 600; font-size: 12px; padding: 2px 6px; border-radius: 4px; transform: translate(-50%, -50%); white-space: nowrap; text-shadow: none; }
+.va-etiketter div.maal3d span { font-weight: 400; margin-left: 6px; opacity: .8; }
+.va-etiketter div.origo { font-size: 10px; color: #e5e7eb; opacity: .8; transform: translate(6px, 4px); text-shadow: 0 0 3px #000; }

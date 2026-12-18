@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim" | "fasade";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -75,7 +75,7 @@ export class Tegneflate {
   private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
   // tynne, dempede kanter i 3D (som ArchiCADs konturer), så materialene og lyset bærer bildet
-  private kantMat = new THREE.LineBasicMaterial({ color: 0x1b1e2b, transparent: true, opacity: 0.28 });
+  private kantMat = new THREE.LineBasicMaterial({ color: 0x3a3d4a, transparent: true, opacity: 0.18 });
   private kutt = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.2);
   private rutenett: THREE.GridHelper;
   private ray = new THREE.Raycaster();
@@ -184,6 +184,7 @@ export class Tegneflate {
 
     this.festMerke = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.1, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false }));
     this.festMerke.renderOrder = 10; this.festMerke.visible = false; this.hjelp.add(this.festMerke);
+    this.lagOrigo();
 
     const c = this.renderer.domElement;
     c.addEventListener("pointermove", (e) => this.peker(e));
@@ -299,6 +300,7 @@ export class Tegneflate {
       this.settModus("plan"); this.orto.position.fromArray(k.pos); if (k.zoom) this.orto.zoom = k.zoom; this.orto.updateProjectionMatrix();
       this.kontrollPlan.target.fromArray(k.mal); this.kontrollPlan.update();
     }
+    this.rendre(); // lagret visning/kamera vises med en gang, ikke først når musa beveges
     this.rendre();
   }
   settModus(m: "plan" | "3d") {
@@ -313,6 +315,7 @@ export class Tegneflate {
   settEtasje(e: { id: string; kote: number; hoyde: number } | null) {
     this.etasje = e; this.fangCache = null; this.spor = [];
     this.rutenett.position.z = e ? e.kote : 0;
+    this.origo.position.z = e ? e.kote + 0.01 : 0;
     this.avsluttTegning();
     this.oppdaterSynlighet();
     this.rendre();
@@ -761,6 +764,16 @@ export class Tegneflate {
       const v = a.p.clone().project(this.orto);
       ut.push(`<div class="${a.ramme ? "merke" : "anno"}" style="left:${((v.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - v.y) / 2) * this.vert.clientHeight}px">${esc(a.tekst)}</div>`);
     }
+    {
+      const o = new THREE.Vector3(0, 0, this.modus === "plan" ? (this.etasje?.kote ?? 0) : 0).project(this.kamera());
+      if (o.z < 1 && Math.abs(o.x) <= 1 && Math.abs(o.y) <= 1) ut.push(`<div class="origo" style="left:${((o.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - o.y) / 2) * this.vert.clientHeight}px">0,0</div>`);
+    }
+    if (this.modus === "3d") for (const m of this.maalinger3d) {
+      const c = m.a.clone().add(m.b).multiplyScalar(0.5).project(this.perspektiv); if (c.z > 1) continue;
+      const L = m.a.distanceTo(m.b), dz = m.b.z - m.a.z;
+      const mmTxt = (x: number) => Math.round(x * 1000).toLocaleString("nb-NO");
+      ut.push(`<div class="maal3d" style="left:${((c.x + 1) / 2) * this.vert.clientWidth}px;top:${((1 - c.y) / 2) * this.vert.clientHeight}px">${mmTxt(L)} mm${Math.abs(dz) > 0.0005 ? `<span>Δz ${dz > 0 ? "+" : ""}${mmTxt(dz)}</span>` : ""}</div>`);
+    }
     this.etiketter.innerHTML = ut.join("");
   }
 
@@ -1109,6 +1122,12 @@ export class Tegneflate {
 
   private async klikk(e: PointerEvent) {
     if (e.button !== 0) return;
+    if (this.verktoy === "maal3d" && this.modus === "3d") {
+      const p = this.treff3d(e); if (!p) return;
+      if (!this.maal3dStart) this.maal3dStart = p;
+      else { this.maalinger3d.push({ a: this.maal3dStart, b: p }); this.maal3dStart = null; }
+      this.tegnMaal3d(); return;
+    }
     if (this.verktoy === "velg") {
       if (this.grep) {
         const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
@@ -1367,6 +1386,62 @@ export class Tegneflate {
     this.settValgt(st.shift ? [...new Set([...this.valgt, ...ut])] : ut);
   }
 
+  // ---------- origo (prosjektets nullpunkt, som ArchiCADs origosymbol) ----------
+  private origo = new THREE.Group();
+  private lagOrigo() {
+    const akse = (x: number, y: number, z: number, farge: number) => {
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(x, y, z)]),
+        new THREE.LineBasicMaterial({ color: farge, depthTest: false, transparent: true, opacity: 0.95 }));
+      l.renderOrder = 15; return l;
+    };
+    this.origo.add(akse(1, 0, 0, 0xef4444), akse(0, 1, 0, 0x22c55e), akse(0, 0, 1, 0x3b82f6));
+    // ring og kryss: synlig i planen også når aksene ligger flatt
+    const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 33 }, (_, i) => new THREE.Vector3(Math.cos((i / 32) * Math.PI * 2) * 0.25, Math.sin((i / 32) * Math.PI * 2) * 0.25, 0))),
+      new THREE.LineBasicMaterial({ color: 0xe5e7eb, depthTest: false, transparent: true, opacity: 0.8 }));
+    ring.renderOrder = 15; this.origo.add(ring);
+    this.origo.userData.origo = true;
+    this.hjelp.add(this.origo);
+  }
+
+  // ---------- måling i 3D ----------
+  private maal3dStart: THREE.Vector3 | null = null;
+  private maalinger3d: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
+  private maal3dGruppe = new THREE.Group();
+  /** Punktet på modellen under markøren; fester seg til nærmeste hjørne i trekanten når det er innen 10 piksler. */
+  private treff3d(e: PointerEvent): THREE.Vector3 | null {
+    this.ray.setFromCamera(this.ndc(e), this.kamera());
+    const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).map((el) => el.masker[0]);
+    const t = this.ray.intersectObjects(synlige, false)[0];
+    if (!t) return null;
+    let p = t.point.clone();
+    if (t.face) {
+      const pos = (t.object as THREE.Mesh).geometry.getAttribute("position");
+      const r = this.renderer.domElement.getBoundingClientRect();
+      let best = 10;
+      for (const i of [t.face.a, t.face.b, t.face.c]) {
+        const q = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(t.object.matrixWorld);
+        const s_ = q.clone().project(this.kamera());
+        const d = Math.hypot(((s_.x + 1) / 2) * r.width + r.left - e.clientX, ((1 - s_.y) / 2) * r.height + r.top - e.clientY);
+        if (d < best) { best = d; p = q; }
+      }
+    }
+    return p;
+  }
+  private tegnMaal3d() {
+    this.maal3dGruppe.clear();
+    const mat = new THREE.LineBasicMaterial({ color: 0xf59e0b, depthTest: false });
+    const prikk = new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false });
+    for (const m of this.maalinger3d) {
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([m.a, m.b]), mat); l.renderOrder = 20; this.maal3dGruppe.add(l);
+      for (const q of [m.a, m.b]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), prikk); k.position.copy(q); k.renderOrder = 20; this.maal3dGruppe.add(k); }
+    }
+    if (this.maal3dStart) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), prikk); k.position.copy(this.maal3dStart); k.renderOrder = 20; this.maal3dGruppe.add(k); }
+    if (!this.maal3dGruppe.parent) this.hjelp.add(this.maal3dGruppe);
+    this.rendre();
+  }
+  /** Fjerner målene i 3D (Esc). */
+  nullstillMaal3d() { this.maalinger3d = []; this.maal3dStart = null; this.tegnMaal3d(); }
+
   private treffId(e: PointerEvent): string | undefined {
     this.ray.setFromCamera(this.ndc(e), this.kamera());
     const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && !(el.pakke.ifcLag && this.lasteLag.has(el.pakke.ifcLag))).flatMap((el) => el.masker);
@@ -1402,6 +1477,7 @@ export class Tegneflate {
       const pts = g.node!.pts.filter((_, i) => i !== g.node!.i);
       void this.h.endreOmriss?.(g.id, pts); return;
     }
+    if (e.key === "Escape" && this.verktoy === "maal3d") { this.nullstillMaal3d(); this.oppdaterEtiketter(); return; }
     if (e.key === "Escape") { if (this.grep) { this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else this.settValgt([]); return; }
     if (!this.punkter.length || this.verktoy === "velg") return;
     if (e.key === "Tab") { e.preventDefault(); this.aktivtFelt = this.aktivtFelt === "lengde" ? "vinkel" : "lengde"; this.forhandTegning(); this.rendre(); return; }

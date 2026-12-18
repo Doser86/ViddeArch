@@ -95,6 +95,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "skravur", navn: "Skravur", tast: "", ikon: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8", gruppe: 3 },
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
+  { id: "maal3d", navn: "Mål i 3D", tast: "", ikon: "M4 20L20 4 M4 20l3-1-2-2z M20 4l-3 1 2 2z M9 15l2 2 M12 12l2 2", gruppe: 3 },
   { id: "fasade", navn: "Fasade", tast: "", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M12 14a2 2 0 1 0 0.01 0", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
   { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
@@ -712,6 +713,7 @@ export default function App() {
       case "tekst": return t("Klikk der teksten skal stå.");
       case "sky": return t("Klikk hjørnene rundt det som er endret. Enter lukker skyen.");
       case "snitt": return np ? t("Klikk sluttpunktet. Snittet ser mot venstre side av linjen.") : t("Klikk startpunktet for snittlinjen.");
+      case "maal3d" as any: return t("Klikk to punkter på modellen i 3D. Punktet fester seg til nærmeste hjørne. Esc fjerner målene.");
       case "fasade": return np ? t("Klikk sluttpunktet. Fasaden ser mot venstre side av linjen (mot bygget).") : t("Klikk startpunktet for fasadelinjen, foran den delen av bygget du vil vise.");
       case "elektro": return t("Klikk der punktet skal sitte. Høyden er over gulvet.");
       case "kabel": return t("Klikk punktene langs kabelføringen. Enter avslutter.");
@@ -726,7 +728,7 @@ export default function App() {
 
   // ---------- skjermbildet ----------
   // ---------- menylinje og hurtigmeny ----------
-  const verktoyPunkter = (g: number): MenyPunkt[] => VERKTOY.filter((v) => v.gruppe === g).map((v) => ({ navn: t(v.navn), ikon: v.ikon, tast: v.tast || undefined, haket: verktoy === v.id, gjor: () => { settModus("plan"); settVerktoy(v.id); } }));
+  const verktoyPunkter = (g: number): MenyPunkt[] => VERKTOY.filter((v) => v.gruppe === g).map((v) => ({ navn: t(v.navn), ikon: v.ikon, tast: v.tast || undefined, haket: verktoy === v.id, gjor: () => { settModus(v.id === "maal3d" ? "3d" : "plan"); settVerktoy(v.id); } }));
   const valgteIds = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
   const menyer: { navn: string; punkter: MenyPunkt[] }[] = [
     { navn: t("Fil"), punkter: [
@@ -1084,7 +1086,7 @@ export default function App() {
         <nav className="va-verktoy">
           {VERKTOY.map((v, i) => (<Fragment key={v.id}>
             {(i === 0 || VERKTOY[i - 1].gruppe !== v.gruppe) && SEKSJONER[v.gruppe] && <span className="va-verktoy-seksjon">{t(SEKSJONER[v.gruppe])}</span>}
-            <button className={verktoy === v.id ? "på" : ""} onClick={() => settVerktoy(v.id)} title={`${t(v.navn)}${v.tast ? ` (${v.tast})` : ""}`}>
+            <button className={verktoy === v.id ? "på" : ""} onClick={() => { if (v.id === "maal3d") settModus("3d"); settVerktoy(v.id); }} title={`${t(v.navn)}${v.tast ? ` (${v.tast})` : ""}`}>
               <Ikon d={v.ikon} /><span>{t(v.navn)}</span>
             </button>
           </Fragment>))}
