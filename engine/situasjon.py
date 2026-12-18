@@ -124,7 +124,7 @@ class Situasjon:
                     for l in getattr(s, "geoms", [s]):
                         if l.geom_type == "LineString" and l.length > 0:
                             c = list(l.coords)
-                            prim.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "skravur"})
+                            prim.append({"t": "linje", "a": c[0], "b": c[-1], "lag": "skravur", "fotavtrykk": True})
                     k += 0.8
             c = fot.representative_point()
             prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": f"BYA {fot.area:.1f} m²".replace(".", ","), "h": 2.5, "lag": "tekst"})

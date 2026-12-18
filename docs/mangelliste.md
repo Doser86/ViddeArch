@@ -192,3 +192,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Dra-kanten mellom panelene lyser ikke lenger etter at du har dratt; rullefeltet i verktøylinjen vises bare når musen er over
 - [x] Bjelketyper: dekkes av profilbiblioteket og favoritter (★) i Bjelke-verktøyet
 - [ ] Morph: dra i flater og hjørner i 3D (trykk/trekk)
+- [x] Feil: skravuren for byggets fotavtrykk fra situasjonsplanen ble vist inne i bygget i nederste etasje (0.66.1)
