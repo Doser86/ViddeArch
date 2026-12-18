@@ -232,3 +232,15 @@ ri, _ = M.importer(objsti, (2, 2), e, navn="Testobjekt")
 assert M._mesh(M.f.by_guid(ri["nye"][0]))[0][:, 0].max() > 2.3
 print("Steg 8 ok")
 print("OK – motoren virker")
+
+# ark med tegninger må kunne tegnes (feil i 0.72–0.108: målestokkteksten krasjet), og tegningslisten følger arkene
+_e0 = M.etasjer()[0]["id"]
+M.ny_layout("T10 Test plan", "A3", [{"tegning": "plan-" + _e0, "skala": 100}])
+_L = M.layouter()["layouter"]
+_L[-1]["tittelstil"] = "nummer"
+M.sett_layouter(_L)
+for _lay in M.layouter()["layouter"]:
+    assert "<svg" in M.svg_layout(_lay["id"])["svg"]
+_tl = M.tegn({"id": "liste-ark", "type": "liste"})
+assert any(q.get("tekst") == "T10 Test plan" for q in _tl["prim"])
+print("Ark og tegningsliste ok")

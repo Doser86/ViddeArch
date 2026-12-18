@@ -126,8 +126,7 @@ class Layoutbok:
         i = ramme.rfind("</svg>")
         return {"svg": ramme[:i] + "".join(deler) + ramme[i:], "ark": ark, "navn": lay["navn"]}
 
-    @staticmethod
-    def _tegningstittel(stil, x, y, tittel, skala, nr, bredde):
+    def _tegningstittel(self, stil, x, y, tittel, skala, nr, bredde):
         """Tegningstittel under hver tegning på arket. standard: tittel, strek og målestokk. nummer: sirkel med
         tegningsnummeret til venstre, tittel over streken og målestokk under (vanlig i norske tegningssett). ingen: uten tittel."""
         if stil == "ingen":

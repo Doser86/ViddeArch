@@ -4,6 +4,7 @@ Tabellen lages fra modellen hver gang arket tegnes, så den alltid stemmer med p
 SKJEMA = {
     "liste-dor": ("Dørliste", [("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Slag", 2.2), ("Brann", 1.6), ("Lyd", 1.4), ("Ute", 1.0)]),
     "liste-vindu": ("Vindusliste", [("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Brystning", 2.0), ("U-verdi", 1.8), ("Ute", 1.0)]),
+    "liste-ark": ("Tegningsliste", [("Nr.", 1.6), ("Tittel", 6.4), ("Ark", 1.2), ("Målestokk", 2.4), ("Rev.", 1.2), ("Dato", 2.2)]),
     "liste-rom": ("Romliste", [("Nr.", 1.4), ("Navn", 4.8), ("Etasje", 2.2), ("Areal m²", 2.0), ("Høyde", 1.6), ("Volum m³", 2.0)]),
 }
 SLAG = {"SINGLE_SWING_LEFT": "Venstre", "SINGLE_SWING_RIGHT": "Høyre", "DOUBLE_DOOR_SINGLE_SWING": "Dobbel", "SLIDING_TO_LEFT": "Skyve", "SLIDING_TO_RIGHT": "Skyve"}
@@ -49,7 +50,26 @@ class Skjema:
                 ut.append({"id": "liste-rom", "type": "liste", "navn": "Romliste"})
         except Exception:
             pass
+        try:
+            if self.layouter()["layouter"]:
+                ut.append({"id": "liste-ark", "type": "liste", "navn": "Tegningsliste"})
+        except Exception:
+            pass
         return ut
+
+    def _ark_revisjon(self, lay, alle):
+        """Siste revisjon og dato for et ark (som i tittelfeltet): skyene i tegningene på arket og revisjonenes omfang."""
+        koder = set()
+        for p in lay.get("tegninger") or []:
+            tdef = alle.get(p["tegning"])
+            if tdef is None or tdef.get("type") == "liste":
+                continue  # lister har ingen skyer (og tegningslisten skal ikke tegne seg selv)
+            try:
+                koder |= {str(q.get("revkode")) for q in self.tegn({**tdef, "skala": p["skala"]})["prim"] if q.get("revkode")}
+            except Exception:
+                pass
+        revs = self.revisjoner_for({"navn": lay["navn"], "prim": [{"revkode": k} for k in koder]})
+        return revs[-1] if revs else {}
 
     def tegn_skjema(self, sid):
         navn, kol = SKJEMA[sid]
@@ -70,6 +90,14 @@ class Skjema:
                     u = r.get("uverdi")
                     rader.append([r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, br,
                                   (f"{float(u):.2f}".replace(".", ",") if u not in (None, "") else ""), "Ja" if r.get("utvendig") else ""])
+        elif sid == "liste-ark":
+            alle = {d["id"]: d for d in self.tegninger()}
+            for lay in self.layouter()["layouter"]:
+                skalaer = sorted({p["skala"] for p in lay.get("tegninger") or [] if (alle.get(p["tegning"]) or {}).get("type") != "liste"})
+                sk = self.skalatekst(skalaer[0]) if len(skalaer) == 1 else ("Som vist" if skalaer else "")
+                r = self._ark_revisjon(lay, alle)
+                rader.append([lay.get("nummer") or "", lay.get("navn") or "", lay.get("ark") or "A3", sk, r.get("rev") or "", r.get("dato") or ""])
+            return {"prim": tabell_prim(kol, rader, f"{navn} ({len(rader)})"), "navn": navn, "type": "liste"}
         else:
             for r in sorted(self.romliste()["rader"], key=lambda x: (x.get("etasje") or "", x.get("nummer") or "")):
                 rader.append([r.get("nummer") or "", r.get("navn") or "", r.get("etasje") or "", f"{float(r.get('areal') or 0):.1f}".replace(".", ","),
