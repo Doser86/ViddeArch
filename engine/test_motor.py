@@ -765,3 +765,11 @@ M.endre_tak(_tt3, vinkel=35)
 _tt3 = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 1300][0]
 assert M.takstol_data(M.f.by_guid(_tt3)) and not M._sperrer_for(_tt3)
 print("Takstoler ok")
+# stendere i plan når det er slått på: treflate med kryss over veggsjiktene
+M.sett_rammeverk(vis2d=True)
+_pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala": 20})["prim"]
+assert any(q.get("fyll") == "#e8cfa4" for q in _pt)
+M.sett_rammeverk(vis2d=False)
+_pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala": 20})["prim"]
+assert not any(q.get("fyll") == "#e8cfa4" for q in _pt)
+print("Stendere i plan ok")

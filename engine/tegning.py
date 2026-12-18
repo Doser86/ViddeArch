@@ -226,6 +226,7 @@ class Tegning:
         nett = self._nett(elementer)
         kuttfelt = []
         veggkutt = []
+        rammekutt = []
         for eid, (klasse, v, f, el) in nett.items():
             if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
@@ -235,6 +236,9 @@ class Tegning:
                 poly = self._polygoner([(a[:2], b[:2]) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append(poly)
+                    if hasattr(self, "_rammesamling") and self._rammesamling(el) is not None:
+                        rammekutt.append((el, poly))  # tegnes over veggsjiktene, ellers dekker sjiktfyllet dem
+                        continue
                     if sjikt and el.is_a("IfcWall") and self._lag_bruk(el) is not None:
                         veggkutt.append((el, poly, lambda q, zc=zc: np.array([q[0], q[1], zc]), el.GlobalId))
                         continue
@@ -256,6 +260,16 @@ class Tegning:
                 for el, poly, P3, gid in veggkutt:
                     sj += self._sjikt_prim(el, poly, P3, gid) or []
             prim += sj
+        # kuttet trevirke (stendere, sviller): treflate med kryss, som vanlig for gjennomskåret virke
+        for el, poly in rammekutt:
+            for g in getattr(poly, "geoms", [poly]):
+                if g.geom_type != "Polygon":
+                    continue
+                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [], "fyll": "#e8cfa4", "lag": "sjikt", "el": el.GlobalId})
+                x0, y0, x1, y1 = g.bounds
+                if min(x1 - x0, y1 - y0) > 0.02 and max(x1 - x0, y1 - y0) < 0.6:
+                    prim.append({"t": "linje", "a": (x0, y0), "b": (x1, y1), "lag": "skravur", "el": el.GlobalId})
+                    prim.append({"t": "linje", "a": (x0, y1), "b": (x1, y0), "lag": "skravur", "el": el.GlobalId})
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
