@@ -271,7 +271,7 @@ export default function App() {
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
     etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
-    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
+    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -513,6 +513,10 @@ export default function App() {
         else if (v === "soyle") await kjor("profilsoyle", { punkt: pkt[0], etasje, system: p.soSystem, dim: p.soDim, hoyde: p.soH === "" ? null : Number(p.soH) / 1000, vinkel: Number(p.soVinkel) || 0, baerende: p.soBaer, utvendig: p.soUte });
         else if (v === "bjelke") await kjor("profilbjelke", { p1: pkt[0], p2: pkt[1], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
           overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, sluttkant: p.bjSk === "" ? null : Number(p.bjSk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte });
+        else if (v === "trapp" && p.trappForm === "spiral") {
+          const r = await kjor("spiraltrapp", { senter: pkt[0], etasje, radius: p.spiralR, motKlokka: p.spiralMotKlokka, materiale: p.trappMat === "betong" ? "betong" : p.trappMat === "tre" ? "tre" : "stål" });
+          if (r?.trinn) settMelding(t("Spiraltrapp: {0} opptrinn à {1} mm, inntrinn {2} mm på ganglinjen", r.trinn, Math.round(r.opptrinn * 1000), Math.round(r.inntrinn * 1000)));
+        }
         else if (v === "trapp") {
           const r = await kjor("trappLop", { punkter: pkt, etasje, bredde: p.trappB, materiale: p.trappMat, typeNavn: p.typeNavn.trapp || null });
           if (r?.formel) settMelding(t("Trapp: {0} opptrinn à {1} mm, inntrinn {2} mm. 2 × opptrinn + inntrinn = {3} mm (vanlig anbefaling er 600–630).", r.trinn, Math.round(r.opptrinn * 1000), Math.round(r.inntrinn * 1000), Math.round(r.formel * 1000)));
@@ -730,7 +734,7 @@ export default function App() {
     const f = tf.current; if (!f) return;
     f.veggTykkelse = veggTypeInfo?.tykkelse || 0.2; f.veggRef = param.veggRef as any; f.tegnemaate = param.tegnemaate as any; f.bjelkeBue = param.bjForm === "bue";
     f.soneForm = param.soneType === "fri" || param.soneType.startsWith("band") ? "rektangel" : "sirkel"; f.sporing = sporing;
-    f.trappPunkter = param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB; f.romMetode = param.romMetode as any;
+    f.trappPunkter = param.trappForm === "spiral" ? 1 : param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB; f.romMetode = param.romMetode as any;
   }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.bjForm, param.soneType, sporing, param.trappForm, param.trappB]);
   useEffect(() => { tf.current?.settKuttHoyde(kuttHoyde); }, [kuttHoyde]);
   useEffect(() => { motor("lagliste").then((r) => brukLag(r.lag)).catch(() => {}); }, [motor, status?.sti, (status as any)?.antall]);
@@ -1445,7 +1449,10 @@ export default function App() {
           <Felt tittel={t("Form")}><Valg verdi={param.trappForm} sett={(v) => settParam({ ...param, trappForm: v })} valg={[
             ["rett", t("Rett trapp"), "M5 20V4 M19 20V4 M5 8h14 M5 12h14 M5 16h14"],
             ["L", t("L-trapp med repos"), "M4 20V8h12 M8 20v-8h8 M4 8V4h16v8h-4"],
-            ["U", t("U-trapp med repos"), "M4 20V4h16v16 M10 20V10h4v10 M4 8h6 M14 8h6"]]} /></Felt>
+            ["U", t("U-trapp med repos"), "M4 20V4h16v16 M10 20V10h4v10 M4 8h6 M14 8h6"],
+            ["spiral", t("Spiraltrapp"), "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 12L21 12 M12 12l6.4 6.4 M12 12L12 21 M12 12l-6.4 6.4 M12 12L3 12"]]} /></Felt>
+          {param.trappForm === "spiral" && <><label>{t("Radius")}<Lengde verdi={param.spiralR} steg={50} sett={(v) => settParam({ ...param, spiralR: v })} /></label>
+            <label className="va-hake"><input type="checkbox" checked={param.spiralMotKlokka} onChange={(e) => settParam({ ...param, spiralMotKlokka: e.target.checked })} />{t("Mot klokka opp")}</label></>}
           <label>{t("Bredde")}<Lengde verdi={param.trappB} steg={10} sett={(v) => settParam({ ...param, trappB: v })} /></label>
         </>}
         {verktoy === "rekkverk" && <Felt tittel={t("Type")}><Verktoytype verktoy="rekkverk" vt={vtyper} verdi={param.typeNavn.rekkverk || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, rekkverk: ti.navn }, rekkverkH: ti.p!.hoyde, rekkverkFyll: ti.p!.fylling, rekkverkMat: ti.p!.materiale })} /></Felt>}

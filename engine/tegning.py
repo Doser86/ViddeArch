@@ -305,6 +305,11 @@ class Tegning:
                 prim += self._elplan_symbol(x)
             elif self.er_vvs(x):
                 prim += self._vvs_plan(x, zc)
+            elif x.is_a("IfcStair") and uel.get_pset(x, "ViddeArch_Spiraltrapp"):
+                try:
+                    prim += self._spiraltrapp_plan(x, kote, zc)
+                except Exception:
+                    pass
             elif self.er_trapp_lop(x):
                 prim += self._trapp_plan(x, kote, zc)
             elif x.is_a("IfcCovering") and uel.get_pset(x, "ViddeArch_Fall"):

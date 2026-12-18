@@ -54,7 +54,8 @@ class Trapper:
         return lop, ekte, n, r
 
     def er_trapp_lop(self, el):
-        return el.is_a("IfcStair") and bool(uel.get_pset(el, "ViddeArch_Trapp"))
+        """Trapper med eget plansymbol (løpstrapp og spiraltrapp): ikke vanlig kutt/projeksjon i planen."""
+        return el.is_a("IfcStair") and bool(uel.get_pset(el, "ViddeArch_Trapp") or uel.get_pset(el, "ViddeArch_Spiraltrapp"))
 
     def _trapp_plan(self, el, kote, zc):
         """Trappesymbol i plan: løp med trinnlinjer, repos, bruddlinje ved kuttet, gangpil og antall trinn."""

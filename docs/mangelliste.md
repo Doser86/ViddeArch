@@ -223,3 +223,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.88.0) Forleng/kutt virker også på 2D-linjer: klikk nær enden, så linjen eller veggen den skal treffe.
 - ✓ (0.90.0) Sprøyte (Rediger → Overfør innstillinger til valgte): velg delene, klikk delen du henter fra – type, vegghøyde og dør-/vindusmål overføres.
 - ✓ (0.93.0) Glassfasade kan endres etter plassering: feltbredde, flere losholter, profilbredde og -dybde, og felttype per felt (glass, tett felt, dør i nederste rad) i en klikkbar oversikt. Spesialfeltene (glassfasade, fall, skall, morph, terreng, vegetasjon, buede kanter) vises nå også i sidepanelet, ikke bare i Alle innstillinger.
+- ✓ (0.94.0) Spiraltrapp (Trapp → Form → Spiraltrapp): ett klikk for sentrum, radius og dreieretning; trinnene fordeles etter 2R+G på ganglinjen, midtsøyle, spiler og håndløper som følger spiralen, eget plansymbol med ganglinje.
