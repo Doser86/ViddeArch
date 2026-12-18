@@ -50,6 +50,8 @@ class Layoutbok:
         tdef = alle.get(tegning_id)
         if tdef is None:
             raise ValueError("Fant ikke tegningen")
+        if tdef.get("visning") and tdef.get("skala"):
+            skala = int(tdef["skala"])  # en lagret visning har sin egen målestokk
         W, H = ARKMAAL.get(lay.get("ark", "A3"), ARKMAAL["A3"])
         w, h = self._storrelse(tdef, skala)
         venstre, topp, hoyre, bunn = 25, 14, W - 12, H - 12 - 66  # plass til tittelfeltet nederst

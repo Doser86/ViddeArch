@@ -1100,6 +1100,11 @@ export default function App() {
           settModus(v.modus === "3d" ? "3d" : "plan"); setTimeout(() => tf.current?.settKameraTilstand(v.kamera), 150);
         } })),
         { skille: true, navn: "" },
+        ...visninger.filter((v: any) => v.modus === "plan").map((v: any) => ({ navn: t("Målestokk for «{0}» (1:{1}) …", v.navn, v.skala || 100), gjor: () => settSporsmal({ tittel: t("Målestokk for visningen"), tekst: t("Visningen legges på arkene med denne målestokken (skriv f.eks. 50 for 1:50)."), verdi: String(v.skala || 100), ok: async (sv) => {
+          const n = parseInt(sv, 10); if (!(n >= 1 && n <= 5000)) { settFeil(t("Skriv målestokken som et tall, f.eks. 100")); return; }
+          const r = await kjor("lagreVisning", { visning: { ...v, skala: n } }); if (r?.visninger) settVisninger(r.visninger);
+        } }) })),
+        { skille: true, navn: "" },
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },

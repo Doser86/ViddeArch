@@ -42,7 +42,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
 - ✓ (0.55.0) Snittboks i 3D: Vis → Snittboks i 3D (hele modellen) eller rundt valgte deler; dra de blå håndtakene midt på flatene. ✓ (0.67.0) Fylte kuttflater i materialets farge.
 - ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
-- ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
+- ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ✓ (0.79.0) Målestokk per visning (Vis → Visninger → Målestokk for …) og kobling til ark: lagrede planvisninger ligger blant tegningene og legges på ark med sin egen målestokk og sine egne lag, uavhengig av tegneflaten.
 
 ## 3D og visning (0.51.0)
 

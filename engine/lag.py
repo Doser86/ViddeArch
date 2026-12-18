@@ -96,6 +96,12 @@ class Lag:
 
     def skjult_lag(self, el):
         """True når delen ligger på et lag som er slått av (LayerOn = False). Da tegnes den ikke i plan, snitt og fasade."""
+        synlige = getattr(self, "_lag_synlige", None)
+        if synlige is not None:
+            # en lagret visning tegnes med sine egne lag, uavhengig av hva som er slått på i tegneflaten
+            navn = [l.Name for r in (getattr(getattr(el, "Representation", None), "Representations", None) or []) for l in (getattr(r, "LayerAssignments", None) or [])]
+            navn = navn or [standardlag_for(el)]
+            return not any(n in synlige for n in navn)
         if not self.f.by_type("IfcPresentationLayerWithStyle"):
             return False
         rep = getattr(el, "Representation", None)

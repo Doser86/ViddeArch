@@ -1300,6 +1300,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.visning_defs()
+        except Exception:
+            pass
+        try:
             ut += self.detalj_defs()
         except Exception:
             pass
@@ -1417,6 +1421,16 @@ class Tegning:
         return ut
 
     def tegn(self, def_):
+        if def_.get("lag") is not None:
+            gammel = getattr(self, "_lag_synlige", None)
+            self._lag_synlige = set(def_["lag"])
+            try:
+                return self._tegn_def({**def_, "lag": None})
+            finally:
+                self._lag_synlige = gammel
+        return self._tegn_def(def_)
+
+    def _tegn_def(self, def_):
         # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert, forenklet fyll i 1:100 og 1:200 (som ArchiCAD sin modellvisning)
         sj = def_.get("sjikt", "auto")
         sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)

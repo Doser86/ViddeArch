@@ -32,10 +32,26 @@ class Visninger:
         if visning.get("modus") not in ("plan", "3d"):
             raise ValueError("Ukjent visningstype")
         ren = {"navn": navn, "modus": visning["modus"], "etasje": visning.get("etasje"), "synligeLag": visning.get("synligeLag"),
-               "pennsett": visning.get("pennsett"), "kamera": visning.get("kamera"), "kutt": visning.get("kutt")}
+               "pennsett": visning.get("pennsett"), "kamera": visning.get("kamera"), "kutt": visning.get("kutt"),
+               "skala": int(visning.get("skala") or 100)}
         liste = [v for v in self.visninger()["visninger"] if v.get("navn") != navn] + [ren]
         return self._lagre_visninger(liste)
 
     def slett_visning(self, navn):
         liste = [v for v in self.visninger()["visninger"] if v.get("navn") != navn]
         return self._lagre_visninger(liste)
+
+    def visning_defs(self):
+        """Lagrede planvisninger som tegninger: de kan legges på ark med sin egen målestokk og sine egne lag (som ArchiCADs
+        View Map → Layout Book). Endres modellen, følger tegningen på arket med."""
+        ut = []
+        for v in self.visninger()["visninger"]:
+            if v.get("modus") != "plan" or not v.get("etasje"):
+                continue
+            try:
+                self.f.by_guid(v["etasje"])
+            except Exception:
+                continue
+            ut.append({"id": "visning-" + v["navn"], "type": "plan", "navn": v["navn"], "etasje": v["etasje"], "kutt": float(v.get("kutt") or 1.2),
+                       "lag": v.get("synligeLag"), "skala": int(v.get("skala") or 100), "visning": True})
+        return ut
