@@ -201,8 +201,8 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Lengder kan skrives som 12'6", 12' 6 1/2", 6", 3.5', 10ft, 1,2m eller mm-tall mens du tegner
 - [x] Målstilen har også fot og tommer, desimale fot og tommer
 - [x] Lengdefeltene i verktøylinjen (bredde, høyde, brystning …) og høydene i innstillingsboksen tar fot og tommer i imperiale prosjekter (0.68.1)
-- [ ] Resten av dialogene (typebehandler, etasjeinnstillinger) i fot og tommer
-- [ ] Amerikanske målestokker (1/4" = 1'-0") i tittelfeltet og amerikanske regler (IBC) i kontrollen
+- [x] (0.72.0) Resten av dialogene i fot og tommer
+- [x] (0.72.0) Amerikanske målestokker i tittelfeltet. [x] (0.91.0) Regelkontroll i Veilederen med grenseverdier for Norge (TEK17-veiledning) eller USA (IRC): trapper (opptrinn, inntrinn, 2R+G, bredde), rekkverkshøyde, dørbredde, romhøyde og dagslys – valgt etter enhetssystemet.
 
 ## Tryllestav, bolske operasjoner og aksesystem (0.69.0)
 - [x] Tryllestav: hold mellomrom og klikk – dekke, tak, morph, terrengflate, himling og hull får form etter veggene (inne i rom: innerkant; på yttervegg: ytterkant av bygget)

@@ -17,6 +17,12 @@ function tekstAv(s: string) {
   if (k) return t("{0}: ingen rom", k[1]);
   const g = s.match(/^Bygget står (.+) m fra eiendomsgrensen \(krav (.+) m\)$/);
   if (g) return t("Bygget står {0} m fra eiendomsgrensen (krav {1} m)", g[1], g[2]);
+  // regelkontroll: tall byttes ut med {0}, {1} … og teksten slås opp
+  const mal = s.replace(/\d+/g, "#");
+  if (/^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|# dører|# oppholdsrom|Grenseverdi fra)/.test(s)) {
+    const tall = s.match(/\d+/g) || []; let i = 0; const nokkel = mal.replace(/#/g, () => `{${i++}}`);
+    return t(nokkel, ...tall);
+  }
   const p = s.match(/^Prosjektinformasjon mangler: (.+)$/);
   if (p) return t("Prosjektinformasjon mangler: {0}", p[1].split(", ").map((x) => t(x)).join(", "));
   return t(s);
@@ -38,7 +44,7 @@ export function Veileder({ hint, vis, gjor, skjult, settSkjult }: { hint: Hint[]
           <svg className="va-vhint-ikon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={IKON[h.alvor]} /></svg>
           <div className="va-vhint-innhold">
             <b>{tekstAv(h.tekst)}{h.antall > 1 ? ` (${h.antall})` : ""}</b>
-            <span>{t(h.hvorfor)}</span>
+            <span>{tekstAv(h.hvorfor)}</span>
             <div className="va-vhint-knapper">
               {h.ids.length > 0 && <button onClick={() => vis(h.ids)}>{t("Vis")}</button>}
               {h.handling && h.knapp && <button className="hoved" disabled={opptatt === h.id} onClick={async () => { settOpptatt(h.id); try { await gjor(h); } finally { settOpptatt(""); } }}>{t(h.knapp)}</button>}

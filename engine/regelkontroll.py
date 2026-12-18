@@ -1,0 +1,112 @@
+"""Regelkontroll med grenseverdier (ikke tekst fra forskriftene): Norge etter vanlige verdier fra TEK17-veiledningen og
+byggforsk-praksis, USA etter vanlige verdier fra IRC (boliger). Regelsettet velges automatisk etter enhetssystemet
+(fot og tommer = USA), eller fast i prosjektet. Resultatene vises i Veilederen med delene som er berørt.
+Verdiene er veiledende – den som prosjekterer har ansvaret for å kontrollere mot gjeldende regler."""
+import math
+
+import numpy as np
+import ifcopenshell.util.element as uel
+
+REGELSETT = {
+    "norge": {"navn": "Norge (TEK17-veiledning)", "opptrinn_maks": 0.20, "inntrinn_min": 0.22, "formel": (0.60, 0.65), "trappbredde": 0.90,
+              "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "dor_karm": 0.10, "dagslys": 0.10},
+    "usa": {"navn": "USA (IRC, boliger)", "opptrinn_maks": 0.197, "inntrinn_min": 0.254, "formel": None, "trappbredde": 0.914,
+            "rekkverk": 0.914, "romhoyde": 2.134, "dorbredde": 0.813, "dor_karm": 0.09, "dagslys": 0.08},
+}
+OPPHOLD = ("stue", "kjøkken", "kjokken", "soverom", "sov", "arbeidsrom", "kontor", "living", "kitchen", "bedroom", "office", "spisestue")
+
+
+class Regelkontroll:
+    def regelsett(self):
+        p = self.f.by_type("IfcProject")[0]
+        d = uel.get_pset(p, "ViddeArch_Regler") or {}
+        valg = d.get("Regelsett") or "auto"
+        if valg == "auto":
+            valg = "usa" if getattr(self, "enhetssystem", lambda: "metrisk")() == "imperial" else "norge"
+        return valg
+
+    def regelkontroll(self):
+        rs = REGELSETT[self.regelsett()]
+        funn = []
+
+        def legg(id_, tekst, ids, verdi=None):
+            funn.append({"id": id_, "tekst": tekst, "ids": ids, "verdi": verdi, "regelsett": rs["navn"]})
+
+        # trapper: opptrinn, inntrinn, trappeformel og bredde
+        for el in self.f.by_type("IfcStair"):
+            d = uel.get_pset(el, "ViddeArch_Trapp") or {}
+            if not d.get("Punkter"):
+                continue
+            try:
+                pts = [np.array([float(a) for a in q.split(",")]) for q in d["Punkter"].split(";")]
+                b = float(d.get("Bredde") or 1.0)
+                lop, ekte, n, r = self._trapp_oppsett(pts, b, float(d.get("Hoyde") or 3.0), float(d.get("MaksOpptrinn") or 0.19))
+                g = min(x["g"] for x in ekte)
+            except Exception:
+                continue
+            if r > rs["opptrinn_maks"] + 1e-4:
+                legg("trapp-opptrinn", f"Opptrinnet er {round(r * 1000)} mm (høyst {round(rs['opptrinn_maks'] * 1000)} mm)", [el.GlobalId], r)
+            if g < rs["inntrinn_min"] - 1e-4:
+                legg("trapp-inntrinn", f"Inntrinnet er {round(g * 1000)} mm (minst {round(rs['inntrinn_min'] * 1000)} mm)", [el.GlobalId], g)
+            if rs["formel"] and not rs["formel"][0] - 1e-4 <= 2 * r + g <= rs["formel"][1] + 1e-4:
+                legg("trapp-formel", f"2 × opptrinn + inntrinn er {round((2 * r + g) * 1000)} mm (vanlig {round(rs['formel'][0] * 1000)}–{round(rs['formel'][1] * 1000)} mm)", [el.GlobalId])
+            if b < rs["trappbredde"] - 1e-4:
+                legg("trapp-bredde", f"Trappen er {round(b * 1000)} mm bred (minst {round(rs['trappbredde'] * 1000)} mm)", [el.GlobalId], b)
+        # rekkverk
+        for el in self.f.by_type("IfcRailing"):
+            d = self.rekkverk_data(el) if hasattr(self, "rekkverk_data") else None
+            if d and d["hoyde"] < rs["rekkverk"] - 1e-4:
+                legg("rekkverk-hoyde", f"Rekkverket er {round(d['hoyde'] * 1000)} mm høyt (minst {round(rs['rekkverk'] * 1000)} mm)", [el.GlobalId], d["hoyde"])
+        # dører: fri bredde anslått som bredden minus karm
+        smale = []
+        for el in self.f.by_type("IfcDoor"):
+            if el.OverallWidth:
+                fri = self.tilm(el.OverallWidth) - rs["dor_karm"]
+                if fri < rs["dorbredde"] - 1e-4:
+                    smale.append(el.GlobalId)
+        if smale:
+            legg("dor-bredde", f"{len(smale)} dører har fri bredde under {round(rs['dorbredde'] * 1000)} mm (anslått bredde minus karm)", smale)
+        # rom: høyde og dagslys for oppholdsrom
+        lave, morke = [], []
+        for sp in self.f.by_type("IfcSpace"):
+            navn = f"{sp.LongName or ''} {sp.Name or ''}".lower()
+            if not any(o in navn for o in OPPHOLD):
+                continue
+            try:
+                poly, kote, H = self._rom_polygon(sp)
+            except Exception:
+                continue
+            if poly is None or poly.is_empty:
+                continue
+            if H and H < rs["romhoyde"] - 1e-4:
+                lave.append(sp.GlobalId)
+            # vinduer i veggene rundt rommet
+            glass = 0.0
+            kant = poly.buffer(0.45).difference(poly.buffer(-0.05))
+            from shapely.geometry import Point
+            for w in self.f.by_type("IfcWindow"):
+                try:
+                    V = self._mesh(w)[0]
+                except Exception:
+                    continue
+                c = V.mean(0)
+                if abs(c[2] - kote) > (H or 3) + 0.5:
+                    continue
+                if kant.contains(Point(float(c[0]), float(c[1]))) and w.OverallWidth and w.OverallHeight:
+                    glass += self.tilm(w.OverallWidth) * self.tilm(w.OverallHeight) * 0.7  # lysflaten er ca. 70 % av karmåpningen
+            if poly.area > 1 and glass < rs["dagslys"] * poly.area:
+                morke.append(sp.GlobalId)
+        if lave:
+            legg("rom-hoyde", f"{len(lave)} oppholdsrom er lavere enn {round(rs['romhoyde'] * 1000)} mm", lave)
+        if morke:
+            legg("rom-dagslys", f"{len(morke)} oppholdsrom har lysflate under {round(rs['dagslys'] * 100)} % av gulvarealet", morke)
+        return {"regelsett": rs["navn"], "funn": funn}
+
+    def sett_regelsett(self, valg):
+        if valg not in ("auto", "norge", "usa"):
+            raise ValueError("Ukjent regelsett")
+
+        def fn():
+            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Regler", {"Regelsett": valg})
+            return {"regelsett": self.regelsett()}, set()
+        return self.kjor(fn)[0]

@@ -280,6 +280,15 @@ class Veileder:
         except Exception:
             pass
 
+        # regelkontroll (Norge eller USA etter enhetssystemet): grenseverdier for trapper, rekkverk, dører og rom
+        try:
+            rk = self.regelkontroll()
+            for f_ in rk["funn"]:
+                legg("regel-" + f_["id"], "viktig" if f_["id"].startswith(("trapp", "rekkverk")) else "anbefalt", f_["tekst"],
+                     f"Grenseverdi fra {rk['regelsett']}. Verdiene er veiledende – kontroller mot gjeldende regler for tiltaket.", f_["ids"])
+        except Exception:
+            pass
+
         rek = {"viktig": 0, "anbefalt": 1, "info": 2}
         hint.sort(key=lambda h: rek.get(h["alvor"], 3))
         return {"hint": hint}
