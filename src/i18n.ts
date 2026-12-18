@@ -1177,6 +1177,8 @@ const O: Record<string, [string, string, string]> = {
   "Sankthans": ["Midsummer", "Mittsommer", "Przesilenie letnie"],
   "Høstjevndøgn": ["Autumn equinox", "Herbst-Tagundnachtgleiche", "Równonoc jesienna"],
   "Vintersolverv": ["Winter solstice", "Wintersonnenwende", "Przesilenie zimowe"],
+  "3D-visning": ["3D view", "3D-Ansicht", "Widok 3D"],
+  "Legger 3D-visningen (det siste 3D-kameraet) på arket som bilde": ["Places the 3D view (the last 3D camera) on the sheet as an image", "Platziert die 3D-Ansicht (letzte 3D-Kamera) als Bild auf dem Blatt", "Umieszcza widok 3D (ostatnią kamerę 3D) na arkuszu jako obraz"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

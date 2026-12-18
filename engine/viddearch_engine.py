@@ -74,7 +74,7 @@ from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.61.0"
+VERSJON = "0.62.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending

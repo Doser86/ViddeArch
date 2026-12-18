@@ -677,6 +677,27 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   kameraMal() { return { pos: this.perspektiv.position.clone(), mal: this.kontroll3d.target.clone(), fov: this.perspektiv.fov }; }
   /** Bilde av det som vises nå (PNG som data-URL). */
   bilde(): string { this.tegn(); return this.renderer.domElement.toDataURL("image/png"); }
+  /** 3D-bilde i høy oppløsning fra det siste 3D-kameraet (også når tegneflaten står i plan) – til ark og presentasjoner.
+   * Hjelpelinjer, rutenett og origo tas ikke med. */
+  bilde3d(bredde = 2000, hoyde = 1250): string {
+    const gml = this.modus; const vis = this.hjelp.visible; const w0 = this.vert.clientWidth || 1, h0 = this.vert.clientHeight || 1;
+    const pr = this.renderer.getPixelRatio();
+    if (gml !== "3d") this.settModus("3d");
+    this.hjelp.visible = false;
+    this.renderer.setPixelRatio(1); this.renderer.setSize(bredde, hoyde, false);
+    this.perspektiv.aspect = bredde / hoyde; this.perspektiv.updateProjectionMatrix();
+    this.renderer.clippingPlanes = this.snittboks ? this.snittPlan : [];
+    this.scene.fog = this.taake; this.scene.background = this.himmel;
+    this.sol.castShadow = true; this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.render(this.scene, this.perspektiv);
+    // JPEG holder arket (og prosjektfila) lite; kvaliteten er god nok for trykk på A3
+    const data = this.renderer.domElement.toDataURL("image/jpeg", 0.9);
+    this.hjelp.visible = vis; this.renderer.setPixelRatio(pr); this.renderer.setSize(w0, h0, false);
+    this.perspektiv.aspect = w0 / h0; this.perspektiv.updateProjectionMatrix();
+    if (gml !== "3d") this.settModus(gml);
+    this.rendre();
+    return data;
+  }
   /** Midtpunktet av delene (for å se på dem). */
   midtAv(ids: string[]): number[] | null {
     const b = new THREE.Box3(); for (const id of ids) { const el = this.elementer.get(id); if (el) b.union(new THREE.Box3().setFromObject(el.gruppe)); }
