@@ -189,6 +189,14 @@ class Flat:
                         for j in range(n - (0 if e.get("lukketN") else 1)):
                             self.legg_tri(M, g(i, j), g(i + 1, j), g(i + 1, j + 1))
                             self.legg_tri(M, g(i, j), g(i + 1, j + 1), g(i, j + 1))
+        elif t == "acis":
+            from acis import les_acis_blokker, les_sab, trianguler
+            try:
+                ver, poster = les_sab(e["sab"]) if e.get("sab") else les_acis_blokker(e["sat"])
+                for T in trianguler(ver, poster):
+                    self.legg_tri(M, T[0], T[1], T[2])
+            except Exception:
+                self.ukjente += 1
         elif t == "insert":
             if dybde > 8:
                 return

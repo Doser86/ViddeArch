@@ -362,3 +362,41 @@ for _v in ("2000", "2004", "2010", "2013", "2018"):
         _r = _ld(_f)
         assert sum(1 for x in _r[2] if x["t"] == "linje" and len(x["p"]) == 2) >= 65
 print("CAD-import ok")
+
+# ACIS: sylinder (SAT) trianguleres med riktig areal
+import acis as _acis
+import numpy as _np
+_SAT = """400 0 1 0
+16 Autodesk AutoCAD 3 ASM 0
+1 9.9999999999999995e-07 1e-10
+body $-1 $1 $-1 $-1 #
+lump $-1 $-1 $2 $0 #
+shell $-1 $-1 $-1 $3 $-1 $1 #
+face $-1 $4 $5 $2 $-1 $6 forward single #
+face $-1 $7 $8 $2 $-1 $9 forward single #
+loop $-1 $10 $11 $3 #
+cone-surface $-1 0 0 0 0 0 1 1 0 0 1 I I 0 1 1 forward I I I I #
+face $-1 $-1 $12 $2 $-1 $13 forward single #
+loop $-1 $-1 $14 $4 #
+plane-surface $-1 0 0 1 0 0 1 1 0 0 forward_v I I I I #
+loop $-1 $-1 $15 $3 #
+coedge $-1 $11 $11 $14 $16 reversed $5 $-1 #
+loop $-1 $-1 $17 $7 #
+plane-surface $-1 0 0 0 0 0 -1 1 0 0 forward_v I I I I #
+coedge $-1 $14 $14 $11 $16 forward $8 $-1 #
+coedge $-1 $15 $15 $17 $18 forward $10 $-1 #
+edge $-1 $19 $19 $11 $20 forward #
+coedge $-1 $17 $17 $15 $18 reversed $12 $-1 #
+edge $-1 $21 $21 $15 $22 forward #
+vertex $-1 $16 $23 #
+ellipse-curve $-1 0 0 1 0 0 1 1 0 0 1 I I #
+vertex $-1 $18 $24 #
+ellipse-curve $-1 0 0 0 0 0 1 1 0 0 1 I I #
+point $-1 1 0 1 #
+point $-1 1 0 0 #
+End-of-ACIS-data
+"""
+_T = _np.array(_acis.trianguler(*_acis.les_sat(_SAT)))
+_A = 0.5 * _np.linalg.norm(_np.cross(_T[:, 1] - _T[:, 0], _T[:, 2] - _T[:, 0]), axis=1).sum()
+assert abs(_A - 4 * _np.pi) < 0.2
+print("ACIS ok")

@@ -457,6 +457,7 @@ class DwgLeser:
 
     def _les_2004(self):
         s = _seksjoner_2004(self.data)
+        self.seksjoner = s
         if "AcDb:AcDbObjects" not in s or "AcDb:Handles" not in s:
             raise DwgFeil("fant ikke objektene i fila")
         self.objdata = s["AcDb:AcDbObjects"]
@@ -615,15 +616,38 @@ class DwgLeser:
             except (DwgFeil, IndexError, struct.error):
                 continue
             if e is None:
-                if isinstance(t, str) and t in ("3DSOLID", "REGION", "BODY"):
-                    ukjente[t] = ukjente.get(t, 0) + 1
                 continue
             e["h"] = o.handle
             e["eier"] = o.eier if em == 0 else None
             e["ps"] = em == 1
             ut.append(e)
+        # R2013+: solidene ligger i AcDs-seksjonen (SAB), i samme rekkefølge som håndtakene
+        tomme = sorted((e for e in ut if e["t"] == "acis" and e.get("tom")), key=lambda e: e["h"])
+        if tomme:
+            blob = self._acds_sab()
+            if len(blob) == len(tomme):
+                for e, b in zip(tomme, blob):
+                    e["sab"] = b
+                    e["tom"] = False
+        for e in ut:
+            if e["t"] == "acis" and e.get("tom"):
+                ukjente["3DSOLID"] = ukjente.get("3DSOLID", 0) + 1
+        ut = [e for e in ut if not (e["t"] == "acis" and e.get("tom"))]
         self.ukjente = ukjente
         return self._sett_sammen(ut)
+
+    def _acds_sab(self):
+        d = getattr(self, "seksjoner", {}).get("AcDb:AcDsPrototype_1b") or b""
+        ut = []
+        i = 0
+        while True:
+            j = min([k for k in (d.find(b"ASM BinaryFile", i), d.find(b"ACIS BinaryFile", i)) if k >= 0], default=-1)
+            if j < 4:
+                break
+            n = struct.unpack_from("<I", d, j - 4)[0]
+            ut.append(d[j:j + n] if 0 < n <= len(d) - j else d[j:])
+            i = j + 10
+        return ut
 
     def _blokkhode(self, o):
         b, v = o.d, self.ver
@@ -811,6 +835,22 @@ class DwgLeser:
                     if vekt:
                         b.BD()
             return {"t": "linje", "p": pts, "tykk": 0.0, "ext": (0.0, 0.0, 1.0)} if len(pts) >= 2 else None
+        if t in ("3DSOLID", "REGION", "BODY"):
+            tom = b.B()
+            if tom:
+                return {"t": "acis", "tom": True}
+            b.B()
+            fv = b.BS()
+            if fv == 1:
+                blokker = []
+                while True:
+                    n = b.BL()
+                    if n <= 0 or n > 50_000_000:
+                        break
+                    blokker.append(b.bytes_(n))
+                return {"t": "acis", "sat": blokker}
+            n = max(0, (o.hs.p - b.p) // 8)
+            return {"t": "acis", "sab": b.bytes_(n)}
         if t in ("INSERT", "MINSERT"):
             p = b.P3()
             if v >= 2000:

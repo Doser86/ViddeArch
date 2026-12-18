@@ -2074,6 +2074,7 @@ const O: Record<string, [string, string, string]> = {
   "ukjent filhode": ["unknown file header", "unbekannter Dateikopf", "nieznany nagłówek pliku"],
   "fant ikke seksjonskartet": ["section map not found", "Abschnittsverzeichnis nicht gefunden", "nie znaleziono mapy sekcji"],
   "fant ikke objektene i fila": ["objects not found in the file", "Objekte nicht in der Datei gefunden", "nie znaleziono obiektów w pliku"],
+  "{0} 3D-solider i tegningen kunne ikke leses og er utelatt.": ["{0} 3D solids in the drawing could not be read and are left out.", "{0} 3D-Volumenkörper in der Zeichnung konnten nicht gelesen werden und fehlen.", "{0} brył 3D w rysunku nie udało się odczytać i zostały pominięte."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

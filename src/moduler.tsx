@@ -68,7 +68,7 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
           <ul className="va-sjekkliste">
             {info.blokker.map((b: any) => <li key={b.id}><label className="va-hake"><input type="checkbox" checked={valgte.has(b.id)} onChange={(e) => { const s = new Set(valgte); e.target.checked ? s.add(b.id) : s.delete(b.id); settValgte(s); if (e.target.checked && s.size === 1 && b.id !== "*") settNavn(b.navn); }} />{b.id === "*" ? t("Hele tegningen") : b.navn} <small className="va-tom">{b.flater ? t("3D, {0} flater", b.flater) : t("2D, {0} linjer", b.linjer)}</small></label></li>)}
           </ul>
-          {info.solider > 0 && <p className="va-advarsel">{t("Tegningen har {0} 3D-solider (ACIS). De kommer ikke med ennå – 2D-linjene og 3D-flatene gjør det.", info.solider)}</p>}
+          {info.solider > 0 && <p className="va-advarsel">{t("{0} 3D-solider i tegningen kunne ikke leses og er utelatt.", info.solider)}</p>}
           <div className="va-to-kol">
             <label>{t("Navn")}<input value={navn} onChange={(e) => settNavn(e.target.value)} /></label>
             <label>{t("Kategori")}<input value={kategori} onChange={(e) => settKategori(e.target.value)} /></label>
