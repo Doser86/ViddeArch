@@ -3000,6 +3000,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("utstikk", "Utstikk", "mm", (n) => n / 1000, d.utstikk)}
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
     <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
+    <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Kanter")}</h4>
       <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm. Hver kant kan ha egen takvinkel (tomt = taket sin).")}</small></p>
@@ -3026,6 +3027,28 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Solcellepaneler på én takflate: antall og effekt vises, flaten kan byttes. */
+function Solcellefelt({ id, d, kjor }: { id: string; d: { flate: number | null; staende: boolean; bredde: number; hoyde: number; kant: number; watt: number; antall: number; kwp: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [flater, settFlater] = useState(0);
+  const lag = async (x: Record<string, unknown>) => { const r = await kjor("solceller", { id, ...(d ? { flate: d.flate, staende: d.staende, bredde: d.bredde, hoyde: d.hoyde, kant: d.kant, watt: d.watt } : {}), ...x }); if (r?.flater) settFlater(r.flater); };
+  return <>
+    <h4>{t("Solceller")}</h4>
+    {!d && <><p className="va-dempet"><small>{t("Fyller takflaten som vender mest mot sør med paneler, med fri kant rundt og utenom piper og takvinduer.")}</small></p>
+      <button onClick={() => lag({})}>{t("Legg på solceller")}</button></>}
+    {d && <>
+      <p className="va-dempet"><small>{t("{0} paneler, {1} kWp", d.antall, String(d.kwp).replace(".", ","))}</small></p>
+      <label><span>{t("Takflate")}</span><select value={d.flate == null ? "" : String(d.flate)} onChange={(x) => lag({ flate: x.target.value === "" ? null : Number(x.target.value) })}>
+        <option value="">{t("Mest mot sør")}</option>{Array.from({ length: Math.max(flater, (d.flate ?? 0) + 1) }, (_, i) => <option key={i} value={i}>{t("Flate {0}", i + 1)}</option>)}</select></label>
+      <label><span>{t("Retning")}</span><select value={d.staende ? "1" : "0"} onChange={(x) => lag({ staende: x.target.value === "1" })}><option value="1">{t("Stående")}</option><option value="0">{t("Liggende")}</option></select></label>
+      <MmFelt tittel="Panelbredde" verdi={d.bredde} send={(v) => lag({ bredde: v })} />
+      <MmFelt tittel="Panelhøyde" verdi={d.hoyde} send={(v) => lag({ hoyde: v })} />
+      <MmFelt tittel="Fri kant" verdi={d.kant} send={(v) => lag({ kant: v })} />
+      <MmFelt tittel="Effekt per panel" verdi={d.watt} enhet="W" skala={1} send={(v) => lag({ watt: v })} />
+      <button onClick={() => kjor("fjernSolceller", { id })}>{t("Fjern solceller")}</button>
+    </>}
   </>;
 }
 
