@@ -498,3 +498,19 @@ M.slett([_dk])
 assert not [c for c in M.f.by_type("IfcCovering") if (uel.get_pset(c, "ViddeArch_GulvPaaDekke") or {}).get("Dekke") == _dk]
 _rk = [r for r in M.regelkontroll()["funn"]]
 print("Takutstyr, mellom bjelker, gulv ok")
+
+# Veggene følger taket når vinkelen endres, L-elementer i randsonen og hjelpelinjer
+_e2 = M.status()["etasjer"][0]["id"]
+_ps = [(100, 0), (108, 0), (108, 6), (100, 6), (100, 0)]
+_vv = [M.vegg(list(_ps[i]), list(_ps[i + 1]), _e2)[0]["id"] for i in range(4)]
+_tt = M.tak([(100, 0), (108, 0), (108, 6), (100, 6)], _e2, "saltak", 30)[0]["id"]
+M.tilpass_til_tak([], _tt)
+_zm = lambda g: np.array(_g2.create_shape(_st2, M.f.by_guid(g)).geometry.verts).reshape(-1, 3)[:, 2].max()
+_z30 = max(_zm(g) for g in _vv)
+_tt = M.endre_tak(_tt, vinkel=45)[0]["id"]
+assert max(_zm(g) for g in _vv) > _z30 + 0.5
+_dk2 = M.dekke([(110, 0), (118, 0), (118, 6), (110, 6)], _e2)[0]["id"]
+assert M.l_elementer(_dk2)[0]["lengde"] == 28.0
+M.sett_hjelpelinjer(_e2, [[0, 1, 5, 1]])
+assert M.hjelpelinjer()[_e2] == [[0, 1, 5, 1]]
+print("Takvegger, L-elementer og hjelpelinjer ok")

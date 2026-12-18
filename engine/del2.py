@@ -786,12 +786,15 @@ class TakTilpasning:
                 Mi = np.linalg.inv(M)
                 bunn = M[2][3]
                 base.Depth = self.tilp(topp - bunn + 0.05)
+                # start fra den rene veggen, så en tidligere tilpasning (annen takvinkel) ikke blir liggende igjen
+                item = base
                 for punkt, normal in plan:
                     lp = (Mi @ np.append(punkt, 1.0))[:3]
                     ln = Mi[:3, :3] @ normal
                     item = API("geometry.clip_solid", self.f, item=item, location=[float(x) for x in lp], normal=[float(x) for x in ln], element=w)  # SI
                 body.Items = [item]
                 body.RepresentationType = "Clipping"
+                self._pset(w, "ViddeArch_TilpassTak", {"Tak": tak.GlobalId})
                 berort.add(gid)
                 for rel in getattr(w, "HasOpenings", []) or []:
                     for fr in rel.RelatedOpeningElement.HasFillings or []:

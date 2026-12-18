@@ -151,6 +151,7 @@ const AAPNINGER = new Set(["dor", "vindu", "takvindu", "utsparing", "hull", "obj
 const SKJULTE_VERKTOY: Record<string, { navn: string; ikon: string }> = {
   innmaal: { navn: "Innvendig målkjede", ikon: "M3 16h18 M3 12v8 M21 12v8" },
   maalpunkt: { navn: "Målepunkter", ikon: "M3 16h18 M3 12v8 M21 12v8 M12 12v8" },
+  hjelpelinje: { navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6" },
 };
 const vInfo = (id: string) => VERKTOY.find((v) => v.id === id) || { id, tast: "", gruppe: -1, ...(SKJULTE_VERKTOY[id] || { navn: id, ikon: "M4 4h16v16H4z" }) };
 /** Verktøykassa gruppert som i ArchiCAD. En post er et verktøy (id fra VERKTOY), et verktøy med forhåndsvalg (base + param),
@@ -189,7 +190,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "dok", navn: "Dokumentasjon", poster: ["maal", { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." },
     "vinkelmaal", "radiusmaal", "kote", "tekst", "etikett", "linje", "bue", "sirkel", "spline", "skravur", "rom", "sonegrense", "snitt", "fasade", "detalj", "innvendig", "sky", "bilde", "nordpil", "hotspot", "maal3d"] },
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
-  { id: "annet", navn: "Annet", poster: ["objekt", "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
+  { id: "annet", navn: "Annet", poster: ["objekt", { id: "hjelpelinje", navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6", base: "hjelpelinje", tips: "Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket." }, "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
 ];
 const VERKTOYKAT = [{ id: "bygg", navn: "Bygningsdeler" }, { id: "aapning", navn: "Åpninger og objekter" }, { id: "rom", navn: "Rom og tomt" }, { id: "tekn", navn: "Tekniske fag" }, { id: "dok", navn: "Dokumentasjon" }, { id: "red", navn: "Rediger" }];
 function kategoriAv(v: { id: string; gruppe: number }) {
@@ -344,7 +345,7 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
-    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
   const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
@@ -719,6 +720,13 @@ export default function App() {
           }
           const r = await kjor("endreAnnotasjon", { id: m.id, punkter: [...mp, plass], etasje }); if (r?.annotasjoner) tf.current?.settAnnotasjoner?.(r.annotasjoner);
         }
+        else if ((v as string) === "hjelpelinje") {
+          const a = pkt[0], b = pkt[1]; const d = Number(p.hjelpAvstand || 0) / 1000;
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+          const ny_ = [a[0] + nx * d, a[1] + ny * d, b[0] + nx * d, b[1] + ny * d];
+          const alle = (await motor("hjelpelinjer", {})).hjelpelinjer || {};
+          const r = await kjor("settHjelpelinjer", { etasje, linjer: [...(alle[etasje as string] || []), ny_] }); if (r?.hjelpelinjer) (tf.current as any)?.settHjelpelinjer(r.hjelpelinjer);
+        }
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, profil: p.glassProfil, dybde: p.glassDybde, typeNavn: p.typeNavn.glassfasade || null, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
@@ -974,6 +982,8 @@ export default function App() {
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
   useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
   useEffect(() => { (tf.current as any)?.settKveld?.(kveld); }, [kveld]);
+  // hjelpelinjene følger prosjektet (lastes når et prosjekt åpnes eller etasjene endres)
+  useEffect(() => { void motor("hjelpelinjer", {}).then((r: any) => (tf.current as any)?.settHjelpelinjer?.(r?.hjelpelinjer || {})).catch(() => {}); }, [status?.etasjer?.map((e) => e.id).join()]);
   useEffect(() => {
     let aktiv = true;
     (async () => {
@@ -1508,6 +1518,11 @@ export default function App() {
           {param.soneType.startsWith("band") && <span className="va-tom">{t("Klikk to punkter langs siden. Sonen legges til venstre for linjen.")}</span>}
           {param.soneType === "snurektangel" && <Felt tittel={t("Retning")}><select value={param.soneVinkel} onChange={(e) => settParam({ ...param, soneVinkel: +e.target.value })}><option value={0}>{t("Langs y")}</option><option value={90}>{t("Langs x")}</option></select></Felt>}
           <span className="va-tom">{t("Mål etter TEK17-veiledningen. Sjekk gjeldende krav for bygget.")}</span>
+        </>}
+        {(verktoy as string) === "hjelpelinje" && <>
+          <label>{t("Avstand")}<Lengde steg={100} verdi={param.hjelpAvstand ? param.hjelpAvstand / 1000 : null} plassholder="0" sett={(v) => settParam({ ...param, hjelpAvstand: v == null ? 0 : Math.round(v * 1000) })} /></label>
+          <button onClick={async () => { const r = await kjor("settHjelpelinjer", { etasje: etasjeId, linjer: [] }); if (r?.hjelpelinjer) (tf.current as any)?.settHjelpelinjer(r.hjelpelinjer); }}>{t("Fjern hjelpelinjene i etasjen")}</button>
+          <span className="va-tom">{t("Hjelpelinjene vises bare i planen og kommer ikke på tegningene.")}</span>
         </>}
         {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
         {verktoy === "maal" && <button onClick={() => settAutomaalDialog(true)} title={t("Mål ytterveggene, åpningene og aksene automatisk")}>{t("Automatisk målsetting …")}</button>}
@@ -2192,6 +2207,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcWall" && <Paneltypefelt e={e} kjor={kjor} />}
       {(e as any).lys && <Lysfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSlab" && <Gulvfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcSlab" && <Randsonefelt e={e} kjor={kjor} />}
       {!/IfcSpace|IfcAnnotation|IfcOpeningElement|IfcVirtualElement|IfcGrid/.test(e.klasse) && <Fargefelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
@@ -2792,6 +2808,22 @@ function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
  *  eller for materialet i hele prosjektet. */
+/** Randsone på plate på mark: L-elementer av EPS langs kanten. */
+function Randsonefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const r = (e as any).randsone as { hoyde: number; tykkelse: number; fot: number; lengde: number } | null;
+  const sett = (x: Record<string, number>) => kjor("lElementer", { id: e.id, hoyde: r?.hoyde ?? 0.4, tykkelse: r?.tykkelse ?? 0.1, fot: r?.fot ?? 0.5, ...x });
+  return <>
+    <label className="va-tf" title={t("L-elementer av EPS langs kanten av platen på mark: forskaling som blir stående og isolerer randsonen. Følger dekket når det endres.")}><span>{t("Randsone")}</span>
+      <select value={r ? String(Math.round(r.hoyde * 1000)) : ""} onChange={(x) => x.target.value ? sett({ hoyde: Number(x.target.value) / 1000 }) : r && kjor("fjernLElementer", { id: e.id })}>
+        <option value="">{t("Ingen L-elementer")}</option>{[300, 400, 500, 600, 700].map((v) => <option key={v} value={v}>{t("L-element {0} mm", v)}</option>)}
+      </select>{r ? <small> {String(r.lengde).replace(".", ",")} m</small> : null}</label>
+    {r && <label className="va-tf"><span>{t("Tykkelse")}</span><select value={String(Math.round(r.tykkelse * 1000))} onChange={(x) => sett({ tykkelse: Number(x.target.value) / 1000 })}>
+      {[50, 100, 150, 200].map((v) => <option key={v} value={v}>{v} mm</option>)}</select></label>}
+    {r && <label className="va-tf"><span>{t("Fot inn under platen")}</span><select value={String(Math.round(r.fot * 1000))} onChange={(x) => sett({ fot: Number(x.target.value) / 1000 })}>
+      {[0, 300, 400, 500, 600, 900].map((v) => <option key={v} value={v}>{v} mm</option>)}</select></label>}
+  </>;
+}
+
 /** Gulvbelegg oppå dekket, mellom veggene som står på det. */
 function Gulvfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const [typer, settTyper] = useState<{ navn: string; tykkelse: number }[]>([]);

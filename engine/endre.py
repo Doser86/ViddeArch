@@ -238,6 +238,18 @@ class EndreTak:
         sol = self.solcelle_data(el) if hasattr(self, "solcelle_data") else None
         att = self.attikk_data(el) if hasattr(self, "attikk_data") else None
         kb = self.kantbord_data(el) if hasattr(self, "kantbord_data") else None
+        tu = self.takutstyr_data(el) if hasattr(self, "takutstyr_data") else {}
+        # veggene som er ført opp til dette taket, følger med når taket endres
+        beh_ = uel.get_container(el)
+        tilpassede = []
+        for w in self.f.by_type("IfcWall"):
+            tp = (uel.get_pset(w, "ViddeArch_TilpassTak") or {}).get("Tak")
+            if tp == gid:
+                tilpassede.append(w.GlobalId)
+            elif tp is None and uel.get_container(w) == beh_:
+                b_ = next((r for r in (w.Representation.Representations if w.Representation else []) if r.RepresentationIdentifier == "Body"), None)
+                if b_ is not None and b_.RepresentationType == "Clipping":
+                    tilpassede.append(w.GlobalId)  # tilpasset i en eldre versjon (uten merke)
 
         def fn():
             b0 = set(self._fjern_takrenner(el)) if renne else set()
@@ -259,7 +271,10 @@ class EndreTak:
                 b2 = set(b2) | self.oppdater_skorsteiner()
             if kb:
                 try:
-                    _r6, b6 = self.kantbord(res["id"], kb["hoyde"], kb["tykkelse"])
+                    fk, vs = kb.get("forkant"), kb.get("vindski")
+                    _r6, b6 = self.kantbord(res["id"], kb["hoyde"], kb["tykkelse"], forkant=bool(fk) if (fk or vs) else True, vindski=bool(vs) if (fk or vs) else True,
+                                            forkant_hoyde=(fk or {}).get("hoyde"), vindski_hoyde=(vs or {}).get("hoyde"),
+                                            forkant_tykkelse=(fk or {}).get("tykkelse"), vindski_tykkelse=(vs or {}).get("tykkelse"))
                     b2 = set(b2) | set(b6)
                 except ValueError:
                     pass
@@ -275,6 +290,23 @@ class EndreTak:
                     b2 = set(b2) | set(b4)
                 except ValueError:
                     pass  # flaten ble for liten: panelene faller bort
+            for art, d_ in (tu or {}).items():
+                try:
+                    if art == "snofanger":
+                        _r7, b7 = self.snofangere(res["id"], d_.get("Avstand", 0.6), d_.get("Rader", 1), d_.get("Cc", 0.9))
+                    elif art == "stigetrinn":
+                        _r7, b7 = self.stigetrinn(res["id"], d_.get("Pipe"), d_.get("Cc", 0.4), d_.get("Plattform", True))
+                    else:
+                        _r7, b7 = self.kassebord(res["id"], d_.get("Tykkelse", 0.019), d_.get("Gavler", True))
+                    b2 = set(b2) | set(b7)
+                except ValueError:
+                    pass
+            if tilpassede:
+                try:
+                    _r8, b8 = self.tilpass_til_tak([g for g in tilpassede if self._finnes(g)], res["id"])
+                    b2 = set(b2) | set(b8)
+                except ValueError:
+                    pass
             return res, b0 | set(b1) | set(b2)
         return self.kjor(fn)
 

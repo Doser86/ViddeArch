@@ -23,7 +23,7 @@ export type ElementPakke = {
   lys?: Lys | null;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt";
+  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt" | "hjelpelinje";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -650,6 +650,7 @@ export class Tegneflate {
     this.planMaal.visible = m === "3d";
     this.scene.background = m === "3d" ? this.himmel : null;
     if (this.kveld || this.lampeLys.length) this.byggLampelys();
+    if (this.guideGruppe) this.guideGruppe.visible = m === "plan";
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
     this.kontrollPlan.enabled = m === "plan";
@@ -660,6 +661,7 @@ export class Tegneflate {
   settEtasje(e: { id: string; kote: number; hoyde: number } | null) {
     this.etasje = e; this.fangCache = null; this.spor = [];
     if (this.spokEtasje) this.byggSpokelse();
+    this.byggGuider();
     this.rutenett.position.z = e ? e.kote : 0;
     this.origo.position.z = e ? e.kote + 0.01 : 0;
     this.avsluttTegning();
@@ -1360,6 +1362,24 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   sporing = true;
   soneForm: "sirkel" | "rektangel" = "sirkel";
   private spor: THREE.Vector3[] = [];
+  private guider: Record<string, number[][]> = {};
+  private guideGruppe: THREE.Group | null = null;
+  /** Hjelpelinjene for alle etasjer (fra prosjektet). */
+  settHjelpelinjer(l: Record<string, number[][]>) { this.guider = l || {}; this.fangCache = null; this.byggGuider(); this.rendre(); }
+  private guideSegmenter(): { a: THREE.Vector2; b: THREE.Vector2 }[] {
+    const l = (this.etasje && this.guider[this.etasje.id]) || [];
+    return l.map(([x1, y1, x2, y2]) => { const d = new THREE.Vector2(x2 - x1, y2 - y1).normalize(); const o = new THREE.Vector2(x1, y1);
+      return { a: o.clone().addScaledVector(d, -300), b: o.clone().addScaledVector(d, 300) }; });
+  }
+  private byggGuider() {
+    if (this.guideGruppe) { this.hjelp.remove(this.guideGruppe); this.guideGruppe.traverse((o) => (o as THREE.Line).geometry?.dispose()); this.guideGruppe = null; }
+    const seg = this.guideSegmenter(); if (!seg.length) return;
+    const z = (this.etasje?.kote ?? 0) + 0.02; const pts: THREE.Vector3[] = [];
+    for (const g of seg) pts.push(new THREE.Vector3(g.a.x, g.a.y, z), new THREE.Vector3(g.b.x, g.b.y, z));
+    const ls = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xf59e0b, dashSize: 0.25, gapSize: 0.15, depthTest: false, transparent: true, opacity: 0.85 }));
+    ls.computeLineDistances(); ls.renderOrder = 8; ls.visible = this.modus === "plan";
+    this.guideGruppe = new THREE.Group(); this.guideGruppe.add(ls); this.hjelp.add(this.guideGruppe);
+  }
   private fangCache: { punkter: { p: THREE.Vector2; art: string }[]; kanter: { a: THREE.Vector2; b: THREE.Vector2 }[] } | null = null;
   private hjelpLinjer = new THREE.Group();
   private fangLapp!: HTMLDivElement;
@@ -1448,6 +1468,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne");
       }
     }
+    // hjelpelinjer i etasjen: uendelige linjer man fester til, med kryss mot hverandre og delene
+    for (const g of this.guideSegmenter()) kanter.push(g);
     // spøkelsesetasjen: hjørner, midtpunkter og kanter kan festes til (art «Etasjen under/over»)
     if (this.spokEtasje) {
       const art = this.etasje && this.spokEtasje.kote < this.etasje.kote ? "Etasjen under" : "Etasjen over";
@@ -1886,7 +1908,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       return;
     } else if (v === "innvendig") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
-    } else if (v === "rampe" || v === "kjokken" || v === "garderobe" || v === "carport" || v === "terrengpunkt" || v === "maalpunkt" || v === "vegetasjon" || v === "innmaal") {
+    } else if (v === "rampe" || v === "kjokken" || v === "garderobe" || v === "carport" || v === "terrengpunkt" || v === "maalpunkt" || v === "hjelpelinje" || v === "vegetasjon" || v === "innmaal") {
       if (v === "vegetasjon" && !this.vegetasjonLinje) { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (v === "terrengpunkt" || v === "maalpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (!this.punkter.length) this.punkter.push(p);

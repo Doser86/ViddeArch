@@ -299,3 +299,6 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.145.0) Lengde og vinkel kan skrives mens du tegner også rett etter at et felt i verktøylinja er brukt (klikk i tegningen flytter tastaturet dit).
 - ✓ (0.145.0) Dører/vinduer som var koblet, får tilbake gerikt og omramming når naboen flyttes eller slettes.
 - ✓ (0.145.0) Regelkontroll: terskelfrie dører og stigning på ramper.
+- ✓ (0.146.0) Veggene følger taket: endres takvinkel, taktype, tykkelse eller utstikk, eller flyttes taket, føres veggene som var tilpasset taket opp/ned på nytt. Snøfangere, stigetrinn, kassebord, forkantbord og vindskier blir med.
+- ✓ (0.146.0) Randsone på plate på mark: L-elementer av EPS langs kanten (300–700 mm høye, 50–200 mm tykke, fot 0–900 mm inn under platen). Velg dekket → Randsone. Følger dekket og gir løpemeter.
+- ✓ (0.146.0) Hjelpelinjer (Annet → Hjelpelinje): klikk to punkter, valgfritt med avstand for en parallell linje. Uendelige, stiplede linjer i planen som man fester til, med kryss. Lagres i prosjektet, kommer ikke på tegningene.
