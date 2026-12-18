@@ -705,6 +705,8 @@ class TakTilpasning:
         import ifcopenshell.util.placement as upl
         import ifcopenshell.util.representation as urep
         tak = self.f.by_guid(tak_id)
+        if hasattr(self, "skall_data") and tak.is_a("IfcRoof") and self.skall_data(tak_id):
+            return self.tilpass_til_skall(vegg_ids, tak_id)
         if not vegg_ids:  # alle vegger i takets etasje
             beh = uel.get_container(tak)
             vegg_ids = [w.GlobalId for w in self.f.by_type("IfcWall") if uel.get_container(w) == beh]

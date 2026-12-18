@@ -70,6 +70,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "takvindu", navn: "Takvindu", tast: "", ikon: "M3 18L12 6l9 12z M9 13h6v4H9z", gruppe: 1 },
   { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
+  { id: "skall", navn: "Skall (buet tak)", tast: "", ikon: "M3 18c0-7 4-12 9-12s9 5 9 12 M6 18c0-5 3-9 6-9s6 4 6 9", gruppe: 1 },
   { id: "morph", navn: "Morph (fri form)", tast: "", ikon: "M4 18l4-12 8 3 4 9z M8 6l4 9 8 3 M12 15L4 18", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
@@ -185,8 +186,11 @@ const Ikon = ({ d }: { d: string }) => (
 );
 
 /** Lengdefelt: millimeter i metriske prosjekter, fot og tommer (12'-6") i imperiale. Verdien er alltid i meter. */
-function Lengde({ verdi, sett, steg = 10, plassholder }: { verdi: number | null | undefined; sett: (m: number) => void; steg?: number; plassholder?: string }) {
+function Lengde({ verdi, sett, steg = 10, plassholder, vedSlipp = false }: { verdi: number | null | undefined; sett: (m: number) => void; steg?: number; plassholder?: string; vedSlipp?: boolean }) {
   const [tekst, settTekst] = useState<string | null>(null);
+  // vedSlipp: verdien brukes først når feltet forlates (for felt som bygger delen på nytt)
+  if (!imperialNaa() && vedSlipp) return <><input type="number" step={steg} placeholder={plassholder} value={tekst ?? (verdi == null ? "" : Math.round(verdi * 1000))} onChange={(e) => settTekst(e.target.value)}
+    onBlur={() => { if (tekst != null && tekst !== "") sett((parseFloat(tekst) || 0) / 1000); settTekst(null); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /><i>mm</i></>;
   if (!imperialNaa()) return <><input type="number" step={steg} placeholder={plassholder} value={verdi == null ? "" : Math.round(verdi * 1000)} onChange={(e) => sett((parseFloat(e.target.value) || 0) / 1000)} /><i>mm</i></>;
   const vis = tekst ?? (verdi == null ? "" : visLengde(verdi));
   const bruk = () => { if (tekst == null) return; const m = tolkLengde(tekst); if (Number.isFinite(m)) sett(m); settTekst(null); };
@@ -251,7 +255,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
-    morphH: 1000, morphUk: 0, morphMat: "betong",
+    morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
     arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
     utForm: "rektangel", utB: 200, utH: 200, utUk: 1200, utNisje: false, utDybde: 100, utSide: "inne",
@@ -481,6 +485,7 @@ export default function App() {
         else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
           overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte }); if (r?.radius) settMelding(t("Buet bjelke: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: tf.current?.snudd ? pkt[2] : pkt[0], p2: pkt[1], p3: tf.current?.snudd ? pkt[0] : pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
+        else if ((v as string) === "skall") { const r = await kjor("skall", { art: p.skallArt, punkter: pkt, etasje, pil: p.skallPil / 1000, tykkelse: p.skallT / 1000, fot: p.skallFot ? p.skallFot / 1000 : null, materiale: p.morphMat }); if (r?.radius) settMelding(t("Radius {0} mm", Math.round(r.radius * 1000))); }
         else if ((v as string) === "morph") await kjor("morph", { punkter: pkt, etasje, hoyde: p.morphH / 1000, underkant: p.morphUk / 1000, materiale: p.morphMat });
         else if ((v as string) === "innmaal") { const r = await kjor("automaalInnvendig", { etasje, p1: pkt[0], p2: pkt[1] }); if (r?.annotasjoner) tf.current?.settAnnotasjoner?.(r.annotasjoner); }
         else if ((v as string) === "terrengflate") await kjor("terrengflate", { punkter: pkt, etasje, art: p.flateArt, hoyde: p.flatePlan ? p.flateH : null });
@@ -796,6 +801,7 @@ export default function App() {
     if (aapn.length) { const r = await kjor("snuAapning", { ids: aapn, hva: side ? "venstre_hoyre" : "inn_ut" }); if (r?.ids) tf.current?.settValgt([...vegger, ...r.ids]); }
   };
   useEffect(() => { if (tf.current) tf.current.snudd = snudd; }, [snudd]);
+  useEffect(() => { if (tf.current) tf.current.skallArt = param.skallArt as any; }, [param.skallArt]);
   useEffect(() => { if (tf.current) tf.current.vegetasjonLinje = param.vegArt === "hekk"; }, [param.vegArt]);
   useEffect(() => { if (tf.current) tf.current.aapningBredde = verktoy === "vindu" ? param.vinduB : verktoy === "utsparing" ? param.utB / 1000 : param.dorB; }, [verktoy, param.dorB, param.vinduB, param.utB]);
   useEffect(() => {
@@ -897,6 +903,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
       case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
       case "innmaal" as any: return t("Klikk to punkter på tvers av rommene. Alle veggflater linjen krysser, måles.");
       case "terrengflate" as any: return t("Klikk hjørnene i flaten. Klikk første punkt eller Enter for å lukke.");
@@ -1239,6 +1246,13 @@ export default function App() {
           {param.utNisje && <><Felt tittel={t("Dybde")}><input type="number" step="10" value={param.utDybde} onChange={(e) => settParam({ ...param, utDybde: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
+        </>}
+        {verktoy === "skall" && <>
+          <Felt tittel={t("Form")}><Valg verdi={param.skallArt} sett={(v) => settParam({ ...param, skallArt: v })} valg={[["tonne", t("Tønnetak / hvelv"), "M3 18c0-7 4-12 9-12s9 5 9 12"], ["kuppel", t("Kuppel"), "M4 18a8 8 0 0 1 16 0z"]]} /></Felt>
+          <Felt tittel={t("Pilhøyde")}><input type="number" step="50" value={param.skallPil} onChange={(e) => settParam({ ...param, skallPil: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Tykkelse")}><input type="number" step="10" value={param.skallT} onChange={(e) => settParam({ ...param, skallT: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Fot over etasjen")}><input type="number" step="10" placeholder={t("Etasjehøyden")} value={param.skallFot || ""} onChange={(e) => settParam({ ...param, skallFot: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
         </>}
         {verktoy === "morph" && <>
           <Felt tittel={t("Høyde")}><input type="number" step="10" value={param.morphH} onChange={(e) => settParam({ ...param, morphH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
@@ -2407,6 +2421,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+          {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
           {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
           {(e as any).terreng && <><h4>{t("Høydepunkter")}</h4><Terrengpunktfelt data={(e as any).terreng} kjor={kjor} /></>}
           {(e as any).terrengflate && <><h4>{t("Terrengflate")}</h4><Terrengflatefelt id={e.id} d={(e as any).terrengflate} kjor={kjor} /></>}
@@ -2437,6 +2452,15 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Skallfelt({ id, d, kjor }: { id: string; d: { pil: number; tykkelse: number; fot: number; materiale: string }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const sett = async (a: Record<string, unknown>) => { const r = await kjor("endreSkall", { id, ...a }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
+  return <>
+    <div><span>{t("Pilhøyde")}</span><Lengde vedSlipp verdi={d.pil} sett={(v) => sett({ pil: v })} /></div>
+    <div><span>{t("Tykkelse")}</span><Lengde vedSlipp verdi={d.tykkelse} sett={(v) => sett({ tykkelse: v })} /></div>
+    <div><span>{t("Fot over etasjen")}</span><Lengde vedSlipp verdi={d.fot} sett={(v) => sett({ fot: v })} /></div>
+    <div><span>{t("Materiale")}</span><select value={d.materiale || "betong"} onChange={(e) => sett({ materiale: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></div>
   </>;
 }
 function Morphfelt({ id, d, kjor }: { id: string; d: { materiale: string; fri: boolean }; kjor: (c: string, a?: unknown) => Promise<any> }) {

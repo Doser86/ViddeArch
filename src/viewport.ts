@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1636,6 +1636,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private kjedeKlikk = false;
   /** Hekk tegnes som en linje (to punkter); trær og busker settes med ett klikk. */
   vegetasjonLinje = false;
+  skallArt: "tonne" | "kuppel" = "tonne";
   private mellomrom = false;
   private async settPunkt(p: THREE.Vector3) {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
@@ -1652,6 +1653,12 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig((v === "bjelke" ? "buebjelke" : "buevegg") as Verktoy, pts); return; }
     } else if (v === "takvindu" || v === "takopplett") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
+    } else if (v === "skall") {
+      // tønnetak: start og slutt på spennet, så lengden; kuppel: sentrum og kanten
+      if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.05) return;
+      this.punkter.push(p);
+      if (this.punkter.length >= (this.skallArt === "kuppel" ? 2 : 3)) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig(v, pts); }
+      return;
     } else if (v === "rampe" || v === "terrengpunkt" || v === "vegetasjon" || v === "innmaal") {
       if (v === "vegetasjon" && !this.vegetasjonLinje) { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (v === "terrengpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
