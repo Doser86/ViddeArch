@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim" | "fasade";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1217,9 +1217,9 @@ export class Tegneflate {
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("maal", pts); return; }
     } else if (v === "tekst") {
       this.avsluttTegning(); await this.h.annotasjon("tekst", [xy(p)]); return;
-    } else if (v === "snitt") {
+    } else if (v === "snitt" || v === "fasade") {
       if (!this.punkter.length) this.punkter.push(p);
-      else { const a = this.punkter[0]; this.avsluttTegning(); await this.h.annotasjon("snitt", [xy(a), xy(p)]); return; }
+      else { const a = this.punkter[0]; this.avsluttTegning(); await this.h.annotasjon(v, [xy(a), xy(p)]); return; }
     } else if (v === "rom" && this.romMetode === "polygon") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);

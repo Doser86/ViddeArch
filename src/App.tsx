@@ -95,6 +95,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "skravur", navn: "Skravur", tast: "", ikon: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8", gruppe: 3 },
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
+  { id: "fasade", navn: "Fasade", tast: "", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M12 14a2 2 0 1 0 0.01 0", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
   { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
   { id: "nordpil", navn: "Nordpil", tast: "", ikon: "M12 2l4 14-4-3-4 3z M12 21v1", gruppe: 3 },
@@ -140,7 +141,7 @@ export default function App() {
   const [veilHint, settVeilHint] = useState<Hint[]>([]);
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
-  const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky"; punkter: [number, number][]; verdi: string } | null>(null);
+  const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky" | "fasade"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
   const [verktoy, settVerktoy] = useState<Verktoy>("velg");
   const [valgt, settValgt] = useState<string[]>([]);
@@ -426,6 +427,7 @@ export default function App() {
           const r = await kjor("annotasjon", { etasje, art, punkter: pts, tekst, hoyde, ekstra }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
         }
         else if (art === "sky") { let rev = "A"; try { const r = await motor("revisjoner"); rev = r.revisjoner.at(-1)?.rev || "A"; } catch { /* */ } settTekstDialog({ art: "sky", punkter, verdi: rev }); }
+        else if (art === "fasade") { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "fasade", punkter, verdi: `${t("Fasade")} ${n + 1}` }); }
         else { const n = (statusRef.current as any)?.antallSnitt ?? 0; settTekstDialog({ art: "snitt", punkter, verdi: `Snitt ${String.fromCharCode(65 + n)}-${String.fromCharCode(65 + n)}` }); }
       },
     });
@@ -697,6 +699,7 @@ export default function App() {
       case "tekst": return t("Klikk der teksten skal stå.");
       case "sky": return t("Klikk hjørnene rundt det som er endret. Enter lukker skyen.");
       case "snitt": return np ? t("Klikk sluttpunktet. Snittet ser mot venstre side av linjen.") : t("Klikk startpunktet for snittlinjen.");
+      case "fasade": return np ? t("Klikk sluttpunktet. Fasaden ser mot venstre side av linjen (mot bygget).") : t("Klikk startpunktet for fasadelinjen, foran den delen av bygget du vil vise.");
       case "elektro": return t("Klikk der punktet skal sitte. Høyden er over gulvet.");
       case "kabel": return t("Klikk punktene langs kabelføringen. Enter avslutter.");
       case "kanal": case "ror": return t("Klikk punktene langs føringen. Bend lages i knekkene. Enter avslutter.");
@@ -1343,7 +1346,7 @@ export default function App() {
       {tekstDialog && (
         <div className="va-dialog-bak" onClick={() => settTekstDialog(null)}>
           <div className="va-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>{tekstDialog.art === "tekst" ? t("Tekst") : tekstDialog.art === "sky" ? t("Revisjonssky") : t("Nytt snitt")}</h3>
+            <h3>{tekstDialog.art === "tekst" ? t("Tekst") : tekstDialog.art === "sky" ? t("Revisjonssky") : tekstDialog.art === "fasade" ? t("Ny fasade") : t("Nytt snitt")}</h3>
             <label>{tekstDialog.art === "tekst" ? t("Tekst") : tekstDialog.art === "sky" ? t("Revisjon") : t("Navn")}<input autoFocus value={tekstDialog.verdi} onChange={(e) => settTekstDialog({ ...tekstDialog, verdi: e.target.value })}
               onKeyDown={(e) => { if (e.key === "Enter") (document.querySelector(".va-dialog .hoved") as HTMLButtonElement)?.click(); }} /></label>
             <div className="va-rad va-slutt">
@@ -1351,7 +1354,7 @@ export default function App() {
               <button className="hoved" disabled={!tekstDialog.verdi} onClick={async () => {
                 const d = tekstDialog; settTekstDialog(null);
                 if (d.art === "tekst" || d.art === "sky") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: d.art, punkter: d.punkter, tekst: d.verdi }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }
-                else await kjor("nyttSnitt", { navn: d.verdi, p1: d.punkter[0], p2: d.punkter[1] });
+                else await kjor("nyttSnitt", { navn: d.verdi, p1: d.punkter[0], p2: d.punkter[1], art: d.art === "fasade" ? "fasade" : "snitt" });
               }}>{t("Opprett")}</button>
             </div>
           </div>
@@ -1531,7 +1534,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
         <h3>{t("Tegninger")}</h3>
         <ul className="va-liste">
           {liste.map((d) => <li key={d.id} className={d.id === valgt ? "på" : ""} onClick={() => settValgt(d.id)}><span>{d.navn}</span>
-            {d.type === "snitt" && <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); kjor("slett", { ids: [(d as any).snittId] }); }}>×</button>}</li>)}
+            {(d.type === "snitt" || (d as any).egen) && <button className="va-lenke" title={t("Slett")} onClick={(e) => { e.stopPropagation(); kjor("slett", { ids: [(d as any).snittId] }); }}>×</button>}</li>)}
         </ul>
         <p className="va-tom">{t("Lag nye snitt med Snitt-verktøyet i planen.")}</p>
         <h3>{t("Ark (layoutbok)")}</h3>

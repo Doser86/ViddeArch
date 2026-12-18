@@ -67,7 +67,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.43.0"
+VERSJON = "0.44.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1020,7 +1020,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
             "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(), "typer": self.typer(),
-            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt()), "antallDetaljer": len(self._snittdetaljer()),
+            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
         }
 
     # ---------- geometri ----------
@@ -1245,7 +1245,7 @@ KOMMANDOER = {
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
     "markorer": lambda a: M.markorinnstillinger(),
     "settMarkorer": lambda a: {**M.sett_markorer(a.get("snitt")), "status": M.status()},
-    "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
+    "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0), a.get("art", "snitt")), "tegninger": M.tegninger(), "status": M.status()},
     "underlag": lambda a: M.underlag(a["sti"]),
     "kanDwg": lambda a: {"dwg": M.dxf2dwg_sti() is not None},
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys()), "kategorier": {k: [{"navn": n, "deler": v[2], "farge": v[3]} for n, v in o.items()] for k, o in __import__("bibliotek").KATEGORIER.items()}},

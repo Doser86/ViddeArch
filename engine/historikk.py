@@ -23,7 +23,7 @@ STEGNAVN = {
     "elpunkt": "Elektropunkt", "kabel": "Kabel", "ventil": "Ventil", "kanal": "Kanal", "aggregat": "Aggregat",
     "situasjonselement": "Situasjonsplan", "plasserModul": "Modul", "lagModul": "Modul", "leggTilModul": "Modul",
     "lagKurs": "Kurs", "endreKurs": "Kurs", "slettKurs": "Kurs", "tilKurs": "Kurs", "importer": "Import",
-    "settProsjektinfo": "Prosjektinfo", "nyttSnitt": "Snitt", "lagreSnittdetalj": "Detalj", "slettSnittdetalj": "Slett detalj",
+    "settProsjektinfo": "Prosjektinfo", "nyttSnitt": "Snitt/fasade", "lagreSnittdetalj": "Detalj", "slettSnittdetalj": "Slett detalj",
     "lagreVisning": "Visning", "slettVisning": "Slett visning", "lagBelegg": "Belegg",
 }
 

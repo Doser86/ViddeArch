@@ -533,16 +533,19 @@ class Tegning:
         ender = []
         try:
             for sn in self.snitt():
-                ender += [sn["p1"][:2], sn["p2"][:2]]
+                ender += [[*sn["p1"][:2], 14 * mm], [*sn["p2"][:2], 14 * mm]]
+            for fa in self.egne_fasader():  # fasademarkøren sitter midt på linjen, med navnet under
+                c = (np.array(fa["p1"][:2], float) + np.array(fa["p2"][:2], float)) / 2
+                ender.append([float(c[0]), float(c[1]), (10 + len(fa["navn"]) * 2.5 * 0.58 / 2) * mm])
         except Exception:
             pass
         for navn, kant, fortegn, nar, spenn, s0, s1 in sider:
             kjede = sorted({round(s0, 4), round(s1, 4)} | {round(x, 4) for o in apn if nar(o) for x in spenn(o) if s0 < x < s1})
             start = 0.8
-            for x, y in ender:
+            for x, y, marg in ender:
                 ut_, langs = ((y - kant) * fortegn, x) if navn in ("s", "n") else ((x - kant) * fortegn, y)
-                if 0 < ut_ < 4.0 and s0 - 1.0 <= langs <= s1 + 1.0:
-                    start = max(start, ut_ + 14 * mm)
+                if -0.5 < ut_ < 4.0 and s0 - 1.0 <= langs <= s1 + 1.0:
+                    start = max(start, ut_ + marg)
             nivaer = ([(kjede, start)] if len(kjede) > 2 else []) + [([s0, s1], start + 0.8 if len(kjede) > 2 else start)]
             for liste, off in nivaer:
                 for i in range(len(liste) - 1):
@@ -965,8 +968,10 @@ class Tegning:
             a = self._vegg_akse(w)
             if a:
                 v_alle += [a[0][:2], a[1][:2]]
+        egne = [{"id": "fasade-" + f["id"], "navn": f["navn"], "p1": f["p1"], "p2": f["p2"], "dybde": f["dybde"], "snittId": f["id"], "egen": True}
+                for f in self.egne_fasader()]
         if not v_alle:
-            return []
+            return egne
         v = np.array(v_alle)
         x0, y0 = v.min(0) - 3
         x1, y1 = v.max(0) + 3
@@ -975,9 +980,9 @@ class Tegning:
             {"id": "fasade-n", "navn": "Fasade nord", "p1": [x1, y1], "p2": [x0, y1]},
             {"id": "fasade-o", "navn": "Fasade øst", "p1": [x1, y0], "p2": [x1, y1]},
             {"id": "fasade-v", "navn": "Fasade vest", "p1": [x0, y1], "p2": [x0, y0]},
-        ]
+        ] + egne
 
-    def lagre_snitt(self, navn, p1, p2, dybde=50.0):
+    def lagre_snitt(self, navn, p1, p2, dybde=50.0, art="snitt"):
         def fn():
             a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name=navn)
             a.ObjectType = "DRAWING"
@@ -986,7 +991,10 @@ class Tegning:
                 API("aggregate.assign_object", self.f, relating_object=(self.f.by_type("IfcSite") or [prosjekt])[0], products=[a])
             except Exception:
                 pass
-            self._pset(a, "ViddeArch_Snitt", {"P1": f"{p1[0]:.4f},{p1[1]:.4f}", "P2": f"{p2[0]:.4f},{p2[1]:.4f}", "Dybde": float(dybde)})
+            if math.dist(p1[:2], p2[:2]) < 0.3:
+                raise ValueError("Linjen er for kort – dra minst 300 mm")
+            self._pset(a, "ViddeArch_Snitt", {"P1": f"{p1[0]:.4f},{p1[1]:.4f}", "P2": f"{p2[0]:.4f},{p2[1]:.4f}", "Dybde": float(dybde),
+                                               **({"Art": "fasade"} if art == "fasade" else {})})
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
@@ -1044,6 +1052,23 @@ class Tegning:
         mm = float(skala) / 1000.0  # én millimeter på papiret, i meter i modellen
         art = self.markorinnstillinger()["snitt"]
         prim = []
+        for fa in self.egne_fasader():
+            p1, p2 = np.array(fa["p1"][:2], float), np.array(fa["p2"][:2], float)
+            L = float(np.linalg.norm(p2 - p1))
+            if L < 1e-6:
+                continue
+            u = (p2 - p1) / L
+            se = np.array([-u[1], u[0]])
+            c = (p1 + p2) / 2
+            r = 4.5 * mm
+            # fasademarkør: sirkel med fylt halvdel mot synsretningen og navnet ved siden av, tynn linje for fasadeplanet
+            prim.append({"t": "linje", "a": tuple(p1), "b": tuple(p2), "lag": "snittlinje", "stiplet": True, "snittmerke": True})
+            prim.append({"t": "sirkel", "p": tuple(c), "r": r, "lag": "snittlinje", "snittmerke": True})
+            halv = [tuple(c + u * r * math.cos(t_) + se * r * math.sin(t_)) for t_ in np.linspace(0, math.pi, 13)]
+            prim.append({"t": "flate", "ytre": halv + [halv[0]], "hull": [], "fyll": "#111111", "lag": "snittlinje", "snittmerke": True})
+            spiss = [tuple(c + se * r * 1.8), tuple(c + u * r * 0.55 + se * r * 0.83), tuple(c - u * r * 0.55 + se * r * 0.83)]
+            prim.append({"t": "flate", "ytre": spiss + [spiss[0]], "hull": [], "fyll": "#111111", "lag": "snittlinje", "snittmerke": True})
+            prim.append({"t": "tekst", "p": tuple(c - se * (r + 4 * mm)), "tekst": fa["navn"], "h": 2.5, "lag": "tekst", "snittmerke": True})
         for sn in self.snitt():
             p1, p2 = np.array(sn["p1"][:2], float), np.array(sn["p2"][:2], float)
             L = float(np.linalg.norm(p2 - p1))
@@ -1081,13 +1106,17 @@ class Tegning:
                 prim.append({"t": "linje", "a": tuple(p1 + u * ende), "b": tuple(p2 - u * ende), "lag": "snittlinje", "strekprikk": True, "snittmerke": True})
         return prim
 
-    def snitt(self):
+    def egne_fasader(self):
+        """Fasader og oppriss tegnet med Fasade-verktøyet (en linje med synsretning, som ArchiCADs fasademarkør)."""
+        return [x for x in self.snitt(alle=True) if x.get("art") == "fasade"]
+
+    def snitt(self, alle=False):
         ut = []
         for a in self.alle("IfcAnnotation"):
             d = uel.get_pset(a, "ViddeArch_Snitt")
-            if d:
+            if d and (alle or d.get("Art") != "fasade"):
                 ut.append({"id": a.GlobalId, "navn": a.Name or "Snitt", "p1": list(map(float, d["P1"].split(","))),
-                           "p2": list(map(float, d["P2"].split(","))), "dybde": float(d.get("Dybde") or 50)})
+                           "p2": list(map(float, d["P2"].split(","))), "dybde": float(d.get("Dybde") or 50), "art": d.get("Art") or "snitt"})
         return ut
 
     def tegninger(self):
