@@ -3037,20 +3037,24 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
   const n = (x: number) => String(x).replace(".", ",");
   return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 760, maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
     <h3>{t("Kappliste for trevirke")}</h3>
-    {!d.stykker && <p className="va-tom">{t("Ingen stenderverk eller sperrer i modellen ennå. Legg dem inn med Stenderverk og Sperrer i verktøykassa.")}</p>}
-    {!!d.stykker && <>
-      <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
+    {!d.stykker && !(d.plater || []).length && <p className="va-tom">{t("Ingen stenderverk eller sperrer i modellen ennå. Legg dem inn med Stenderverk og Sperrer i verktøykassa.")}</p>}
+    {(!!d.stykker || !!(d.plater || []).length) && <>
+      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
         {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
-      </tbody></table>
-      <h4>{t("Bestilling i handelslengder")}</h4>
-      <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
+      </tbody></table>}
+      {!!d.stykker && <h4>{t("Bestilling i handelslengder")}</h4>}
+      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
         {d.bestilling.map((b: any) => <tr key={b.dimensjon}><td>{b.dimensjon}</td><td>{b.lengder.map((l: any) => `${l.antall} × ${n(l.lengde)} m`).join(", ")}{b.skjotes ? ` · ${t("skjøtes")}: ${n(b.skjotes)} lm` : ""}</td>
           <td>{n(b.netto)} lm</td><td>{n(b.brutto)} lm</td><td>{n(b.svinn)} %</td></tr>)}
-      </tbody></table>
+      </tbody></table>}
+      {!!(d.plater || []).length && <><h4>{t("Plater")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Materiale")}</th><th>{t("Platemål")}</th><th>{t("Antall")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
+        {d.plater.map((p: any, i: number) => <tr key={i}><td>{t(p.materiale)}</td><td>{Math.round(p.bredde * 1000)} × {Math.round(p.lengde * 1000)}</td><td>{p.antall}</td><td>{n(p.netto)} m²</td><td>{n(p.brutto)} m²</td><td>{n(p.svinn)} %</td></tr>)}
+      </tbody></table></>}
       <p className="va-tom">{t("Lengdene er kappmål fra modellen med 4 mm sagsnitt. Kontroller mot statiske beregninger og leverandørens lengder før bestilling.")}</p>
     </>}
     <div className="va-dialog-knapper">
-      {!!d.stykker && <button onClick={async () => { const r = await motor("kapplisteCsv", {}); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Kappliste")}.csv`); if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); melding(t("Lagret") + ": " + sti); } }}>CSV</button>}
+      {(!!d.stykker || !!(d.plater || []).length) && <button onClick={async () => { const r = await motor("kapplisteCsv", {}); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Kappliste")}.csv`); if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); melding(t("Lagret") + ": " + sti); } }}>CSV</button>}
       <button onClick={lukk}>{t("Lukk")}</button></div>
   </div></div>;
 }

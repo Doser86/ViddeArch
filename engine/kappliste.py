@@ -10,7 +10,75 @@ HANDELSLENGDER = [round(1.8 + 0.3 * i, 1) for i in range(14)]  # 1,8 … 5,7
 SAGSNITT = 0.004
 
 
+# plater: (navn inneholder, standardbredde, lengder å velge mellom) – vanlige handelsmål (m)
+PLATEMAAL = [("gips", 1.2, (2.4, 2.7, 3.0)), ("brannplate", 1.2, (2.4, 2.7, 3.0)), ("våtrom", 1.2, (2.4, 2.7)), ("osb", 1.2, (2.4, 2.7)),
+             ("kryssfiner", 1.2, (2.4,)), ("vindtett", 1.2, (2.4, 2.7, 3.0)), ("vindsperre", 1.2, (2.4, 2.7, 3.0)), ("spon", 0.6, (2.4,)), ("plate", 1.2, (2.4, 2.7, 3.0))]
+
+
+def _platemaal(navn):
+    n = (navn or "").lower()
+    for nok, b, ls in PLATEMAAL:
+        if nok in n:
+            return b, ls
+    return None
+
+
 class Kappliste:
+    def plater(self):
+        """Antall plater (gips, spon, OSB, vindtette plater …) for vegger og dekker, med handelsmål og svinn.
+        Vegger: plater stående i full høyde der det går (2400/2700/3000), ellers skjøtet; åpninger trekkes fra arealet,
+        men bare hele plater som får plass i åpningen spares. Dekker: plater etter arealet + 5 % kapp."""
+        import math
+        sum_ = {}
+        for el in list(self.f.by_type("IfcWall")) + list(self.f.by_type("IfcSlab")):
+            try:
+                m = uel.get_material(el, should_inherit=True)
+            except Exception:
+                continue
+            if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+                m = m.ForLayerSet
+            if m is None or not m.is_a("IfcMaterialLayerSet"):
+                continue
+            try:
+                q, _k = self.mengde(el)
+            except Exception:
+                continue
+            for ly in m.MaterialLayers:
+                navn = ly.Material.Name if ly.Material else ""
+                pm = _platemaal(navn)
+                if pm is None or self.tilm(ly.LayerThickness or 0) < 0.005:
+                    continue
+                b, ls = pm
+                if el.is_a("IfcWall"):
+                    L, H = float(q.get("lengde") or 0), float(q.get("hoyde") or 0)
+                    netto = float(q.get("arealNetto") or L * H)
+                    if L <= 0 or H <= 0:
+                        continue
+                    lengde = next((x for x in ls if x >= H - 1e-6), ls[-1])
+                    rader = max(1, math.ceil(H / lengde - 1e-6))
+                    ant = math.ceil(L / b - 1e-6) * rader
+                    for e_, a0, a1 in self._aapninger_i_vegg(el):
+                        try:
+                            _v, _mid, bb, hh, _br = self._aapning_data(e_)
+                            ant -= int(bb // b) * int(hh // lengde)
+                        except Exception:
+                            pass
+                else:
+                    netto = float(q.get("arealNetto") or q.get("arealBrutto") or 0)
+                    if netto <= 0:
+                        continue
+                    lengde = ls[-1]
+                    ant = math.ceil(netto * 1.05 / (b * lengde))
+                k = (navn, round(b * 1000), round(lengde * 1000))
+                x = sum_.setdefault(k, {"materiale": navn, "bredde": round(b, 3), "lengde": lengde, "antall": 0, "netto": 0.0})
+                x["antall"] += max(0, ant)
+                x["netto"] += netto
+        ut = []
+        for (_n, _b, _l), x in sorted(sum_.items()):
+            brutto = x["antall"] * x["bredde"] * x["lengde"]
+            ut.append({**x, "netto": round(x["netto"], 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - x["netto"]) / brutto, 1) if brutto else 0.0})
+        return ut
+
     def _kappdeler(self):
         """(kilde, del, dimensjon, lengde) for hvert stykke i stenderverk og sperrer."""
         ut = []
@@ -78,7 +146,7 @@ class Kappliste:
             bestilling.append({"dimensjon": dim, "lengder": [{"lengde": h, "antall": a} for h, a in sorted(teller.items())],
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
-        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler)}
+        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "plater": self.plater()}
 
     def kappliste_csv(self):
         d = self.kappliste()
@@ -94,4 +162,9 @@ class Kappliste:
                 w.writerow([x["dimensjon"], str(l["lengde"]).replace(".", ","), l["antall"],
                             str(x["netto"]).replace(".", ",") if i == 0 else "", str(x["brutto"]).replace(".", ",") if i == 0 else "",
                             str(x["svinn"]).replace(".", ",") if i == 0 else ""])
+        w.writerow([])
+        w.writerow(["Plater", "Bredde (mm)", "Lengde (mm)", "Antall", "Netto m²", "Brutto m²", "Svinn %"])
+        for p in d["plater"]:
+            w.writerow([p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], str(p["netto"]).replace(".", ","),
+                        str(p["brutto"]).replace(".", ","), str(p["svinn"]).replace(".", ",")])
         return b.getvalue()

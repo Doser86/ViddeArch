@@ -726,3 +726,7 @@ M.aapning(_ew, 3.0, 1.8, 1.2, 0.9, "vindu")
 _et = M.elementtegning(_ew)
 assert _et["svg"].startswith("<svg") and "Kappliste" in _et["svg"] and "198×223" in _et["svg"], "overliggeren over 1800 mm skal være 223 høy"
 print("Elementtegning ok")
+_pl = M.plater()
+assert any("Gips" in p["materiale"] and p["antall"] > 0 and p["brutto"] >= p["netto"] for p in _pl), _pl
+assert "Plater" in M.kappliste_csv()
+print("Plater ok")

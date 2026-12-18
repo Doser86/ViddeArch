@@ -97,3 +97,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Element-bibliotek med egne grupper (Favoritter/Element Settings) | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |
 | Bjelkelag i dekker (Floor Frame) | Bjelker i korteste spenn, randbord, vekslinger rundt hull, automatisk | ✓ |
 | Elementtegning for prefab veggelementer | Oppriss av stenderverk med mål, åpninger og kappliste (PDF) | ✓ |
+| Plateberegning (gips, OSB, spon, vindtett) | Antall plater i handelsmål fra vegg- og dekketyper, svinn | ✓ |

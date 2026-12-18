@@ -2473,6 +2473,8 @@ const O: Record<string, [string, string, string]> = {
   "Elementtegning": ["Wall element drawing", "Elementzeichnung", "Rysunek elementu"],
   "Elementtegning (PDF)": ["Element drawing (PDF)", "Elementzeichnung (PDF)", "Rysunek elementu (PDF)"],
   "Velg en vegg": ["Select a wall", "Wählen Sie eine Wand", "Wybierz ścianę"],
+  "Plater": ["Boards", "Platten", "Płyty"],
+  "Platemål": ["Board size", "Plattenmaß", "Wymiar płyty"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
