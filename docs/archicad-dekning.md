@@ -1,0 +1,91 @@
+# ArchiCAD-dekning – hva ViddeArch har og hva som mangler
+
+Sjekkliste over verktøy og funksjoner i ArchiCAD (versjon 26–28, internasjonal utgave), sammenlignet med ViddeArch.
+Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `mangelliste.md`.
+
+## Verktøykassen – modellering
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| Vegg (rett, buet, trapes, polygon, skrå, dobbeltskrå) | Vegg, buevegg, skrå vegg, komplekse profiler | ✓ |
+| Søyle, bjelke (segmentert, buet, hull) | Søyle, bjelke, profiler, buet bjelke, bjelkehull | ✓ |
+| Dekke, tak (enkelt, flerplan, valm, gavl), skall | Dekke, tak med vinkel per kant, gavler, skall | ✓ |
+| Takvindu, takopplett | Takvindu, takopplett (ikke over grat) | ◐ |
+| Glassfasade (rutenett, paneler, poster, dører) | Glassfasade med losholter og felttyper | ✓ |
+| Trapp (løp, repos, vendetrinn, spiral) | Rett, L, U, vendetrinn, spiral | ✓ |
+| Rekkverk (på trapp, fritt, typer) | Rekkverk, rekkverk på trapp, rampe, stakitt | ✓ |
+| Dør, vindu, hjørnevindu, veggende | Alle, formede vinduer, sidefelt, leddport | ✓ |
+| Objekt og lampe (bibliotek) | Bibliotek, egne objekter, import | ◐ lamper som lyskilder mangler |
+| Sone (rom) | Rom, soner, kategorier, BRA/BTA | ✓ |
+| Terreng (mesh) | Terreng, høydepunkter, terrengflater | ✓ |
+| Morph | Morph med håndtak | ✓ |
+| Åpning (gjennom flere elementer) | Utsparing, hull, sjakt | ✓ |
+| MEP (kanal, rør, el) | Tekniske fag | ✓ |
+
+## Verktøykassen – dokumentasjon
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| Mål (lineær, vinkel, radius, kote, høyde) | Alle, assosiative, automatiske | ✓ |
+| Tekst, etikett, nøkkelnotater | Tekst, etiketter, nøkkelliste | ✓ |
+| Fyll (skravur), linje, bue, sirkel, spline, polylinje | Alle, fyll med areal | ✓ |
+| Hotspot (festepunkt) | Festepunkt (0.127) | ✓ |
+| Figur (bilde) | Bilde i tegning og på ark | ✓ |
+| Snitt, fasade, interiøroppriss, arbeidsark, detalj | Alle | ✓ |
+| Endringsmarkør (revisjonssky) | Revisjonssky | ✓ |
+| Akser (rutenett) | Aksesystem | ✓ |
+| Kamera / kamerabane (gjennomgang) | Lagrede kameraer | ◐ kamerabane/animasjon mangler |
+
+## Redigering
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| Flytt, roter, speil, multipliser, hev/senk | ✓ | ✓ |
+| Forskyv (offset), trim, del, juster, forleng, avrund | ✓ (også for 2D) | ✓ |
+| Skaler (resize), eksploder, sprøyte, pipette | ✓ | ✓ |
+| Juster og fordel, grupper, lås | ✓ | ✓ |
+| Visningsrekkefølge (legg øverst/nederst) | Rediger → Legg øverst/nederst (0.127) | ✓ |
+| Magisk stav, sporing, hjelpelinjer, festepunkter | ✓ | ✓ |
+| Avstandshjelp (Distance Guides, AC 28) | – | ☐ |
+| Bolske operasjoner (Solid Element Operations) | ✓ | ✓ |
+| Tilpass til tak/dekke (Trim to Roof) | ✓ | ✓ |
+
+## Attributter og innstillinger
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| Lag og lagkombinasjoner | ✓ | ✓ |
+| Pennsett, grafiske overstyringer | ✓ | ✓ |
+| Bygningsmaterialer, sjikt, profiler, overflater | ✓ | ✓ |
+| Linjetyper (egne) | – | ☐ |
+| Fylltyper (egne skraveringsmønstre) | Faste mønstre | ◐ |
+| Tekststiler | – | ☐ |
+| Overfør attributter mellom prosjekter (Attribute Manager) | – | ☐ |
+| Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon | ◐ |
+| Renovering | ✓ | ✓ |
+| Favoritter, typer | ✓ | ✓ |
+| Egenskapsbehandler | ✓ | ✓ |
+| Egenskaper med formel (Expression-based properties) | – | ☐ |
+| Klassifisering (NS 3451) | ✓ | ✓ |
+| Designalternativer (Design Options) | – | ☐ |
+
+## Dokumenter og publisering
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| Layoutbok, ark, tittelfelt, autotekst | ✓ | ✓ |
+| Masterark (felles mal for mange ark) | Tittelfeltmaler | ◐ |
+| Publisering (alle ark som PDF) | ✓ | ✓ |
+| Oversendelser (Transmittal) | – | ☐ |
+| Revisjoner | ✓ | ✓ |
+| Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
+| Tegnforklaring (legend for skravurer og linjer) | – | ☐ |
+| Takplan, situasjonsplan, skyggediagram | ✓ | ✓ |
+| 3D-dokument | 3D-visning på ark | ◐ |
+
+## Samarbeid og utveksling
+| ArchiCAD | ViddeArch | Status |
+|---|---|---|
+| IFC inn og ut, IDS, BCF, kollisjoner | ✓ | ✓ |
+| DWG/DXF inn og ut, PDF-underlag | ✓ | ✓ |
+| Hotlink-moduler | Moduler | ✓ |
+| Teamwork | Samarbeid | ◐ |
+| Punktsky | – | ☐ |
+| Analytisk konstruksjonsmodell | – | ☐ |
+| Energiberegning, regelkontroll | ✓ | ✓ |
+| Rendering, solstudie | ✓ | ✓ |

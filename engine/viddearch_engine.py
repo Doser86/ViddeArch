@@ -104,6 +104,7 @@ from sjakt import Sjakt  # noqa: E402
 from kantbord import Kantbord  # noqa: E402
 from kjokken import Kjokken  # noqa: E402
 from takplan import Takplan  # noqa: E402
+from anno2d import Visningsrekkefolge  # noqa: E402
 from carport import Carport  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
@@ -115,7 +116,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.126.0"
+VERSJON = "0.127.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -138,7 +139,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1679,6 +1680,7 @@ KOMMANDOER = {
     "fjernKantbord": lambda a: med_geometri(M.fjern_kantbord(a["id"])),
     "kjokkenrad": lambda a: med_geometri(M.kjokkenrad(a["p1"], a["p2"], a["etasje"], a.get("oppvask", True), a.get("komfyr", True), a.get("overskap", True))),
     "carport": lambda a: med_geometri(M.carport(a["p1"], a["p2"], a["etasje"], a.get("hoyde", 2.4), a.get("tak", "pult"), a.get("vinkel", 3.0))),
+    "visningsrekkefolge": lambda a: _med_annotasjoner(a["ids"], med_geometri(M.visningsrekkefolge(a["ids"], a.get("hvor", "overst")))),
     "takrenner": lambda a: med_geometri(M.takrenner(a["id"], a.get("diameter", 0.125), a.get("nedlop", 0.075), a.get("bunn"))),
     "fjernTakrenner": lambda a: med_geometri(M.fjern_takrenner(a["id"])),
     "settEgenEgenskap": lambda a: {**M.sett_egen_egenskap(a["ids"], a["gruppe"], a["navn"], a.get("verdi"))[0], "status": M.status()},
@@ -1936,7 +1938,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

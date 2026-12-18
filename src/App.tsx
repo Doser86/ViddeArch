@@ -102,6 +102,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "vinkelmaal", navn: "Vinkelmål", tast: "", ikon: "M4 20h16 M4 20L16 6 M10 20a6 6 0 0 0-1.6-4.2", gruppe: 3 },
   { id: "radiusmaal", navn: "Radiusmål", tast: "", ikon: "M12 12l7-7 M12 12a1 1 0 1 0 .01 0 M3 12a9 9 0 0 1 9-9", gruppe: 3 },
   { id: "kote", navn: "Kotemål", tast: "", ikon: "M4 14l4 6 4-6z M8 14h12", gruppe: 3 },
+  { id: "hotspot", navn: "Festepunkt (hotspot)", tast: "", ikon: "M12 7v10 M7 12h10 M12 9.5a2.5 2.5 0 1 0 0.01 0", gruppe: 3 },
   { id: "tekst", navn: "Tekst", tast: "X", ikon: "M5 6h14 M12 6v13 M9 19h6", gruppe: 3 },
   { id: "etikett", navn: "Etikett", tast: "", ikon: "M4 20l6-6 M10 14h10v-6H10z", gruppe: 3 },
   { id: "linje", navn: "Linje", tast: "", ikon: "M4 20L20 4 M4 20h2 M18 4h2", gruppe: 3 },
@@ -674,6 +675,7 @@ export default function App() {
           const p = paramRef.current; if (!p.bildeData) { settFeil(t("Velg bildefilen først (knappen «Velg bilde …» i verktøylinjen).")); return; }
           const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "bilde", punkter, tekst: p.bildeNavn || "", ekstra: { Data: p.bildeData } }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
         }
+        else if (art === "hotspot") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "hotspot", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse", "vinkel", "radius", "sirkel", "spline", "detalj"].includes(art)) {
           const p = paramRef.current; const etasje = etasjeRef.current; const et = statusRef.current?.etasjer.find((x) => x.id === etasje);
           let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
@@ -982,6 +984,7 @@ export default function App() {
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
       case "carport": return t("Klikk to motsatte hjørner. Stolper, dragere og tak lages som én gruppe.");
+      case "hotspot": return t("Klikk der festepunktet skal stå. Det kan festes til når du tegner, men kommer ikke med på tegningene.");
       case "kjokken": return t("Klikk start og slutt langs veggen. Skapene settes mot veggen og vender inn i rommet.");
       case "sjakt": return t("Klikk hjørnene i sjakten. Den går fra denne etasjen opp gjennom alle dekker og tak til etasjen du har valgt.");
       case "balkong": return t("Klikk hjørnene i balkongen. Kanter mot vegg får ikke rekkverk. Klikk det første punktet eller trykk Enter for å lukke.");
@@ -1103,6 +1106,8 @@ export default function App() {
         if (!(f > 0)) { settFeil(t("Skriv en faktor, f.eks. 1,5 eller 150 %")); return; }
         await kjor("skaler", { ids: valgt, faktor: f });
       } }) },
+      { navn: t("Legg øverst"), av: !valgt.length, gjor: () => kjor("visningsrekkefolge", { ids: valgt, hvor: "overst" }) },
+      { navn: t("Legg nederst"), av: !valgt.length, gjor: () => kjor("visningsrekkefolge", { ids: valgt, hvor: "nederst" }) },
       { navn: t("Kopier til etasjer …"), av: !valgt.length, gjor: () => settEtasjeDialog(true) },
       { navn: t("Moduler (like leiligheter) …"), gjor: () => settModulDialog(true) },
       { navn: t("Velg alle av samme type"), av: valgt.length !== 1, gjor: async () => { const r = await motor("sammeType", { id: valgt[0] }); tf.current?.settValgt(r.ids); } },

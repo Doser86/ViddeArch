@@ -68,6 +68,28 @@ class Anno2D:
         return self.kjor(fn)[0]
 
 
+class Visningsrekkefolge:
+    def visningsrekkefolge(self, ids, hvor="overst"):
+        """Legg 2D-elementer øverst/nederst eller ett steg opp/ned (som ArchiCADs Display Order). Gjelder skravurer,
+        linjer, tekst og andre 2D-elementer i samme etasje eller på samme arbeidsark."""
+        if hvor not in ("overst", "nederst", "opp", "ned"):
+            raise ValueError("Ukjent rekkefølge")
+        alle = list(self.f.by_type("IfcAnnotation"))
+        verdi = {a.GlobalId: float((uel.get_pset(a, "ViddeArch_Annotasjon") or {}).get("Rekkefolge") or 0) for a in alle}
+        valgte = [self.f.by_guid(g) for g in ids if g in verdi]
+        if not valgte:
+            raise ValueError("Velg en eller flere 2D-elementer (linjer, skravurer, tekst)")
+        hoy, lav = max(verdi.values() or [0]), min(verdi.values() or [0])
+
+        def fn():
+            for el in valgte:
+                v = verdi[el.GlobalId]
+                ny = {"overst": hoy + 1, "nederst": lav - 1, "opp": v + 1, "ned": v - 1}[hvor]
+                self._pset(el, "ViddeArch_Annotasjon", {"Rekkefolge": float(ny)})
+            return {"antall": len(valgte)}, {el.GlobalId for el in valgte}
+        return self.kjor(fn)
+
+
 class Trim:
     def _kuttere_2d(self, etasje, unntatt):
         """Linjer som trim kan kutte mot: andre 2D-linjer, skyer og skravurer i etasjen, og veggenes flater."""

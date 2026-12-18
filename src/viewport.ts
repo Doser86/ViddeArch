@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1007,14 +1007,14 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const mpp = this.meterPerPx(); let best: string | undefined; let bd = Infinity;
     for (const a of this.annoListe) {
       if (!a.id || a.art === "akse") continue;
-      const tol = (["tekst", "kote", "nordpil", "etikett"].includes(a.art) ? 14 : 8) * mpp;
+      const tol = (["tekst", "kote", "nordpil", "etikett", "hotspot"].includes(a.art) ? 14 : 8) * mpp;
       const d = this.annoAvstand(a, p.x, p.y);
       if (d <= tol && d < bd) { bd = d; best = a.id; }
     }
     return best;
   }
   settAnnotasjoner(liste: { art: string; punkter: number[][]; tekst: string }[]) {
-    this.annoListe = liste as any;
+    this.annoListe = liste as any; this.fangCache = null;
     this.hjelp.remove(this.annoGruppe);
     this.annoGruppe.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
     this.annoGruppe = new THREE.Group(); this.annoTekster = [];
@@ -1045,6 +1045,11 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         const g = maalGeo(a.punkter); if (!g) continue;
         linje(g.ved(g.tmin), g.ved(g.tmax)); for (const q of a.punkter.slice(0, -1)) linje(q, g.ved((q[0] - g.a[0]) * g.u[0] + (q[1] - g.a[1]) * g.u[1]));
         this.annoTekster.push({ p: new THREE.Vector3(...g.tekst(0), z), tekst: visLengde(g.L) });
+      } else if (a.art === "hotspot" && a.punkter.length) {
+        // festepunkt (som ArchiCADs hotspot): lite kryss med ring, kommer ikke med på tegningene
+        const [x, y] = a.punkter[0]; const r = 0.08;
+        linje([x - r, y], [x + r, y]); linje([x, y - r], [x, y + r]);
+        for (let i = 0; i < 16; i++) { const v0 = (i / 16) * Math.PI * 2, v1 = ((i + 1) / 16) * Math.PI * 2; linje([x + r * 0.6 * Math.cos(v0), y + r * 0.6 * Math.sin(v0)], [x + r * 0.6 * Math.cos(v1), y + r * 0.6 * Math.sin(v1)]); }
       } else if (a.art === "linje" || a.art === "skravur") {
         for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
         if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
@@ -1384,6 +1389,18 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (this.spokEtasje) {
       const art = this.etasje && this.spokEtasje.kote < this.etasje.kote ? "Etasjen under" : "Etasjen over";
       for (const sg of this.spokelseLinjer()) { kanter.push(sg); leggP(sg.a.x, sg.a.y, art); leggP(sg.b.x, sg.b.y, art); leggP((sg.a.x + sg.b.x) / 2, (sg.a.y + sg.b.y) / 2, "Midtpunkt"); }
+    }
+    // 2D-elementer: festepunkter (hotspot), endepunkter og midtpunkter på linjer og hjørner i skravurer
+    for (const a of this.annoListe) {
+      if (a.situasjon) continue;
+      if (a.art === "hotspot" && a.punkter.length) leggP(a.punkter[0][0], a.punkter[0][1], "Festepunkt");
+      else if ((a.art === "linje" || a.art === "skravur") && a.punkter.length >= 2) {
+        for (let i = 0; i < a.punkter.length; i++) {
+          const q = a.punkter[i]; leggP(q[0], q[1], "Endepunkt");
+          const n2 = a.punkter[i + 1] ?? (a.art === "skravur" ? a.punkter[0] : null);
+          if (n2) { const A = new THREE.Vector2(q[0], q[1]), B = new THREE.Vector2(n2[0], n2[1]); kanter.push({ a: A, b: B }); leggP((q[0] + n2[0]) / 2, (q[1] + n2[1]) / 2, "Midtpunkt"); }
+        }
+      }
     }
     // kryss mellom kantlinjer (bare når det ikke er altfor mange)
     if (kanter.length < 1500) {
@@ -1829,7 +1846,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     } else if (v === "bue") {
       this.punkter.push(p);
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("bue", pts); return; }
-    } else if (v === "kote" || v === "nordpil" || v === "sone") {
+    } else if (v === "kote" || v === "nordpil" || v === "sone" || v === "hotspot") {
       this.avsluttTegning(); await this.h.annotasjon(v, [xy(p)]); return;
     } else if (v === "linje" && this.linjeForm !== "polylinje") {
       // rektangel og ellipse: to klikk (motsatte hjørner); rotert rektangel: tre klikk (en kant, så bredden)

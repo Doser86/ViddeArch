@@ -514,6 +514,7 @@ class Tegning:
         if e is None:
             e = self._forste_etasje()
         n0, forrige = len(prim), None
+        kilde = sorted(kilde, key=lambda x: float((uel.get_pset(x, "ViddeArch_Annotasjon") or {}).get("Rekkefolge") or 0))  # visningsrekkefølge
         for a in kilde:
             # alt et 2D-element tegnet får elementets id, så det kan velges i tegningsvisningen
             for q in prim[n0:]:
@@ -710,7 +711,7 @@ class Tegning:
             hoyde = 0.0  # på et arbeidsark finnes ingen modell å hente høyden fra
 
         def fn():
-            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett", "bilde": "Bilde"}.get(art, "Tekst"))
+            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett", "bilde": "Bilde", "hotspot": "Festepunkt"}.get(art, "Tekst"))
             a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD", "linje": "DRAWING", "bue": "DRAWING", "kote": "LEVEL", "nordpil": "NORTHARROW"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
@@ -731,6 +732,7 @@ class Tegning:
         e = self._forste_etasje() if ark is not None else self.etasje(etasje_id)
         ut = []
         kilde = self._ark_elementer(ark) if ark is not None else [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation") and self._ark_av(x) is None]
+        kilde = sorted(kilde, key=lambda x: float((uel.get_pset(x, "ViddeArch_Annotasjon") or {}).get("Rekkefolge") or 0))
         for a in kilde:
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             if d.get("Art"):
