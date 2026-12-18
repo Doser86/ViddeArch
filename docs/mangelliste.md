@@ -219,3 +219,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.80.0) Fall mot sluk i våtrom (norsk): verktøyet «Fall mot sluk» lager fallgulv med fall mot sluket (minst 1:50 i dusjsonen, minst 1:100 ellers), sluk som IfcWasteTerminal, fallpiler med 1:50/1:100 og høydeforskjell i planen. Fallet kan endres i egenskapene.
 - ✓ (0.82.0) Skaler (Rediger → Skaler …): faktor eller prosent; vegger beholder tykkelsen, dører/vinduer beholder størrelsen og flyttes med, dekker/tak/rom får skalert omriss, 2D skaleres, objekter flyttes.
 - ✓ (0.84.0) Morph: egen høyde i hvert hjørne av toppflaten (skrå og vridde toppflater), «Flat topp» tilbakestiller; høydeendring skalerer hjørnene.
+- ✓ (0.87.0) Linjeverktøyet har geometrimetoder: linje/polylinje, rektangel, rotert rektangel og ellipse. «Del opp i 2D» (Rediger) gjør valgte deler om til 2D-linjer, skravur og tekst slik planen viser dem.

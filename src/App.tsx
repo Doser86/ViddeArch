@@ -259,7 +259,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
-    bjBue: "ekte", bjSeg: 6,
+    bjBue: "ekte", bjSeg: 6, linjeForm: "polylinje",
     fallMedDusj: true, fallDusjF: 50, fallRomF: 100, fallSlukT: 10,
     veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
@@ -1048,6 +1048,7 @@ export default function App() {
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) },
       { navn: t("Bytt hengselside"), tast: "Shift+F", av: !valgt.length, gjor: () => snuDeler(valgt, true) },
       { navn: t("Multipliser …"), tast: "Ctrl+U", av: !valgt.length, gjor: () => aapneMulti(valgt) },
+      { navn: t("Del opp i 2D"), av: !valgt.length || modus !== "plan", gjor: async () => { const r = await kjor("eksploder", { ids: valgt, etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); if (r?.nye != null) settMelding(t("{0} 2D-elementer laget. Originalen er fjernet (Ctrl+Z angrer).", r.nye)); } },
       { navn: t("Skaler …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Skaler"), tekst: t("Faktor eller prosent (1,5 eller 150 %). Vegger beholder tykkelsen, dører og vinduer beholder størrelsen og flyttes med. Skaleres fra nederste venstre hjørne av utvalget."), verdi: "1,5", ok: async (sv) => {
         const txt = sv.replace(",", ".").trim(); let f = parseFloat(txt); if (txt.endsWith("%")) f = f / 100;
         if (!(f > 0)) { settFeil(t("Skriv en faktor, f.eks. 1,5 eller 150 %")); return; }
@@ -1326,6 +1327,7 @@ export default function App() {
           <label title={t("Minst 1:100 mot sluket ellers i rommet")}>{t("Fall i rommet")} 1:<input type="number" min={10} max={100} step={10} value={param.fallRomF} onChange={(e) => settParam({ ...param, fallRomF: Number(e.target.value) })} style={{ width: 56 }} /></label>
           <label>{t("Tykkelse ved sluket")}<Mm steg={1} verdi={param.fallSlukT} sett={(v) => settParam({ ...param, fallSlukT: Number(v) || 10 })} /></label>
         </>}
+        {verktoy === "linje" && <Felt tittel={t("Geometrimetode")}><Valg verdi={param.linjeForm} sett={(v) => { settParam({ ...param, linjeForm: v }); if (tf.current) tf.current.linjeForm = v as any; }} valg={[["polylinje", t("Linje / polylinje"), "M4 18l6-8 4 4 6-8"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["rotert", t("Rotert rektangel"), "M4 14l8-8 8 8-8 8z"], ["ellipse", t("Ellipse"), "M3 12a9 5 0 1 0 18 0a9 5 0 1 0-18 0"]]} /></Felt>}
         {verktoy === "bilde" && <>
           <Felt tittel={t("Bilde")}><button onClick={() => velgBilde()}>{param.bildeNavn ? param.bildeNavn : t("Velg bilde …")}</button></Felt>
           {param.bildeData && <img src={param.bildeData} alt="" style={{ height: 34, borderRadius: 4, border: "1px solid var(--border)" }} />}

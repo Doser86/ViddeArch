@@ -1675,6 +1675,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   skallArt: "tonne" | "kuppel" = "tonne";
   bildeAspekt = 1;
   fallDusj = true;
+  linjeForm: "polylinje" | "rektangel" | "rotert" | "ellipse" = "polylinje";
   private bildeTex = new Map<string, THREE.Texture>();
   private mellomrom = false;
   private async settPunkt(p: THREE.Vector3) {
@@ -1760,6 +1761,25 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.annotasjon("bue", pts); return; }
     } else if (v === "kote" || v === "nordpil" || v === "sone") {
       this.avsluttTegning(); await this.h.annotasjon(v, [xy(p)]); return;
+    } else if (v === "linje" && this.linjeForm !== "polylinje") {
+      // rektangel og ellipse: to klikk (motsatte hjørner); rotert rektangel: tre klikk (en kant, så bredden)
+      this.punkter.push(p);
+      const behov = this.linjeForm === "rotert" ? 3 : 2;
+      if (this.punkter.length >= behov) {
+        const [a, b, c] = this.punkter.map(xy); this.avsluttTegning();
+        let pts: number[][] = [];
+        if (this.linjeForm === "rektangel") pts = [a, [b[0], a[1]], b, [a[0], b[1]], a];
+        else if (this.linjeForm === "ellipse") {
+          const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, rx = Math.abs(b[0] - a[0]) / 2, ry = Math.abs(b[1] - a[1]) / 2;
+          for (let i = 0; i <= 72; i++) { const v2 = (i / 72) * Math.PI * 2; pts.push([cx + rx * Math.cos(v2), cy + ry * Math.sin(v2)]); }
+        } else {
+          const ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) || 1; const nx = -uy / L, ny = ux / L;
+          const d = (c[0] - b[0]) * nx + (c[1] - b[1]) * ny;
+          pts = [a, b, [b[0] + nx * d, b[1] + ny * d], [a[0] + nx * d, a[1] + ny * d], a];
+        }
+        if (pts.length >= 3) await this.h.annotasjon("linje", pts as [number, number][]);
+      }
+      return;
     } else if (v === "linje" || v === "skravur") {
       if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
