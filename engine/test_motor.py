@@ -637,3 +637,18 @@ assert "Overligger" in _navn() and _navn().count("Overligger") == 1, "stenderver
 M.slett([_sw])
 assert not [a for a in M.f.by_type("IfcElementAssembly") if (uel.get_pset(a, "ViddeArch_Stenderverk") or {}).get("Vegg") == _sw]
 print("Stenderverk ok")
+
+# sperrer: c/c langs takplanene, vekslinger og vekslingssperrer rundt takvindu, følger med når taket endres
+_rt = M.tak([(400, 0), (408, 0), (408, 6), (400, 6)], M.status()["etasjer"][0]["id"], "saltak", 30, 0.35)[0]["id"]
+M.bruk_verktoytype(_rt, "tak", "Saltak, takstein, sperretak 223")
+M.takvindu(_rt, (404, 1.5), 0.78, 1.18)
+_rt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 400][0]
+_rs = M.sperrer(_rt)[0]
+assert _rs["sperrer"] >= 30 and _rs["vekslinger"] == 2, _rs
+M.endre_tak(_rt, vinkel=35)
+_rt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 400][0]
+assert M.sperre_data(M.f.by_guid(_rt)), "sperrene skal følge med når takvinkelen endres"
+assert len([a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Sperrer")]) == 1
+M.slett([_rt])
+assert not [a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Sperrer")]
+print("Sperrer ok")

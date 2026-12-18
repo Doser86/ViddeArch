@@ -160,6 +160,7 @@ type Palettpost = string | { id: string; navn: string; ikon: string; base?: stri
 const IK = {
   ramme: "M4 4h4 M12 4h4 M20 4v4 M20 12v4 M20 20h-4 M12 20H8 M4 20v-4 M4 12V8",
   vindski: "M3 18L12 6l9 12 M5 18L12 9l7 9", forkant: "M3 8h18v4H3z M3 12v6", panel: "M4 4h16v16H4z M4 8h16 M4 12h16 M4 16h16",
+  sperre: "M2 20L12 4l10 16 M6 14l6-9 M18 14l-6-9 M4 17h16",
   stender: "M3 4h18 M3 20h18 M5 4v16 M10 4v16 M15 4v16 M20 4v16 M3 12h7", torvlist: "M3 18l18-8 M4 18v-4 M3 14l2-1",
   sno: "M3 16l18-8 M6 15v-4 M12 12V8 M18 10V6 M3 12l18-8", stige: "M8 3v18 M16 3v18 M8 7h8 M8 11h8 M8 15h8 M8 19h8", kasse: "M3 6h18 M3 6l4 4h14 M7 10v8",
   renne: "M3 7h18 M4 7v4a8 8 0 0 0 16 0V7 M18 11v8", mellom: "M3 6h18 M3 18h18 M6 6v12 M12 6v12 M18 6v12 M6 10h6 M12 14h6",
@@ -179,7 +180,8 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "takfasade", navn: "Tak og fasade", poster: ["takopplett", { id: "vindski", navn: "Vindski", ikon: IK.vindski, handling: "vindski", tips: "Velg taket." }, { id: "forkantbord", navn: "Forkantbord", ikon: IK.forkant, handling: "forkantbord", tips: "Velg taket." },
     { id: "paneltype", navn: "Paneltyper", ikon: IK.panel, handling: "paneltype", tips: "Velg veggene som skal få kledningsprofil." }, { id: "snofanger", navn: "Snøfangere", ikon: IK.sno, handling: "snofanger", tips: "Velg taket." },
     { id: "stigetrinn", navn: "Stigetrinn til pipe", ikon: IK.stige, handling: "stigetrinn", tips: "Velg taket (med pipe)." }, { id: "kassebord", navn: "Gesims/kassebord", ikon: IK.kasse, handling: "kassebord", tips: "Velg taket." },
-    { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }, { id: "torvlist", navn: "Torvlist", ikon: IK.torvlist, handling: "torvlist", tips: "Velg et torvtak eller sedumtak." }] },
+    { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }, { id: "torvlist", navn: "Torvlist", ikon: IK.torvlist, handling: "torvlist", tips: "Velg et torvtak eller sedumtak." },
+    { id: "sperrer", navn: "Sperrer", ikon: IK.sperre, handling: "sperrer", tips: "Velg taket. Sperrer c/c og vekslinger rundt takvinduer og piper legges inn etter taktypen." }] },
   { id: "interior", navn: "Interiør", poster: ["kjokken", "garderobe", { id: "bad", navn: "Bad", ikon: IK.bad, base: "objekt", param: { objekt: "Servant med skap 80" } },
     { id: "mobler", navn: "Møbler", ikon: IK.mobel, base: "objekt", param: { objekt: "Sofa 3-seter" } }, { id: "sanitaer", navn: "Sanitær", ikon: IK.wc, base: "objekt", param: { objekt: "WC vegghengt" } },
     { id: "lamper", navn: "Lamper", ikon: IK.lampe, base: "elektro", param: { elSymbol: "lampe", elHoyde: 0 } },
@@ -425,6 +427,7 @@ export default function App() {
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
+      else if (h === "sperrer") { if (!trengTak()) return; const r = await kjor("sperrer", { id: tak }); if (r) settMelding(t("{0} sperrer og {1} vekslinger, {2} lm.", r.sperrer, r.vekslinger, String(r.lopemeter).replace(".", ","))); }
       else if (h === "stenderverk") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
         const r = await kjor("stenderverk", { ids: v }); if (r) settMelding(t("Stenderverk lagt inn i {0} vegger. Det følger veggen, dørene og vinduene når de endres.", r.vegger)); }
       else if (h === "paneltype") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
@@ -3486,6 +3489,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
     <Kantbordfelt id={e.id} d={(e as any).kantbord} kjor={kjor} />
     <Takutstyrfelt id={e.id} d={(e as any).takutstyr || {}} g={(e as any).grontTak} kjor={kjor} />
+    {(e as any).harSperresjikt && <Sperrefelt id={e.id} d={(e as any).sperrer} kjor={kjor} />}
     {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
       <h4>{t("Kanter")}</h4>
@@ -3513,6 +3517,19 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Sperrer i taket: av/på, c/c og mengder. */
+function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: number; vekslinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  return <>
+    <h4>{t("Sperrer")}</h4>
+    {!d ? <button onClick={() => kjor("sperrer", { id })}>{t("Legg inn sperrer")}</button> : <>
+      <div className="va-rad"><span>{d.dimensjon} · {d.sperrer} {t("sperrer")} · {d.vekslinger} {t("vekslinger")} · {n(d.lopemeter)} lm</span></div>
+      <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("sperrer", { id, cc: Number(x.target.value) })}>
+        {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
+      <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></>}
   </>;
 }
 

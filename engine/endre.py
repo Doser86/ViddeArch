@@ -239,6 +239,7 @@ class EndreTak:
         att = self.attikk_data(el) if hasattr(self, "attikk_data") else None
         kb = self.kantbord_data(el) if hasattr(self, "kantbord_data") else None
         tu = self.takutstyr_data(el) if hasattr(self, "takutstyr_data") else {}
+        sp = self.sperre_data(el) if hasattr(self, "sperre_data") else None
         typ = uel.get_type(el)  # taktypen (sjiktene) skal følge med når taket bygges på nytt
         # veggene som er ført opp til dette taket, følger med når taket endres
         beh_ = uel.get_container(el)
@@ -310,6 +311,12 @@ class EndreTak:
                     else:
                         _r7, b7 = self.kassebord(res["id"], d_.get("Tykkelse", 0.019), d_.get("Gavler", True))
                     b2 = set(b2) | set(b7)
+                except ValueError:
+                    pass
+            if sp:
+                try:
+                    b8, _r8 = self._bygg_sperrer(self.f.by_guid(res["id"]), sp["cc"])
+                    b2 = set(b2) | set(b8)
                 except ValueError:
                     pass
             if tilpassede:

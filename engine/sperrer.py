@@ -1,0 +1,249 @@
+# ViddeArch – sperrer i tak: sperrer c/c langs hvert takplan, kappet mot takets omriss, og vekslinger rundt hull
+# (takvinduer, pipe, opplett). Dimensjonen kommer fra det tykkeste sjiktet med rammeverk i taktypen
+# (f.eks. «Sperrer C24 48×223 c/c 600»). Flate tak får bjelker i den korteste retningen.
+# Hver sperre blir et IfcMember (RAFTER) i et IfcElementAssembly med lengde, og følger med når taket endres.
+# Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import math
+import numpy as np
+import ifcopenshell.api
+import ifcopenshell.util.element as uel
+
+API = ifcopenshell.api.run
+PSET = "ViddeArch_Sperrer"
+
+
+class Sperrer:
+    def _sperresjikt(self, tak):
+        """(ramme, dybde fra takflaten til oversiden av sjiktet, tykkelse) for det tykkeste rammeverkssjiktet i taktypen."""
+        try:
+            m = uel.get_material(tak, should_inherit=True)
+        except Exception:
+            return None
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            m = m.ForLayerSet
+        if m is None or not m.is_a("IfcMaterialLayerSet"):
+            return None
+        best, acc = None, 0.0
+        for ly in m.MaterialLayers:
+            t = self.tilm(ly.LayerThickness or 0)
+            r = self._mat_data(ly.Material).get("ramme") if ly.Material is not None else None
+            if r and r.get("b") and not r.get("rutenett") and (best is None or t > best[2]):
+                best = (r, acc, t)
+            acc += t
+        return best
+
+    def _sperrer_for(self, tak_guid):
+        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Tak") == tak_guid]
+
+    def _fjern_samling(self, a):
+        b = set()
+        for rel in getattr(a, "IsDecomposedBy", []) or []:
+            for d in list(rel.RelatedObjects):
+                b.add(d.GlobalId)
+                API("root.remove_product", self.f, product=d)
+        b.add(a.GlobalId)
+        API("root.remove_product", self.f, product=a)
+        return b
+
+    def sperre_data(self, tak):
+        a = self._sperrer_for(tak.GlobalId)
+        if not a:
+            return None
+        d = uel.get_pset(a[0], PSET) or {}
+        return {"cc": float(d.get("Cc") or 0.6), "sperrer": d.get("Sperrer"), "vekslinger": d.get("Vekslinger"),
+                "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
+
+    def _sperreflater(self, tak):
+        """For hvert takplan: (n, opp, u, Q0, polygon i (u, opp)) fra 3D-trekantene som vender opp."""
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        mf = self._mesh(tak)
+        if mf is None:
+            return []
+        V, F = mf
+        tri = V[F]
+        kr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        A = np.linalg.norm(kr, axis=1)
+        ut = []
+        grupper = {}
+        for i in np.nonzero(A > 1e-9)[0]:
+            n = kr[i] / A[i]
+            if n[2] <= 0.05:
+                continue
+            grupper.setdefault(tuple(np.round(n, 2)), []).append(i)
+        for k, idx in grupper.items():
+            nn = np.sum([kr[i] for i in idx], axis=0)
+            nn = nn / np.linalg.norm(nn)
+            d = max(float(tri[i].mean(0) @ nn) for i in idx)
+            # bare trekantene i selve topplanet (ikke lavere, parallelle flater som kantbord)
+            idx = [i for i in idx if abs(float(tri[i].mean(0) @ nn) - d) < 0.02]
+            if sum(A[i] for i in idx) / 2 < 0.5:
+                continue
+            Q0 = nn * d
+            opp = np.array([0.0, 0.0, 1.0]) - nn * nn[2]
+            if np.linalg.norm(opp) < 1e-3:
+                opp = None  # flatt
+            else:
+                opp = opp / np.linalg.norm(opp)
+            if opp is None:
+                ut.append((nn, None, None, Q0, [tri[i] for i in idx]))
+                continue
+            u = np.cross(opp, nn)
+            pol = unary_union([Polygon([(float((p - Q0) @ u), float((p - Q0) @ opp)) for p in tri[i]]).buffer(1e-5) for i in idx]).buffer(-1e-5)
+            ut.append((nn, opp, u, Q0, pol))
+        return ut
+
+    def _bygg_sperrer(self, tak, cc=None):
+        from shapely.geometry import LineString, Polygon
+        berort = set()
+        for a in self._sperrer_for(tak.GlobalId):
+            berort |= self._fjern_samling(a)
+        sj = self._sperresjikt(tak)
+        if sj is None:
+            raise ValueError("Taktypen har ikke noe sjikt med sperrer (velg en taktype med sperrer)")
+        r, dybde, tyk = sj
+        b = float(r["b"])
+        cc = float(cc or r.get("cc") or 0.6)
+        flater = self._sperreflater(tak)
+        if not flater:
+            raise ValueError("Fant ingen takflater")
+        deler = []  # (navn, predef, sentrum, x, y, lx, ly, lz, lengde)
+        skraa = [f_ for f_ in flater if f_[1] is not None]
+        ztopp = max((float((f_[3] + f_[2] * x_ + f_[1] * y_)[2]) for f_ in skraa for x_, y_ in [(0.0, f_[4].bounds[3])]), default=None)
+        for nn, opp, u, Q0, pol in flater:
+            if opp is None:
+                # flatt tak: bjelker i korteste retning av omrisset
+                pts = np.vstack(pol)
+                xs, ys = pts[:, 0], pts[:, 1]
+                ex, ey = (np.array([1.0, 0, 0]), np.array([0, 1.0, 0])) if (xs.max() - xs.min()) >= (ys.max() - ys.min()) else (np.array([0, 1.0, 0]), np.array([1.0, 0, 0]))
+                from shapely.ops import unary_union
+                pol2 = unary_union([Polygon([(float(p @ ex), float(p @ ey)) for p in t_]).buffer(1e-5) for t_ in pol]).buffer(-1e-5)
+                opp, u, Q0x = ey, ex, np.array([0.0, 0.0, float(Q0[2])])
+                pol, Q0 = pol2, Q0x
+            n_ = np.cross(u, opp)
+            n_ = n_ / np.linalg.norm(n_)
+            if pol.is_empty:
+                continue
+            u0, o0, u1, o1 = pol.bounds
+            # sperrer c/c langs takfoten, første og siste ved kantene
+            pos = [u0 + b / 2]
+            k = 1
+            while u0 + k * cc < u1 - b:
+                pos.append(u0 + k * cc)
+                k += 1
+            pos.append(u1 - b / 2)
+            # vekslingssperrer: hele sperrer tett inntil hver side av hull, som vekslingene henger i
+            for h in getattr(pol, "interiors", []):
+                hu0_, _o0, hu1_, _o1 = Polygon(h).bounds
+                if hu1_ - hu0_ >= 0.1:
+                    pos = [x for x in pos if abs(x - (hu0_ - b / 2)) > b and abs(x - (hu1_ + b / 2)) > b] + [hu0_ - b / 2, hu1_ + b / 2]
+            pos.sort()
+            for x in pos:
+                # vekslingssperrene går forbi hullet: kapp mot omrisset uten hull
+                hel = Polygon(pol.exterior) if any(abs(x - (Polygon(h).bounds[0] - b / 2)) < 1e-6 or abs(x - (Polygon(h).bounds[2] + b / 2)) < 1e-6 for h in getattr(pol, "interiors", [])) else pol
+                L = hel.intersection(LineString([(x, o0 - 1), (x, o1 + 1)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type != "LineString" or s_.length < 0.2:
+                        continue
+                    (xa, ya), (xb, yb) = s_.coords[0], s_.coords[-1]
+                    ya, yb = min(ya, yb), max(ya, yb)
+                    # mot mønet: kapp så undersiden av sperra møter sperra fra den andre siden (ikke stikker gjennom)
+                    if len(skraa) > 1 and ztopp is not None and float((Q0 + opp * yb)[2]) > ztopp - 0.05 and nn[2] > 0.05:
+                        yb -= (dybde + tyk) * math.sqrt(max(0.0, 1 - nn[2] ** 2)) / nn[2]
+                    if yb - ya < 0.2:
+                        continue
+                    sentrum = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
+                    deler.append(("Sperre", "RAFTER", sentrum, opp, -u if float(np.cross(opp, -u) @ n_) > 0 else u, yb - ya, b, tyk, yb - ya))
+            # vekslinger over og under hull i flaten
+            for h in getattr(pol, "interiors", []):
+                hu0, ho0, hu1, ho1 = Polygon(h).bounds
+                if hu1 - hu0 < 0.1:
+                    continue
+                for o in (ho0 - b / 2, ho1 + b / 2):
+                    # x langs takfoten, y opp langs fallet, z = takets normal
+                    xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
+                    sentrum = Q0 + u * ((hu0 + hu1) / 2) + opp * o - n_ * (dybde + tyk)
+                    deler.append(("Veksling", "MEMBER", sentrum, xx, opp, hu1 - hu0, b, tyk, hu1 - hu0))
+        if not deler:
+            raise ValueError("Fant ingen plass til sperrer i takflatene")
+        beh = self._beholder(tak)
+        asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Sperrer")
+        try:
+            asm.PredefinedType = "USERDEFINED"
+            asm.ObjectType = "Sperrer"
+        except Exception:
+            pass
+        API("geometry.edit_object_placement", self.f, product=asm, matrix=np.eye(4), is_si=False)
+        if beh:
+            API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
+        virke = r.get("virke") or "Konstruksjonsvirke C24"
+        dim = f"{round(b * 1000)}×{round(tyk * 1000)}"
+        barn, lm, ns, nv = [], 0.0, 0, 0
+        for navn, predef, sentrum, x, y, lx, ly, lz, lengde in deler:
+            el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+            try:
+                el.PredefinedType = predef
+            except Exception:
+                el.PredefinedType = "USERDEFINED"
+                el.ObjectType = navn
+            item = self._boks_item(sentrum, x, y, lx, ly, lz)
+            API("geometry.assign_representation", self.f, product=el,
+                representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item]))
+            API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+            self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
+            self._pset(el, "Qto_MemberBaseQuantities", {"Length": round(lengde, 4)})
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            barn.append(el)
+            lm += lengde
+            ns += navn == "Sperre"
+            nv += navn == "Veksling"
+        API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
+        self._pset(asm, PSET, {"Tak": tak.GlobalId, "Cc": cc, "Sperrer": ns, "Vekslinger": nv, "Lopemeter": round(lm, 2), "Dimensjon": dim})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"sperrer": ns, "vekslinger": nv, "lopemeter": round(lm, 2)}
+
+    def sperrer(self, tak_id, cc=None):
+        """Legger sperrer i taket (eller bygger dem på nytt med ny c/c)."""
+        tak = self.f.by_guid(tak_id)
+        if not tak.is_a("IfcRoof"):
+            raise ValueError("Velg et tak")
+        if cc is not None and not (0.3 <= float(cc) <= 1.2):
+            raise ValueError("Sperrene må stå mellom 300 og 1200 mm fra hverandre")
+
+        def fn():
+            b, res = self._bygg_sperrer(tak, cc)
+            return res, b
+        return self.kjor(fn)
+
+    def fjern_sperrer(self, tak_id):
+        tak = self.f.by_guid(tak_id)
+
+        def fn():
+            b = set()
+            for a in self._sperrer_for(tak.GlobalId):
+                b |= self._fjern_samling(a)
+            if not b:
+                raise ValueError("Taket har ikke sperrer")
+            return {"fjernet": len(b)}, b | {tak.GlobalId}
+        return self.kjor(fn)
+
+    def oppdater_sperrer(self, berort):
+        """Sperrene fjernes med taket, og bygges på nytt når et takvindu eller en pipe i taket endres."""
+        ut = set()
+        if not berort:
+            return ut
+        for a in list(self.f.by_type("IfcElementAssembly")):
+            g = (uel.get_pset(a, PSET) or {}).get("Tak")
+            if not g:
+                continue
+            try:
+                tak = self.f.by_guid(g)
+            except RuntimeError:
+                ut |= self._fjern_samling(a)
+                continue
+            if g in berort and a.GlobalId not in berort:
+                try:
+                    b, _r = self._bygg_sperrer(tak, (uel.get_pset(a, PSET) or {}).get("Cc"))
+                    ut |= b
+                except Exception:
+                    pass
+        return ut
