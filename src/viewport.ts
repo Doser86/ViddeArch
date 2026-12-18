@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1121,6 +1121,8 @@ export class Tegneflate {
       if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.01) return;
       this.punkter.push(p);
       if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig("buevegg" as Verktoy, pts); return; }
+    } else if (v === "takvindu") {
+      this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "rampe" || v === "terrengpunkt") {
       if (v === "terrengpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (!this.punkter.length) this.punkter.push(p);

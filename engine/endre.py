@@ -1,3 +1,4 @@
+import math
 # ViddeArch – endre deler etter at de er plassert: bytte type (vegg, dekke, himling, dør, vindu) og endre mål på dører og
 # vinduer (bredde, høyde, brystning, slagretning). Som i ArchiCAD: velg delen og endre i infoboksen.
 import numpy as np
@@ -150,4 +151,112 @@ class EndreTak:
             _r, b1 = self.slett([gid])
             res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"))
             return res, set(b1) | set(b2)
+        return self.kjor(fn)
+
+
+class Takvindu:
+    def _takflate_ved(self, tak, x, y):
+        """Toppflaten av taket rett over punktet: (punkt på flaten, normal oppover) i meter."""
+        import ifcopenshell.geom
+        st = ifcopenshell.geom.settings()
+        st.set("use-world-coords", True)
+        g = ifcopenshell.geom.create_shape(st, tak).geometry
+        v = np.asarray(g.verts, float).reshape(-1, 3)
+        f = np.asarray(g.faces, int).reshape(-1, 3)
+        best = None
+        for a, b, c in f:
+            A, B, C = v[a], v[b], v[c]
+            n = np.cross(B - A, C - A)
+            ln = np.linalg.norm(n)
+            if ln < 1e-12 or n[2] / ln < 0.05:
+                continue
+            d0 = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])
+            if abs(d0) < 1e-12:
+                continue
+            l1 = ((B[0] - x) * (C[1] - y) - (C[0] - x) * (B[1] - y)) / d0
+            l2 = ((C[0] - x) * (A[1] - y) - (A[0] - x) * (C[1] - y)) / d0
+            l3 = 1 - l1 - l2
+            if min(l1, l2, l3) < -1e-9:
+                continue
+            z = l1 * A[2] + l2 * B[2] + l3 * C[2]
+            if best is None or z > best[0][2]:
+                best = (np.array([x, y, z]), n / ln)
+        return best
+
+    def takvindu(self, tak_id, punkt, bredde=0.78, lengde=1.18, type_id=None):
+        """Takvindu (IfcWindow SKYLIGHT) i takflaten med åpning gjennom taket. punkt = midten sett ovenfra.
+        Standardmål 78 × 118 cm (vanlig takvindusstørrelse)."""
+        if not tak_id:
+            # finn taket over punktet (øverste takflate)
+            kand = []
+            for x in self.f.by_type("IfcRoof"):
+                try:
+                    fl_ = self._takflate_ved(x, float(punkt[0]), float(punkt[1]))
+                except Exception:
+                    fl_ = None
+                if fl_:
+                    kand.append((fl_[0][2], x))
+            if not kand:
+                raise ValueError("Punktet ligger ikke over taket – klikk på en takflate")
+            tak_id = max(kand, key=lambda k: k[0])[1].GlobalId
+        try:
+            tak = self.f.by_guid(tak_id)
+        except RuntimeError:
+            raise ValueError("Taket finnes ikke lenger")
+        if not tak.is_a("IfcRoof"):
+            raise ValueError("Takvinduet må settes i et tak")
+        bredde, lengde = float(bredde), float(lengde)
+        if bredde < 0.3 or lengde < 0.3:
+            raise ValueError("Takvinduet er for lite (minst 300 × 300 mm)")
+        fl = self._takflate_ved(tak, float(punkt[0]), float(punkt[1]))
+        if fl is None:
+            raise ValueError("Punktet ligger ikke over taket – klikk på en takflate")
+        p, n = fl
+        helning = math.degrees(math.acos(max(-1.0, min(1.0, float(n[2])))))
+        if helning < 10:
+            raise ValueError("Takflaten er for flat for et vanlig takvindu (under 10°); bruk et ovenlys/takluke for flate tak")
+        xa = np.cross([0.0, 0.0, 1.0], n)
+        xa /= np.linalg.norm(xa)
+        ya = np.cross(n, xa)  # oppover langs takflaten
+        d = self.tak_data(tak) if hasattr(self, "tak_data") else None
+        tykk = float(d["tykkelse"]) if d else 0.3
+        t = self._type_eller_feil(type_id, "Vindustypen") if type_id else None
+        e = uel.get_container(tak)
+
+        def fn():
+            from ifcopenshell.util.shape_builder import ShapeBuilder
+            sb = ShapeBuilder(self.f)
+            P = self.tilp
+            hjorne = p - xa * bredde / 2 - ya * lengde / 2
+            # åpningen: boks vinkelrett på takflaten, gjennom hele taket
+            dyp = tykk * 3 + 0.2
+            ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Åpning takvindu")
+            prof = sb.rectangle(size=(P(bredde), P(lengde)))
+            solid = sb.extrude(prof, magnitude=P(dyp))
+            API("geometry.assign_representation", self.f, product=ap, representation=sb.get_representation(self.body, [solid]))
+            M = np.eye(4)
+            M[:3, 0], M[:3, 1], M[:3, 2] = xa, ya, n
+            M[:3, 3] = hjorne - n * (dyp - 0.1)
+            self._plasser_si(ap, M)
+            API("feature.add_feature", self.f, feature=ap, element=tak)
+            el = API("root.create_entity", self.f, ifc_class="IfcWindow", name="Takvindu")
+            if hasattr(el, "PredefinedType"):
+                el.PredefinedType = "SKYLIGHT"
+            if t:
+                API("type.assign_type", self.f, related_objects=[el], relating_type=t)
+            r = API("geometry.add_window_representation", self.f, context=self.body, overall_height=P(lengde), overall_width=P(bredde),
+                    partition_type="SINGLE_PANEL", lining_properties={"LiningDepth": P(min(0.1, tykk))}, panel_properties=[{}])
+            el.OverallHeight, el.OverallWidth = P(lengde), P(bredde)
+            API("geometry.assign_representation", self.f, product=el, representation=r)
+            # vinduets lokale x = langs takfoten, z = opp langs taket, y = inn i taket
+            W = np.eye(4)
+            W[:3, 0], W[:3, 1], W[:3, 2] = xa, -n, ya
+            W[:3, 3] = hjorne + n * 0.02
+            self._plasser_si(el, W)
+            API("feature.add_filling", self.f, opening=ap, element=el)
+            if e is not None:
+                API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            self._pset(el, "Pset_WindowCommon", {"IsExternal": True})
+            self._pset(el, "ViddeArch_Takvindu", {"Tak": tak.GlobalId, "Helning": round(helning, 2)})
+            return {"id": el.GlobalId, "helning": round(helning, 1)}, {el.GlobalId, tak.GlobalId}
         return self.kjor(fn)

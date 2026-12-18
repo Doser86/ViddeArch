@@ -62,6 +62,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 1 },
   { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 1 },
   { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
+  { id: "takvindu", navn: "Takvindu", tast: "", ikon: "M3 18L12 6l9 12z M9 13h6v4H9z", gruppe: 1 },
   { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
@@ -151,7 +152,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -333,6 +334,7 @@ export default function App() {
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
         else if (v === "sonegrense") await kjor("sonegrense", { punkter: pkt, etasje: etasjeId });
+        else if (v === "takvindu") await kjor("takvindu", { punkt: pkt[0], bredde: p.tvB / 1000, lengde: p.tvL / 1000 });
         else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
@@ -658,6 +660,7 @@ export default function App() {
       case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
       case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
+      case "takvindu": return t("Klikk på takflaten der takvinduet skal sitte (midten). Åpningen gjennom taket lages automatisk.");
       case "sonegrense": return t("Klikk punktene der rommet skal deles, fra vegg til vegg. Trykk Enter for å avslutte. Bruk så Rom med «klikk i rom» på hver side.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
       case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");
@@ -887,6 +890,12 @@ export default function App() {
         </>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+        {verktoy === "takvindu" && <>
+          <Felt tittel={t("Størrelse")}><select value={`${param.tvB}x${param.tvL}`} onChange={(e) => { const [b, l] = e.target.value.split("x").map(Number); settParam({ ...param, tvB: b, tvL: l }); }}>
+            {[[550, 780], [660, 1180], [780, 980], [780, 1180], [780, 1400], [940, 1600], [1140, 1180], [1340, 980]].map(([b, l]) => <option key={b + "x" + l} value={`${b}x${l}`}>{b / 10} × {l / 10} cm</option>)}</select></Felt>
+          <Felt tittel={t("Bredde")}><input type="number" step="10" value={param.tvB} onChange={(e) => settParam({ ...param, tvB: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Lengde")}><input type="number" step="10" value={param.tvL} onChange={(e) => settParam({ ...param, tvL: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+        </>}
         {verktoy === "kote" && <>
           <Felt tittel={t("Kotemål")}><select value={param.koteFast ? "fast" : "auto"} onChange={(e) => settParam({ ...param, koteFast: e.target.value === "fast" })}>
             <option value="auto">{t("Assosiativ – leser flaten i modellen")}</option><option value="fast">{t("Fast høyde over etasjenivå")}</option></select></Felt>

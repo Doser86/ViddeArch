@@ -60,9 +60,9 @@ from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
-from endre import Endre, EndreTak  # noqa: E402
+from endre import Endre, EndreTak, Takvindu  # noqa: E402
 
-VERSJON = "0.18.0"
+VERSJON = "0.19.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -85,7 +85,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1132,6 +1132,7 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "takvindu": lambda a: med_geometri(M.takvindu(a.get("tak"), a["punkt"], a.get("bredde", 0.78), a.get("lengde", 1.18), a.get("type"))),
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
