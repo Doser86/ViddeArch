@@ -66,7 +66,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.36.0"
+VERSJON = "0.37.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1258,7 +1258,7 @@ KOMMANDOER = {
     "sjekkNorsk": lambda a: M.sjekk_norsk(),
     "filnavn": lambda a: {"navn": M.filnavn_forslag()},
     "tegningsnummer": lambda a: {"nummer": M.tegningsnummer(a["tegning"])},
-    "planvisning": lambda a: ({"linjer": [], "flater": [], "tekster": []} if M._er_ark(a.get("etasje")) else M.planvisning(a["etasje"], a.get("kutt", 1.2))),
+    "planvisning": lambda a: ({"linjer": [], "flater": [], "tekster": []} if M._er_ark(a.get("etasje")) else (setattr(M, "_konstruksjon", "kjerne" if a.get("konstruksjon") == "kjerne" else "hele"), M.planvisning(a["etasje"], a.get("kutt", 1.2)))[1]),
     "nyttArbeidsark": lambda a: {**M.nytt_arbeidsark(a.get("navn")), "status": M.status()},
     "endreArbeidsark": lambda a: {**M.endre_arbeidsark(a.get("id"), a.get("navn")), "status": M.status()},
     "slettArbeidsark": lambda a: {**M.slett_arbeidsark(a.get("id")), "status": M.status()},

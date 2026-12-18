@@ -195,8 +195,12 @@ class Tegning:
                     sj += self._sjikt_prim(el, poly, P3, gid) or []
             prim += sj
         dekket = unary_union(kuttfelt) if kuttfelt else None
+        # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
+        kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
         # Projeksjon: det som ligger under kuttet, sett ovenfra
         for eid, (klasse, v, f, el) in nett.items():
+            if el.GlobalId in kun_kjerne:
+                continue
             if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
             if v[:, 2].min() >= zc:
@@ -1109,6 +1113,9 @@ class Tegning:
         sj = def_.get("sjikt", "auto")
         sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
+        self._konstruksjon = "kjerne" if def_.get("konstruksjon") == "kjerne" else "hele"
+        if self._konstruksjon == "kjerne":
+            sjikt = True  # kjernen vises som sjikt, ellers er det ingenting å skille
         ks = def_.get("koteSjikt", "auto")
         self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
         if def_["type"] == "situasjon":
@@ -1120,7 +1127,7 @@ class Tegning:
             kilde = next((t for t in self.tegninger() if t["id"] == def_["kilde"]), None)
             if kilde is None:
                 raise ValueError("Fant ikke tegningen detaljen skal tas fra")
-            t = self.tegn({**kilde, "sjikt": "alltid", "koteSjikt": "alle", "skala": def_.get("skala", 10)})
+            t = self.tegn({**kilde, "sjikt": "alltid", "koteSjikt": "alle", "skala": def_.get("skala", 10), "konstruksjon": def_.get("konstruksjon")})
             prim = [p for p in self._klipp(t["prim"], def_["boks"]) if not p.get("detaljmerke")]
             return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
         if def_["type"] == "detalj":

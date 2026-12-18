@@ -41,7 +41,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
 - ◐ Snittboks i 3D (kutteplan finnes for plan, ikke fri snittboks i 3D)
-- ☐ Delvis visning av konstruksjon (bare kjerne / uten kledning), som ArchiCADs Partial Structure Display
+- ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis

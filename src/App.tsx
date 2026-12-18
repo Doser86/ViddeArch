@@ -173,6 +173,7 @@ export default function App() {
   const [innstillinger, settInnstillinger] = useState(false);
   const [lagKomb, settLagKomb] = useState("alle");
   const [plan2d, settPlan2d] = useState(true);
+  const [bareKjerne, settBareKjerne] = useState(false); // delvis visning av konstruksjon i planen
   // meldinger forsvinner av seg selv etter en stund (ikke «Starter …»/«Laster …» mens motoren jobber)
   useEffect(() => { if (!melding || melding.endsWith("…")) return; const id = setTimeout(() => settMelding(""), 7000); return () => clearTimeout(id); }, [melding]);
   const [geoTeller, settGeoTeller] = useState(0);
@@ -548,10 +549,10 @@ export default function App() {
     if (!plan2d || !etasjeId || !status) { tf.current.settPlanvisning(null); return; }
     let aktiv = true;
     const tid = setTimeout(async () => {
-      try { const r = await motor("planvisning", { etasje: etasjeId, kutt: kuttHoyde }); if (aktiv) tf.current?.settPlanvisning(r); } catch { /* ingen modell ennå */ }
+      try { const r = await motor("planvisning", { etasje: etasjeId, kutt: kuttHoyde, konstruksjon: bareKjerne ? "kjerne" : "hele" }); if (aktiv) tf.current?.settPlanvisning(r); } catch { /* ingen modell ennå */ }
     }, 120);
     return () => { aktiv = false; clearTimeout(tid); };
-  }, [plan2d, etasjeId, kuttHoyde, status, geoTeller, motor]);
+  }, [plan2d, etasjeId, kuttHoyde, status, geoTeller, motor, bareKjerne]);
   useEffect(() => { if (tf.current && etasje) tf.current.settEtasje({ id: etasje.id, kote: etasje.kote, hoyde: etasje.hoyde }); }, [etasje?.id, etasje?.kote]);
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
   useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
@@ -792,6 +793,7 @@ export default function App() {
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
+      { navn: t("Bare kjerne (delvis konstruksjon)"), haket: bareKjerne, gjor: () => { settBareKjerne(!bareKjerne); if (!plan2d) settPlan2d(true); } },
       { navn: t("Sporing"), haket: sporing, gjor: () => settSporing(!sporing) },
       { navn: t("Rutenett"), haket: rutenett, gjor: () => settRutenett(!rutenett) },
       { skille: true, navn: "" },
@@ -1466,6 +1468,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
   const [kanDwg, settKanDwg] = useState(false);
   const [renovering, settRenovering] = useState("");
   const [sjikt, settSjikt] = useState<"auto" | "alltid" | "aldri">("auto");
+  const [konstruksjon, settKonstruksjon] = useState<"hele" | "kjerne">("hele");
   const [velgDetalj, settVelgDetalj] = useState(false);
   const detaljStart = useRef<null | { x: number; y: number }>(null);
   const [detaljRamme, settDetaljRamme] = useState<null | { x: number; y: number; w: number; h: number }>(null);
@@ -1488,13 +1491,13 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
     }
     if (!def) { settSvg(""); return; }
     let aktiv = true; settLaster(true);
-    motor("tegnSvg", { tegning: { ...def, renovering, sjikt }, ark: true, skala, format: ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } })
+    motor("tegnSvg", { tegning: { ...def, renovering, sjikt, konstruksjon }, ark: true, skala, format: ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } })
       .then((r) => { if (aktiv) { settSvg(r.svg); settZoom(1); settPan([0, 0]); } })
       .catch((e) => aktiv && settMelding(String(e.message)))
       .finally(() => aktiv && settLaster(false));
     return () => { aktiv = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [def?.id, skala, lay ? JSON.stringify(lay) : ark, JSON.stringify(felt), status, renovering, sjikt, layout, oppfrisk]);
+  }, [def?.id, skala, lay ? JSON.stringify(lay) : ark, JSON.stringify(felt), status, renovering, sjikt, konstruksjon, layout, oppfrisk]);
 
   const [w, h] = ARK_MM[ark] || ARK_MM.A3;
   const eksporterPdf = async (alle: boolean) => {
@@ -1502,7 +1505,7 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
     if (!defs.length) return;
     settMelding(t("Lager PDF …"));
     try {
-      const r = await motor("eksporter", { format: "svg", tegninger: defs.map((d) => ({ ...d, renovering, sjikt })), stier: defs.map(() => ""), skala, ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } });
+      const r = await motor("eksporter", { format: "svg", tegninger: defs.map((d) => ({ ...d, renovering, sjikt, konstruksjon })), stier: defs.map(() => ""), skala, ark, felt: { ...felt, prosjekt: felt.prosjekt || status?.navn } });
       const sti = await window.vidde.lagPdf(r.filer.map((x: string) => ({ svg: x, w, h })), alle ? `${status?.navn || "Tegninger"}.pdf` : `${def!.navn}.pdf`);
       settMelding(sti ? t("Lagret") + ": " + sti : "");
     } catch (e) { settMelding(String((e as Error).message)); }
@@ -1568,6 +1571,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
           <label>{t("Ark")}<select value={ark} onChange={(e) => { settArk(e.target.value); lagre({ ark: e.target.value }); }}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
           <label title={t("Som ArchiCAD: forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
+          <label title={t("Som ArchiCADs delvis visning av konstruksjon: «Bare kjerne» viser bare stendere, isolasjon, betong og mur – uten gips, kledning og membraner")}>{t("Konstruksjon")}<select value={konstruksjon} onChange={(e) => settKonstruksjon(e.target.value as any)}>
+            <option value="hele">{t("Hele")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
           <span className="va-skille" />

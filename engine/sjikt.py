@@ -63,12 +63,34 @@ class Sjikt:
                 return D * s, O, self.tilm(u.OffsetFromReferenceLine or 0) * s, lag
         return None
 
+    def _kjerne_poly(self, el, poly, P3):
+        """«Bare kjerne» (delvis visning av konstruksjon, som i ArchiCAD): kuttflaten avgrenset til sjiktene med høyest prioritet."""
+        if getattr(self, "_konstruksjon", "hele") != "kjerne" or el is None or uel.get_pset(el, "ViddeArch_Bue"):
+            return poly
+        lp, info = self._lag_med_prioritet(el), self._lag_bruk(el)
+        if not lp or not info:
+            return poly
+        g = [info[2]]
+        for _, t, _ in lp:
+            g.append(g[-1] + t)
+        pr = max(p for _, _, p in lp)
+        kj = [k for k, (_, _, p) in enumerate(lp) if p == pr]
+        if len(kj) == len(lp):
+            return poly
+        x0, y0, x1, y1 = poly.bounds
+        b = self._bånd(el, P3, g[kj[0]], g[kj[-1] + 1], math.hypot(x1 - x0, y1 - y0) + 1.0, np.array([(x0 + x1) / 2, (y0 + y1) / 2]))
+        if b is None:
+            return poly
+        ny = poly.intersection(b[0])
+        return ny if not ny.is_empty else poly
+
     def _sjikt_prim(self, el, poly, P3, gid):
         """Deler kuttflaten poly (2D i tegningen) i sjikt. P3(q) gir 3D-punktet for et 2D-punkt i tegningen."""
         from shapely.geometry import Polygon
         info = self._lag_bruk(el)
         if info is None:
             return None
+        poly = self._kjerne_poly(el, poly, P3)
         D, O, start, lag = info
         if sum(t for _, t in lag) < 1e-4:
             return None
@@ -407,6 +429,7 @@ class SjiktSkjot:
         from shapely.ops import unary_union
         prim = []
         vegger = self._t_skjoter(vegger)
+        vegger = [(el, self._kjerne_poly(el, poly, P3), P3, gid) for el, poly, P3, gid in vegger]
         for el, poly, P3, gid in vegger:
             sj = self._sjikt_prim(el, poly, P3, gid)
             if sj is None:
