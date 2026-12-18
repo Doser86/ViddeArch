@@ -490,7 +490,7 @@ export default function App() {
   const [sporing, settSporing] = useState(true);
   const [sam, settSam] = useState<any>({ aktiv: false });
   const [samDialog, settSamDialog] = useState(false);
-  const [samSkjema, settSamSkjema] = useState({ mappe: "", bruker: "", melding: "" });
+  const [samSkjema, settSamSkjema] = useState({ mappe: "", bruker: "", melding: "", chat: "" });
   const [visRes, settVisRes] = useState(false);
   const [elektro, settElektro] = useState<any>(null);
   const [nyKurs, settNyKurs] = useState<null | { navn: string; tavle: string; sikring: string; kabeltype: string }>(null);
@@ -894,7 +894,8 @@ export default function App() {
   useEffect(() => { if (!sam.aktiv) return; const id = setInterval(hentSam, 15000); return () => clearInterval(id); }, [sam.aktiv, hentSam]);
   useEffect(() => {
     if (!tf.current || modus === "kontroll") return;
-    if (visRes && sam.aktiv) { const f: Record<string, number> = {}; (sam.mine || []).forEach((g: string) => { f[g] = 0x22c55e; }); Object.keys(sam.andre || {}).forEach((g) => { f[g] = 0xef4444; }); tf.current.settFarger(f); }
+    if (visRes && sam.aktiv) { const f: Record<string, number> = {}; const far = (sam.farger || {}) as Record<string, string>; (sam.mine || []).forEach((g: string) => { f[g] = 0x22c55e; });
+      Object.entries(sam.andre || {}).forEach(([g, b]) => { f[g] = parseInt(String(far[b as string] || "#ef4444").slice(1), 16); }); tf.current.settFarger(f); }
     else tf.current.settFarger(null);
   }, [visRes, sam, modus]);
   const samKjor = async (cmd: string, args?: any) => {
@@ -1463,7 +1464,8 @@ export default function App() {
         <span className="va-skille" />
         <button className="va-ikonknapp" onClick={() => kommando("tilpass")} title={t("Vis alt") + " (Ctrl+Shift+H)"}><Ikon d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5" /></button>
         <button className={sam.aktiv ? "va-sam på" : "va-sam"} onClick={() => { settSamDialog(true); hentSam(); }} title={t("Flere redigerer samme modell")}>
-          {t("Samarbeid")}{sam.aktiv ? ` · v${sam.versjon}${sam.fjernVersjon > sam.versjon ? " ↓" : ""}` : ""}</button>
+          {t("Samarbeid")}{sam.aktiv ? ` · v${sam.versjon}${sam.fjernVersjon > sam.versjon ? " ↓" : ""}` : ""}
+          {sam.aktiv && (sam.tilMeg || []).length > 0 && <b className="va-merke" title={t("Forespørsler til deg")}>{(sam.tilMeg || []).length}</b>}</button>
         <div className="va-fyll" />
         <select value={sprak()} onChange={(e) => byttSprak(e.target.value as Sprak)} title={t("Språk")}>
           {SPRAK.map((s) => <option key={s.kode} value={s.kode}>{s.navn}</option>)}
@@ -2105,6 +2107,20 @@ export default function App() {
                 <button onClick={() => samKjor("samHent")}>{t("Hent")}</button>
                 <button onClick={() => samKjor("samFrigi", {})}>{t("Frigi mine reservasjoner")}</button>
               </div>
+              {!!(sam.tilMeg || []).length && <><h4>{t("Forespørsler til deg")}</h4>
+                <ul className="va-sakliste">{(sam.tilMeg || []).map((f: any) => <li key={f.id}><b>{f.fra}</b> {t("ber om {0} deler", f.ids.length)}<small>{String(f.tid).replace("T", " ")}</small>{f.melding && <p>{f.melding}</p>}
+                  <div className="va-rad"><button onClick={() => tf.current?.settValgt(f.ids)}>{t("Vis delene")}</button><button className="hoved" onClick={() => samKjor("samSvar", { id: f.id, gi: true })}>{t("Gi fra meg")}</button><button onClick={() => samKjor("samSvar", { id: f.id, gi: false })}>{t("Avslå")}</button></div></li>)}</ul></>}
+              {(() => { const andreValgt = valgt.filter((g) => (sam.andre || {})[g]); return andreValgt.length ? <div className="va-rad"><span className="va-tom">{t("{0} av de valgte delene er reservert av andre.", andreValgt.length)}</span>
+                <button onClick={() => samKjor("samBeOm", { ids: andreValgt, melding: samSkjema.melding })}>{t("Be om å få dem")}</button></div> : null; })()}
+              <h4>{t("Hvem har hva")}</h4>
+              <div className="va-rad" style={{ flexWrap: "wrap", gap: 10 }}>{Object.entries((sam.farger || {}) as Record<string, string>).map(([b, c]) => <span key={b} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <i style={{ width: 10, height: 10, borderRadius: 3, background: b === sam.bruker ? "#22c55e" : c, display: "inline-block" }} />{b}{b === sam.bruker ? ` (${t("deg")})` : ""} · {b === sam.bruker ? (sam.mine || []).length : Object.values(sam.andre || {}).filter((x) => x === b).length}</span>)}
+                <label className="va-hake"><input type="checkbox" checked={visRes} onChange={(e) => settVisRes(e.target.checked)} />{t("Vis i modellen")}</label></div>
+              <h4>{t("Meldinger")}</h4>
+              <ul className="va-sakliste" style={{ maxHeight: 160, overflow: "auto" }}>{(sam.meldinger || []).map((m: any, i: number) => <li key={i}><b>{m.fra}</b><small>{String(m.tid).replace("T", " ")}</small><p>{m.tekst}</p></li>)}</ul>
+              <div className="va-rad"><input className="va-fyll" value={samSkjema.chat || ""} placeholder={t("Skriv en melding til de andre")} onChange={(e) => settSamSkjema({ ...samSkjema, chat: e.target.value })}
+                onKeyDown={async (e) => { if (e.key === "Enter" && (samSkjema.chat || "").trim()) { const r = await samKjor("samMelding", { tekst: samSkjema.chat }); if (r) settSamSkjema({ ...samSkjema, chat: "" }); } }} />
+                <button disabled={!(samSkjema.chat || "").trim()} onClick={async () => { const r = await samKjor("samMelding", { tekst: samSkjema.chat }); if (r) settSamSkjema({ ...samSkjema, chat: "" }); }}>{t("Send")}</button></div>
               <h4>{t("Logg")}</h4>
               <ul className="va-sakliste">{[...(sam.logg || [])].reverse().map((l: any) => <li key={l.versjon}><b>v{l.versjon} · {l.bruker}</b><small>{l.tid.replace("T", " ")}{l.antall != null ? ` · ${l.antall} ${t("deler")}` : ""}</small>{l.melding && <p>{l.melding}</p>}</li>)}</ul>
               <div className="va-rad va-slutt"><button onClick={() => samKjor("samFrakoble")}>{t("Koble fra")}</button><button className="hoved" onClick={() => settSamDialog(false)}>{t("Lukk")}</button></div>

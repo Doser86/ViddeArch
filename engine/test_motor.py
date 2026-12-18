@@ -562,3 +562,20 @@ assert M.f.by_type("IfcStructuralAnalysisModel")
 M.fjern_analytisk_modell()
 assert not M.f.by_type("IfcStructuralCurveMember")
 print("Analytisk modell ok")
+
+# Samarbeid: forespørsler, meldinger og farger per bruker
+import json as _json
+_sd = _tf.mkdtemp()
+M.ny()
+M.samarbeid_koble(_sd, "Ola Test")
+_wid = M.vegg([0, 0], [5, 0], M.status()["etasjer"][0]["id"])[0]["id"]
+M.samarbeid_send("første")
+_r = _json.load(open(os.path.join(_sd, "reservasjoner.json")))
+_r[_wid] = {"bruker": "Kari Test", "tid": "x"}
+_json.dump(_r, open(os.path.join(_sd, "reservasjoner.json"), "w"))
+assert M.samarbeid_be_om([_wid], "trenger veggen")["sendt"] == {"Kari Test": 1}
+M.samarbeid_melding("Hei")
+_ss = M.samarbeid_status()
+assert _ss["meldinger"][-1]["tekst"] == "Hei" and "Kari Test" in _ss["farger"]
+M.samarbeid_frakoble()
+print("Samarbeid ok")

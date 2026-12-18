@@ -84,7 +84,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | IFC inn og ut, IDS, BCF, kollisjoner | ✓ | ✓ |
 | DWG/DXF inn og ut, PDF-underlag | ✓ | ✓ |
 | Hotlink-moduler | Moduler | ✓ |
-| Teamwork | Samarbeid | ◐ |
+| Teamwork | Samarbeid: felles mappe, reservasjoner, send/hent med fletting per del, logg, forespørsler om frigivelse (gi fra meg / avslå), meldinger og farge per bruker i modellen | ✓ |
 | Punktsky | Fil → Punktsky: LAS, PLY, XYZ/PTS/TXT med egen leser, vises i 3D og som snitt ved kutthøyden i planen, kan festes til | ✓ |
 | Analytisk konstruksjonsmodell | Tekniske fag → Analytisk konstruksjonsmodell: staver, skallflater, knutepunkter og opplager fra de bærende delene, i IFC (IfcStructuralAnalysisModel), vises i 3D | ✓ |
 | Energiberegning, regelkontroll | ✓ | ✓ |

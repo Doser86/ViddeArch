@@ -9,6 +9,7 @@
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import datetime
 import json
+import uuid
 import os
 import shutil
 import tempfile
@@ -75,7 +76,8 @@ class Samarbeid:
 
     def _sb_stier(self):
         m = self.sam["mappe"]
-        return {k: os.path.join(m, v) for k, v in {"modell": "modell.ifc", "versjon": "versjon.json", "res": "reservasjoner.json", "logg": "logg.json"}.items()}
+        return {k: os.path.join(m, v) for k, v in {"modell": "modell.ifc", "versjon": "versjon.json", "res": "reservasjoner.json", "logg": "logg.json",
+                                                   "foresporsler": "foresporsler.json", "meldinger": "meldinger.json", "brukere": "brukere.json"}.items()}
 
     def samarbeid_koble(self, mappe, bruker):
         """Kobler til en felles prosjektmappe. Finnes det en modell der, åpnes den. Hvis ikke, legges modellen som er åpen, inn."""
@@ -134,8 +136,91 @@ class Samarbeid:
         meg = self.sam["bruker"]
         mine = [g for g, r in self.sam["res"].items() if r.get("bruker") == meg]
         andre = {g: r.get("bruker") for g, r in self.sam["res"].items() if r.get("bruker") != meg}
+        fs = _les(st["foresporsler"], [])
         return {"aktiv": True, "mappe": self.sam["mappe"], "bruker": meg, "versjon": self.sam["versjon"], "fjernVersjon": fjern.get("versjon"),
-                "fjernAv": fjern.get("av"), "mine": mine, "andre": andre, "logg": _les(st["logg"], [])[-30:], "ulagret": bool(self.angre)}
+                "fjernAv": fjern.get("av"), "mine": mine, "andre": andre, "logg": _les(st["logg"], [])[-30:], "ulagret": bool(self.angre),
+                "farger": self._sb_farger(), "tilMeg": [f for f in fs if f.get("til") == meg and f.get("status") == "venter"],
+                "fraMeg": [f for f in fs if f.get("fra") == meg][-20:], "meldinger": _les(st["meldinger"], [])[-60:]}
+
+    # ---------- farger per bruker, forespørsler og meldinger (som Teamwork) ----------
+    FARGER = ["#ef4444", "#3b82f6", "#f59e0b", "#a855f7", "#14b8a6", "#ec4899", "#84cc16", "#f97316"]
+
+    def _sb_farger(self):
+        st = self._sb_stier()
+        b = _les(st["brukere"], {})
+        meg = self.sam["bruker"]
+        alle = set(r.get("bruker") for r in self.sam["res"].values()) | {meg}
+        endret = False
+        for n in sorted(x for x in alle if x):
+            if n not in b:
+                b[n] = self.FARGER[len(b) % len(self.FARGER)]
+                endret = True
+        if endret:
+            try:
+                with _Laas(self.sam["mappe"]):
+                    _skriv(st["brukere"], b)
+            except Exception:
+                pass
+        return b
+
+    def samarbeid_be_om(self, ids, melding=""):
+        """Ber den som har reservert delene, om å frigi dem."""
+        self._sb_init()
+        if not self.sam:
+            raise ValueError("Du er ikke koblet til et felles prosjekt")
+        self.samarbeid_oppdater()
+        meg = self.sam["bruker"]
+        per = {}
+        for g in ids:
+            r = self.sam["res"].get(g)
+            if r and r.get("bruker") != meg:
+                per.setdefault(r["bruker"], []).append(g)
+        if not per:
+            raise ValueError("Ingen av de valgte delene er reservert av andre")
+        st = self._sb_stier()
+        with _Laas(self.sam["mappe"]):
+            fs = _les(st["foresporsler"], [])
+            for til, g_ in per.items():
+                fs.append({"id": uuid.uuid4().hex[:10], "fra": meg, "til": til, "ids": g_, "melding": str(melding or ""), "tid": _naa(), "status": "venter"})
+            _skriv(st["foresporsler"], fs)
+        return {"sendt": {k: len(v) for k, v in per.items()}}
+
+    def samarbeid_svar(self, fid, gi=True, melding=""):
+        """Svarer på en forespørsel: gi fra deg delene (frigis), eller avslå."""
+        self._sb_init()
+        if not self.sam:
+            raise ValueError("Du er ikke koblet til et felles prosjekt")
+        st = self._sb_stier()
+        meg = self.sam["bruker"]
+        with _Laas(self.sam["mappe"]):
+            fs = _les(st["foresporsler"], [])
+            f = next((x for x in fs if x.get("id") == fid), None)
+            if f is None or f.get("til") != meg:
+                raise ValueError("Fant ikke forespørselen")
+            f["status"] = "gitt" if gi else "avslått"
+            f["svar"] = str(melding or "")
+            f["svarTid"] = _naa()
+            _skriv(st["foresporsler"], fs)
+        if gi:
+            if self.angre:
+                # endringer på delene må sendes før de gis fra seg, ellers går de tapt
+                self.samarbeid_send(f"Gir fra meg {len(f['ids'])} deler til {f['fra']}")
+            self.samarbeid_frigi(f["ids"])
+        return {"ok": True}
+
+    def samarbeid_melding(self, tekst):
+        self._sb_init()
+        if not self.sam:
+            raise ValueError("Du er ikke koblet til et felles prosjekt")
+        tekst = str(tekst or "").strip()
+        if not tekst:
+            raise ValueError("Skriv en melding")
+        st = self._sb_stier()
+        with _Laas(self.sam["mappe"]):
+            m = _les(st["meldinger"], [])
+            m.append({"fra": self.sam["bruker"], "tekst": tekst[:2000], "tid": _naa()})
+            _skriv(st["meldinger"], m[-500:])
+        return {"ok": True}
 
     # ---------- reservasjoner ----------
     def samarbeid_reserver(self, ids):

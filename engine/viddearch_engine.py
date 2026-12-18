@@ -136,7 +136,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.152.0"
+VERSJON = "0.153.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2116,6 +2116,9 @@ KOMMANDOER = {
     "samHent": lambda a: {**M.samarbeid_hent(), "status": M.status()},
     "samFrigi": lambda a: {**M.samarbeid_frigi(a.get("ids")), **M.samarbeid_status()},
     "samReserver": lambda a: {**M.samarbeid_reserver(a["ids"]), **M.samarbeid_status()},
+    "samBeOm": lambda a: {**M.samarbeid_be_om(a["ids"], a.get("melding", "")), **M.samarbeid_status()},
+    "samSvar": lambda a: {**M.samarbeid_svar(a["id"], a.get("gi", True), a.get("melding", "")), **M.samarbeid_status()},
+    "samMelding": lambda a: {**M.samarbeid_melding(a.get("tekst")), **M.samarbeid_status()},
     "revisjoner": lambda a: {"revisjoner": M.revisjoner(), "skyer": M.revisjonsskyer()},
     "settRevisjoner": lambda a: {**M.sett_revisjoner(a["liste"]), "status": M.status()},
     "akse": lambda a: {**M.lagre_akse(a["p1"], a["p2"], a["tekst"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
