@@ -816,3 +816,8 @@ _hd = M.dekke([(1800, 0), (1806, 0), (1806, 4), (1800, 4)], M.status()["etasjer"
 assert [m for a in M._bjelkelag_for(_hd) for m in a.IsDecomposedBy[0].RelatedObjects].__len__() > 0
 assert sum(1 for a in M._bjelkelag_for(_hd) for m in a.IsDecomposedBy[0].RelatedObjects if m.Name == "Himlingslekt") >= 6
 print("Himlingslekter ok")
+_kx = os.path.join(tempfile.mkdtemp(), "k.xlsx")
+M.kappliste_excel(_kx)
+import zipfile as _zf
+assert "xl/worksheets/sheet1.xml" in _zf.ZipFile(_kx).namelist()
+print("Kappliste Excel ok")

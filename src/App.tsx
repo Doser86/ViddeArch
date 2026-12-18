@@ -3061,6 +3061,7 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       <p className="va-tom">{t("Lengdene er kappmål fra modellen med 4 mm sagsnitt. Kontroller mot statiske beregninger og leverandørens lengder før bestilling.")}</p>
     </>}
     <div className="va-dialog-knapper">
+      {(!!d.stykker || !!(d.plater || []).length) && <button onClick={async () => { const sti = await window.vidde.velgLagre([{ name: "Excel", extensions: ["xlsx"] }], `${t("Kappliste")}.xlsx`); if (sti) { await motor("kapplisteExcel", { sti }); melding(t("Lagret") + ": " + sti); } }}>Excel</button>}
       {(!!d.stykker || !!(d.plater || []).length) && <button onClick={async () => { const r = await motor("kapplisteCsv", {}); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Kappliste")}.csv`); if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); melding(t("Lagret") + ": " + sti); } }}>CSV</button>}
       <button onClick={lukk}>{t("Lukk")}</button></div>
   </div></div>;

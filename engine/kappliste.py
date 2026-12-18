@@ -190,6 +190,10 @@ class Kappliste:
                                "skjotes": lange})
         return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "plater": self.plater(), "isolasjon": self.isolasjon()}
 
+    def kappliste_excel(self, sti):
+        from egen_xlsx import skriv_xlsx
+        return skriv_xlsx(sti, kappliste_ark(self.kappliste()))
+
     def kappliste_csv(self):
         d = self.kappliste()
         b = io.StringIO()
@@ -214,3 +218,16 @@ class Kappliste:
         for x in d["isolasjon"]:
             w.writerow(["Mineralull", x["tykkelse"], str(x["netto"]).replace(".", ","), x["plater"]])
         return b.getvalue()
+
+
+def kappliste_ark(d):
+    """Kapplista som ark til Excel: kappliste, bestilling, plater og isolasjon."""
+    ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Antall", "Løpemeter"],
+            "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5]},
+           {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm"],
+            "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"]] for b in d["bestilling"] for l in b["lengder"]], "tall": [1, 2, 3, 4, 5, 6]},
+           {"navn": "Plater", "kolonner": ["Materiale", "Bredde (mm)", "Lengde (mm)", "Antall", "Netto m²", "Brutto m²", "Svinn %"],
+            "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
+           {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],
+            "rader": [[x["tykkelse"], x["netto"], x["plater"]] for x in d["isolasjon"]], "tall": [0, 1, 2]}]
+    return ark
