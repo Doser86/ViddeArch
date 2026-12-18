@@ -30,7 +30,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 3. Dokumentasjon
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
-- ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ☐ Detalj fra snitt, arbeidsark, materialetiketter i detaljen, ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ☐ T-skjøter med sjiktprioritet (kjernen i den ene veggen skal gå inn til kjernen i den andre).
+- ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ☐ Detalj fra snitt, arbeidsark, materialetiketter i detaljen, ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ☐ Kjerne-til-kjerne etter sjiktprioritet.
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
 - ☐ Tegningstittel og markørtyper som kan velges
 - ☐ Bilde/figur på ark og i tegning
@@ -45,6 +45,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+- ✓ (0.23.0) En vegg tegnet inn til midten av en annen vegg (T-skjøt) gikk tvers gjennom den andre veggen ut til fasaden, i plan og i 3D. Nå kobles T-skjøter og veggen kuttes mot innsiden.
 - ✓ (0.21.0) Sirkel og spline fra verktøylinjen ble ikke lagret (bare via kommando) – rettet og testet med ekte klikk.
 - ✓ (0.21.0) Situasjonsplanen var ikke med i Prosjektkartet – lagt til.
 - ✓ (0.16.0) «Lagre som favoritt» brukte window.prompt, som ikke virker i Electron – knappen gjorde ingenting. Erstattet med egen dialog.

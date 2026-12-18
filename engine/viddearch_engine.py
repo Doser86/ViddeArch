@@ -63,7 +63,7 @@ from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 
-VERSJON = "0.22.0"
+VERSJON = "0.23.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -513,6 +513,26 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                     berort.add(w.GlobalId)
                 except Exception:
                     pass
+                continue
+            # T-skjøt: en veggende ligger på (eller inne i) den andre veggen, midt på – veggen kuttes mot den andre veggen
+            for (ende, andre, en_vegg, andre_vegg, akse_andre) in ((s1, e1, v, w, (s2, e2)), (e1, s1, v, w, (s2, e2)), (s2, e2, w, v, (s1, e1)), (e2, s2, w, v, (s1, e1))):
+                p0, p1 = np.array(akse_andre[0], float), np.array(akse_andre[1], float)
+                d = p1 - p0
+                L = float(np.linalg.norm(d))
+                if L < 1e-6:
+                    continue
+                u = d / L
+                q = np.array(ende, float) - p0
+                langs = float(q @ u)
+                tvers = abs(float(q[0] * u[1] - q[1] * u[0]))
+                tykk = (b[3] if andre_vegg is w else a[3]) or 0.2
+                if 0.05 < langs < L - 0.05 and tvers <= tykk + 0.02:
+                    try:
+                        API("geometry.connect_wall", self.f, wall1=en_vegg, wall2=andre_vegg, is_atpath=True)
+                        berort.add(w.GlobalId)
+                    except Exception:
+                        pass
+                    break
         for gid in list(berort) + [v.GlobalId]:
             self._regenerer_vegg(self.f.by_guid(gid))
             berort.add(gid)
