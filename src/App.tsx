@@ -582,6 +582,7 @@ export default function App() {
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
       forleng: async (vegg, mal) => { await kjor("veggTilVegg", { id: vegg, mal }); },
+      sproyte: async (kilde, ids) => { const r = await kjor("sproyte", { kilde, ids }); if (r?.endret != null) { settMelding(t("Innstillingene er overført til {0} deler.", r.endret)); settVerktoy("velg"); } },
       forlengLinje: async (id, punkt, mal, malPunkt) => { const r = await kjor("forlengLinje", { id, punkt, mal, malPunkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); },
       kontekst: (x, y, id) => settKontekst({ x, y, id }),
       strekk: async (vegg, ende, punkt) => { await kjor("strekkVegg", { id: vegg, ende, punkt }); },
@@ -938,6 +939,7 @@ export default function App() {
       case "vegg": return buffer || np ? t("Klikk neste punkt, eller skriv lengden i mm og trykk Enter. Esc avslutter.") : t("Klikk startpunktet for veggen.");
       case "dekke": return t("Klikk hjørnene i dekket. Klikk det første punktet eller trykk Enter for å lukke.") + " " + t("Mellomrom + klikk: tryllestav (etter veggene).");
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
+      case "sproyte" as any: return t("Klikk delen du vil hente innstillingene fra. De valgte delene av samme slag får typen og målene.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
       case "forleng" as any: return t("Vegg: klikk veggen som skal forlenges eller kuttes, så veggen den skal møte. 2D-linje: klikk nær enden som skal forlenges, så linjen eller veggen den skal treffe.");
@@ -1171,6 +1173,7 @@ export default function App() {
     if (!ids.length) return [
       { navn: t("Vis alt"), tast: "Ctrl+Shift+H", gjor: () => kommando("tilpass") },
       { navn: t("Lim inn innstillinger med pipetten"), gjor: () => settVerktoy("pipette") },
+      { navn: t("Overfør innstillinger til valgte (sprøyte)"), av: !valgt.length, gjor: () => { settVerktoy("sproyte" as any); settMelding(t("Klikk delen du vil hente innstillingene fra.")); } },
       { skille: true, navn: "" },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
       { navn: t("Rutenett"), haket: rutenett, gjor: () => settRutenett(!rutenett) },

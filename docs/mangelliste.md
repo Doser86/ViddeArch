@@ -221,3 +221,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.84.0) Morph: egen høyde i hvert hjørne av toppflaten (skrå og vridde toppflater), «Flat topp» tilbakestiller; høydeendring skalerer hjørnene.
 - ✓ (0.87.0) Linjeverktøyet har geometrimetoder: linje/polylinje, rektangel, rotert rektangel og ellipse. «Del opp i 2D» (Rediger) gjør valgte deler om til 2D-linjer, skravur og tekst slik planen viser dem.
 - ✓ (0.88.0) Forleng/kutt virker også på 2D-linjer: klikk nær enden, så linjen eller veggen den skal treffe.
+- ✓ (0.90.0) Sprøyte (Rediger → Overfør innstillinger til valgte): velg delene, klikk delen du henter fra – type, vegghøyde og dør-/vindusmål overføres.

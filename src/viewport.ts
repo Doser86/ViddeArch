@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -37,6 +37,7 @@ export type Hendelser = {
   /** Forleng eller kutt veggen mot målveggen. */
   forleng: (vegg: string, mal: string) => Promise<void>;
   forlengLinje?: (id: string, punkt: [number, number], mal: string, malPunkt: [number, number]) => Promise<void>;
+  sproyte?: (kilde: string, ids: string[]) => Promise<void>;
   /** Nytt omriss for en flate etter at et hjørne er flyttet, satt inn eller fjernet (håndtak på valgt dekke, rom, himling …). */
   endreOmriss?: (id: string, punkter: number[][]) => Promise<void>;
   /** Forskyv kanten nr. indeks parallelt (meter, + utover). */
@@ -1711,6 +1712,10 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private sisteKlikk: PointerEvent | null = null;
   private async klikkVerktoy(e: PointerEvent) {
     this.sisteKlikk = e;
+    if (this.verktoy === "sproyte") {
+      const id = this.treffId(e); if (!id) return;
+      await this.h.sproyte?.(id, [...this.valgt]); return;
+    }
     if (this.verktoy === "del") {
       const id = this.treffId(e); const p = this.planPunkt(e);
       if (id && p && this.elementer.get(id)?.pakke.akse) await this.h.del?.(id, [p.x, p.y]);

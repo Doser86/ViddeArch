@@ -450,3 +450,53 @@ class Planvisning:
             elif p["t"] == "tekst":
                 tekster.append({"p": [float(p["p"][0]), float(p["p"][1])], "tekst": str(p["tekst"]), "ramme": bool(p.get("ramme")), "vinkel": float(p.get("vinkel", 0) or 0)})
         return {"linjer": linjer, "flater": flater, "tekster": tekster}
+
+
+class Sproyte:
+    def sproyte(self, kilde, mal_ids):
+        """Sprøyten (som Alt+Ctrl-klikk i ArchiCAD): overfører typen og de viktigste innstillingene fra kilden til de valgte
+        delene av samme slag – veggtype og høyde, dør-/vindustype og mål, dekke-/tak-/himlingstype."""
+        k = self.f.by_guid(kilde)
+        t = uel.get_type(k)
+        mal = []
+        for g in mal_ids:
+            if g == kilde:
+                continue
+            try:
+                el = self.f.by_guid(g)
+            except RuntimeError:
+                continue
+            if el.is_a() == k.is_a():
+                mal.append(el)
+        if not mal:
+            raise ValueError("Velg delene som skal få innstillingene først, så klikk delen du henter fra (samme slag del)")
+
+        def fn():
+            berort = set()
+            if t is not None:
+                try:
+                    r = self.bytt_type([m.GlobalId for m in mal], t.GlobalId)
+                    berort |= set(r[1]) if isinstance(r, tuple) else set()
+                except ValueError:
+                    pass
+            if k.is_a("IfcWall"):
+                h = self._vegg_hoyde(k)
+                for m in mal:
+                    try:
+                        r = self.sett_vegghoyde(m.GlobalId, h) if hasattr(self, "sett_vegghoyde") else None
+                        if isinstance(r, tuple):
+                            berort |= set(r[1])
+                    except Exception:
+                        pass
+            if k.is_a("IfcDoor") or k.is_a("IfcWindow"):
+                b, h = self.tilm(k.OverallWidth) if k.OverallWidth else None, self.tilm(k.OverallHeight) if k.OverallHeight else None
+                for m in mal:
+                    try:
+                        r = self.endre_aapning(m.GlobalId, bredde=b, hoyde=h)
+                        if isinstance(r, tuple):
+                            berort |= set(r[1])
+                    except Exception:
+                        pass
+            berort |= {m.GlobalId for m in mal}
+            return {"endret": len(mal)}, berort
+        return self.kjor(fn)
