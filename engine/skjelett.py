@@ -49,10 +49,10 @@ def _avstand_til_linje(p, a, retning):
 
 
 class _Kant:
-    __slots__ = ("a", "b", "ret", "nr")
+    __slots__ = ("a", "b", "ret", "nr", "w")
 
-    def __init__(self, a, b, nr):
-        self.a, self.b, self.nr = a, b, nr
+    def __init__(self, a, b, nr, w=1.0):
+        self.a, self.b, self.nr, self.w = a, b, nr, float(w)  # w = hvor fort kanten flytter seg innover (0 = gavl)
         self.ret = _norm(_sub(b, a))
 
 
@@ -65,30 +65,31 @@ class _Hjorne:
         self._beregn()
 
     def _beregn(self):
-        # halveringslinjen peker inn i polygonet; farten er 1/sin(halve vinkelen) så avstanden til begge kantene øker med 1
+        # hjørnet beveger seg slik at det ligger på begge de forskjøvne kantlinjene: n1·v = w1 og n2·v = w2
         n1 = (-self.kv.ret[1], self.kv.ret[0])
         n2 = (-self.kh.ret[1], self.kh.ret[0])
-        s = _add(n1, n2)
+        w1, w2 = self.kv.w, self.kh.w
         self.refleks = _kryss(self.kv.ret, self.kh.ret) < -EPS
-        c = _dot(n1, _norm(s)) if math.hypot(*s) > EPS else 0.0
-        if abs(c) < EPS:
-            self.bis = n1
+        det = n1[0] * n2[1] - n1[1] * n2[0]
+        if abs(det) < 1e-9:  # kantene ligger på linje: beveg langs normalen
+            self.bis = _mul(n1, (w1 + w2) / 2)
         else:
-            self.bis = _mul(_norm(s), 1.0 / c)
-        if self.refleks and math.hypot(*s) < EPS:
-            self.bis = n1
+            self.bis = ((w1 * n2[1] - w2 * n1[1]) / det, (n1[0] * w2 - n2[0] * w1) / det)
 
 
-def rett_skjelett(punkter):
-    """punkter: enkelt polygon (liste med (x, y)). Returnerer (noder, buer):
-    noder = {punkt: tid} (tid = avstand innover, 0 på omrisset), buer = liste med (fra, til) i planet."""
+def rett_skjelett(punkter, vekter=None):
+    """punkter: enkelt polygon (liste med (x, y)). vekter: fart innover per kant (standard 1; 0 = gavl som står stille).
+    Returnerer (noder, buer): noder = {punkt: tid}, buer = liste med (fra, til) i planet."""
     pts = [tuple(map(float, p)) for p in punkter]
+    n = len(pts)
+    vekter = list(vekter) if vekter is not None else [1.0] * n
     # mot klokka
     areal = sum(_kryss(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))) / 2
     if areal < 0:
         pts = pts[::-1]
-    n = len(pts)
-    kanter = [_Kant(pts[i], pts[(i + 1) % n], i) for i in range(n)]
+        # kant i gikk fra pts[i] til pts[i+1]; etter snuing er det kant n-2-i (mod n)
+        vekter = [vekter[(n - 2 - i) % n] for i in range(n)]
+    kanter = [_Kant(pts[i], pts[(i + 1) % n], i, vekter[i]) for i in range(n)]
     noder = {p: 0.0 for p in pts}
     buer = []
     lav_id = [0]
@@ -108,17 +109,21 @@ def rett_skjelett(punkter):
         heapq.heappush(ko, (tid, teller[0], art, data))
 
     def kant_hendelse(h):
-        """Når møter h sin neste nabo?"""
+        """Når møter h sin neste nabo? Løser a(T) = b(T) i felles tid (virker også når begge går langs samme linje, som på en gavl)."""
         a, b = h, h.neste
-        r = _linje_skjaer(a.p, a.bis, b.p, b.bis)
-        if r is None:
+        dv = _sub(a.bis, b.bis)
+        rhs = _sub(_sub(b.p, _mul(b.bis, b.t)), _sub(a.p, _mul(a.bis, a.t)))
+        nn = _dot(dv, dv)
+        if nn < 1e-14:
             return
-        ta, tb = r
-        if ta < -EPS or tb < -EPS:
+        T = _dot(dv, rhs) / nn
+        pa = _add(a.p, _mul(a.bis, T - a.t))
+        pb = _add(b.p, _mul(b.bis, T - b.t))
+        if math.hypot(pa[0] - pb[0], pa[1] - pb[1]) > 1e-6 * max(1.0, math.hypot(*rhs)):
             return
-        P = _add(a.p, _mul(a.bis, ta))
-        tid = a.t + ta
-        legg(tid, "kant", (a, b, P))
+        if T < max(a.t, b.t) - 1e-9:
+            return
+        legg(T, "kant", (a, b, ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)))
 
     def splitt_hendelse(h):
         """For et innadgående hjørne: første motstående kant som bølgefronten treffer."""
@@ -130,8 +135,8 @@ def rett_skjelett(punkter):
                 continue
             # punktet B på halveringslinjen der avstanden til kanten k er lik avstanden til h sine kanter
             nk = (-k.ret[1], k.ret[0])
-            d0 = _avstand_til_linje(h.p, k.a, k.ret) - h.t  # avstand til k sin bølgefront nå
-            fart = 1.0 - _dot(h.bis, nk)  # hvor fort h nærmer seg k sin front
+            d0 = _avstand_til_linje(h.p, k.a, k.ret) - k.w * h.t  # avstand til k sin bølgefront nå
+            fart = k.w - _dot(h.bis, nk)  # hvor fort k sin front nærmer seg h
             if fart < EPS:
                 continue
             dt = d0 / fart
@@ -244,6 +249,33 @@ def _innen_kant(B, k, tid, hj_alle):
     return _mellom(B, ha.p, ha.bis, hb.p, hb.bis)
 
 
+def _snap_plan(flater, pts, tan, gavler):
+    """Hver takflate hører til én takfotkant. Høydene settes på nytt eksakt fra den kantens plan (z = tan · avstand til
+    kanten), så flatene blir helt plane selv om hjørnene ble flyttet noen mikrometer for å skille samtidige hendelser."""
+    from shapely.geometry import LineString, Polygon
+    A = sum(_kryss(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts)))
+    ccw = A > 0
+    g = set(int(i) for i in gavler)
+    ut = []
+    for f in flater:
+        ring = Polygon([(x, y) for x, y, z in f]).exterior
+        best, bd = None, None
+        for i in range(len(pts)):
+            if i in g:
+                continue
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            d = ring.distance(LineString([a, b]).interpolate(0.5, normalized=True))
+            if bd is None or d < bd:
+                best, bd = i, d
+        if best is None or bd > 1e-2:
+            ut.append(f)
+            continue
+        a, b = pts[best], pts[(best + 1) % len(pts)]
+        r = _norm(_sub(b, a))
+        ut.append([(x, y, (_kryss(r, _sub((x, y), a)) if ccw else -_kryss(r, _sub((x, y), a))) * tan) for x, y, z in f])
+    return ut
+
+
 def _plane(flater, toleranse):
     import numpy as np
     for f in flater:
@@ -261,7 +293,7 @@ def _plane(flater, toleranse):
     return True
 
 
-def valmtak_flater(punkter, tan):
+def valmtak_flater(punkter, tan, gavler=()):
     """Takflatene for et valmtak over omrisset. Symmetriske planer (kryss, H) gir samtidige hendelser; da flyttes hjørnene
     noen mikrometer for å skille hendelsene, og resultatet kontrolleres (én flate per kant, plane flater, hele arealet)."""
     import random
@@ -274,12 +306,13 @@ def valmtak_flater(punkter, tan):
         skala = 0.0 if forsok == 0 else 2e-6 * (4 ** (forsok - 1))
         q = [(x + rng.uniform(-skala, skala), y + rng.uniform(-skala, skala)) for x, y in pts]
         try:
-            res = _valmtak_flater(q, tan)
+            res = _valmtak_flater(q, tan, gavler)
         except Exception:
             continue
-        fl = res[0]
+        fl = _snap_plan(res[0], pts, tan, gavler)
+        res = (fl, res[1], res[2])
         a = sum(Polygon([(x, y) for x, y, z in f]).area for f in fl)
-        if len(fl) == len(pts) and abs(a - A) < 1e-4 * max(A, 1) and _plane(fl, 1e-3):
+        if len(fl) == len(pts) - len(set(gavler)) and abs(a - A) < 1e-4 * max(A, 1) and _plane(fl, 1e-6):
             return res
         if beste is None:
             beste = res
@@ -288,11 +321,13 @@ def valmtak_flater(punkter, tan):
     return beste
 
 
-def _valmtak_flater(punkter, tan):
-    """Takflatene for et valmtak over omrisset: liste med flater, hver flate en liste (x, y, z) mot klokka sett ovenfra."""
+def _valmtak_flater(punkter, tan, gavler=()):
+    """Takflatene: liste med flater, hver flate en liste (x, y, z) mot klokka sett ovenfra. Tiden i skjelettet er høyden,
+    så takkanter flytter seg 1/tan innover per meter høyde, og gavlkanter står stille."""
     from shapely.geometry import LineString, Polygon, Point
     from shapely.ops import polygonize, unary_union
-    noder, buer = rett_skjelett(punkter)
+    g = set(int(i) for i in gavler)
+    noder, buer = rett_skjelett(punkter, [0.0 if i in g else 1.0 / max(tan, 1e-6) for i in range(len(punkter))])
     linjer = [LineString([punkter[i], punkter[(i + 1) % len(punkter)]]) for i in range(len(punkter))]
     linjer += [LineString([a, b]) for a, b in buer]
     flater = []
@@ -302,9 +337,9 @@ def _valmtak_flater(punkter, tan):
     def z_av(q):
         for p, t in nkeys:
             if abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6:
-                return t * tan
+                return t
         # punkt fra polygonize som ikke er en node (skulle ikke skje): avstand til omrisset
-        return omr.exterior.distance(Point(q)) * tan
+        return omr.exterior.distance(Point(q)) * tan  # nødløsning; skal ikke skje
     for f in polygonize(unary_union(linjer)):
         if f.area < 1e-8 or not omr.buffer(1e-6).contains(f):
             continue

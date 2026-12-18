@@ -127,7 +127,8 @@ class EndreTak:
         pts = [list(map(float, q.split(","))) for q in d["Omriss"].split(";") if q]
         beh = uel.get_container(el)
         return {"taktype": d.get("Taktype", "saltak"), "vinkel": float(d.get("Vinkel", 30)), "tykkelse": float(d.get("Tykkelse", 0.3)),
-                "utstikk": float(d.get("Utstikk", 0.5)), "fot": d.get("Fot"), "punkter": pts, "etasje": beh.GlobalId if beh else None}
+                "utstikk": float(d.get("Utstikk", 0.5)), "fot": d.get("Fot"), "punkter": pts, "etasje": beh.GlobalId if beh else None,
+                "gavler": [int(x) for x in str(d.get("Gavler") or "").split(",") if x.strip().lstrip("-").isdigit()]}
 
     def endre_tak(self, gid, **endring):
         """Bygger taket på nytt med nye innstillinger (taktype, vinkel, tykkelse, utstikk, fot eller omriss) – ett angre-steg."""
@@ -147,6 +148,6 @@ class EndreTak:
 
         def fn():
             _r, b1 = self.slett([gid])
-            res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"])
+            res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"))
             return res, set(b1) | set(b2)
         return self.kjor(fn)

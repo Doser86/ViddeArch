@@ -1709,7 +1709,7 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
 
 /** Taket kan endres etter plassering: taktype, vinkel, tykkelse, utstikk og høyde for takfoten. Hjørnehåndtakene endrer omrisset. */
 function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
-  const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null };
+  const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null; punkter: number[][]; gavler: number[] };
   const [v, settV] = useState({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) });
   useEffect(() => { settV({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) }); }, [e.id, d.vinkel, d.tykkelse, d.utstikk, d.fot]);
   const endre = async (x: Record<string, unknown>) => { const r = await kjor("endreTak", { id: e.id, ...x }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
@@ -1724,5 +1724,12 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("tykkelse", "Tykkelse", "mm", (n) => n / 1000, d.tykkelse)}
     {felt("utstikk", "Utstikk", "mm", (n) => n / 1000, d.utstikk)}
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
+    {d.taktype === "valm" && d.punkter?.length > 2 && <>
+      <h4>{t("Gavl på kanter")}</h4>
+      <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm.")}</small></p>
+      {d.punkter.map((p, i) => { const q = d.punkter[(i + 1) % d.punkter.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); const pa = (d.gavler || []).includes(i);
+        return <label key={i} className="va-hake"><span></span><input type="checkbox" checked={pa} onChange={() => endre({ gavler: pa ? d.gavler.filter((x) => x !== i) : [...(d.gavler || []), i] })} />
+          {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>; })}
+    </>}
   </>;
 }

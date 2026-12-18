@@ -116,8 +116,9 @@ class Del2:
         return self.kjor(fn)
 
     # ---------- tak ----------
-    def tak(self, punkter, etasje_id, taktype="saltak", vinkel=30.0, tykkelse=0.3, utstikk=0.5, fot=None):
-        """Tak over et omriss. Første kant er takfoten (gesimsen). fot = høyde over etasjen (standard: etasjehøyden)."""
+    def tak(self, punkter, etasje_id, taktype="saltak", vinkel=30.0, tykkelse=0.3, utstikk=0.5, fot=None, gavler=None):
+        """Tak over et omriss. Første kant er takfoten (gesimsen). fot = høyde over etasjen (standard: etasjehøyden).
+        gavler: kantnumre (0 = første kant) som skal være gavl i et valmtak – da blir det saltak, halvvalm eller gavl der."""
         if taktype not in TAKTYPER:
             raise ValueError("Ukjent taktype")
         punkter = self._sjekk_omriss(punkter, "Taket", 0.1)
@@ -164,7 +165,22 @@ class Del2:
             from shapely.geometry import Polygon
             from skjelett import valmtak_flater
             ring = list(Polygon(lok).buffer(utstikk, join_style=2).exterior.coords)[:-1]
-            flater, _n, _b = valmtak_flater(ring, tan)
+            # kantene i den forskjøvne ringen svarer til omrissets kanter (samme retning, utstikket lenger ut)
+            gv = set(int(i) % len(lok) for i in (gavler or []))
+            ringgavl = []
+            if gv:
+                for j in range(len(ring)):
+                    a, b = np.array(ring[j]), np.array(ring[(j + 1) % len(ring)])
+                    rj = (b - a) / max(np.linalg.norm(b - a), 1e-12)
+                    for i in gv:
+                        c, d = np.array(lok[i]), np.array(lok[(i + 1) % len(lok)])
+                        ri = (d - c) / max(np.linalg.norm(d - c), 1e-12)
+                        avst = abs(float(ri[0] * (a - c)[1] - ri[1] * (a - c)[0]))
+                        if abs(abs(float(np.dot(rj, ri))) - 1) < 1e-6 and abs(avst - utstikk) < 1e-3:
+                            ringgavl.append(j)
+            if len(ringgavl) >= len(ring) - 1:
+                raise ValueError("Et valmtak må ha minst to kanter som ikke er gavl")
+            flater, _n, _b = valmtak_flater(ring, tan, ringgavl)
         else:  # valm etter omskrevet rektangel (eldre filer)
             w, l = y1 - y0, x1 - x0
             d = min(w, l) / 2
@@ -214,7 +230,8 @@ class Del2:
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, "Takstein", "tile", (0.45, 0.32, 0.30))
             self._pset(el, "ViddeArch_Tak", {"Taktype": taktype, "Vinkel": float(vinkel), "Tykkelse": float(tykkelse), "Utstikk": float(utstikk),
-                                              "Omriss": ";".join(f"{x:.4f},{y:.4f}" for x, y in punkter), "Fot": float(z0 - kote)})
+                                              "Omriss": ";".join(f"{x:.4f},{y:.4f}" for x, y in punkter), "Fot": float(z0 - kote),
+                                              "Gavler": ",".join(str(int(i)) for i in sorted(set(gavler or [])))})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 
