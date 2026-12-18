@@ -471,6 +471,22 @@ class Tegning:
                     best = z
         return round(float(best if best is not None else kote), 4)
 
+    def maal_3d(self):
+        """Målene fra planene som 3D-linjer og tekster, lagt på gulvet i hver etasje (vises i 3D som i et 3D-dokument)."""
+        ut = []
+        for e in self.f.by_type("IfcBuildingStorey"):
+            try:
+                kote = self._etasje_info(e.GlobalId)[1]
+                pr = self._annotasjoner(e)
+            except Exception:
+                continue
+            linjer = [[*map(float, p["a"][:2]), *map(float, p["b"][:2])] for p in pr if p.get("lag") == "maal" and p["t"] == "linje"]
+            tekster = [{"p": [float(p["p"][0]), float(p["p"][1])], "tekst": str(p.get("tekst") or ""), "vinkel": float(p.get("vinkel") or 0), "h": float(p.get("h") or 2.5)}
+                       for p in pr if p.get("lag") == "maal" and p["t"] == "tekst"]
+            if linjer or tekster:
+                ut.append({"etasje": e.GlobalId, "kote": kote, "linjer": linjer, "tekster": tekster})
+        return ut
+
     def _annotasjoner(self, e, liste=None):
         prim = []
         kilde = liste if liste is not None else [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation") and self._ark_av(x) is None]

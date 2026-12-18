@@ -21,7 +21,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 2. Design-verktøy som mangler
 - ✓ (0.19.0) Takvindu i takflaten med åpning gjennom taket (vanlige størrelser, egne mål)
 - ✓ (0.45.0) Hjørnevindu: to glassfelt som møtes i hjørnet uten post, veggene åpnes ut i hjørnet (Rediger → Hjørnevindu med to vegger valgt). Egen geometri, 0 kollisjoner.
-- ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
+- ✓ (0.66.0) Fri form (Morph). ✓ (0.71.0) Skall (Shell): tønnetak/hvelv og kuppel, vegger under følger undersiden.
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ✓ (0.56.0) Ark (saltak), takopplett (pulttak) og flatt opplett: front med vindu, vanger som følger taket, eget tak med utstikk og åpning i hovedtaket – 0 kollisjoner, 0 valideringsfeil.
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
@@ -40,7 +40,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
-- ✓ (0.55.0) Snittboks i 3D: Vis → Snittboks i 3D (hele modellen) eller rundt valgte deler; dra de blå håndtakene midt på flatene. ☐ Fylte kuttflater (i dag vises innsiden mørk).
+- ✓ (0.55.0) Snittboks i 3D: Vis → Snittboks i 3D (hele modellen) eller rundt valgte deler; dra de blå håndtakene midt på flatene. ✓ (0.67.0) Fylte kuttflater i materialets farge.
 - ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
@@ -50,7 +50,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ Origo (prosjektets nullpunkt) vises i plan og 3D med X/Y/Z-akser.
 - ✓ Vinduer og dører har IFC-stiler: glass gjennomsiktig blått, karm/ramme/sprosser/foring hvite, terskel eik.
 - ✓ (0.52.0) 3D-utseende: mønstre etter materiale (stående kledning, takstein, tegl, betong, stålplater, takpapp), glass med refleks, dagslyshimmel med dis, gress på bakken. ☐ Ekte teksturer fra bilder, vurdering på maskin med skjermkort.
-- ☐ Målene fra planen vist i 3D.
+- ✓ (0.73.0) Målene fra planen vist i 3D (Vis → Mål fra planen i 3D): linjer og tall på gulvet i hver etasje, skjult bak vegger.
 
 ## Feil funnet underveis
 
@@ -210,3 +210,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Aksesystem (Dokument-menyen): rutenett med tall- og bokstavakser på én gang (I og O hoppes over), med vinkel og utstikk, 3*4800 for like felt
 - [x] Romomriss fra innerkant er nå nøyaktig (var 2 mm for lite på hver side)
 - [x] Bolske operasjoner: snitt (behold bare overlappet) og slå sammen – gir en ny morph (0.70.1)
+
+## Skall og USA-målestokker (0.71.0–0.72.0)
+- ✓ (0.71.0) Skall-verktøy: tønnetak/hvelv (spenn + lengde) og kuppel (sentrum + kant), pilhøyde, tykkelse, fot og materiale kan endres etterpå. Vegger under forlenges og skjæres langs undersiden.
+- ✓ (0.72.0) Amerikanske målestokker (1/4" = 1'-0" osv.) i tittelfelt og velgere, grafisk målestokk på arkene (meter eller fot). Alle lengdefelt i verktøy, egenskaper og dialoger (etasjer, automål, hjørnekasser, typer) i fot og tommer i imperiale prosjekter.

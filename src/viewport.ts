@@ -538,6 +538,7 @@ export class Tegneflate {
   }
   settModus(m: "plan" | "3d") {
     this.modus = m;
+    this.planMaal.visible = m === "3d";
     this.scene.background = m === "3d" ? this.himmel : null;
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
@@ -553,6 +554,34 @@ export class Tegneflate {
     this.origo.position.z = e ? e.kote + 0.01 : 0;
     this.avsluttTegning();
     this.oppdaterSynlighet();
+    this.rendre();
+  }
+  // mål fra planene vist i 3D (som i et 3D-dokument): linjer og tekst på gulvet i hver etasje
+  private planMaal = new THREE.Group();
+  settPlanMaal(data: { kote: number; linjer: number[][]; tekster: { p: number[]; tekst: string; vinkel: number; h: number }[] }[] | null) {
+    for (const c of this.planMaal.children) { const m = c as THREE.Mesh; m.geometry?.dispose(); const mt = m.material as any; mt?.map?.dispose?.(); mt?.dispose?.(); }
+    this.planMaal.clear();
+    if (data) {
+      const mat = new THREE.LineBasicMaterial({ color: 0x1640b8 });
+      for (const e of data) {
+        const z = e.kote + 0.03;
+        const pts: THREE.Vector3[] = [];
+        for (const [x1, y1, x2, y2] of e.linjer) pts.push(new THREE.Vector3(x1, y1, z), new THREE.Vector3(x2, y2, z));
+        if (pts.length) { const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat); l.renderOrder = 30; this.planMaal.add(l); }
+        for (const t of e.tekster) {
+          const c = document.createElement("canvas"); const g = c.getContext("2d")!; const fs = 64; g.font = `600 ${fs}px sans-serif`;
+          const w = Math.ceil(g.measureText(t.tekst).width) + 16; c.width = w; c.height = fs + 16;
+          g.font = `600 ${fs}px sans-serif`; g.fillStyle = "#1640b8"; g.textBaseline = "middle"; g.textAlign = "center"; g.fillText(t.tekst, w / 2, c.height / 2);
+          const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+          const hm = Math.max(0.16, t.h * 0.13); // teksthøyde i mm på arket ved 1:100 -> meter
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(hm * (w / c.height), hm), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+          const v = (t.vinkel * Math.PI) / 180;
+          m.position.set(t.p[0] - Math.sin(v) * hm * 0.7, t.p[1] + Math.cos(v) * hm * 0.7, z + 0.005); m.rotation.z = v; m.renderOrder = 31; this.planMaal.add(m);
+        }
+      }
+    }
+    if (!this.planMaal.parent) this.scene.add(this.planMaal);
+    this.planMaal.visible = this.modus === "3d";
     this.rendre();
   }
   visOperatorer = false;

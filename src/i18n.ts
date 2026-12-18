@@ -1457,6 +1457,7 @@ const O: Record<string, [string, string, string]> = {
   "Radius {0} mm": ["Radius {0} mm", "Radius {0} mm", "Promień {0} mm"],
   "Klikk sentrum, så kanten av kuppelen.": ["Click the centre, then the edge of the dome.", "Klicken Sie die Mitte, dann den Rand der Kuppel.", "Kliknij środek, potem krawędź kopuły."],
   "Klikk start og slutt på spennet (buen), så lengden på tønnetaket.": ["Click the start and end of the span (the arch), then the length of the barrel roof.", "Klicken Sie Anfang und Ende der Spannweite (Bogen), dann die Länge des Tonnendachs.", "Kliknij początek i koniec rozpiętości (łuku), potem długość dachu."],
+  "Mål fra planen i 3D": ["Plan dimensions in 3D", "Grundrissmaße in 3D", "Wymiary z rzutu w 3D"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

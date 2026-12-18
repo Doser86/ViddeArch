@@ -89,7 +89,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.72.0"
+VERSJON = "0.73.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1443,6 +1443,7 @@ KOMMANDOER = {
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
+    "maal3d": lambda a: M.maal_3d(),
     "skall": lambda a: med_geometri(M.skall(a.get("art", "tonne"), a.get("punkter") or [], a["etasje"], a.get("pil", 1.5), a.get("tykkelse", 0.25), a.get("fot"), a.get("materiale", "betong"))),
     "endreSkall": lambda a: med_geometri(M.endre_skall(a["id"], a.get("pil"), a.get("tykkelse"), a.get("fot"), a.get("materiale"))),
     "snittFormer": lambda a: med_geometri(M.snitt_former(a.get("ids"), a.get("behold", False))),

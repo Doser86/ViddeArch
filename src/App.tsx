@@ -322,6 +322,12 @@ export default function App() {
   const [kommandoSok, settKommandoSok] = useState(false);
   const [bolsk, settBolsk] = useState(false);
   const [aksDialog, settAksDialog] = useState(false);
+  const [maalI3d, settMaalI3d] = useState(() => { try { return localStorage.getItem("va-maal3d") === "1"; } catch { return false; } });
+  useEffect(() => {
+    if (!maalI3d) { tf.current?.settPlanMaal(null); return; }
+    const id = setTimeout(async () => { const r = await window.vidde.motor("maal3d", {}); if (r.ok) tf.current?.settPlanMaal(r.result as any); }, 150);
+    return () => clearTimeout(id);
+  }, [maalI3d, status]);
   const [visOp, settVisOp] = useState(false);
   const [kuttHoyde, settKuttHoyde] = useState(1.2);
   const [sporing, settSporing] = useState(true);
@@ -1054,6 +1060,7 @@ export default function App() {
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
+      { navn: t("Mål fra planen i 3D"), haket: maalI3d, gjor: () => { const v = !maalI3d; settMaalI3d(v); try { localStorage.setItem("va-maal3d", v ? "1" : "0"); } catch { /* */ } } },
       { navn: t("Vis skjulte operatorer"), haket: visOp, gjor: () => { settVisOp(!visOp); tf.current?.settVisOperatorer(!visOp); } },
       { navn: t("Vis etasjen under (konturer)"), haket: spok === "under", gjor: () => settSpok(spok === "under" ? "av" : "under") },
       { navn: t("Vis etasjen over (konturer)"), haket: spok === "over", gjor: () => settSpok(spok === "over" ? "av" : "over") },
