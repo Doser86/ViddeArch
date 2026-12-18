@@ -73,6 +73,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
   { id: "skall", navn: "Skall (buet tak)", tast: "", ikon: "M3 18c0-7 4-12 9-12s9 5 9 12 M6 18c0-5 3-9 6-9s6 4 6 9", gruppe: 1 },
   { id: "morph", navn: "Morph (fri form)", tast: "", ikon: "M4 18l4-12 8 3 4 9z M8 6l4 9 8 3 M12 15L4 18", gruppe: 1 },
+  { id: "balkong", navn: "Balkong", tast: "", ikon: "M3 10h18v3H3z M4 13v6 M20 13v6 M4 6v4 M8 6v4 M12 6v4 M16 6v4 M20 6v4 M4 6h16", gruppe: 1 },
   { id: "pipe", navn: "Pipe", tast: "", ikon: "M8 21V7h8v14 M7 7h10V5H7z M11 11a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M10 3c0-1 2-1 2-2", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
@@ -272,7 +273,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -507,6 +508,10 @@ export default function App() {
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
+        else if (v === "balkong") {
+          const r = await kjor("balkong", { punkter: pkt, etasje, tykkelse: p.balT / 1000, senk: p.balSenk / 1000, hoyde: p.balH / 1000, fylling: p.balFyll });
+          if (r?.id) settMelding(t("Balkong laget med rekkverk på {0} frie kanter.", r.frie));
+        }
         else if (v === "tak") {
           const r = await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk, typeNavn: p.typeNavn.tak || null, typeId: p.takTypeId || null });
           // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
@@ -959,6 +964,7 @@ export default function App() {
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
+      case "balkong": return t("Klikk hjørnene i balkongen. Kanter mot vegg får ikke rekkverk. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipe": return t("Klikk der pipa skal stå. Den går fra etasjen opp gjennom dekker og tak.");
       case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "terreng": return t("Klikk hjørnene i tomten/terrenget. Legg til høydepunkter etterpå med Høydepunkt.");
@@ -1419,6 +1425,12 @@ export default function App() {
           {param.taktype !== "flatt" && <label>{t("Takvinkel")}<input type="number" step="1" value={param.takvinkel} onChange={(e) => settParam({ ...param, takvinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>}
           <label>{t("Tykkelse")}<Lengde verdi={param.taktykkelse} steg={10} sett={(v) => settParam({ ...param, taktykkelse: v })} /></label>
           <label>{t("Utstikk")}<Lengde verdi={param.utstikk} steg={10} sett={(v) => settParam({ ...param, utstikk: v })} /></label>
+        </>}
+        {verktoy === "balkong" && <>
+          <Felt tittel={t("Tykkelse")}><Mm verdi={param.balT} sett={(v) => settParam({ ...param, balT: Number(v) || 0 })} /></Felt>
+          <Felt tittel={t("Under gulvet")}><Mm verdi={param.balSenk} sett={(v) => settParam({ ...param, balSenk: Number(v) || 0 })} /></Felt>
+          <Felt tittel={t("Rekkverk")}><Mm verdi={param.balH} sett={(v) => settParam({ ...param, balH: Number(v) || 0 })} /></Felt>
+          <Felt tittel={t("Fylling")}><select value={param.balFyll} onChange={(e) => settParam({ ...param, balFyll: e.target.value })}><option value="glass">{t("Glass")}</option><option value="spiler">{t("Spiler")}</option><option value="ingen">{t("Bare håndløper")}</option><option value="uten">{t("Ingen rekkverk")}</option></select></Felt>
         </>}
         {verktoy === "pipe" && <>
           <Felt tittel={t("Form")}><select value={param.pipeForm} onChange={(e) => settParam({ ...param, pipeForm: e.target.value })}><option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></Felt>
