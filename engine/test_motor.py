@@ -829,3 +829,5 @@ print("Snu bjelkelag ok")
 _rpl = M.rammeplan(_rd)
 assert _rpl["svg"].startswith("<svg") and "Bjelkelagsplan" in _rpl["svg"]
 print("Rammeplan ok")
+assert M.bygg_rammeverk_paa_nytt()[0]["bygget"] >= 5
+print("Bygg på nytt ok")

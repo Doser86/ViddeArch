@@ -641,6 +641,42 @@ class Stenderverk:
             return self.rammeverk_innstillinger(), b | {p.GlobalId}
         return self.kjor(fn)
 
+    def bygg_rammeverk_paa_nytt(self):
+        """Bygger alt stenderverk, bjelkelag, sperrer, takstoler og lekter på nytt (f.eks. etter at typer er endret)."""
+        def fn():
+            b, n = set(), 0
+            for w in self.f.by_type("IfcWall"):
+                if (uel.get_pset(w, PSET) or {}).get("Aktiv") and self._rammesjikt(w) is not None:
+                    try:
+                        b |= self._bygg_stenderverk(w, (uel.get_pset(w, PSET) or {}).get("Cc"))
+                        n += 1
+                    except Exception:
+                        pass
+            for d in self.f.by_type("IfcSlab"):
+                if hasattr(self, "_bjelkelag_for") and self._bjelkelag_for(d.GlobalId):
+                    try:
+                        b |= self._bygg_bjelkelag(d)[0]
+                        n += 1
+                    except Exception:
+                        pass
+            for t in self.f.by_type("IfcRoof"):
+                for har, bygg in ((getattr(self, "_sperrer_for", None), getattr(self, "_bygg_sperrer", None)),
+                                  (getattr(self, "_takstoler_for", None), getattr(self, "_bygg_takstoler", None))):
+                    if har and bygg and har(t.GlobalId):
+                        try:
+                            b |= bygg(t)[0]
+                            n += 1
+                        except Exception:
+                            pass
+                if hasattr(self, "lekter_data") and self.lekter_data(t):
+                    try:
+                        b |= self._bygg_lekter(t, self.lekter_data(t)["cc"])[0]
+                        n += 1
+                    except Exception:
+                        pass
+            return {"bygget": n}, b
+        return self.kjor(fn)
+
     def rammedel_skjult_2d(self, el):
         """Stendere, sviller, sperrer og lekter tegnes ikke i plan og snitt med mindre det er slått på (de ligger inne i veggen og taket)."""
         if not (el.is_a("IfcMember") or el.is_a("IfcElementAssembly")):

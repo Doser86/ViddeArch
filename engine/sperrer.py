@@ -293,7 +293,10 @@ class Sperrer:
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
             self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
             self._qto_lengde(el, round(lengde, 4))
-            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            eget = f"{round(ly * 1000)}×{round(lz * 1000)}" if navn in ("Gradsperre", "Mønebord", "Kilerennesperre") else dim
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
+            if eget != dim:
+                self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget})
             barn.append(el)
             lm += lengde
             ns += navn == "Sperre"

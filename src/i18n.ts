@@ -2509,6 +2509,8 @@ const O: Record<string, [string, string, string]> = {
   "Sperreplan (PDF)": ["Rafter plan (PDF)", "Sparrenplan (PDF)", "Plan krokwi (PDF)"],
   "Velg et dekke eller et tak": ["Select a slab or a roof", "Wählen Sie eine Decke oder ein Dach", "Wybierz strop lub dach"],
   "Delen har ikke bjelkelag eller sperrer": ["The element has no joists or rafters", "Das Bauteil hat keine Balkenlage oder Sparren", "Element nie ma belek ani krokwi"],
+  "Bygg alt trevirke på nytt": ["Rebuild all timber framing", "Gesamtes Holzwerk neu erstellen", "Przebuduj całą konstrukcję drewnianą"],
+  "{0} deler med trevirke er bygget på nytt.": ["{0} elements with framing were rebuilt.", "{0} Bauteile mit Holzwerk wurden neu erstellt.", "Przebudowano {0} elementów z konstrukcją."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
