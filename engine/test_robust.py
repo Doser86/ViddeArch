@@ -73,6 +73,7 @@ TILFELLER = [
     ("lagreLagkombinasjon", {"navn": "Min", "lag": ["A-Ny"]}), ("lagreLagkombinasjon", {"navn": "Min", "lag": None}),
     ("aapning", {"vegg": "finnesikke", "avstand": 1, "art": "dor", "bredde": 0.9, "hoyde": 2.1, "slag": "TULL"}),
     ("bruksenheter", {}), ("bruksenhet", {"rom": []}), ("bruksenhet", {"rom": ["finnesikke"]}), ("bruksenhet", {"rom": [VEGG]}), ("slettBruksenhet", {"id": "finnesikke"}),
+    ("typerFor", {"id": VEGG}), ("byttType", {"ids": ["finnesikke"], "type": VEGG}), ("byttType", {"ids": [], "type": "finnesikke"}), ("endreAapning", {"id": "finnesikke"}), ("endreAapning", {"id": VEGG, "bredde": 1}),
     ("juster", {"ids": [], "kant": "venstre"}), ("juster", {"ids": ["a", "b"], "kant": "tull"}), ("fordel", {"ids": ["a"]}), ("finn", {"klasse": "IfcWall"}), ("finn", {"materiale": "x", "egenskap": "FireRating", "verdi": "EI"}), ("las", {"ids": ["finnesikke"]}), ("avrundHjorner", {"id": "finnesikke", "radius": 1}), ("avrundHjorner", {"id": VEGG, "radius": 0}),
     ("endreOmriss", {"id": "finnesikke", "punkter": []}), ("endreOmriss", {"id": VEGG, "punkter": [[0, 0], [1, 0], [1, 1]]}), ("forskyvKant", {"id": "", "indeks": 0, "avstand": 1}),
     ("endreAnnotasjon", {"id": "finnesikke", "tekst": "x"}), ("endreAnnotasjon", {"id": VEGG, "tekst": "x"}),

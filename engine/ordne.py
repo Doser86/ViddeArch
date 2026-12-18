@@ -102,12 +102,13 @@ class Ordne:
         return self._flytt_hver(flytt)
 
     def _flytt_hver(self, flytt):
-        berort = set()
-        for gid, (dx, dy) in flytt.items():
-            r = self.flytt([gid], dx, dy)
-            if isinstance(r, tuple):
-                berort |= set(r[1])
-        return {"flyttet": list(flytt)}, berort
+        def fn():
+            berort = set()
+            for gid, (dx, dy) in flytt.items():
+                _r, b = self.flytt([gid], dx, dy)
+                berort |= set(b)
+            return {"flyttet": list(flytt)}, berort
+        return self.kjor(fn)
 
     # ---------------------------------------------------------------- finn og velg
     def finn(self, klasse="", typenavn="", lag="", materiale="", egenskap="", verdi="", etasje=None):

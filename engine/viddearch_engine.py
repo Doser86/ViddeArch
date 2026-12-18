@@ -60,8 +60,9 @@ from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
+from endre import Endre  # noqa: E402
 
-VERSJON = "0.16.0"
+VERSJON = "0.17.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -84,7 +85,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -163,7 +164,17 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 
     # ---------- transaksjoner ----------
     def kjor(self, fn):
-        """Kjører en endring som én angre-bar handling. fn returnerer (resultat, sett med berørte GlobalId)."""
+        """Kjører en endring som én angre-bar handling. fn returnerer (resultat, sett med berørte GlobalId).
+        Kall inne i et annet kjor() blir del av den ytre handlingen, så sammensatte endringer angres med ett trykk."""
+        if getattr(self, "_i_kjor", False):
+            return fn()
+        self._i_kjor = True
+        try:
+            return self._kjor_ytre(fn)
+        finally:
+            self._i_kjor = False
+
+    def _kjor_ytre(self, fn):
         self.f.begin_transaction()
         try:
             res, berort = fn()
@@ -804,6 +815,11 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ut["maleverdig"] = None
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
+            ut["slag"] = getattr(el, "OperationType", None)
+            try:
+                ut["brystning"] = round(self._aapning_data(el)[4], 4)
+            except Exception:
+                ut["brystning"] = None
             ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
         return ut
 
@@ -1114,6 +1130,9 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "typerFor": lambda a: M.typer_for(a["id"]),
+    "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
+    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"))),
     "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
@@ -1187,7 +1206,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

@@ -15,7 +15,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
 - ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
 - ☐ **Angrehistorikk** som liste (angre og gjør om finnes, ett steg om gangen).
-- ? Endre type, tykkelse og høyde på eksisterende dekke, tak, trapp, rekkverk og himling etter plassering.
+- ◐ (0.17.0) Bytt type etter plassering for vegg, dekke, himling, dør, vindu, søyle og bjelke (lag og tykkelse følger; dekket beholder overkant). Dør/vindu: bredde, høyde, brystning og slagretning kan endres. ☐ Tak, trapp og rekkverk: parametre kan ikke endres etter plassering ennå.
 - ? Kopier/lim inn mellom etasjer og prosjekter (kopierTilEtasjer finnes i motoren).
 
 ## 2. Design-verktøy som mangler

@@ -1315,7 +1315,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
     <div className="va-felt">
       <div><span>{t("Klasse")}</span><b>{klasseNavn(e.klasse)}</b></div>
       <label><span>{t("Navn")}</span><input value={navn} onChange={(x) => settNavn(x.target.value)} onBlur={() => navn !== e.navn && kjor("navn", { id: e.id, navn })} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /></label>
-      <div><span>{t("Type")}</span><b>{e.type || "–"}</b></div>
+      <Typebytte e={e} kjor={kjor} />
       <div><span>{t("Etasje")}</span><b>{e.etasje || "–"}</b></div>
       {vegg && <>
         <div><span>{t("Lengde")}</span><b>{mm(e.lengde)} mm</b></div>
@@ -1330,10 +1330,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
-      {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <>
-        <div><span>{t("Bredde")}</span><b>{mm(e.bredde)} mm</b></div>
-        <div><span>{t("Høyde")}</span><b>{mm(e.hoyde)} mm</b></div>
-      </>}
+      {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.lag.length > 0 && <>
         <h4>{t("Lag")}</h4>
         {e.lag.map((l, i) => <div key={i}><span>{l.materiale}</span><b>{mm(l.tykkelse)} mm</b></div>)}
@@ -1675,4 +1672,36 @@ function Anno2DPanel({ a, etasje, kjor }: { a: { id?: string; art: string; punkt
     {P.length === 1 && <div className="va-tf"><span>{t("Punkt")}</span><b>X {Math.round(P[0][0] * 1000)} · Y {Math.round(P[0][1] * 1000)}</b></div>}
     <p className="va-dempet"><small>{t("Flytt, kopier, roter og speil virker som for andre deler. Delete sletter.")}</small></p>
   </div>;
+}
+
+/** Type kan byttes etter plassering (vegg, dekke, himling, dør, vindu, søyle, bjelke); lagene og tykkelsen følger den nye typen. */
+function Typebytte({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [typer, settTyper] = useState<{ typer: { id: string; navn: string }[]; aktiv: string | null } | null>(null);
+  useEffect(() => { let a = true; window.vidde.motor("typerFor", { id: e.id }).then((r: any) => { if (a && r.ok) settTyper(r.result); }); return () => { a = false; }; }, [e.id, e.type]);
+  if (!typer || typer.typer.length < 2) return <div><span>{t("Type")}</span><b>{e.type || "–"}</b></div>;
+  return <label><span>{t("Type")}</span><select value={typer.aktiv || ""} onChange={(x) => x.target.value && kjor("byttType", { ids: [e.id], type: x.target.value })}>
+    {!typer.aktiv && <option value="">–</option>}
+    {typer.typer.map((y) => <option key={y.id} value={y.id}>{y.navn}</option>)}</select></label>;
+}
+
+/** Bredde, høyde, brystning og slagretning på dører og vinduer kan endres etter plassering. */
+function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const dor = e.klasse === "IfcDoor";
+  const [b, settB] = useState(String(Math.round((e.bredde || 0) * 1000)));
+  const [h, settH] = useState(String(Math.round((e.hoyde || 0) * 1000)));
+  const [br, settBr] = useState(String(Math.round(((e as any).brystning || 0) * 1000)));
+  useEffect(() => { settB(String(Math.round((e.bredde || 0) * 1000))); settH(String(Math.round((e.hoyde || 0) * 1000))); settBr(String(Math.round(((e as any).brystning || 0) * 1000))); }, [e.id, e.bredde, e.hoyde]);
+  // døren/vinduet bygges på nytt med ny id: velg den nye, så infoboksen blir stående
+  const endre = async (felt: Record<string, unknown>) => { const r = await kjor("endreAapning", { id: e.id, ...felt }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
+  const send = (felt: string, v: string, gammel: number) => { const n = parseFloat(v); if (!isNaN(n) && Math.abs(n - gammel * 1000) > 0.5) endre({ [felt]: n / 1000 }); };
+  const inn = (verdi: string, sett: (v: string) => void, felt: string, gammel: number) => <input type="number" value={verdi} onChange={(x) => sett(x.target.value)}
+    onBlur={() => send(felt, verdi, gammel)} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} />;
+  return <>
+    <label><span>{t("Bredde")}</span>{inn(b, settB, "bredde", e.bredde || 0)}<i>mm</i></label>
+    <label><span>{t("Høyde")}</span>{inn(h, settH, "hoyde", e.hoyde || 0)}<i>mm</i></label>
+    {!dor && <label><span>{t("Brystning")}</span>{inn(br, settBr, "brystning", (e as any).brystning || 0)}<i>mm</i></label>}
+    {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
+      <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
+      <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
+  </>;
 }
