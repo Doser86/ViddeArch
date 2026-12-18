@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot";
+  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1787,9 +1787,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       return;
     } else if (v === "innvendig") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
-    } else if (v === "rampe" || v === "kjokken" || v === "garderobe" || v === "carport" || v === "terrengpunkt" || v === "vegetasjon" || v === "innmaal") {
+    } else if (v === "rampe" || v === "kjokken" || v === "garderobe" || v === "carport" || v === "terrengpunkt" || v === "maalpunkt" || v === "vegetasjon" || v === "innmaal") {
       if (v === "vegetasjon" && !this.vegetasjonLinje) { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
-      if (v === "terrengpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
+      if (v === "terrengpunkt" || v === "maalpunkt") { this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return; }
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.3) await this.h.ferdig(v, [xy(a), xy(p)]); return; }
     } else if (v === "vegg") {

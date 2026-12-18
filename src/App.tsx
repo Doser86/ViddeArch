@@ -148,6 +148,11 @@ const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
 /** Kategorier i verktøylinjen (kan foldes sammen, så man slipper å rulle). */
 const ROM_OG_TOMT = new Set(["terrengflate", "vegetasjon", "rom", "sone", "sonegrense", "terreng", "grense", "nabobygg", "vei", "terrengpunkt"]);
 const AAPNINGER = new Set(["dor", "vindu", "takvindu", "utsparing", "hull", "objekt"]);
+const SKJULTE_VERKTOY: Record<string, { navn: string; ikon: string }> = {
+  innmaal: { navn: "Innvendig målkjede", ikon: "M3 16h18 M3 12v8 M21 12v8" },
+  maalpunkt: { navn: "Målepunkter", ikon: "M3 16h18 M3 12v8 M21 12v8 M12 12v8" },
+};
+const vInfo = (id: string) => VERKTOY.find((v) => v.id === id) || { id, tast: "", gruppe: -1, ...(SKJULTE_VERKTOY[id] || { navn: id, ikon: "M4 4h16v16H4z" }) };
 const VERKTOYKAT = [{ id: "bygg", navn: "Bygningsdeler" }, { id: "aapning", navn: "Åpninger og objekter" }, { id: "rom", navn: "Rom og tomt" }, { id: "tekn", navn: "Tekniske fag" }, { id: "dok", navn: "Dokumentasjon" }, { id: "red", navn: "Rediger" }];
 function kategoriAv(v: { id: string; gruppe: number }) {
   if (v.gruppe === 1) return ROM_OG_TOMT.has(v.id) ? "rom" : AAPNINGER.has(v.id) ? "aapning" : "bygg";
@@ -355,6 +360,8 @@ export default function App() {
   const [etasjeDialog2, settEtasjeDialog2] = useState(false);
   const [nyttDialog, settNyttDialog] = useState(false);
   const [automaalDialog, settAutomaalDialog] = useState(false);
+  const maalMal = useRef<{ id: string; fjern: boolean } | null>(null);
+  useEffect(() => { const f = (e: Event) => { maalMal.current = (e as CustomEvent).detail; settModus("plan"); settVerktoy("maalpunkt" as any); }; window.addEventListener("va-maalpunkt", f); return () => window.removeEventListener("va-maalpunkt", f); }, []);
   const [hjkDialog, settHjkDialog] = useState(false);
   const [kommandoSok, settKommandoSok] = useState(false);
   const [bolsk, settBolsk] = useState(false);
@@ -615,6 +622,21 @@ export default function App() {
           if (r?.maks != null) settMelding(t("Fallgulv laget: {0} mm høyere ved veggene enn ved sluket", Math.round(r.maks * 1000)));
         }
         else if ((v as string) === "innvendig") { const r = await kjor("innvendigOppriss", { punkt: pkt[0], etasje }); if (r?.vegger) settMelding(t("{0} oppriss laget – se Interiøroppriss i prosjektkartet", r.vegger)); }
+        else if ((v as string) === "maalpunkt") {
+          const m = maalMal.current; const a = m && ((await motor("annotasjoner", { etasje })).annotasjoner || []).find((x: any) => x.id === m.id);
+          if (!m || !a) { settVerktoy("velg"); return; }
+          const P: number[][] = a.punkter.map((q: number[]) => [q[0], q[1]]); const plass = P[P.length - 1]; const mp = P.slice(0, -1); const q = pkt[0];
+          if (m.fjern) {
+            if (mp.length <= 2) { settMelding(t("Et mål må ha minst to punkter.")); return; }
+            let best = 0, bd = Infinity; mp.forEach((r, i) => { const d = Math.hypot(r[0] - q[0], r[1] - q[1]); if (d < bd) { bd = d; best = i; } });
+            mp.splice(best, 1);
+          } else {
+            const d0 = mp[0], d1 = mp[mp.length - 1]; let ux = d1[0] - d0[0], uy = d1[1] - d0[1]; const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;
+            if (mp.some((r) => Math.hypot(r[0] - q[0], r[1] - q[1]) < 0.001)) return;
+            mp.push(q); mp.sort((r, s2) => ((r[0] - d0[0]) * ux + (r[1] - d0[1]) * uy) - ((s2[0] - d0[0]) * ux + (s2[1] - d0[1]) * uy));
+          }
+          const r = await kjor("endreAnnotasjon", { id: m.id, punkter: [...mp, plass], etasje }); if (r?.annotasjoner) tf.current?.settAnnotasjoner?.(r.annotasjoner);
+        }
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "glassfasade") await kjor("glassfasade", { p1: pkt[0], p2: pkt[1], etasje, profil: p.glassProfil, dybde: p.glassDybde, typeNavn: p.typeNavn.glassfasade || null, rute: p.glassRute, losholt: p.glassLosholt > 0 ? p.glassLosholt : null, hoyde: p.hoyde > 0 ? p.hoyde : null });
@@ -909,9 +931,9 @@ export default function App() {
       catch (e) { settFeil(String((e as Error).message)); }
     } });
   };
-  const [spok, settSpok] = useState<"av" | "under" | "over">(() => { try { return (localStorage.getItem("va.spok") as any) || "av"; } catch { return "av"; } });
+  const [spok, settSpok] = useState<"av" | "under" | "over">(() => { try { return (localStorage.getItem("va.spok2") as any) || "under"; } catch { return "under"; } });
   useEffect(() => {
-    try { localStorage.setItem("va.spok", spok); } catch { /* */ }
+    try { localStorage.setItem("va.spok2", spok); } catch { /* */ }
     const l = [...(status?.etasjer || [])].sort((a, b) => a.kote - b.kote); const i = l.findIndex((e) => e.id === etasjeId);
     const n = spok === "av" || i < 0 ? null : l[spok === "under" ? i - 1 : i + 1];
     tf.current?.settSpokelse(n ? { id: n.id, kote: n.kote } : null);
@@ -1028,6 +1050,7 @@ export default function App() {
       case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten, eller Shift for å gjøre kanten til en bue.");
       case "maalLinje" as any: return t("Dra målelinjen ut eller inn og slipp (eller klikk). Esc avbryter.");
       case "maalTekst" as any: return t("Flytt teksten langs målelinjen og slipp. Esc avbryter.");
+      case "maalpunkt" as any: return maalMal.current?.fjern ? t("Klikk på punktet som skal fjernes fra målekjeden. Esc avslutter.") : t("Klikk punktene som skal legges til i målekjeden. Esc avslutter.");
       case "maalPunkt" as any: return t("Flytt målepunktet og slipp. Esc avbryter.");
       case "bueKant" as any: return t("Klikk et punkt som buen skal gå gjennom. Esc avbryter.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
@@ -1345,8 +1368,8 @@ export default function App() {
           : <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>; })()}
 
       <div className="va-info" style={modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
-        <span className="va-verktoynavn"><Ikon d={VERKTOY.find((v) => v.id === verktoy)!.ikon} />{t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</span>
-        {verktoy !== "velg" && <Favoritter verktoy={VERKTOY.find((v) => v.id === verktoy)!.navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
+        <span className="va-verktoynavn"><Ikon d={vInfo(verktoy).ikon} />{t(vInfo(verktoy).navn)}</span>
+        {verktoy !== "velg" && <Favoritter verktoy={vInfo(verktoy).navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["bue", t("Buet vegg (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
@@ -1404,6 +1427,7 @@ export default function App() {
           <span className="va-tom">{t("Mål etter TEK17-veiledningen. Sjekk gjeldende krav for bygget.")}</span>
         </>}
         {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
+        {verktoy === "maal" && <button onClick={() => settAutomaalDialog(true)} title={t("Mål ytterveggene, åpningene og aksene automatisk")}>{t("Automatisk målsetting …")}</button>}
         {verktoy === "tekst" && <Felt tittel={t("Tekststil")}><TekststilVelger verdi={param.tekstStil} sett={(v) => settParam({ ...param, tekstStil: v })} /></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Isolasjon", ...fylltypeNavn].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
@@ -1737,7 +1761,7 @@ export default function App() {
       {innstillinger && (
         <div className="va-dialog-bak" onClick={() => settInnstillinger(false)}>
           <div className="va-dialog va-innst-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>{t("Innstillinger")} – {t(VERKTOY.find((v) => v.id === verktoy)!.navn)}</h3>
+            <h3>{t("Innstillinger")} – {t(vInfo(verktoy).navn)}</h3>
             <div className="va-innst-kropp">
               <div className="va-innst-forhand">
                 {verktoy === "vegg" && <VeggForhand lag={(veggTypeInfo?.lag || []) as any} ref_={param.veggRef} hoyde={param.hoyde > 0 ? param.hoyde : (etasje?.hoyde || 3)} />}
@@ -2600,6 +2624,9 @@ export function Maalvalg({ id, stil, punkter, etasje, kjor, standard }: { id?: s
     <Tekstfelt navn={t("Suffiks")} verdi={s.suffiks || ""} sett={(v) => sett("suffiks", v)} />
     {(kjede || standard) && <label className="va-tf va-sjekk"><input type="checkbox" checked={!!s.total} onChange={(e) => sett("total", e.target.checked)} /><span>{t("Totalmål utenfor kjeden")}</span></label>}
     {!standard && <button onClick={() => kjor("settMaalstil", { stil: s })}>{t("Bruk som standard for nye mål")}</button>}
+    {!standard && id && <div className="va-rad">
+      <button onClick={() => window.dispatchEvent(new CustomEvent("va-maalpunkt", { detail: { id, fjern: false } }))}>{t("Legg til punkt")}</button>
+      <button disabled={(punkter?.length || 0) <= 3} onClick={() => window.dispatchEvent(new CustomEvent("va-maalpunkt", { detail: { id, fjern: true } }))}>{t("Fjern punkt")}</button></div>}
     {!standard && <p className="va-dempet"><small>{t("Dra håndtakene: linjen ut/inn, teksten langs linjen, punktene for å måle noe annet.")}</small></p>}
   </>;
 }

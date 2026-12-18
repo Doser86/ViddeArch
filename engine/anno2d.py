@@ -52,7 +52,8 @@ class Anno2D:
             if a is None:
                 raise ValueError("Dette er ikke et 2D-element som kan endres her")
             if punkter is not None:
-                if len(punkter) != len(a[1]):
+                er_maal = a[0] == "ViddeArch_Annotasjon" and ((uel.get_pset(el, "ViddeArch_Annotasjon") or {}).get("Art") == "maal")
+                if len(punkter) != len(a[1]) and not (er_maal and len(punkter) >= 3):
                     raise ValueError("Antall punkter kan ikke endres her")
                 self._sett_anno_punkter(el, a[0], [(float(p[0]), float(p[1])) for p in punkter])
                 try:

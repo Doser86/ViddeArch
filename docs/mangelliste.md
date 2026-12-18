@@ -280,3 +280,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.142.0) Åpne dører og vinduer i 3D: «Åpen i 3D» i egenskapene til døra/vinduet (0–90°, dører til 120°). Bladet/rammen dreies om hengslene til den siden det slår, og vises slik i 3D og render.
 - ✓ (0.142.0) Detaljtegninger av vindu og dør: i detaljerte snitt (sjikt) fylles karm og ramme som tre med skravur, glass i lyseblått og beslag/beslagsplate i metall, i stedet for bare omriss.
 - ✓ (0.142.0) Rediger-verktøyene (Flytt, Kopier, Roter, Speil, Del vegg, Pipette, Forleng/kutt, Trim) ligger nå vannrett på en egen linje nederst, over statuslinjen.
+- ✓ (0.143.0) Legg til / fjern punkter på en eksisterende målelinje: velg målet → «Legg til punkt» (klikk punktene, Esc avslutter) eller «Fjern punkt». Punktene sorteres langs målelinjen.
+- ✓ (0.143.0) «Automatisk målsetting …» også rett i Mål-verktøyets linje (i tillegg til Dokument-menyen).
+- ✓ (0.143.0) Spøkelsesetasje (etasjen under) er nå på som standard, så konturen vises og kan festes til når du går til Plan 2.
+- ✓ (0.143.0) Rettet krasj (tomt vindu) når et skjult verktøy som «Innvendig målkjede» ble valgt.
