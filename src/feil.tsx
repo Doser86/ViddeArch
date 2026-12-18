@@ -35,6 +35,11 @@ const DYN: [RegExp, string][] = [
   [/^Romnummer (.+) er allerede i bruk i etasjen$/, "Romnummer {0} er allerede i bruk i etasjen"],
   [/^Bruksenhetsnummeret (.+) er allerede brukt$/, "Bruksenhetsnummeret {0} er allerede brukt"],
   [/^(.+) er låst\. Lås den opp først \(Rediger → Lås opp\)\.$/, "{0} er låst. Lås den opp først (Rediger → Lås opp)."],
+  [/^Egenskapen «(.+)» finnes to ganger i gruppen «(.+)»$/, "Egenskapen «{0}» finnes to ganger i gruppen «{1}»"],
+  [/^Egenskapen «(.+)» er en liste og trenger minst ett valg$/, "Egenskapen «{0}» er en liste og trenger minst ett valg"],
+  [/^«(.+)» må være et tall$/, "«{0}» må være et tall"],
+  [/^«(.+)» er ikke et av valgene for «(.+)»$/, "«{0}» er ikke et av valgene for «{1}»"],
+  [/^Fant ikke profilen «(.+)»$/, "Fant ikke profilen «{0}»"],
 ];
 
 function oversett(m: string) {
@@ -44,6 +49,9 @@ function oversett(m: string) {
     const x = m.match(re);
     if (x) return t(mal, ...x.slice(1).map((d) => t(d)));
   }
+  // meldinger med tall: tallene byttes med {0}, {1} … og teksten slås opp
+  const tall = m.match(/\d+(?:[.,]\d+)?/g);
+  if (tall) { let i = 0; const nokkel = m.replace(/\d+(?:[.,]\d+)?/g, () => `{${i++}}`); const o = t(nokkel, ...tall); if (o !== nokkel.replace(/\{(\d+)\}/g, (_, k) => tall[+k])) return o; }
   return m;
 }
 

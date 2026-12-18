@@ -8,7 +8,7 @@ import { solposisjon, solretning } from "./sol";
 import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
 import { Mm } from "./mmfelt";
 const imperialNaa = () => imperialNaaV;
-import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando, Profilbehandler, Skyggedialog } from "./dialoger2";
+import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando, Profilbehandler, Skyggedialog, Egenskapsbehandler } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -355,6 +355,7 @@ export default function App() {
   useEffect(() => { if (verktoy === "bilde") { if (tf.current) tf.current.bildeAspekt = param.bildeAspekt || 1; if (!param.bildeData) velgBilde(); } }, [verktoy]);
   useEffect(() => { if (tf.current) tf.current.fallDusj = !!param.fallMedDusj; }, [param.fallMedDusj]);
   const [skyggeDlg, settSkyggeDlg] = useState(false);
+  const [egbeh, settEgbeh] = useState(false);
   const [profbeh, settProfbeh] = useState(false);
   const [kompProf, settKompProf] = useState<{ navn: string; bruk: string[] }[]>([]);
   const hentKompProf = async () => { try { const r = await window.vidde.motor("kompleksProfiler", {}); if (r.ok) settKompProf(r.result as any); } catch { /* */ } };
@@ -1044,6 +1045,7 @@ export default function App() {
       ] },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
       { navn: t("Komplekse profiler …"), gjor: () => settProfbeh(true) },
+      { navn: t("Egenskapsbehandler …"), av: !status, gjor: () => settEgbeh(true) },
       { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Bruksenheter …"), gjor: () => settBeDialog(true) },
       { navn: t("Pennsett og overstyringer …"), gjor: () => settGrafDialog(true) },
@@ -1682,6 +1684,7 @@ export default function App() {
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
+      {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
       {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => settTypebeh(null)} />}
       {multi && (() => {
@@ -1958,6 +1961,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {(e as any).terrengflate && <><h4>{t("Terrengflate")}</h4><Terrengflatefelt id={e.id} d={(e as any).terrengflate} kjor={kjor} /></>}
       {(e as any).vegetasjon && <><h4>{t("Tre, busk eller hekk")}</h4><Vegetasjonfelt id={e.id} d={(e as any).vegetasjon} kjor={kjor} /></>}
       {/IfcSlab|IfcSpace|IfcCovering|IfcRoof/.test(e.klasse) && !(e as any).fall && <BuedeKanter id={e.id} kjor={kjor} />}
+      <EgneEgenskaper id={e.id} kjor={kjor} />
       {e.lag.length > 0 && <>
         <h4>{t("Lag")}</h4>
         {e.lag.map((l, i) => <div key={i}><span>{l.materiale}</span><b>{mm(l.tykkelse)} mm</b></div>)}
@@ -2602,6 +2606,20 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
   </>;
+}
+function EgneEgenskaper({ id, kjor }: { id: string; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [l, settL] = useState<any[]>([]);
+  const hent = () => window.vidde.motor("egneEgenskaper", { id }).then((r) => { if (r.ok) settL((r.result as any).egenskaper || []); });
+  useEffect(() => { hent(); }, [id]);
+  if (!l.length) return null;
+  const sett = async (x: any, v: any) => { await kjor("settEgenEgenskap", { ids: [id], gruppe: x.gruppe, navn: x.navn, verdi: v }); hent(); };
+  const grupper = [...new Set(l.map((x) => x.gruppe))];
+  return <>{grupper.map((g) => <div key={g}><h4>{g}</h4>
+    {l.filter((x) => x.gruppe === g).map((x) => <div key={x.navn} title={x.beskrivelse || ""}><span>{x.navn}</span>
+      {x.type === "janei" ? <input type="checkbox" checked={!!x.verdi} onChange={(e) => sett(x, e.target.checked)} />
+        : x.type === "liste" ? <select value={x.verdi ?? ""} onChange={(e) => sett(x, e.target.value || null)}><option value="">–</option>{x.valg.map((v: string) => <option key={v}>{v}</option>)}</select>
+        : <input defaultValue={x.verdi ?? ""} key={id + x.navn + String(x.verdi)} onBlur={(e) => { if (e.target.value !== String(x.verdi ?? "")) sett(x, e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />}
+    </div>)}</div>)}</>;
 }
 function Skraaveggfelt({ id, d, kjor }: { id: string; d: { tykkelse: number; hoyde: number; vinkel: number; vinkel2: number; dobbel: boolean }; kjor: (c: string, a?: unknown) => Promise<any> }) {
   const vfelt = (k: "vinkel" | "vinkel2", navn: string) => <div><span>{navn}</span><input type="number" step={1} min={-45} max={45} defaultValue={d[k]} key={id + k + d[k]} style={{ width: 60 }}
