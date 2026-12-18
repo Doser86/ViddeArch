@@ -157,7 +157,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -341,6 +341,8 @@ export default function App() {
         else if (v === "ror") await kjor("kanal", { punkter: pkt, etasje, system: p.rorSystem, form: "rund", d: p.rorD, hoyde: p.rorZ, art: "ror" });
         else if (v === "ventil") await kjor("ventil", { punkt: pkt[0], etasje, system: p.ventilSystem, luftmengde: p.ventilQ, d: p.ventilD });
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
+        else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
+          overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte }); if (r?.radius) settMelding(t("Buet bjelke: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
@@ -484,10 +486,10 @@ export default function App() {
   const veggTypeInfo = (status?.typer || []).find((x) => x.id === param.veggType) as TypeInfo | undefined;
   useEffect(() => {
     const f = tf.current; if (!f) return;
-    f.veggTykkelse = veggTypeInfo?.tykkelse || 0.2; f.veggRef = param.veggRef as any; f.tegnemaate = param.tegnemaate as any;
+    f.veggTykkelse = veggTypeInfo?.tykkelse || 0.2; f.veggRef = param.veggRef as any; f.tegnemaate = param.tegnemaate as any; f.bjelkeBue = param.bjForm === "bue";
     f.soneForm = param.soneType === "fri" || param.soneType.startsWith("band") ? "rektangel" : "sirkel"; f.sporing = sporing;
     f.trappPunkter = param.trappForm === "U" ? 4 : param.trappForm === "L" ? 3 : 2; f.trappBredde = param.trappB; f.romMetode = param.romMetode as any;
-  }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.soneType, sporing, param.trappForm, param.trappB]);
+  }, [veggTypeInfo?.tykkelse, param.veggRef, param.tegnemaate, param.bjForm, param.soneType, sporing, param.trappForm, param.trappB]);
   useEffect(() => { tf.current?.settKuttHoyde(kuttHoyde); }, [kuttHoyde]);
   useEffect(() => { motor("lagliste").then((r) => brukLag(r.lag)).catch(() => {}); }, [motor, status?.sti, (status as any)?.antall]);
   useEffect(() => {
@@ -983,6 +985,7 @@ export default function App() {
         </>}
         {verktoy === "bjelke" && <>
           <Profilvalg motor={motor} system={param.bjSystem} dim={param.bjDim} sett={(sy, d) => settParam({ ...param, bjSystem: sy, bjDim: d })} />
+          <Felt tittel={t("Geometrimetode")}><Valg verdi={param.bjForm} sett={(v) => settParam({ ...param, bjForm: v })} valg={[["rett", t("Rett bjelke"), "M4 12h16"], ["bue", t("Buet bjelke (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <label>{t("Ankerpunkt")}<select value={param.bjPos} onChange={(e) => settParam({ ...param, bjPos: e.target.value })}>
             <option value="overkant">{t("Overkant")}</option><option value="senter">{t("Senter")}</option><option value="underkant">{t("Underkant")}</option></select></label>
           <label>{t("Høyde start")}<input type="number" step="10" placeholder={t("Etasje")} value={param.bjOk} onChange={(e) => settParam({ ...param, bjOk: e.target.value })} /><i>mm</i></label>

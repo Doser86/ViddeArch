@@ -25,7 +25,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ☐ Arker og takopplett.
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
-- ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ☐ Buet og segmentert bjelke.
+- ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ✓ (0.47.0) Buet bjelke (Bjelke → Geometrimetode → buet; ekte bue i IFC med IfcRevolvedAreaSolid). ☐ Segmentert bjelke, hull i buet bjelke.
 - ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ✓ (0.42.0) Foring i smygen, innvendig sålbenk, gerikt 12 × 58 og terskel i 3D og IFC (kan slås av per dør/vindu).
 
 ## 3. Dokumentasjon
@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+
+- ✓ (0.47.0) Bjelker over kuttplanet ble ikke vist i planen i det hele tatt. Nå vises de stiplet med omrisset sett ovenfra (opp til etasjen over), både på arket og i tegneflaten.
 
 - ✓ (0.43.0) Tekst ytterst i en tegning ble kuttet på arket og i eksporten (yttergrensen regnet bare tekstens startpunkt). Nå regnes tekstens bredde og høyde med.
 

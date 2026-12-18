@@ -25,6 +25,8 @@ class Bjelkehull:
             raise ValueError("Bjelken finnes ikke i prosjektet lenger") from None
         if not el.is_a("IfcBeam"):
             raise ValueError("Hull i bjelke virker på bjelker")
+        if uel.get_pset(el, "ViddeArch_Bue"):
+            raise ValueError("Hull i buede bjelker er ikke laget ennå – bruk en rett bjelke eller lag hullet i fagmodellen")
         lo, hi = self._bjelke_lokal(el)
         L, H, B = hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]
         form = "firkant" if form == "firkant" else "rund"

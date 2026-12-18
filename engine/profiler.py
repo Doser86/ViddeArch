@@ -175,6 +175,49 @@ class Profiler:
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 
+    def buet_profilbjelke(self, p1, p2, p3, etasje_id, system="Limtre GL30c", dim="115×360", overkant=None, posisjon="overkant",
+                          baerende=True, utvendig=False):
+        """Buet bjelke i plan gjennom tre punkter (start, slutt, punkt på buen): profilet roteres om en loddrett akse gjennom
+        buens sentrum (IfcRevolvedAreaSolid), så bjelken er en ekte bue i IFC og ikke rette biter."""
+        e, kote, eh = self._etasje_info(etasje_id)
+        p = mal(system, dim)
+        c, r, vinkler = self._bue(p1, p2, p3)
+        a0, a1 = vinkler[0], vinkler[-1]
+        d = a1 - a0
+        if r < max(p["b"], 0.05):
+            raise ValueError("Buen er for krapp for bjelkebredden – velg en større radius")
+        if abs(d) < 1e-3:
+            raise ValueError("Bjelken er for kort")
+        start = a0 if d > 0 else a1
+        z = kote + float(overkant if overkant is not None else eh)
+        dy = {"overkant": -p["h"] / 2, "underkant": p["h"] / 2}.get(posisjon, 0.0)
+
+        def fn():
+            P = self.tilp
+            t = self._profiltype("IfcBeamType", system, p)
+            el = API("root.create_entity", self.f, ifc_class="IfcBeam", name=t.Name)
+            el.PredefinedType = "BEAM"
+            prof = self._ifc_profil(p, dy)
+            prof.Position.Location.Coordinates = (P(r), P(dy))  # profilet står i avstand r fra rotasjonsaksen
+            pos = self.f.create_entity("IfcAxis2Placement3D", Location=self.f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0)),
+                                       Axis=self.f.create_entity("IfcDirection", (0.0, -1.0, 0.0)), RefDirection=self.f.create_entity("IfcDirection", (1.0, 0.0, 0.0)))
+            akse = self.f.create_entity("IfcAxis1Placement", Location=self.f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0)),
+                                        Axis=self.f.create_entity("IfcDirection", (0.0, -1.0, 0.0)))  # mot klokka sett ovenfra (kontrollert)
+            solid = self.f.create_entity("IfcRevolvedAreaSolid", SweptArea=prof, Position=pos, Axis=akse, Angle=abs(d))
+            rep = self.f.create_entity("IfcShapeRepresentation", ContextOfItems=self.body, RepresentationIdentifier="Body", RepresentationType="SweptSolid", Items=[solid])
+            self._ny_form(el, t, rep)
+            M4 = np.eye(4)
+            M4[:3, 0] = [math.cos(start), math.sin(start), 0.0]
+            M4[:3, 1] = [-math.sin(start), math.cos(start), 0.0]
+            M4[:3, 3] = [c[0], c[1], z]
+            self._plasser_si(el, M4)
+            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            self._pset(el, "Pset_BeamCommon", {"LoadBearing": bool(baerende), "IsExternal": bool(utvendig), "Span": P(abs(d) * r)})
+            self._pset(el, "ViddeArch_Profil", {"System": system, "Profil": p["navn"], "Posisjon": posisjon, "Overkant": float(overkant if overkant is not None else eh)})
+            self._pset(el, "ViddeArch_Bue", {"Senter": f"{c[0]:.4f},{c[1]:.4f}", "Radius": r, "Fra": a0, "Til": a1})
+            return {"id": el.GlobalId, "radius": r, "lengde": abs(d) * r}, {el.GlobalId}
+        return self.kjor(fn)
+
     def profilsoyle(self, punkt, etasje_id, system="Betong rektangulær", dim="300×300", hoyde=None, vinkel=0.0, baerende=True, utvendig=False):
         e, kote, eh = self._etasje_info(etasje_id)
         p = mal(system, dim)

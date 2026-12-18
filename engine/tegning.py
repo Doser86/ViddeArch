@@ -198,6 +198,25 @@ class Tegning:
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
         # Projeksjon: det som ligger under kuttet, sett ovenfra
+        # bjelker over kuttet (opp til etasjen over) vises stiplet med omrisset sett ovenfra, som på vanlige plantegninger
+        try:
+            eh = next((x["hoyde"] for x in self.etasjer() if x["id"] == e.GlobalId), 3.0)
+        except Exception:
+            eh = 3.0
+        for eid, (klasse, v, f, el) in nett.items():
+            if not klasse.startswith("IfcBeam") or len(f) == 0 or v[:, 2].min() < zc or v[:, 2].min() > kote + eh + 0.05:
+                continue
+            try:
+                tri = [Polygon([tuple(v[i][:2]) for i in t_]) for t_ in f]
+                fot = unary_union([t_.buffer(1e-5) for t_ in tri if t_.area > 1e-10]).buffer(-1e-5)
+            except Exception:
+                continue
+            for g in getattr(fot, "geoms", [fot]):
+                if g.geom_type != "Polygon":
+                    continue
+                c = list(g.simplify(0.002).exterior.coords)
+                for i in range(len(c) - 1):
+                    prim.append({"t": "linje", "a": c[i], "b": c[i + 1], "lag": "skjult", "stiplet": True, "el": el.GlobalId})
         for eid, (klasse, v, f, el) in nett.items():
             if el.GlobalId in kun_kjerne:
                 continue

@@ -822,6 +822,7 @@ export class Tegneflate {
   trappPunkter = 2;
   trappBredde = 1.0;
   tegnemaate: "enkel" | "kjede" | "rektangel" | "bue" = "kjede";
+  bjelkeBue = false; // bjelkeverktøyet tegner en bue (start, slutt, punkt på buen)
   /** Rom: innerkant/referanselinje = klikk inni (automatisk), rektangel = to hjørner, polygon = klikk hjørnene. */
   romMetode: "innerkant" | "referanselinje" | "rektangel" | "polygon" = "innerkant";
   sporing = true;
@@ -1020,7 +1021,7 @@ export class Tegneflate {
     if ((this.verktoy === "vegg" && this.tegnemaate === "rektangel") || (this.verktoy === "rom" && this.romMetode === "rektangel")) {
       const a = this.punkter[0], b = this.markor;
       pts = [new THREE.Vector3(a.x, a.y, z), new THREE.Vector3(b.x, a.y, z), new THREE.Vector3(b.x, b.y, z), new THREE.Vector3(a.x, b.y, z), new THREE.Vector3(a.x, a.y, z)];
-    } else if (this.verktoy === "vegg" && this.tegnemaate === "bue" && this.punkter.length === 2) {
+    } else if (((this.verktoy === "vegg" && this.tegnemaate === "bue") || (this.verktoy === "bjelke" && this.bjelkeBue)) && this.punkter.length === 2) {
       pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
@@ -1151,11 +1152,11 @@ export class Tegneflate {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
     const v = this.verktoy;
     const xy = (q: THREE.Vector3) => [q.x, q.y] as [number, number];
-    if (v === "vegg" && this.tegnemaate === "bue") {
-      // buet vegg: start, slutt, og et punkt på buen
+    if ((v === "vegg" && this.tegnemaate === "bue") || (v === "bjelke" && this.bjelkeBue)) {
+      // buet vegg eller bjelke: start, slutt, og et punkt på buen
       if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.01) return;
       this.punkter.push(p);
-      if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig("buevegg" as Verktoy, pts); return; }
+      if (this.punkter.length === 3) { const pts = this.punkter.map(xy); this.avsluttTegning(); await this.h.ferdig((v === "bjelke" ? "buebjelke" : "buevegg") as Verktoy, pts); return; }
     } else if (v === "takvindu") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "rampe" || v === "terrengpunkt") {
