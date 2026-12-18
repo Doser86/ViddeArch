@@ -241,6 +241,8 @@ class EndreTak:
         tu = self.takutstyr_data(el) if hasattr(self, "takutstyr_data") else {}
         sp = self.sperre_data(el) if hasattr(self, "sperre_data") else None
         lk = self.lekter_data(el) if hasattr(self, "lekter_data") else None
+        ts = self.takstol_data(el) if hasattr(self, "takstol_data") else None
+        sp_av = bool((uel.get_pset(el, "ViddeArch_Sperrer") or {}).get("Av"))
         typ = uel.get_type(el)  # taktypen (sjiktene) skal følge med når taket bygges på nytt
         # veggene som er ført opp til dette taket, følger med når taket endres
         beh_ = uel.get_container(el)
@@ -318,6 +320,14 @@ class EndreTak:
                 try:
                     b8, _r8 = self._bygg_sperrer(self.f.by_guid(res["id"]), sp["cc"])
                     b2 = set(b2) | set(b8)
+                except ValueError:
+                    pass
+            if sp_av:
+                self._pset(self.f.by_guid(res["id"]), "ViddeArch_Sperrer", {"Av": True})
+            if ts:
+                try:
+                    b10, _r10 = self._bygg_takstoler(self.f.by_guid(res["id"]), ts["cc"])
+                    b2 = set(b2) | set(b10)
                 except ValueError:
                     pass
             if lk:

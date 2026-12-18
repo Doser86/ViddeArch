@@ -216,10 +216,20 @@ class Stenderverk:
         if fw is None:
             return ut
         beh = uel.get_container(w)
+        from shapely.geometry import LineString, Point
+        aw = self._vegg_akse(w)
+        lw = LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]) if aw else None
         for k in self.MONTERT:
             for el in self.f.by_type(k):
                 if uel.get_container(el) != beh or uel.get_pset(el, "ViddeArch_Takutstyr") or uel.get_aggregate(el) is not None:
                     continue
+                # raskt utvalg på plasseringen før formen regnes ut (store prosjekter har mange møbler)
+                try:
+                    pm = upl.get_local_placement(el.ObjectPlacement)[:3, 3] * self.skala
+                    if lw is not None and lw.distance(Point(float(pm[0]), float(pm[1]))) > 3.0:
+                        continue
+                except Exception:
+                    pass
                 mf = self._mesh(el)
                 if mf is None:
                     continue
@@ -521,7 +531,7 @@ class Stenderverk:
         if agg is None:
             return False
         ps = uel.get_psets(agg) or {}
-        if not any(k in ps for k in ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter", "ViddeArch_Bjelkelag")):
+        if not any(k in ps for k in ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter", "ViddeArch_Bjelkelag", "ViddeArch_Takstoler")):
             return False
         return not self.rammeverk_innstillinger()["vis2d"]
 

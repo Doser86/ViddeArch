@@ -66,7 +66,7 @@ class Modellvisning:
                 return "stenderverk"
             if agg is not None and uel.get_pset(agg, "ViddeArch_Bjelkelag"):
                 return "bjelkelag"
-            if agg is not None and (uel.get_pset(agg, "ViddeArch_Sperrer") or uel.get_pset(agg, "ViddeArch_Lekter")):
+            if agg is not None and (uel.get_pset(agg, "ViddeArch_Sperrer") or uel.get_pset(agg, "ViddeArch_Lekter") or uel.get_pset(agg, "ViddeArch_Takstoler")):
                 return "sperrer"
         if k == "IfcRoof":
             return "tak"

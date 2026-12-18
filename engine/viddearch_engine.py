@@ -118,7 +118,7 @@ from paneltyper import Paneltyper  # noqa: E402
 from lyskilder import Lyskilder  # noqa: E402
 from takutstyr import Takutstyr  # noqa: E402
 from stenderverk import Stenderverk  # noqa: E402
-from sperrer import Sperrer  # noqa: E402
+from sperrer import Sperrer, Takstoler  # noqa: E402
 from kappliste import Kappliste  # noqa: E402
 from bjelkelag import Bjelkelag  # noqa: E402
 from elementtegning import Elementtegning  # noqa: E402
@@ -141,7 +141,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.166.0"
+VERSJON = "0.167.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -164,7 +164,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1587,6 +1587,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["takutstyr"] = self.takutstyr_data(el)
             ut["grontTak"] = self.gront_tak(el)
             ut["sperrer"] = self.sperre_data(el)
+            ut["takstoler"] = self.takstol_data(el)
             ut["lekter"] = self.lekter_data(el)
             ut["harLektesjikt"] = self._lektesjikt(el) is not None
             ut["harSperresjikt"] = self._sperresjikt(el) is not None
@@ -1821,7 +1822,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         """Som _innstillinger, men vegger, dekker og tak deles i sjikt med hvert sitt bygningsmateriale (kledning ute, gips inne) i 3D."""
         return self._innstillinger()
 
-    _RAMMESETT = ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter", "ViddeArch_Bjelkelag")
+    _RAMMESETT = ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter", "ViddeArch_Bjelkelag", "ViddeArch_Takstoler")
 
     def _rammesamling(self, el):
         """Samlingen (stenderverk, sperrer, lekter) en stender/sperre hører til – de vises som én del i 3D."""
@@ -2128,6 +2129,8 @@ KOMMANDOER = {
     "settRammeverk": lambda a: med_geometri(M.sett_rammeverk(a.get("auto"), a.get("vis2d"))),
     "bjelkelag": lambda a: med_geometri(M.bjelkelag(a["id"], a.get("cc"))),
     "fjernBjelkelag": lambda a: med_geometri(M.fjern_bjelkelag(a["id"])),
+    "takstoler": lambda a: med_geometri(M.takstoler(a["id"], a.get("cc"))),
+    "fjernTakstoler": lambda a: med_geometri(M.fjern_takstoler(a["id"])),
     "sperrer": lambda a: med_geometri(M.sperrer(a["id"], a.get("cc"))),
     "fjernSperrer": lambda a: med_geometri(M.fjern_sperrer(a["id"])),
     "torvlist": lambda a: med_geometri(M.torvlist(a["id"], a.get("hoyde"), a.get("cc", 0.6))),
@@ -2397,7 +2400,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("bjelkelag", "fjernBjelkelag", "settRammeverk", "lekter", "fjernLekter", "sperrer", "fjernSperrer", "stenderverk", "fjernStenderverk", "analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "torvlist", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("takstoler", "fjernTakstoler", "bjelkelag", "fjernBjelkelag", "settRammeverk", "lekter", "fjernLekter", "sperrer", "fjernSperrer", "stenderverk", "fjernStenderverk", "analytiskModell", "fjernAnalytiskModell", "leggTilPunktsky", "fjernPunktsky", "nyOversendelse", "slettOversendelse", "settModellvisning", "lElementer", "fjernLElementer", "settHjelpelinjer", "gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "torvlist", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

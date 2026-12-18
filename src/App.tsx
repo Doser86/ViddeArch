@@ -184,6 +184,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "stigetrinn", navn: "Stigetrinn til pipe", ikon: IK.stige, handling: "stigetrinn", tips: "Velg taket (med pipe)." }, { id: "kassebord", navn: "Gesims/kassebord", ikon: IK.kasse, handling: "kassebord", tips: "Velg taket." },
     { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }, { id: "torvlist", navn: "Torvlist", ikon: IK.torvlist, handling: "torvlist", tips: "Velg et torvtak eller sedumtak." },
     { id: "sperrer", navn: "Sperrer", ikon: IK.sperre, handling: "sperrer", tips: "Velg taket. Sperrer c/c og vekslinger rundt takvinduer og piper legges inn etter taktypen." },
+    { id: "takstoler", navn: "Takstoler (W)", ikon: "M2 19L12 5l10 14z M2 19h20 M7 19l2.5-7 M12 5l-2.5 7 M17 19l-2.5-7 M12 5l2.5 7", handling: "takstoler", tips: "Velg et saltak. W-takstoler c/c 1200 i stedet for sperrer." },
     { id: "lekter", navn: "Sløyfer og lekter", ikon: IK.lekt, handling: "lekter", tips: "Velg taket. Sløyfer langs sperrene og lekter på tvers i lektesjiktet." }] },
   { id: "interior", navn: "Interiør", poster: ["kjokken", "garderobe", { id: "bad", navn: "Bad", ikon: IK.bad, base: "objekt", param: { objekt: "Servant med skap 80" } },
     { id: "mobler", navn: "Møbler", ikon: IK.mobel, base: "objekt", param: { objekt: "Sofa 3-seter" } }, { id: "sanitaer", navn: "Sanitær", ikon: IK.wc, base: "objekt", param: { objekt: "WC vegghengt" } },
@@ -435,6 +436,7 @@ export default function App() {
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
+      else if (h === "takstoler") { if (!trengTak()) return; const r = await kjor("takstoler", { id: tak }); if (r) settMelding(t("{0} takstoler, {1} lm. Takstolene dimensjoneres av leverandøren.", r.takstoler, String(r.lopemeter).replace(".", ","))); }
       else if (h === "lekter") { if (!trengTak()) return; const r = await kjor("lekter", { id: tak }); if (r) settMelding(t("{0} sløyfer og {1} lekter, {2} lm.", r.sloyfer, r.lekter, String(r.lopemeter).replace(".", ","))); }
       else if (h === "sperrer") { if (!trengTak()) return; const r = await kjor("sperrer", { id: tak }); if (r) settMelding(t("{0} sperrer og {1} vekslinger, {2} lm.", r.sperrer, r.vekslinger, String(r.lopemeter).replace(".", ","))); }
       else if (h === "bjelkelag") { const dk = av(/IfcSlab/); if (!dk.length) { settMelding(t("Velg dekkene først, og trykk så på {0} igjen.", t(p.navn))); return; }
@@ -3639,7 +3641,13 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <Solcellefelt id={e.id} d={(e as any).solceller} kjor={kjor} />
     <Kantbordfelt id={e.id} d={(e as any).kantbord} kjor={kjor} />
     <Takutstyrfelt id={e.id} d={(e as any).takutstyr || {}} g={(e as any).grontTak} kjor={kjor} />
-    {(e as any).harSperresjikt && <Sperrefelt id={e.id} d={(e as any).sperrer} kjor={kjor} />}
+    {(e as any).harSperresjikt && !(e as any).takstoler && <Sperrefelt id={e.id} d={(e as any).sperrer} kjor={kjor} />}
+    {(e as any).takstoler ? <><h4>{t("Takstoler (W)")}</h4>
+      <div className="va-rad"><span>{(e as any).takstoler.takstoler} {t("takstoler")} · {String((e as any).takstoler.lopemeter).replace(".", ",")} lm</span></div>
+      <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String((e as any).takstoler.cc)} onChange={(x) => kjor("takstoler", { id: e.id, cc: Number(x.target.value) })}>
+        {[0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
+      <button onClick={() => kjor("fjernTakstoler", { id: e.id })}>{t("Fjern takstoler")}</button></>
+      : e.klasse === "IfcRoof" && (e as any).tak?.taktype === "saltak" && <button onClick={() => kjor("takstoler", { id: e.id })}>{t("Bruk takstoler i stedet for sperrer")}</button>}
     {(e as any).harLektesjikt && <Lektefelt id={e.id} d={(e as any).lekter} kjor={kjor} />}
     {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>

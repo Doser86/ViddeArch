@@ -469,7 +469,9 @@ class Sperrer:
                     except Exception:
                         pass
         for a in list(self.f.by_type("IfcElementAssembly")):
-            for ps, bygg in ((PSET, self._bygg_sperrer), (PSET_L, self._bygg_lekter)):
+            for ps, bygg in ((PSET, self._bygg_sperrer), (PSET_L, self._bygg_lekter), (PSET_T, getattr(self, "_bygg_takstoler", None))):
+                if bygg is None:
+                    continue
                 g = (uel.get_pset(a, ps) or {}).get("Tak")
                 if not g:
                     continue
@@ -486,3 +488,162 @@ class Sperrer:
                         pass
                 break
         return ut
+
+
+PSET_T = "ViddeArch_Takstoler"
+GURT = 0.148   # over- og undergurt 48×148
+DIAG = 0.098   # diagonaler 48×98
+
+
+class Takstoler:
+    """W-takstoler (fagverk) på saltak: overgurt langs begge takflatene, undergurt mellom vegglinjene og fire
+    diagonaler i W. Veiledende geometri – takstolene dimensjoneres av leverandøren."""
+
+    def _takstoler_for(self, g):
+        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET_T) or {}).get("Tak") == g]
+
+    def takstol_data(self, tak):
+        a = self._takstoler_for(tak.GlobalId)
+        if not a:
+            return None
+        d = uel.get_pset(a[0], PSET_T) or {}
+        return {"cc": float(d.get("Cc") or 1.2), "takstoler": d.get("Takstoler"), "lopemeter": d.get("Lopemeter")}
+
+    def _bygg_takstoler(self, tak, cc=None):
+        berort = set()
+        for a in self._takstoler_for(tak.GlobalId):
+            berort |= self._fjern_samling(a)
+        cc = float(cc or 1.2)
+        fl = [f_ for f_ in self._sperreflater(tak) if f_[1] is not None and not f_[4].is_empty]
+        if len(fl) != 2 or not np.allclose(fl[0][2], -fl[1][2], atol=1e-3):
+            raise ValueError("Takstoler kan bare legges i saltak (to takflater med vannrett møne)")
+        td = self.tak_data(tak) if hasattr(self, "tak_data") else None
+        ut_ = float(td["utstikk"]) if td else 0.5
+        sj = self._sperresjikt(tak)
+        dybde = sj[1] if sj else 0.05
+        u = fl[0][2] / np.linalg.norm(fl[0][2])  # langs mønet
+        s_ = np.cross([0.0, 0.0, 1.0], u)          # vannrett på tvers av mønet
+        s_ = s_ / np.linalg.norm(s_)
+        # takflatene i (s, z): z = (d - n·(s*s_ + t*u)) / nz, uavhengig av t fordi n står vinkelrett på u
+        plan = []
+        for nn, opp, uu, Q0, pol in fl:
+            d = float(nn @ Q0)
+            plan.append((nn, d))
+        # utstrekning langs og på tvers av mønet fra takets omriss
+        mf = self._mesh(tak)
+        V = mf[0]
+        ss, tt = V @ s_, V @ u
+        s0, s1 = float(ss.min()), float(ss.max())
+        t0, t1 = float(tt.min()), float(tt.max())
+        sv0, sv1 = s0 + ut_, s1 - ut_         # vegglinjene
+        tv0, tv1 = t0 + ut_, t1 - ut_         # gavlveggene
+        if sv1 - sv0 < 1.0 or tv1 - tv0 < 0.3 or max(s1 - s0, t1 - t0) > 200:
+            raise ValueError("Taket er for lite eller for stort til takstoler")
+
+        def ztop(s, t, nn, d):
+            p = s * s_ + t * u
+            return (d - nn[0] * p[0] - nn[1] * p[1]) / nn[2]
+
+        def plan_for(s):
+            # flaten som ligger lavest ved s (taket er laveste av de to flatene i saltak)
+            return min(plan, key=lambda pd: ztop(s, 0.0, *pd))
+        D = dybde + GURT / 2  # senterlinjen i overgurten
+        def zg(s):
+            nn, d = plan_for(s)
+            return ztop(s, 0.0, nn, d) - D / max(nn[2], 0.2)
+        # mønet: der flatene er like høye
+        a_, b_ = sv0, sv1
+        for _ in range(60):
+            m_ = (a_ + b_) / 2
+            (n1, d1), (n2, d2) = plan
+            f1 = ztop(a_, 0, n1, d1) - ztop(a_, 0, n2, d2)
+            fm = ztop(m_, 0, n1, d1) - ztop(m_, 0, n2, d2)
+            if f1 * fm <= 0:
+                b_ = m_
+            else:
+                a_ = m_
+        sr = (a_ + b_) / 2
+        zb = min(zg(sv0), zg(sv1)) - GURT / 2  # undergurten under hælen
+        span = sv1 - sv0
+        pos = [tv0 + 0.024]
+        k = 1
+        while tv0 + k * cc < tv1 - 0.048:
+            pos.append(tv0 + k * cc)
+            k += 1
+        pos.append(tv1 - 0.024)
+        deler = []
+
+        def stav(navn, s_a, z_a, s_b, z_b, h, t):
+            A = s_a * s_ + t * u + np.array([0.0, 0.0, z_a])
+            B = s_b * s_ + t * u + np.array([0.0, 0.0, z_b])
+            e = B - A
+            L = float(np.linalg.norm(e))
+            if L < 0.1:
+                return
+            ex = e / L
+            zz = np.cross(ex, u)
+            if zz[2] < 0:
+                zz = -zz
+            yy = u if float(np.cross(ex, u) @ zz) > 0 else -u
+            deler.append((navn, (A + B) / 2 - zz * (h / 2), ex, yy, L, 0.048, h, L))
+        for t in pos:
+            # overgurt fra takfoten til mønet på begge sider
+            stav("Overgurt", s0, zg(s0), sr, zg(sr), GURT, t)
+            stav("Overgurt", sr, zg(sr), s1, zg(s1), GURT, t)
+            stav("Undergurt", sv0, zb, sv1, zb, GURT, t)
+            b1, b2 = sv0 + span / 3, sv0 + 2 * span / 3
+            q1, q2 = sv0 + (sr - sv0) / 2, sr + (sv1 - sr) / 2
+            for sb, st in ((b1, q1), (b1, sr), (b2, sr), (b2, q2)):
+                stav("Diagonal", sb, zb + GURT / 2, st, zg(st) - GURT / 2, DIAG, t)
+        beh = self._beholder(tak)
+        asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Takstoler")
+        asm.PredefinedType = "TRUSS"
+        API("geometry.edit_object_placement", self.f, product=asm, matrix=np.eye(4), is_si=False)
+        if beh:
+            API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
+        barn, lm = [], 0.0
+        for navn, c, x, y, lx, ly, lz, lengde in deler:
+            el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+            el.PredefinedType = "CHORD" if "gurt" in navn else "BRACE"
+            API("geometry.assign_representation", self.f, product=el,
+                representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
+            API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+            self._sett_materiale(el, "Konstruksjonsvirke C24", "wood", (0.86, 0.72, 0.52))
+            self._qto_lengde(el, round(lengde, 4))
+            dim = f"48×{round(lz * 1000)}"
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            self._pset(el, "ViddeArch_Kapp", {"Dimensjon": dim})
+            barn.append(el)
+            lm += lengde
+        API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
+        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Lopemeter": round(lm, 2)})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "lopemeter": round(lm, 2)}
+
+    def takstoler(self, tak_id, cc=None):
+        """W-takstoler i stedet for sperrer (sperrene i taket fjernes)."""
+        tak = self.f.by_guid(tak_id)
+        if not tak.is_a("IfcRoof"):
+            raise ValueError("Velg et tak")
+        if cc is not None and not (0.3 <= float(cc) <= 2.4):
+            raise ValueError("Takstolene må stå mellom 300 og 2400 mm fra hverandre")
+
+        def fn():
+            b = set()
+            for a in self._sperrer_for(tak.GlobalId):
+                b |= self._fjern_samling(a)
+            self._pset(tak, PSET, {"Av": True})
+            b2, res = self._bygg_takstoler(tak, cc)
+            return res, b | b2
+        return self.kjor(fn)
+
+    def fjern_takstoler(self, tak_id):
+        tak = self.f.by_guid(tak_id)
+
+        def fn():
+            b = set()
+            for a in self._takstoler_for(tak.GlobalId):
+                b |= self._fjern_samling(a)
+            if not b:
+                raise ValueError("Taket har ikke takstoler")
+            return {"fjernet": len(b)}, b | {tak.GlobalId}
+        return self.kjor(fn)

@@ -754,3 +754,14 @@ M.kjokkenrad((1200.6, 0.06), (1204.2, 0.06), M.status()["etasjer"][0]["id"])
 _kn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kv)) for m in a.IsDecomposedBy[0].RelatedObjects]
 assert _kn.count("Spikerslag") >= 8, _kn
 print("Spikerslag ok")
+# W-takstoler på saltak, i stedet for sperrer, og de følger med når takvinkelen endres
+_tt3 = M.tak([(1300, 0), (1308, 0), (1308, 6), (1300, 6)], M.status()["etasjer"][0]["id"], "saltak", 30, 0.35)[0]["id"]
+M.bruk_verktoytype(_tt3, "tak", "Saltak, takstein, sperretak 223")
+_tr = M.takstoler(_tt3)[0]
+assert _tr["takstoler"] >= 7 and not M._sperrer_for(_tt3), _tr
+_tn = [m.Name for a in M._takstoler_for(_tt3) for m in a.IsDecomposedBy[0].RelatedObjects]
+assert _tn.count("Diagonal") == 4 * _tr["takstoler"] and _tn.count("Undergurt") == _tr["takstoler"]
+M.endre_tak(_tt3, vinkel=35)
+_tt3 = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 1300][0]
+assert M.takstol_data(M.f.by_guid(_tt3)) and not M._sperrer_for(_tt3)
+print("Takstoler ok")
