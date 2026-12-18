@@ -11,6 +11,7 @@ KATEGORIER = [
     ("takutstyr", "Takutstyr (snøfangere, stigetrinn, renner, solceller)"), ("kantbord", "Forkantbord og vindskier"),
     ("kledning", "Kledningsprofil (paneltyper)"), ("gulv", "Gulvbelegg og himling"), ("randsone", "L-elementer i randsonen"),
     ("mellom", "Plater og kubbing mellom bjelker"), ("terreng", "Terreng og vegetasjon"),
+    ("stenderverk", "Stenderverk i vegger"), ("vegger", "Vegger (skjul dem for å se stenderverket)"),
 ]
 _ELEKTRO = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcAlarm", "IfcJunctionBox", "IfcElectricDistributionBoard",
             "IfcCableSegment", "IfcCableCarrierSegment", "IfcElectricAppliance")
@@ -59,6 +60,12 @@ class Modellvisning:
                 return "gulv"
         if uel.get_pset(el, "ViddeArch_MellomBjelker"):
             return "mellom"
+        if k in ("IfcMember", "IfcElementAssembly"):
+            agg = el if k == "IfcElementAssembly" else uel.get_aggregate(el)
+            if agg is not None and uel.get_pset(agg, "ViddeArch_Stenderverk"):
+                return "stenderverk"
+        if k in ("IfcWall", "IfcWallStandardCase"):
+            return "vegger"
         if k == "IfcGeographicElement" or uel.get_pset(el, "ViddeArch_Terrengflate"):
             return "terreng"
         return None

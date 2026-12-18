@@ -160,6 +160,7 @@ type Palettpost = string | { id: string; navn: string; ikon: string; base?: stri
 const IK = {
   ramme: "M4 4h4 M12 4h4 M20 4v4 M20 12v4 M20 20h-4 M12 20H8 M4 20v-4 M4 12V8",
   vindski: "M3 18L12 6l9 12 M5 18L12 9l7 9", forkant: "M3 8h18v4H3z M3 12v6", panel: "M4 4h16v16H4z M4 8h16 M4 12h16 M4 16h16",
+  stender: "M3 4h18 M3 20h18 M5 4v16 M10 4v16 M15 4v16 M20 4v16 M3 12h7", torvlist: "M3 18l18-8 M4 18v-4 M3 14l2-1",
   sno: "M3 16l18-8 M6 15v-4 M12 12V8 M18 10V6 M3 12l18-8", stige: "M8 3v18 M16 3v18 M8 7h8 M8 11h8 M8 15h8 M8 19h8", kasse: "M3 6h18 M3 6l4 4h14 M7 10v8",
   renne: "M3 7h18 M4 7v4a8 8 0 0 0 16 0V7 M18 11v8", mellom: "M3 6h18 M3 18h18 M6 6v12 M12 6v12 M18 6v12 M6 10h6 M12 14h6",
   bad: "M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M6 12V6a2 2 0 0 1 4 0", mobel: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2",
@@ -171,13 +172,14 @@ const IK = {
 const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "velg", navn: "Velg", poster: ["velg", { id: "ramme", navn: "Markeringsramme", ikon: IK.ramme, base: "velg", tips: "Dra en ramme i planen for å velge flere deler. Shift legger til." }] },
   { id: "bygg", navn: "Konstruksjon", poster: ["vegg", "soyle", "bjelke", "dekke", "tak", "trapp", "rekkverk", "glassfasade", "terreng", "morph", "skall", "rampe", "balkong", "pipe", "himling", "sjakt", "carport",
-    { id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." }] },
+    { id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." },
+    { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
   { id: "aapning", navn: "Åpninger", poster: ["dor", "vindu", "takvindu", { id: "hjornevindu", navn: "Hjørnevindu", ikon: "M4 4h8v16H4z M12 12h8v8h-8", handling: "hjornevindu", tips: "Velg de to veggene som møtes i hjørnet." },
     "utsparing", "hull", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
   { id: "takfasade", navn: "Tak og fasade", poster: ["takopplett", { id: "vindski", navn: "Vindski", ikon: IK.vindski, handling: "vindski", tips: "Velg taket." }, { id: "forkantbord", navn: "Forkantbord", ikon: IK.forkant, handling: "forkantbord", tips: "Velg taket." },
     { id: "paneltype", navn: "Paneltyper", ikon: IK.panel, handling: "paneltype", tips: "Velg veggene som skal få kledningsprofil." }, { id: "snofanger", navn: "Snøfangere", ikon: IK.sno, handling: "snofanger", tips: "Velg taket." },
     { id: "stigetrinn", navn: "Stigetrinn til pipe", ikon: IK.stige, handling: "stigetrinn", tips: "Velg taket (med pipe)." }, { id: "kassebord", navn: "Gesims/kassebord", ikon: IK.kasse, handling: "kassebord", tips: "Velg taket." },
-    { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }] },
+    { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }, { id: "torvlist", navn: "Torvlist", ikon: IK.torvlist, handling: "torvlist", tips: "Velg et torvtak eller sedumtak." }] },
   { id: "interior", navn: "Interiør", poster: ["kjokken", "garderobe", { id: "bad", navn: "Bad", ikon: IK.bad, base: "objekt", param: { objekt: "Servant med skap 80" } },
     { id: "mobler", navn: "Møbler", ikon: IK.mobel, base: "objekt", param: { objekt: "Sofa 3-seter" } }, { id: "sanitaer", navn: "Sanitær", ikon: IK.wc, base: "objekt", param: { objekt: "WC vegghengt" } },
     { id: "lamper", navn: "Lamper", ikon: IK.lampe, base: "elektro", param: { elSymbol: "lampe", elHoyde: 0 } },
@@ -422,6 +424,9 @@ export default function App() {
       else if (h === "stigetrinn") { if (!trengTak()) return; const r = await kjor("stigetrinn", { id: tak }); if (r) settMelding(t("{0} stigetrinn opp til pipa{1}.", r.trinn, r.plattform ? t(" med plattform") : "")); }
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
+      else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
+      else if (h === "stenderverk") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
+        const r = await kjor("stenderverk", { ids: v }); if (r) settMelding(t("Stenderverk lagt inn i {0} vegger. Det følger veggen, dørene og vinduene når de endres.", r.vegger)); }
       else if (h === "paneltype") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
         const r = await motor("paneltyper", {}); const typer = (r.typer || []) as { id: string; navn: string }[];
         settSporsmal({ tittel: t("Paneltype"), tekst: t("Skriv nummeret: {0}", typer.map((x, i) => `${i + 1} ${t(x.navn)}`).join(" · ")), verdi: "1", ok: async (svar: string) => { const x = typer[parseInt(svar, 10) - 1]; if (x) await kjor("settPaneltype", { ids: v, type: x.id }); } }); }
@@ -2248,6 +2253,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcWall" && <Paneltypefelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcWall" && (e as any).harStendersjikt && <Stenderverkfelt id={e.id} d={(e as any).stenderverk} kjor={kjor} />}
       {(e as any).lys && <Lysfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSlab" && <Gulvfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSlab" && <Randsonefelt e={e} kjor={kjor} />}
@@ -3507,6 +3513,19 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Stenderverk i veggen: av/på, c/c og mengder. */
+function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stendere?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  return <>
+    <h4>{t("Stenderverk")}</h4>
+    {!d ? <button onClick={() => kjor("stenderverk", { ids: [id] })}>{t("Legg inn stenderverk")}</button> : <>
+      <div className="va-rad"><span>{d.dimensjon} · {d.stendere} {t("stendere")} · {n(d.lopemeter)} lm</span></div>
+      <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("stenderverk", { ids: [id], cc: Number(x.target.value) })}>
+        {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
+      <button onClick={() => kjor("fjernStenderverk", { ids: [id] })}>{t("Fjern stenderverk")}</button></>}
   </>;
 }
 

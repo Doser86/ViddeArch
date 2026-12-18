@@ -90,3 +90,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Energiberegning, regelkontroll | ✓ | ✓ |
 | Rendering, solstudie | ✓ | ✓ |
 | Grønne tak (torv og sedum) med lag, last og torvlist | Egne taktyper, regelkontroll for helning, sjikt i snitt | ✓ |
+| Stenderverk / rammeverk i vegger (Wall Frame) | Stendere, sviller, overligger, losholt og kortstendere fra veggtypen, følger åpningene | ✓ |

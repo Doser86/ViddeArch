@@ -618,3 +618,22 @@ if _td:
     _p = M.tegn({**_td[0], "skala": 50})["prim"]
     assert any(q.get("lag") == "skravur" for q in _p)
 print("Snitt torv ok")
+
+# stenderverk: følger veggtypen, dører og vinduer, og fjernes med veggen
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_sw = M.vegg((300, 0), (306, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+_sd = M.aapning(_sw, 1.0, 0.9, 2.1, 0, "dor")[0]["id"]
+M.aapning(_sw, 3.0, 1.2, 1.2, 0.9, "vindu")
+M.stenderverk([_sw])
+_sdat = M.stenderverk_data(M.f.by_guid(_sw))
+assert _sdat["dimensjon"] == "48×198" and _sdat["stendere"] >= 14, _sdat
+_navn = lambda: sorted(d.Name for a in M._stenderverk_for(M.f.by_guid(_sw)) for r in a.IsDecomposedBy for d in r.RelatedObjects)
+assert {"Overligger", "Losholt", "Karmstender", "Dobbeltstender", "Kortstender", "Bunnsvill", "Toppsvill"} <= set(_navn())
+_for = len(M._stenderverk_for(M.f.by_guid(_sw)))
+M.stenderverk([_sw], 0.4)
+assert M.stenderverk_data(M.f.by_guid(_sw))["stendere"] > _sdat["stendere"] and len(M._stenderverk_for(M.f.by_guid(_sw))) == _for == 1
+M.slett([_sd])
+assert "Overligger" in _navn() and _navn().count("Overligger") == 1, "stenderverket skal bygges på nytt når døren fjernes"
+M.slett([_sw])
+assert not [a for a in M.f.by_type("IfcElementAssembly") if (uel.get_pset(a, "ViddeArch_Stenderverk") or {}).get("Vegg") == _sw]
+print("Stenderverk ok")
