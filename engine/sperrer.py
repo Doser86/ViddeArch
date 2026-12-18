@@ -77,12 +77,21 @@ class Sperrer:
             if n[2] <= 0.05:
                 continue
             grupper.setdefault(tuple(np.round(n, 2)), []).append(i)
-        for k, idx in grupper.items():
-            nn = np.sum([kr[i] for i in idx], axis=0)
+        # parallelle takflater i ulik høyde (f.eks. to fløyer i et vinkelhus) skilles på avstanden langs normalen
+        plan = []
+        for k, idx0 in grupper.items():
+            nn = np.sum([kr[i] for i in idx0], axis=0)
             nn = nn / np.linalg.norm(nn)
-            d = max(float(tri[i].mean(0) @ nn) for i in idx)
-            # bare trekantene i selve topplanet (ikke lavere, parallelle flater som kantbord)
-            idx = [i for i in idx if abs(float(tri[i].mean(0) @ nn) - d) < 0.02]
+            klynger = []
+            for i in sorted(idx0, key=lambda i: float(tri[i].mean(0) @ nn)):
+                di = float(tri[i].mean(0) @ nn)
+                if klynger and abs(di - klynger[-1][0]) < 0.02:
+                    klynger[-1][1].append(i)
+                else:
+                    klynger.append([di, [i]])
+            for d, idx in klynger:
+                plan.append((nn, d, idx))
+        for nn, d, idx in plan:
             if sum(A[i] for i in idx) / 2 < 0.5:
                 continue
             Q0 = nn * d
@@ -122,6 +131,39 @@ class Sperrer:
                 yb = o
         return ya, yb
 
+    @staticmethod
+    def _takkanter_mellom(skraa):
+        """Kanter der to takflater møtes: (A, B, i, j, konveks). Konveks = møne/grad (naboflaten forlenget ligger over
+        denne flaten rett innenfor kanten), ellers kilerenne."""
+        from shapely.geometry import Point
+        ut = []
+        for i, (nk, ok_, uk, Qk, pk) in enumerate(skraa):
+            if pk.is_empty:
+                continue
+            for g_ in getattr(pk, "geoms", [pk]):
+                cc_ = list(g_.exterior.coords)
+                for (xa, ya_), (xb, yb_) in zip(cc_, cc_[1:]):
+                    A = Qk + uk * xa + ok_ * ya_
+                    B = Qk + uk * xb + ok_ * yb_
+                    if np.linalg.norm(B - A) < 0.3:
+                        continue
+                    for j, (nj, oj, uj, Qj, pj) in enumerate(skraa):
+                        if j <= i or np.allclose(nj, nk, atol=1e-4):
+                            continue
+                        dj = float(nj @ Qj)
+                        if abs(float(nj @ A) - dj) < 0.01 and abs(float(nj @ B) - dj) < 0.01:
+                            # punkt litt innenfor kanten på flate i
+                            m2 = np.array([(xa + xb) / 2, (ya_ + yb_) / 2])
+                            t2 = np.array([xb - xa, yb_ - ya_])
+                            n2 = np.array([-t2[1], t2[0]]) / max(np.linalg.norm(t2), 1e-9)
+                            if not g_.contains(Point(*(m2 + n2 * 0.05))):
+                                n2 = -n2
+                            q2 = m2 + n2 * 0.05
+                            P = Qk + uk * q2[0] + ok_ * q2[1]
+                            zj = (dj - nj[0] * P[0] - nj[1] * P[1]) / nj[2] if abs(nj[2]) > 1e-6 else P[2]
+                            ut.append((A, B, i, j, bool(zj > P[2] + 1e-6)))
+        return ut
+
     def _bygg_sperrer(self, tak, cc=None):
         from shapely.geometry import LineString, Polygon
         berort = set()
@@ -138,7 +180,9 @@ class Sperrer:
             raise ValueError("Fant ingen takflater")
         deler = []  # (navn, predef, sentrum, x, y, lx, ly, lz, lengde)
         skraa = [f_ for f_ in flater if f_[1] is not None]
-        for nn, opp, u, Q0, pol in flater:
+        kanter = self._takkanter_mellom(skraa)  # (A, B, i, j, konveks)
+        for fi, (nn, opp, u, Q0, pol) in enumerate(flater):
+            ki = next((ix for ix, f_ in enumerate(skraa) if f_ is flater[fi]), None)
             if opp is None:
                 # flatt tak: bjelker i korteste retning av omrisset
                 pts = np.vstack(pol)
@@ -155,18 +199,14 @@ class Sperrer:
             u0, o0, u1, o1 = pol.bounds
             if u1 - u0 > 200 or o1 - o0 > 200:
                 raise ValueError("Taket er for stort til sperrer (høyst 200 m)")
-            # naboflater som møter denne i møne eller grad (over flaten ved midten); kilerenner (lavere) tas ikke med
-            c_ = pol.representative_point()
-            Qc = Q0 + u * c_.x + opp * c_.y
+            # naboflater som møter denne i møne eller grad (konveks kant); kilerenner kapper ikke sperrene på denne måten
             naboer = []
-            for f_ in skraa:
-                nj = f_[0]
-                if f_[1] is None or np.allclose(nj, nn, atol=1e-4) or abs(nj[2]) < 1e-3:
-                    continue
-                dj = float(nj @ f_[3])
-                zj = (dj - nj[0] * Qc[0] - nj[1] * Qc[1]) / nj[2]
-                if zj >= Qc[2] - 1e-6:
-                    naboer.append((nj, dj))
+            for A_, B_, i_, j_, konv in kanter:
+                if konv and ki in (i_, j_):
+                    o_ = skraa[j_ if ki == i_ else i_]
+                    nb_ = (o_[0], float(o_[0] @ o_[3]))
+                    if not any(np.allclose(nb_[0], x_[0]) for x_ in naboer):
+                        naboer.append(nb_)
             # sperrer c/c langs takfoten, første og siste ved kantene
             pos = [u0 + b / 2]
             k = 1
@@ -206,34 +246,15 @@ class Sperrer:
                     sentrum = Q0 + u * ((hu0 + hu1) / 2) + opp * o - n_ * (dybde + tyk)
                     deler.append(("Veksling", "MEMBER", sentrum, xx, opp, hu1 - hu0, b, tyk, hu1 - hu0))
         # gradsperrer, mønebord og kilerennesperrer der to takflater møtes
-        kanter = []
-        for i, (nk, ok_, uk, Qk, pk) in enumerate(skraa):
-            if pk.is_empty:
-                continue
-            for g_ in getattr(pk, "geoms", [pk]):
-                cc_ = list(g_.exterior.coords)
-                for (xa, ya_), (xb, yb_) in zip(cc_, cc_[1:]):
-                    A = Qk + uk * xa + ok_ * ya_
-                    B = Qk + uk * xb + ok_ * yb_
-                    if np.linalg.norm(B - A) < 0.3:
-                        continue
-                    for j, (nj, oj, uj, Qj, pj) in enumerate(skraa):
-                        if j <= i or np.allclose(nj, nk, atol=1e-4):
-                            continue
-                        dj = float(nj @ Qj)
-                        if abs(float(nj @ A) - dj) < 0.01 and abs(float(nj @ B) - dj) < 0.01:
-                            kanter.append((A, B, nk, nj))
-        for A, B, nk, nj in kanter:
+        for A, B, i_, j_, konveks in kanter:
+            nk, nj = skraa[i_][0], skraa[j_][0]
             e = B - A
             Le = float(np.linalg.norm(e))
             ex = e / Le
             vann = abs(float(ex[2])) < 0.02
             nb = nk + nj
             nb = nb / np.linalg.norm(nb)
-            # konveks kant (møne/grad): midtpunktet på kanten ligger over begge flatene innenfor; ellers kilerenne
             mid = (A + B) / 2
-            ned = mid - nb * 0.5
-            konveks = float(nk @ ned) < float(nk @ mid) and float(nj @ ned) < float(nj @ mid)
             navn = "Mønebord" if vann else ("Gradsperre" if konveks else "Kilerennesperre")
             w = np.cross([0.0, 0.0, 1.0], ex)
             if np.linalg.norm(w) < 1e-6:

@@ -773,3 +773,10 @@ M.sett_rammeverk(vis2d=False)
 _pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala": 20})["prim"]
 assert not any(q.get("fyll") == "#e8cfa4" for q in _pt)
 print("Stendere i plan ok")
+# vinkelhus med valmtak: alle takflater får sperrer, med grader, møner og kilerenne
+_lv = M.tak([(1400, 0), (1410, 0), (1410, 4), (1404, 4), (1404, 9), (1400, 9)], M.status()["etasjer"][0]["id"], "valm", 30, 0.35)[0]["id"]
+M.bruk_verktoytype(_lv, "tak", "Saltak, takstein, sperretak 223")
+M.sperrer(_lv)
+_ln = [m.Name for a in M._sperrer_for(_lv) for m in a.IsDecomposedBy[0].RelatedObjects]
+assert _ln.count("Sperre") >= 60 and _ln.count("Kilerennesperre") == 1 and _ln.count("Mønebord") == 2 and _ln.count("Gradsperre") == 5, _ln.count("Sperre")
+print("Vinkelhus ok")
