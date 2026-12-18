@@ -31,7 +31,7 @@ class Kappliste:
                     L = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
                     L = self.tilm(L) if L else L
                     if L:
-                        d_ = dim or (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Dimensjon") or ""
+                        d_ = (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Dimensjon") or dim or ""
                         ut.append((kilde, m.Name or "", d_, float(L)))
         return ut
 

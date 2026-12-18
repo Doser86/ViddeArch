@@ -696,6 +696,8 @@ _hoy = [float(M._mesh(d)[0][:, 2].max()) for d in _gm if d.Name == "Stender"]
 _bunn = float(M._mesh(M.f.by_guid(_gw))[0][:, 2].min())
 assert max(_hoy) - _bunn > 4.0 and min(_hoy) - _bunn < 3.2, (_bunn, _hoy)
 assert len([d for d in _gm if d.Name == "Toppsvill"]) >= 2
+import stenderverk as _stv
+assert _stv.overligger_hoyde(0.9) == 0.148 and _stv.overligger_hoyde(1.8) == 0.223 and _stv.overligger_hoyde(3.0) >= 0.27
 print("Stenderverk i gavl ok")
 
 # automatisk stenderverk i nye vegger med stendersjikt, av når brukeren fjerner det, og skjult i plan som standard
@@ -719,3 +721,8 @@ M.hull([(903, 1.5), (904.1, 1.5), (904.1, 4), (903, 4)], M.status()["etasjer"][0
 _bd = [x.GlobalId for x in M.f.by_type("IfcSlab") if abs(float(M._mesh(x)[0][:, 0].min()) - 900) < 0.01][0]
 assert M.bjelkelag_data(M.f.by_guid(_bd))["vekslinger"] == 2
 print("Bjelkelag ok")
+_ew = M.vegg((1000, 0), (1006, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.aapning(_ew, 3.0, 1.8, 1.2, 0.9, "vindu")
+_et = M.elementtegning(_ew)
+assert _et["svg"].startswith("<svg") and "Kappliste" in _et["svg"] and "198×223" in _et["svg"], "overliggeren over 1800 mm skal være 223 høy"
+print("Elementtegning ok")

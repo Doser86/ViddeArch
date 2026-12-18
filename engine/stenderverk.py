@@ -12,7 +12,16 @@ import ifcopenshell.util.placement as upl
 API = ifcopenshell.api.run
 GYLDIG = ("BRACE", "CHORD", "COLLAR", "MEMBER", "MULLION", "PLATE", "POST", "PURLIN", "RAFTER", "STRINGER", "STRUT", "STUD")  # IfcMemberTypeEnum i IFC4
 PSET = "ViddeArch_Stenderverk"
-OVERLIGGER = 0.148  # høyde på overligger (to 48 mm på høykant), vanlig for småhus
+# overliggerhøyde etter lysåpning (m): veiledende verdier for småhus i tre med vanlig taklast – kontroller med statiker
+OVERLIGGERE = [(1.0, 0.148), (1.5, 0.198), (2.0, 0.223), (2.6, 0.248)]
+
+
+def overligger_hoyde(lys):
+    """Veiledende høyde på overliggeren for en åpning med lysåpning `lys`. Over 2,6 m: limtre, ca. lys/10 i 45 mm-sprang."""
+    for maks, h in OVERLIGGERE:
+        if lys <= maks + 1e-9:
+            return h
+    return max(0.27, math.ceil(lys / 10 / 0.045) * 0.045)
 MAKS_L, MAKS_H = 200.0, 30.0  # grenser så ekstreme vegger ikke gir hundretusenvis av stendere
 KLARING = 0.01  # råhullet er 10 mm større enn karmen på hver side og over (til kiler og fuging)
 
@@ -220,7 +229,7 @@ class Stenderverk:
             staa("Karmstender", a1 + 1.5 * b, b, zt(a1 + 1.5 * b))
             staa("Dobbeltstender", a0 - b / 2, b, tp)
             staa("Dobbeltstender", a1 + b / 2, b, tp)
-            ok = min(tp + OVERLIGGER, min(zt(a0), zt(a1)))
+            ok = min(tp + overligger_hoyde(a1 - a0), min(zt(a0), zt(a1)))
             ligg("Overligger", a0 - b, a1 + b, tp, ok - tp, "LINTEL")
             if not dor and br > 2 * b:
                 ligg("Losholt", a0, a1, br - b)
@@ -267,7 +276,10 @@ class Stenderverk:
                 API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
                 self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
                 self._qto_lengde(el, round(lengde, 4))
-                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+                eget = f"{round(dy * 1000)}×{round((z1 - z0) * 1000)}" if navn == "Overligger" else dim
+                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
+                if navn == "Overligger":
+                    self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget, "Limtre": bool((z1 - z0) > 0.25)})
                 barn.append(el)
                 lm += lengde
             for xa, za, xb, zb, k in skraa_svill:

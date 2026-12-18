@@ -1,0 +1,151 @@
+# ViddeArch – elementtegning for en vegg: oppriss av stenderverket med målkjede for stenderne, åpningene og
+# en kappliste for veggen. Brukes til prefabrikkerte veggelementer og til å sette opp veggen på byggeplass.
+# Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import datetime
+import math
+import numpy as np
+import ifcopenshell.util.placement as upl
+from xml.sax.saxutils import escape
+
+ARK_W, ARK_H = 297.0, 210.0  # A4 liggende (mm)
+SKALAER = (10, 15, 20, 25, 50, 100)
+
+
+class Elementtegning:
+    def elementtegning(self, vegg_id):
+        w = self.f.by_guid(vegg_id)
+        if not w.is_a("IfcWall"):
+            raise ValueError("Velg en vegg")
+        sm = self._stenderverk_for(w)
+        if not sm:
+            raise ValueError("Veggen har ikke stenderverk")
+        akse = self._vegg_akse(w)
+        m = upl.get_local_placement(w.ObjectPlacement)
+        O = m[:3, 3] * self.skala
+        X = m[:3, 0] / np.linalg.norm(m[:3, 0])
+        L = float(akse[2])
+        deler = []
+        for a in sm:
+            for rel in a.IsDecomposedBy or []:
+                for d in rel.RelatedObjects:
+                    mf = self._mesh(d)
+                    if mf is None:
+                        continue
+                    V = mf[0]
+                    xs = (V - O) @ X
+                    zs = V[:, 2] - O[2]
+                    pts = np.unique(np.round(np.c_[xs, zs], 4), axis=0)
+                    L_ = self.tilm(uel_lengde(d)) if uel_lengde(d) else 0.0
+                    deler.append((d.Name or "", pts, L_, self._kappdim(d, a)))
+        H = max(float(p[:, 1].max()) for _n, p, _l, _d in deler)
+        aap = []
+        for el, a0, a1 in self._aapninger_i_vegg(w):
+            try:
+                _v, _mid, bb, h, br = self._aapning_data(el)
+                aap.append((a0, a1, br, br + h, el.is_a("IfcDoor")))
+            except Exception:
+                pass
+        # målestokk: største som får plass i tegneområdet
+        felt_w, felt_h = 200.0, 120.0
+        sk = next((s for s in SKALAER if L * 1000 / s <= felt_w and H * 1000 / s <= felt_h), SKALAER[-1])
+        f = 1000.0 / sk  # mm på arket per meter
+        x0, y0 = 22.0, 36.0 + H * f  # nedre venstre hjørne av veggen på arket
+
+        def P(x, z):
+            return x0 + x * f, y0 - z * f
+        ut = []
+        ut.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{ARK_W}mm" height="{ARK_H}mm" viewBox="0 0 {ARK_W} {ARK_H}" font-family="Inter, Arial, sans-serif">')
+        ut.append(f'<rect x="0" y="0" width="{ARK_W}" height="{ARK_H}" fill="#fff"/>')
+        ut.append(f'<rect x="8" y="8" width="{ARK_W - 16}" height="{ARK_H - 16}" fill="none" stroke="#000" stroke-width="0.5"/>')
+        navn = escape(w.Name or "Vegg")
+        ut.append(f'<text x="14" y="18" font-size="5" font-weight="600">Elementtegning – {navn}</text>')
+        ut.append(f'<text x="14" y="24" font-size="3">Stenderverk i oppriss · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>')
+        # åpninger (stiplet)
+        for a0, a1, z0, z1, dor in aap:
+            (ax, ay), (bx, by) = P(a0, z1), P(a1, z0)
+            ut.append(f'<rect x="{ax:.2f}" y="{ay:.2f}" width="{bx - ax:.2f}" height="{by - ay:.2f}" fill="none" stroke="#2563eb" stroke-width="0.3" stroke-dasharray="1.2,0.8"/>')
+            ut.append(f'<text x="{(ax + bx) / 2:.2f}" y="{(ay + by) / 2:.2f}" font-size="2.6" text-anchor="middle" fill="#2563eb">{"Dør" if dor else "Vindu"} {round((a1 - a0) * 1000)}×{round((z1 - z0) * 1000)}</text>')
+        # delene: omrisset av hver del i oppriss
+        for nv, pts, _l, _d in deler:
+            hull = _konveks(pts)
+            if len(hull) < 3:
+                continue
+            fyll = "#e8cfa4" if nv not in ("Overligger", "Losholt") else "#d9b27a"
+            ut.append('<polygon points="' + " ".join(f"{P(x, z)[0]:.2f},{P(x, z)[1]:.2f}" for x, z in hull) + f'" fill="{fyll}" stroke="#000" stroke-width="0.25"/>')
+        # målkjede for stenderne (senter) og totallengde
+        senter = sorted({round(float(p[:, 0].mean()), 3) for nv, p, _l, _d in deler if nv in ("Stender", "Karmstender", "Dobbeltstender")})
+        ym = y0 + 8
+        ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
+        ut.append(_maalkjede([0.0, L], P, ym + 7, f))
+        # høyde
+        (hx, hy0), (_x, hy1) = P(0, 0), P(0, H)
+        ut.append(f'<line x1="{hx - 6:.2f}" y1="{hy0:.2f}" x2="{hx - 6:.2f}" y2="{hy1:.2f}" stroke="#000" stroke-width="0.2"/>')
+        ut.append(f'<text x="{hx - 8:.2f}" y="{(hy0 + hy1) / 2:.2f}" font-size="2.6" text-anchor="middle" transform="rotate(-90 {hx - 8:.2f} {(hy0 + hy1) / 2:.2f})">{round(H * 1000)}</text>')
+        # kappliste for veggen
+        rad = {}
+        for nv, _p, ln, dim in deler:
+            k = (nv, dim, round(ln * 1000))
+            rad[k] = rad.get(k, 0) + 1
+        tx, ty = 232.0, 32.0
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Kappliste</text>')
+        ty += 5
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 26}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
+                  f'<text x="{tx + 44}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
+        for (nv, dim, ln), n in sorted(rad.items(), key=lambda x: (x[0][0], -x[0][2])):
+            ty += 3.6
+            if ty > ARK_H - 14:
+                ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">…</text>')
+                break
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 26}" y="{ty}" font-size="2.4">{escape(dim)}</text>'
+                      f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
+        ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm. Overliggere er veiledende for småhus og skal kontrolleres av statiker. Stendermål er til senter.</text>')
+        ut.append("</svg>")
+        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk}
+
+    def _kappdim(self, d, a):
+        import ifcopenshell.util.element as uel
+        return (uel.get_pset(d, "ViddeArch_Kapp") or {}).get("Dimensjon") or (uel.get_pset(a, "ViddeArch_Stenderverk") or {}).get("Dimensjon") or ""
+
+
+def uel_lengde(d):
+    import ifcopenshell.util.element as uel
+    q = (uel.get_pset(d, "Qto_MemberBaseQuantities") or {}).get("Length")
+    return float(q) if q else None
+
+
+def _konveks(pts):
+    """Konveks omriss (monotone chain) av punktene i oppriss."""
+    p = sorted(set(map(tuple, pts.tolist())))
+    if len(p) < 3:
+        return p
+
+    def kryss(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    ned, opp = [], []
+    for q in p:
+        while len(ned) >= 2 and kryss(ned[-2], ned[-1], q) <= 0:
+            ned.pop()
+        ned.append(q)
+    for q in reversed(p):
+        while len(opp) >= 2 and kryss(opp[-2], opp[-1], q) <= 0:
+            opp.pop()
+        opp.append(q)
+    return ned[:-1] + opp[:-1]
+
+
+def _maalkjede(xs, P, y, f):
+    xs = sorted(set(round(x, 4) for x in xs))
+    ut = []
+    a, _ = P(xs[0], 0)
+    b, _ = P(xs[-1], 0)
+    ut.append(f'<line x1="{a:.2f}" y1="{y:.2f}" x2="{b:.2f}" y2="{y:.2f}" stroke="#000" stroke-width="0.2"/>')
+    for x in xs:
+        px, _ = P(x, 0)
+        ut.append(f'<line x1="{px - 0.8:.2f}" y1="{y + 0.8:.2f}" x2="{px + 0.8:.2f}" y2="{y - 0.8:.2f}" stroke="#000" stroke-width="0.25"/>')
+    for p, q in zip(xs, xs[1:]):
+        pa, _ = P(p, 0)
+        pb, _ = P(q, 0)
+        if pb - pa < 3.2:
+            continue
+        ut.append(f'<text x="{(pa + pb) / 2:.2f}" y="{y - 0.9:.2f}" font-size="2.2" text-anchor="middle">{round((q - p) * 1000)}</text>')
+    return "".join(ut)

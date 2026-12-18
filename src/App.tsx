@@ -312,6 +312,7 @@ export default function App() {
   const [typebehStart, settTypebehStart] = useState<string | null>(null);
   const [elementDlg, settElementDlg] = useState(false);
   const [rammeverk, settRammeverk] = useState<{ auto: boolean; vis2d: boolean }>({ auto: true, vis2d: false });
+  useEffect(() => { const h = (e: Event) => settMelding(String((e as CustomEvent).detail || "")); window.addEventListener("va-melding", h); return () => window.removeEventListener("va-melding", h); }, []);
   const [elInnst, settElInnst] = useState(false);
   const [solPanel, settSolPanel] = useState(false);
   const altNede = useRef(false); const gruppeUtvider = useRef(false);
@@ -3714,7 +3715,8 @@ function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stende
       <div className="va-rad"><span>{d.dimensjon} · {d.stendere} {t("stendere")} · {n(d.lopemeter)} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("stenderverk", { ids: [id], cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
-      <button onClick={() => kjor("fjernStenderverk", { ids: [id] })}>{t("Fjern stenderverk")}</button></>}
+      <div className="va-rad"><button onClick={async () => { const r = await window.vidde.motor("elementtegning", { id }); const x = (r as any)?.result || r; if (x?.svg) { const sti = await window.vidde.lagPdf([{ svg: x.svg, w: x.w, h: x.h }], `${t("Elementtegning")}.pdf`); if (sti) window.dispatchEvent(new CustomEvent("va-melding", { detail: t("Lagret") + ": " + sti })); } }}>{t("Elementtegning (PDF)")}</button>
+      <button onClick={() => kjor("fjernStenderverk", { ids: [id] })}>{t("Fjern stenderverk")}</button></div></>}
   </>;
 }
 

@@ -96,3 +96,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Sløyfer og lekter på tak | Fra lektesjiktet i taktypen, valgfri lekteavstand, i kapplista | ✓ |
 | Element-bibliotek med egne grupper (Favoritter/Element Settings) | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |
 | Bjelkelag i dekker (Floor Frame) | Bjelker i korteste spenn, randbord, vekslinger rundt hull, automatisk | ✓ |
+| Elementtegning for prefab veggelementer | Oppriss av stenderverk med mål, åpninger og kappliste (PDF) | ✓ |
