@@ -120,7 +120,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] «Bytt gjennomgående vegg i hjørnet» (hurtigmeny og Rediger)
 - [x] Eldre filer med gjærede hjørner rettes ved åpning
 - [x] Statuslinjen: koordinater og tall med fast bredde
-- [ ] Sjiktene rundt hjørnet også i 3D (i dag én solid per vegg)
+- [x] (0.63.0) Sjikt i 3D: vegger, dekker, tak og himlinger med lagoppbygging deles i ekte sjikt med hvert sitt materiale; kledningen går rundt hjørnet og rundt frie veggender
 - [ ] Hjørnebord/utvendig hjørnelist som eget valg
 
 ## Redigering og åpninger (0.55.0)
@@ -142,3 +142,6 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Skyggediagram: lagrer bilder av 3D-visningen for valgte klokkeslett
 - [x] Forskyv alle kanter på dekker, rom, himlinger, tak og terreng (hurtigmeny)
 - [ ] Skyggediagram sett ovenfra med situasjonsplan på ark
+
+## Feil funnet underveis (0.63.0)
+- ✓ Utsiden av vegger kunne vises med innvendig materiale (gips) og innsiden med kledning i 3D – fargen ble valgt etter flatens retning, ikke hvor sjiktet ligger. Nå bestemmes materialet av sjiktets plassering.
