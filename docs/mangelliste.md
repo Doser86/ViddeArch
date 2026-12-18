@@ -32,7 +32,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
 - ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ✓ (0.29.0) Detalj fra snitt og fasade (knappen «Detalj …» og dra en ramme på tegningen). ✓ (0.35.0) Arbeidsark: egne 2D-tegneflater uten modell (Prosjektkartet → Arbeidsark → Nytt arbeidsark; høyreklikk for navn/slett), vises i Tegningsboken og kan legges på ark. ✓ (0.36.0) Materialetiketter: Etikett med innhold «Materiale i sjiktet» viser materialet i sjiktet du peker på, og følger modellen. ◐ (0.22.0) L-hjørner: sjiktene går rundt hjørnet og møtes i gjæringen uten tverrstrek (som ArchiCAD for like vegger). ◐ (0.23.0) T-skjøter: veggen som møter en annen vegg midt på kuttes mot innsiden av den (før gikk den tvers gjennom ytterveggen ut til fasaden). ✓ (0.34.0) Kjerne-til-kjerne etter sjiktprioritet: innerveggens kjerne går gjennom overflatesjiktene (gips, puss, flis, membran) på veggen den møter, så kjernene møtes. Bruker IFC-feltet Priority når det er satt.
 - ✓ (0.44.0) Fasade-verktøy: tegn en linje foran den delen av bygget du vil vise; fasadetegningen kommer under Fasader, med fasademarkør i planen (de fire automatiske fasadene finnes fortsatt). ✓ (0.75.0) Innvendig oppriss med markør: verktøyet «Innvendig oppriss», klikk i et rom (fra veggene, uten romobjekt) – markør med trekant og bokstav mot hver vegg i planen, ett oppriss per vegg under Interiøroppriss. Markøren kan flyttes og slettes.
-- ◐ (0.38.0) Tegningstittel kan velges per layout: Standard, Med nummer (sirkel med automatisk tegningsnummer) eller Ingen. ✓ (0.39.0) Snittmarkører i planene, med type som kan velges for prosjektet: ISO 128, bare ender, sirkel. ☐ Valgbar type for detaljmerker.
+- ◐ (0.38.0) Tegningstittel kan velges per layout: Standard, Med nummer (sirkel med automatisk tegningsnummer) eller Ingen. ✓ (0.39.0) Snittmarkører i planene, med type som kan velges for prosjektet: ISO 128, bare ender, sirkel. ✓ (0.85.0) Valgbar type for detaljmerker: sirkel, boble med detaljnummer og arknummer (ArchiCAD) eller merkelapp.
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ✓ (0.62.0) 3D-visning rett på arket (knappen «3D-visning» på arket, fra siste 3D-kamera, med skygger). ✓ (0.78.0) Bilde i selve tegningen (verktøyet «Bilde i tegningen»): PNG/JPG/WebP i planen eller på snitt/fasade, med riktig sideforhold, kan flyttes og slettes, kommer med på arket og i PDF.
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ✓ (0.50.0) Nøkkelnotater: egne koder med tekst (Dokument → Nøkkelnotater), etikett med innhold «Nøkkelnotat», og Nøkkelliste i Tegningsboken som kan legges på arket.
@@ -135,7 +135,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Takopplett-verktøy: klikk på takflaten, velg saltak (ark), pulttak eller flatt, bredde, fronthøyde, vinkel, utstikk og vindu
 - [x] Klikk på en del i en gruppe velger hele gruppen (takopplett, egne grupper); Alt-klikk velger bare delen
 - [x] (0.59.0) Endre takopplett etter plassering (taktype, bredde, fronthøyde, vinkel, utstikk, vindu); sletting av én del sletter hele opplettet med åpningen i taket, og kan angres
-- [ ] Takopplett på valmtak og over flere takflater
+- [x] Takopplett på valmtak (testet på alle fire takflater). [ ] Takopplett som går over en grat (flere takflater)
 
 ## Sol, skygge og flater (0.61.0)
 - [x] Sol og skygge (Vis-menyen): dato (snarveier for jevndøgn, sankthans, vintersolverv), klokkeslett, bredde-/lengdegrad (lagres i prosjektet og som IfcSite RefLatitude/RefLongitude), sann nord fra prosjektinformasjonen
@@ -193,7 +193,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Bjelketyper: dekkes av profilbiblioteket og favoritter (★) i Bjelke-verktøyet
 - [x] Morph og terrengflater: dra hjørner og kanter i planen (som dekker)
 - [x] Høydehåndtak i 3D: dra toppen av en valgt vegg, søyle eller morph opp eller ned (hele centimeter), høyden vises mens du drar (0.67.0)
-- [ ] Morph: dra enkeltflater skrått (fri trykk/trekk av sideflater)
+- [x] (0.84.0) Morph: skrå toppflater med hjørnehøyder; sideflater trykkes/trekkes med kanthåndtakene i planen (Alt + kant). [ ] Dra flater direkte i 3D.
 - [x] Feil: skravuren for byggets fotavtrykk fra situasjonsplanen ble vist inne i bygget i nederste etasje (0.66.1)
 
 ## USA-enheter (0.68.0)

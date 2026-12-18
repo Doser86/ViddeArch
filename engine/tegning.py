@@ -529,11 +529,7 @@ class Tegning:
             elif art == "detalj" and len(pts) >= 2:
                 (xa, ya), (xb, yb) = pts[0][:2], pts[1][:2]
                 x0, x1, y0, y1 = min(xa, xb), max(xa, xb), min(ya, yb), max(ya, yb)
-                for a_, b_ in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-                    prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
-                nr = d.get("Nummer") or "D"
-                prim.append({"t": "sirkel", "p": (x1, y1), "r": 0.35, "lag": "maal", "detaljmerke": True})
-                prim.append({"t": "tekst", "p": (x1, y1 - 0.08), "tekst": nr, "h": 2.5, "lag": "tekst", "detaljmerke": True})
+                prim += self._detaljmerke(x0, y0, x1, y1, d.get("Nummer") or "D", self._ark_for_tegning("detalj-" + a.GlobalId) if self.markorinnstillinger()["detalj"] == "boble" else "")
             elif art == "kote" and pts:
                 z = self._kote_for(e, d, pts[0])
                 prim += self._anno_prim(art, pts, {**d, "Hoyde": z, "_tekst": self.kotetekst(z, d.get("Tekst") or "")})
@@ -1194,20 +1190,76 @@ class Tegning:
         return prim
 
     MARKORTYPER = ("iso", "kort", "sirkel")
+    DETALJTYPER = ("sirkel", "boble", "merkelapp")
 
     def markorinnstillinger(self):
         d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer") or {} if self.f is not None else {}
         snitt = d.get("Snitt") if d.get("Snitt") in self.MARKORTYPER else "iso"
-        return {"snitt": snitt, "typer": list(self.MARKORTYPER)}
+        detalj = d.get("Detalj") if d.get("Detalj") in self.DETALJTYPER else "sirkel"
+        return {"snitt": snitt, "typer": list(self.MARKORTYPER), "detalj": detalj, "detaljtyper": list(self.DETALJTYPER)}
 
-    def sett_markorer(self, snitt):
-        if snitt not in self.MARKORTYPER:
+    def sett_markorer(self, snitt=None, detalj=None):
+        if snitt is not None and snitt not in self.MARKORTYPER:
+            raise ValueError("Ukjent markørtype")
+        if detalj is not None and detalj not in self.DETALJTYPER:
             raise ValueError("Ukjent markørtype")
 
         def fn():
-            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer", {"Snitt": snitt})
+            ny = {}
+            if snitt is not None:
+                ny["Snitt"] = snitt
+            if detalj is not None:
+                ny["Detalj"] = detalj
+            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer", ny)
             return self.markorinnstillinger(), set()
         return self.kjor(fn)[0]
+
+    def _ark_for_tegning(self, tegning_id):
+        """Nummeret på arket (layouten) tegningen ligger på, til detaljbobler (D1 over streken, arket under)."""
+        try:
+            for lay in self.layouter().get("layouter", []):
+                if any(p.get("tegning") == tegning_id for p in lay.get("tegninger") or []):
+                    return lay.get("nummer") or lay.get("navn") or ""
+        except Exception:
+            pass
+        return ""
+
+    def _detaljmerke(self, x0, y0, x1, y1, nr, ark=""):
+        """Detaljmerket rundt et utsnitt, i prosjektets valgte type: sirkel i hjørnet (standard), boble med nummer over
+        strek og arknummer under (ArchiCAD), eller merkelapp med nummeret i en ramme under utsnittet."""
+        art = self.markorinnstillinger()["detalj"] if self.f is not None else "sirkel"
+        mm = getattr(self, "_skala_naa", 100) / 1000.0
+        prim = []
+        if art == "boble":
+            # avrundet ramme rundt utsnittet
+            r = min(x1 - x0, y1 - y0) * 0.15
+            import math as _m
+            pts = []
+            for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+                for i in range(7):
+                    v = _m.radians(a0 + 15 * i)
+                    pts.append((cx + r * _m.cos(v), cy + r * _m.sin(v)))
+            for a_, b_ in zip(pts, pts[1:] + pts[:1]):
+                prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
+            R = 5 * mm
+            c = (x1 + R * 0.4, y1 + R * 0.4)
+            prim.append({"t": "sirkel", "p": c, "r": R, "lag": "maal", "detaljmerke": True})
+            prim.append({"t": "linje", "a": (c[0] - R, c[1]), "b": (c[0] + R, c[1]), "lag": "maal", "detaljmerke": True})
+            prim.append({"t": "tekst", "p": (c[0], c[1] + 1.2 * mm), "tekst": nr, "h": 3.0, "lag": "tekst", "detaljmerke": True})
+            prim.append({"t": "tekst", "p": (c[0], c[1] - 3.6 * mm), "tekst": ark or "–", "h": 2.2, "lag": "tekst", "detaljmerke": True})
+            return prim
+        for a_, b_ in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+            prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
+        if art == "merkelapp":
+            w, h = 14 * mm, 6 * mm
+            bx, by = x0, y0 - h - 1.5 * mm
+            for a_, b_ in (((bx, by), (bx + w, by)), ((bx + w, by), (bx + w, by + h)), ((bx + w, by + h), (bx, by + h)), ((bx, by + h), (bx, by))):
+                prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "detaljmerke": True})
+            prim.append({"t": "tekst", "p": (bx + w / 2, by + h / 2 - 1.0 * mm), "tekst": f"Detalj {nr}", "h": 2.5, "lag": "tekst", "detaljmerke": True})
+            return prim
+        prim.append({"t": "sirkel", "p": (x1, y1), "r": 0.35, "lag": "maal", "detaljmerke": True})
+        prim.append({"t": "tekst", "p": (x1, y1 - 0.08), "tekst": nr, "h": 2.5, "lag": "tekst", "detaljmerke": True})
+        return prim
 
     def _snittmarkorer(self, skala):
         """Snittlinjer i planen (NS-EN ISO 128-50): tynn strek-prikk-linje, tykk i endene og der den knekker, med piler
@@ -1366,10 +1418,7 @@ class Tegning:
             if d.get("kilde") != kilde:
                 continue
             x0, y0, x1, y1 = d["boks"]
-            for a_, b_ in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-                prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
-            prim.append({"t": "sirkel", "p": (x1, y1), "r": 0.35, "lag": "maal", "detaljmerke": True})
-            prim.append({"t": "tekst", "p": (x1, y1 - 0.08), "tekst": d.get("nummer") or "D", "h": 2.5, "lag": "tekst", "detaljmerke": True})
+            prim += self._detaljmerke(x0, y0, x1, y1, d.get("nummer") or "D", self._ark_for_tegning("sdetalj-" + d["id"]) if self.markorinnstillinger()["detalj"] == "boble" else "")
         return prim
 
     def detalj_defs(self):

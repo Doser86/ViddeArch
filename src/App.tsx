@@ -2002,7 +2002,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const [sjikt, settSjikt] = useState<"auto" | "alltid" | "aldri">("auto");
   const [konstruksjon, settKonstruksjon] = useState<"hele" | "kjerne">("hele");
   const [markor, settMarkor] = useState("iso");
-  useEffect(() => { motor("markorer").then((r: any) => settMarkor(r.snitt)).catch(() => {}); }, [motor, status?.sti]);
+  const [dmarkor, settDmarkor] = useState("sirkel");
+  useEffect(() => { motor("markorer").then((r: any) => { settMarkor(r.snitt); settDmarkor(r.detalj || "sirkel"); }).catch(() => {}); }, [motor, status?.sti]);
   const [velgDetalj, settVelgDetalj] = useState(false);
   const detaljStart = useRef<null | { x: number; y: number }>(null);
   const [detaljRamme, settDetaljRamme] = useState<null | { x: number; y: number; w: number; h: number }>(null);
@@ -2115,6 +2116,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             <option value="hele">{t("Hele")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
           <label title={t("Hvordan snittlinjer vises i planene: ISO 128 (strek-prikk-linje med tykke ender og piler), bare endene med piler, eller sirkel med bokstav (som ArchiCAD). Gjelder hele prosjektet.")}>{t("Snittmarkør")}<select value={markor} onChange={async (e) => { const v = e.target.value; settMarkor(v); await kjor("settMarkorer", { snitt: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
+          <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer (som ArchiCAD), eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
+            <option value="sirkel">{t("Sirkel")}</option><option value="boble">{t("Boble med arknummer")}</option><option value="merkelapp">{t("Merkelapp")}</option></select></label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
           <span className="va-skille" />
