@@ -1787,6 +1787,7 @@ const O: Record<string, [string, string, string]> = {
   "Komfyr": ["Cooker", "Herd", "Kuchenka"],
   "Overskap og ventilator": ["Wall units and hood", "Oberschränke und Dunstabzug", "Szafki górne i okap"],
   "Kjøkkenraden må være minst 600 mm lang": ["The kitchen run must be at least 600 mm long", "Die Küchenzeile muss mindestens 600 mm lang sein", "Ciąg kuchenny musi mieć co najmniej 600 mm"],
+  "Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere": ["The dormer crosses a hip, a ridge or the roof edge – move it onto one roof face or make it narrower/lower", "Die Gaube überquert einen Grat, First oder die Dachkante – verschieben Sie sie auf eine Dachfläche oder machen Sie sie schmaler/niedriger", "Lukarna przechodzi przez naroże, kalenicę lub krawędź dachu – przesuń ją na jedną połać lub zmniejsz"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

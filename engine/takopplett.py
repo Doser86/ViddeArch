@@ -78,6 +78,16 @@ class Takopplett:
             raise ValueError("Fronten er for lav i forhold til takvinkelen – vangene får ingen lengde")
         if s_bak > 15:
             raise ValueError("Opplettet blir for dypt – senk fronten eller gjør taket brattere")
+        # hele opplettet må stå på samme takflate (over en grat eller et møne blir vangene feil)
+        for xx in (-B2, 0.0, B2):
+            for ss in (0.05, s_bak * 0.5, s_bak - 0.05):
+                q = F + ex * xx + es * ss
+                try:
+                    fl2 = self._takflate_ved(tak, float(q[0]), float(q[1]))
+                except Exception:
+                    fl2 = None
+                if fl2 is None or float(np.dot(np.asarray(fl2[1], float) / np.linalg.norm(fl2[1]), np.asarray(n, float) / np.linalg.norm(n))) < 0.999:
+                    raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
         e = uel.get_container(tak)
         vb = float(vindu_bredde) if vindu_bredde else max(0.5, bredde - 2 * t - 0.4)
         vh = float(vindu_hoyde) if vindu_hoyde else max(0.4, fronthoyde - float(brystning) - 0.15)
