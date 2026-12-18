@@ -68,16 +68,18 @@ class Tegneverktoy:
     def _anno_prim(self, art, pts, d):
         """Plansymboler for 2D-linjer, buer, akser, kotemål og nordpil."""
         prim = []
+        ls = {"linjetype": d.get("Linjetype") or None, "w": float(d["Tykkelse"]) if d.get("Tykkelse") not in (None, "") else None}
+        ls = {k: v for k, v in ls.items() if v is not None}
         if art == "linje" and len(pts) >= 2:
             for a, b in zip(pts, pts[1:]):
-                prim.append({"t": "linje", "a": a[:2], "b": b[:2], "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+                prim.append({"t": "linje", "a": a[:2], "b": b[:2], "lag": "symbol", "stiplet": bool(d.get("Stiplet")), **ls})
         elif art == "sirkel" and len(pts) == 2:
             c = np.array(pts[0][:2], float)
-            prim.append({"t": "sirkel", "p": tuple(c), "r": float(np.linalg.norm(np.array(pts[1][:2], float) - c)), "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+            prim.append({"t": "sirkel", "p": tuple(c), "r": float(np.linalg.norm(np.array(pts[1][:2], float) - c)), "lag": "symbol", "stiplet": bool(d.get("Stiplet")), **ls})
         elif art == "spline" and len(pts) >= 2:
             q = spline_punkter(pts)
             for a, b in zip(q, q[1:]):
-                prim.append({"t": "linje", "a": a, "b": b, "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+                prim.append({"t": "linje", "a": a, "b": b, "lag": "symbol", "stiplet": bool(d.get("Stiplet")), **ls})
         elif art == "vinkel" and len(pts) == 3:
             # vinkelmål: toppunkt, første arm, andre arm. Buen tegnes i 60 % av korteste arm
             c, a1, a2 = (np.array(p[:2]) for p in pts)

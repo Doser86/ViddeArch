@@ -1789,8 +1789,17 @@ class Tegning:
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
                 if p.get("strekprikk"):
                     st = ' stroke-dasharray="8 1.2 0.6 1.2"'  # lang strek – prikk (snittlinje, ISO 128)
+                if p.get("linjetype"):
+                    m = self.linjemonster(p["linjetype"]) if hasattr(self, "linjemonster") else None
+                    st = f' stroke-dasharray="{" ".join(f"{v:g}" for v in m)}"' if m else ""
+                if p.get("w"):
+                    w = float(p["w"])
                 ww = max(float(w) * 2.5, 0.35) if p.get("tykk") else w  # skråstreken på mål er tykkere (ISO 129)
                 ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{ww}" stroke-linecap="round"{st}/>')
+            elif p["t"] == "sirkel" and (p.get("linjetype") or p.get("w")) and not p.get("stiplet_bare"):
+                m = self.linjemonster(p.get("linjetype")) if p.get("linjetype") and hasattr(self, "linjemonster") else None
+                st = f' stroke-dasharray="{" ".join(f"{v:g}" for v in m)}"' if m else ""
+                ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{p.get("w") or w}"{st}/>')
             elif p["t"] == "sirkel" and p.get("stiplet"):
                 ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}" stroke-dasharray="1.6 1"/>')
             elif p["t"] == "sirkel":

@@ -53,7 +53,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Lag og lagkombinasjoner | ✓ | ✓ |
 | Pennsett, grafiske overstyringer | ✓ | ✓ |
 | Bygningsmaterialer, sjikt, profiler, overflater | ✓ | ✓ |
-| Linjetyper (egne) | – | ☐ |
+| Linjetyper (egne) | Linjetyper og strektykkelse (0.131) | ✓ |
 | Fylltyper (egne skraveringsmønstre) | Faste mønstre | ◐ |
 | Tekststiler | Tekststiler (0.130) | ✓ |
 | Overfør attributter mellom prosjekter (Attribute Manager) | – | ☐ |
@@ -74,7 +74,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Oversendelser (Transmittal) | – | ☐ |
 | Revisjoner | ✓ | ✓ |
 | Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
-| Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer og skravurer (0.128) | ◐ linjetyper mangler i forklaringen |
+| Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer, skravurer og linjetyper (0.128–0.131) | ✓ |
 | Takplan, situasjonsplan, skyggediagram | ✓ | ✓ |
 | 3D-dokument | 3D-visning på ark | ◐ |
 

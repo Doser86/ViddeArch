@@ -140,6 +140,10 @@ class Skjema:
                     rader.append(("mat", navn, fyll, sk))
         for a in self.f.by_type("IfcAnnotation"):
             d = __import__("ifcopenshell.util.element", fromlist=["x"]).get_pset(a, "ViddeArch_Annotasjon") or {}
+            if d.get("Art") in ("linje", "bue", "sirkel", "spline") and d.get("Linjetype") and d.get("Linjetype") != "Heltrukken":
+                if ("linje", d["Linjetype"]) not in sett:
+                    sett.add(("linje", d["Linjetype"]))
+                    rader.append(("linje", d["Linjetype"], None, None))
             if d.get("Art") == "skravur":
                 navn = d.get("Tekst") or "Betong"
                 if ("skravur", navn) not in sett:
@@ -164,6 +168,8 @@ class Skjema:
                 if sk:
                     prim += self._skravur_i(b, sk, np.array([0.0, y]), np.array([0.0, y + 0.5]), np.array([1.0, 0.0]), None)
                 prim.append({"t": "flate", "ytre": list(b.exterior.coords), "hull": [], "fyll": None, "lag": "kutt"})
+            elif art == "linje":
+                prim.append({"t": "linje", "a": (0.0, y + 0.25), "b": (1.2, y + 0.25), "lag": "symbol", "linjetype": navn})
             else:
                 pts = [[0.0, y], [1.2, y], [1.2, y + 0.5], [0.0, y + 0.5]]
                 prim += [q for q in self._tillegg_prim("skravur", pts, {"Tekst": navn}) if q.get("t") != "tekst"]

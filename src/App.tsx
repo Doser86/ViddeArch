@@ -277,7 +277,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", tekstStil: "Standard", dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", tekstStil: "Standard", linjeType: "Heltrukken", linjeTykk: 0, dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -309,6 +309,7 @@ export default function App() {
   const [grafDialog, settGrafDialog] = useState(false);
   const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
   const [tstDlg, settTstDlg] = useState(false);
+  const [ltDlg, settLtDlg] = useState(false);
   const [finnDialog, settFinnDialog] = useState(false);
   const [visninger, settVisninger] = useState<any[]>([]);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
@@ -697,6 +698,7 @@ export default function App() {
           }
           let ekstra: Record<string, string> | undefined;
           if (art === "skravur" && p.skravurAreal) ekstra = { VisAreal: "1" };
+          if (["linje", "bue", "sirkel", "spline"].includes(art) && (p.linjeType !== "Heltrukken" || p.linjeTykk)) ekstra = { ...(ekstra || {}), Linjetype: p.linjeType, Stiplet: p.linjeType !== "Heltrukken" ? "1" : "", ...(p.linjeTykk ? { Tykkelse: String(p.linjeTykk) } : {}) };
           if (art === "detalj") { tekst = p.detaljNavn || ""; ekstra = { Nummer: p.detaljNr || "D1", Skala: String(p.detaljSkala || 10) }; settParam({ ...p, detaljNr: nesteDetalj(p.detaljNr || "D1") }); }
           if (art === "etikett" && p.etikettInnhold === "nokkel") {
             const kode = p.etikettKode || noklerRef.current[0]?.kode; if (!kode) { settFeil(t("Lag nøkkelnotater under Dokument → Nøkkelnotater først.")); return; }
@@ -1201,6 +1203,8 @@ export default function App() {
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
       { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
+      { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
+      { navn: t("Bruk linjetype på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("linjetyper"); settSporsmal({ tittel: t("Linjetype"), tekst: t("Navnet på linjetypen: {0}", r.typer.map((x: any) => t(x.navn)).join(", ")), verdi: "Stiplet", ok: (v) => kjor("settLinjetype", { ids: valgt, linjetype: v.trim() }) }); } },
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
@@ -1397,6 +1401,8 @@ export default function App() {
           <label title={t("Minst 1:100 mot sluket ellers i rommet")}>{t("Fall i rommet")} 1:<input type="number" min={10} max={100} step={10} value={param.fallRomF} onChange={(e) => settParam({ ...param, fallRomF: Number(e.target.value) })} style={{ width: 56 }} /></label>
           <label>{t("Tykkelse ved sluket")}<Mm steg={1} verdi={param.fallSlukT} sett={(v) => settParam({ ...param, fallSlukT: Number(v) || 10 })} /></label>
         </>}
+        {["linje", "bue", "sirkel", "spline"].includes(verktoy) && <><Felt tittel={t("Linjetype")}><LinjetypeVelger verdi={param.linjeType} sett={(v) => settParam({ ...param, linjeType: v })} /></Felt>
+          <Felt tittel={t("Strek")}><select value={param.linjeTykk} onChange={(e) => settParam({ ...param, linjeTykk: Number(e.target.value) })}><option value={0}>{t("Etter pennsett")}</option>{[0.1, 0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0].map((x) => <option key={x} value={x}>{String(x).replace(".", ",")} mm</option>)}</select></Felt></>}
         {verktoy === "linje" && <Felt tittel={t("Geometrimetode")}><Valg verdi={param.linjeForm} sett={(v) => { settParam({ ...param, linjeForm: v }); if (tf.current) tf.current.linjeForm = v as any; }} valg={[["polylinje", t("Linje / polylinje"), "M4 18l6-8 4 4 6-8"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["rotert", t("Rotert rektangel"), "M4 14l8-8 8 8-8 8z"], ["ellipse", t("Ellipse"), "M3 12a9 5 0 1 0 18 0a9 5 0 1 0-18 0"]]} /></Felt>}
         {verktoy === "bilde" && <>
           <Felt tittel={t("Bilde")}><button onClick={() => velgBilde()}>{param.bildeNavn ? param.bildeNavn : t("Velg bilde …")}</button></Felt>
@@ -1759,6 +1765,7 @@ export default function App() {
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
+      {ltDlg && <Linjetypedialog kjor={kjor} lukk={() => settLtDlg(false)} />}
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
@@ -3286,4 +3293,29 @@ function TekststilVelger({ verdi, sett }: { verdi: string; sett: (v: string) => 
   const [stiler, settStiler] = useState<string[]>([]);
   useEffect(() => { window.vidde.motor("tekststiler", {}).then((r: any) => { if (r?.ok) settStiler(r.result.stiler.map((x: any) => x.navn)); }); }, []);
   return <select value={verdi} onChange={(e) => sett(e.target.value)}>{stiler.map((n) => <option key={n} value={n}>{t(n)}</option>)}</select>;
+}
+
+function LinjetypeVelger({ verdi, sett }: { verdi: string; sett: (v: string) => void }) {
+  const [typer, settTyper] = useState<string[]>(["Heltrukken"]);
+  useEffect(() => { window.vidde.motor("linjetyper", {}).then((r: any) => { if (r?.ok) settTyper(r.result.typer.map((x: any) => x.navn)); }); }, []);
+  return <select value={verdi} onChange={(e) => sett(e.target.value)}>{typer.map((n) => <option key={n} value={n}>{t(n)}</option>)}</select>;
+}
+
+/** Egne linjetyper: navn og strekmønster i mm på arket (strek, mellomrom …). De faste typene vises øverst. */
+function Linjetypedialog({ kjor, lukk }: { kjor: (c: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [faste, settFaste] = useState<{ navn: string; monster: number[] }[]>([]);
+  const [egne, settEgne] = useState<{ navn: string; monster: string }[]>([]);
+  useEffect(() => { window.vidde.motor("linjetyper", {}).then((r: any) => { if (r?.ok) { settFaste(r.result.typer.filter((x: any) => x.fast)); settEgne(r.result.typer.filter((x: any) => !x.fast).map((x: any) => ({ navn: x.navn, monster: x.monster.join(" ") }))); } }); }, []);
+  const prov = (m: number[] | string) => { const a = Array.isArray(m) ? m : String(m).replace(/,/g, ".").split(/\s+/).filter(Boolean).map(Number); return <svg width="120" height="10"><line x1="2" y1="5" x2="118" y2="5" stroke="currentColor" strokeWidth="1.2" strokeDasharray={a.length ? a.map((v) => v * 3).join(" ") : undefined} /></svg>; };
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Linjetyper")}</h3>
+    <table className="va-tabell"><tbody>
+      {faste.map((x) => <tr key={x.navn}><td>{t(x.navn)}</td><td>{prov(x.monster)}</td><td /></tr>)}
+      {egne.map((x, i) => <tr key={"e" + i}><td><input value={x.navn} onChange={(e) => settEgne(egne.map((y, j) => (j === i ? { ...y, navn: e.target.value } : y)))} /></td>
+        <td><input value={x.monster} title={t("Strek og mellomrom i mm på arket, f.eks. 4 1 0,5 1")} onChange={(e) => settEgne(egne.map((y, j) => (j === i ? { ...y, monster: e.target.value } : y)))} /> {prov(x.monster)}</td>
+        <td><button onClick={() => settEgne(egne.filter((_, j) => j !== i))}>✕</button></td></tr>)}
+    </tbody></table>
+    <div className="va-rad"><button onClick={() => settEgne([...egne, { navn: t("Ny linjetype"), monster: "4 1 0,5 1" }])}>{t("Ny linjetype")}</button></div>
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => { const r = await kjor("settLinjetyper", { egne }); if (r) lukk(); }}>{t("Lagre")}</button></div>
+  </div></div>;
 }
