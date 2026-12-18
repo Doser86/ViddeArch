@@ -157,9 +157,16 @@ class Elementtegning:
                 break
             ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 26}" y="{ty}" font-size="2.4">{escape(dim)}</text>'
                       f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
+        # anslått vekt på elementet (sjiktene med stendere og isolasjon) – til kranløft og transport
+        try:
+            vekt = round(sum(r.get("vekt") or 0 for r in self.materialmengder(w)))
+        except Exception:
+            vekt = 0
+        if vekt:
+            ut.append(f'<text x="{tx}" y="{min(ty + 7, ARK_H - 16):.2f}" font-size="2.8" font-weight="600">Vekt ca. {vekt} kg</text>')
         ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm. Overliggere er veiledende for småhus og skal kontrolleres av statiker. Stendermål er til senter.</text>')
         ut.append("</svg>")
-        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk, "skjoterUtenStender": mangler}
+        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk, "skjoterUtenStender": mangler, "vekt": vekt}
 
     def _kappdim(self, d, a):
         import ifcopenshell.util.element as uel

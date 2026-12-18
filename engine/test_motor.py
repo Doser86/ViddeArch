@@ -728,6 +728,7 @@ assert _et["svg"].startswith("<svg") and "Kappliste" in _et["svg"] and "198×223
 assert _et["skjoterUtenStender"] == 0
 M.stenderverk([_ew], 0.9)
 assert M.elementtegning(_ew)["skjoterUtenStender"] >= 1, "plateskjøter uten stender skal merkes"
+assert 200 < _et["vekt"] < 2000 and "Vekt ca." in _et["svg"], _et["vekt"]
 print("Elementtegning ok")
 _pl = M.plater()
 assert any("Gips" in p["materiale"] and p["antall"] > 0 and p["brutto"] >= p["netto"] for p in _pl), _pl
