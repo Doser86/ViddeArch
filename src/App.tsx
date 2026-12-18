@@ -786,7 +786,7 @@ export default function App() {
   const velgType = (klasse: string, id: string, ti?: TypeInfo) => {
     if (klasse === "IfcWallType") settParam((p) => ({ ...p, veggType: id }));
     else if (klasse === "IfcSlabType") settParam((p) => ({ ...p, dekkeType: id }));
-    else if (klasse === "IfcDoorType") settParam((p) => ({ ...p, dorType: id, ...(ti?.bredde ? { dorB: ti.bredde, dorH: ti.hoyde || p.dorH } : {}), ...(ti?.slag && /SWING/.test(ti.slag) ? { slag: ti.slag } : {}) }));
+    else if (klasse === "IfcDoorType") settParam((p) => ({ ...p, dorType: id, ...(ti?.bredde ? { dorB: ti.bredde, dorH: ti.hoyde || p.dorH } : {}), ...(ti?.slag && /SWING|SLIDING|ROLLINGUP/.test(ti.slag) ? { slag: ti.slag } : {}) }));
     else settParam((p) => ({ ...p, vinduType: id, ...(ti?.bredde ? { vinduB: ti.bredde, vinduH: ti.hoyde || p.vinduH, brystning: ti.brystning ?? p.brystning } : {}) }));
   };
   const lagreFavoritt = async (navn: string) => {
@@ -1305,7 +1305,8 @@ export default function App() {
           <Felt tittel={t("Høyde")}><Lengde verdi={param.dorH} steg={10} sett={(v) => settParam({ ...param, dorH: v })} /></Felt>
           <Felt tittel={t("Slagretning")}><select value={param.slag} onChange={(e) => settParam({ ...param, slag: e.target.value })}>
             <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
-            <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></Felt>
+            <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option>
+            <option value="ROLLINGUP">{t("Leddport (garasjeport)")}</option></select></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
           <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} dor />
         </>}

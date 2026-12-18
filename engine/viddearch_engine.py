@@ -109,7 +109,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.109.0"
+VERSJON = "0.110.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -687,7 +687,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         uverdi, ute, tilgjengelig, terskel – skrives som IFC-egenskaper (Pset_DoorCommon / Pset_WindowCommon)."""
         egen = dict(egen or {})
         from ifcopenshell.api.geometry.add_door_representation import SUPPORTED_DOOR_TYPES
-        if art == "dor" and slag not in SUPPORTED_DOOR_TYPES:
+        if art == "dor" and slag not in SUPPORTED_DOOR_TYPES + ("ROLLINGUP",):
             raise ValueError("Ukjent slagretning for døren")
         if bredde < 0.3 or hoyde < 0.3:
             raise ValueError("Åpningen er for liten (minst 300 × 300 mm)")
@@ -732,7 +732,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             if t:
                 API("type.assign_type", self.f, related_objects=[el], relating_type=t)
             dybde = tykkelse if dor else min(0.1, tykkelse)
-            if dor:
+            if dor and slag == "ROLLINGUP":
+                r = self._leddport_rep(bredde, hoyde, dybde)
+                el.OperationType = slag
+            elif dor:
                 r = API("geometry.add_door_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
                         overall_width=self.tilp(bredde), operation_type=slag, lining_properties={"LiningDepth": self.tilp(dybde)})
                 if hasattr(el, "OperationType"):
@@ -837,6 +840,27 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
         return self.kjor(fn)
+
+    def _leddport_rep(self, b, h, dybde):
+        """Leddport (garasjeport): karm rundt og liggende seksjoner på ca. 500 mm med fuger. x langs bredden, y inn i veggen."""
+        from ifcopenshell.util.shape_builder import ShapeBuilder, V
+        sb = ShapeBuilder(self.f)
+        P = self.tilp
+        items = []
+
+        def boks(x0, x1, ya, yb, z0, z1):
+            prof = sb.rectangle(size=(P(x1 - x0), P(yb - ya)), position=(P(x0), P(ya)))
+            items.append(sb.extrude(prof, magnitude=P(z1 - z0), position=V(0.0, 0.0, P(z0))))
+        k = 0.06
+        d = min(0.1, dybde)
+        boks(0, k, 0, d, 0, h)            # karm venstre
+        boks(b - k, b, 0, d, 0, h)        # karm høyre
+        boks(0, b, 0, d, h - k, h)        # karm topp
+        n = max(3, round((h - k) / 0.5))
+        sh = (h - k) / n
+        for i in range(n):
+            boks(k, b - k, 0.02, 0.06, i * sh + 0.004, (i + 1) * sh - 0.004)  # seksjon (fuge 8 mm)
+        return sb.get_representation(self.body, items)
 
     @staticmethod
     def _vindusform(form, b, h, inn=0.0):

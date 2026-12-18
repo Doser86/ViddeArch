@@ -80,6 +80,8 @@ DORER = {
     "Dobbel innerdør 2 × 7×21": (1.4, 2.1, "DOUBLE_DOOR_SINGLE_SWING", False),
     "Ytterdør 10×21": (1.0, 2.1, "SINGLE_SWING_LEFT", True),
     "Balkongdør 9×21": (0.9, 2.1, "SINGLE_SWING_LEFT", True),
+    "Garasjeport (leddport) 25×21": (2.5, 2.125, "ROLLINGUP", True),
+    "Garasjeport (leddport) 50×21": (5.0, 2.125, "ROLLINGUP", True),
     "Innerdør": (1.0, 2.1, "SINGLE_SWING_LEFT", False),
     "Ytterdør": (1.0, 2.1, "SINGLE_SWING_LEFT", True),
 }

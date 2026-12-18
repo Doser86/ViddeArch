@@ -359,7 +359,7 @@ class Tegning:
         if not ot and t is not None:
             ot = getattr(t, "OperationType", None) or ""
         if ot not in ("SINGLE_SWING_LEFT", "SINGLE_SWING_RIGHT", "DOUBLE_DOOR_SINGLE_SWING", "DOUBLE_DOOR_DOUBLE_SWING",
-                      "SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "DOUBLE_DOOR_SLIDING", "DOUBLE_SWING_LEFT", "DOUBLE_SWING_RIGHT"):
+                      "SLIDING_TO_LEFT", "SLIDING_TO_RIGHT", "DOUBLE_DOOR_SLIDING", "DOUBLE_SWING_LEFT", "DOUBLE_SWING_RIGHT", "ROLLINGUP"):
             return []  # retningen står ikke i modellen: gjettes ikke
         B = self.tilm(d.OverallWidth) if d.OverallWidth else None
         if not B:
@@ -387,6 +387,13 @@ class Tegning:
             prim.append({"t": "linje", "a": P(spiss, -0.16), "b": P(spiss - mot * 0.08, -0.12), "lag": "symbol"})
             prim.append({"t": "linje", "a": P(spiss, -0.16), "b": P(spiss - mot * 0.08, -0.20), "lag": "symbol"})
 
+        if ot == "ROLLINGUP":
+            # leddport: porten skyves opp under taket – skinnene vises stiplet innover i rommet (ca. høyden på porten)
+            H = self.tilm(d.OverallHeight) if d.OverallHeight else 2.2
+            for x_ in (0.05, B - 0.05):
+                prim.append({"t": "linje", "a": P(x_, -0.05), "b": P(x_, -H - 0.3), "lag": "symbol", "stiplet": True})
+            prim.append({"t": "linje", "a": P(0.05, -H - 0.3), "b": P(B - 0.05, -H - 0.3), "lag": "symbol", "stiplet": True})
+            return prim
         if ot.startswith("SLIDING"):
             skyveblad(0, B, -1 if ot.endswith("LEFT") else 1)
             return prim
