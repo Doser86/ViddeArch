@@ -334,3 +334,31 @@ M.lagre_snitt("A", [2.5, -2], [2.5, 6], 50.0, "snitt")
 _sn = [t for t in M.tegninger() if t["type"] == "snitt"][0]
 assert any(q.get("fet") and q["t"] == "tekst" and "Yttervegg" in q["tekst"] for q in M.tegn({**_sn, "skala": 50})["prim"])
 print("Innredning og arbeidstegning ok")
+
+# import av DWG/DXF fra produsenter: 2D-tegning blir objekt med plansymbol og løftet omriss
+import tempfile as _tf2
+from egen_dxf import DxfSkriver as _Dx
+_dd = _tf2.mkdtemp()
+_w = _Dx()
+_w.polylinje([(0, 0), (600, 0), (600, 600), (0, 600)], lukket=True)
+_w.sirkel((300, 300), 200)
+_w.lagre(_dd + "/benk.dxf")
+M.ny()
+_e = M.etasjer()[0]["id"]
+_iv = M.importer_forhandsvis(_dd + "/benk.dxf")
+assert _iv["format"] == "dxf" and _iv["blokker"][0]["id"] == "*"
+_ni = M.importer(_dd + "/benk.dxf", [1, 1], _e, ["*"], "Benk", 0.001, "z", 0, 0.9)[0]["nye"][0]
+_mh = M._mesh(M.f.by_guid(_ni))
+assert _mh and abs(float(_mh[0][:, 2].max() - _mh[0][:, 2].min()) - 0.9) < 0.01
+assert M.plansymbol(M.f.by_guid(_ni))
+_pl = M.tegn({"id": "p", "type": "plan", "etasje": _e, "skala": 50})
+assert any(q.get("el") == _ni and q.get("lag") == "symbol" for q in _pl["prim"])
+# egen DWG-leser mot eksempelfiler når de finnes (ikke i repoet)
+import os as _os
+for _v in ("2000", "2004", "2010", "2013", "2018"):
+    _f = f"/tmp/dwgtest/lib/test/test-data/example_{_v}.dwg"
+    if _os.path.exists(_f):
+        from egen_dwg import les_dwg as _ld
+        _r = _ld(_f)
+        assert sum(1 for x in _r[2] if x["t"] == "linje" and len(x["p"]) == 2) >= 65
+print("CAD-import ok")

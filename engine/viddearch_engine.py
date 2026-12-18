@@ -124,7 +124,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.137.0"
+VERSJON = "0.138.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1971,7 +1971,7 @@ KOMMANDOER = {
     "endreVegetasjon": lambda a: med_geometri(M.endre_vegetasjon(a["id"], a.get("art"), a.get("hoyde"), a.get("krone"))),
     "settTerrengpunkter": lambda a: med_geometri(M.sett_terrengpunkter(a.get("punkter") or [], a.get("tykkelse"))),
     "importerVis": lambda a: M.importer_forhandsvis(a["sti"]),
-    "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0))),
+    "importer": lambda a: med_geometri(M.importer(a["sti"], a["punkt"], a["etasje"], a.get("valgte"), a.get("navn"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("vinkel", 0.0), a.get("hoyde"))),
     "enhetssystem": lambda a: {"system": M.enhetssystem()},
     "settEnhetssystem": lambda a: {**M.sett_enhetssystem(a.get("system")), "status": M.status()},
     "tolkLengde": lambda a: {"meter": tolk_lengde(a.get("tekst"))},
@@ -1981,7 +1981,7 @@ KOMMANDOER = {
     "mittBibliotek": lambda a: M.mitt_bibliotek(a.get("mappe")),
     "lagreSomObjekt": lambda a: M.lagre_som_objekt(a.get("ids") or [], a["mappe"], a.get("navn"), a.get("kategori", "Egne objekter"), a.get("klasse", "IfcFurnitureType")),
     "slettFraBibliotek": lambda a: M.slett_fra_bibliotek(a.get("fil")),
-    "leggIBibliotek": lambda a: M.legg_i_bibliotek(a["sti"], a["mappe"], a["navn"], a.get("kategori", "Importert"), a.get("enhet", 1.0), a.get("opp", "z")),
+    "leggIBibliotek": lambda a: M.legg_i_bibliotek(a["sti"], a["mappe"], a["navn"], a.get("kategori", "Importert"), a.get("enhet", 1.0), a.get("opp", "z"), a.get("valgte"), a.get("hoyde")),
     "kopierFull": lambda a: med_geometri(M.kopier_full(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
     "kopierTilEtasjer": lambda a: med_geometri(M.kopier_til_etasjer(a["ids"], a["etasjer"])),
     "moduler": lambda a: M.moduler(),

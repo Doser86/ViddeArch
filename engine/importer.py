@@ -14,7 +14,8 @@ import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 
 API = ifcopenshell.api.run
-FORMATER = (".ifc", ".obj", ".glb", ".gltf")
+FORMATER = (".ifc", ".obj", ".glb", ".gltf", ".dwg", ".dxf")
+CAD = (".dwg", ".dxf")
 KLASSER = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal", "IfcElectricAppliance", "IfcLightFixture", "IfcBuildingElementProxy",
            "IfcSystemFurnitureElement", "IfcFlowTerminal", "IfcDoor", "IfcWindow")
 
@@ -118,9 +119,152 @@ def les_gltf(sti):
 
 
 class Import:
+    # ---------- DWG og DXF fra produsenter ----------
+    def _cad(self, sti):
+        from cadmodell import les_cad
+        buf = getattr(self, "_cad_buf", None)
+        nk = (sti, os.path.getmtime(sti))
+        if buf and buf[0] == nk:
+            return buf[1]
+        m = les_cad(sti)
+        self._cad_buf = (nk, m)
+        return m
+
+    def _cad_forhandsvis(self, sti):
+        from cadmodell import flat, gjett_enhet
+        m = self._cad(sti)
+        ut = []
+        L, T = flat(m)
+        if L or len(T):
+            ut.append({"id": "*", "navn": "Hele tegningen", "linjer": len(L), "flater": int(len(T))})
+        brukt = set()
+        for e in m["modell"]:
+            if e["t"] == "insert":
+                brukt.add(e["blokk"])
+        for k, b in m["blokker"].items():
+            n = str(b.get("navn") or "")
+            if not b["ents"] or n.startswith("*") or n.upper().startswith("A$"):
+                continue
+            Lb, Tb = flat(m, k)
+            if not Lb and not len(Tb):
+                continue
+            ut.append({"id": str(k), "navn": n or f"Blokk {k}", "linjer": len(Lb), "flater": int(len(Tb)), "brukt": k in brukt})
+        enhet = m.get("enhet") or gjett_enhet(L, T)
+        if not ut:
+            raise ValueError("Fant ingen geometri i tegningen")
+        uk = m.get("ukjente") or {}
+        return {"format": os.path.splitext(sti)[1][1:].lower(), "blokker": ut[:300], "enhet": enhet, "enhetFraFil": bool(m.get("enhet")),
+                "solider": int(sum(uk.values()))}
+
+    def _cad_type(self, sti, blokk, navn, enhet, hoyde, klasse="IfcFurnitureType"):
+        """Lager en type fra en blokk (eller hele tegningen): 3D-flatene som form, ellers omrisset løftet til høyden;
+        2D-linjene blir plansymbolet (vises i plan i stedet for formen sett ovenfra)."""
+        from shapely.geometry import LineString, MultiPoint, Polygon
+        from shapely.ops import unary_union, polygonize
+        from cadmodell import flat
+        m = self._cad(sti)
+        nokkel = None
+        if blokk not in (None, "", "*"):
+            for k in m["blokker"]:
+                if str(k) == str(blokk):
+                    nokkel = k
+            if nokkel is None:
+                raise ValueError("Fant ikke blokken i tegningen")
+        L, T = flat(m, nokkel)
+        e = float(enhet)
+        L = [l * e for l in L]
+        T = T * e
+        alle = np.vstack(L + ([T.reshape(-1, 3)] if len(T) else []))
+        lo, hi = alle.min(axis=0), alle.max(axis=0)
+        if nokkel is None:
+            o = np.array([lo[0], lo[1], lo[2]])  # hele tegningen: origo nederst i venstre hjørne
+        else:
+            o = np.array([0.0, 0.0, min(0.0, lo[2])])  # blokkens innsettingspunkt
+        L = [l - o for l in L]
+        T = T - o if len(T) else T
+        flate2d = [l for l in L if np.ptp(l[:, 2]) < 1e-3 and abs(l[0, 2]) < 0.05]
+        if len(T):
+            V, idx = np.unique(np.round(T.reshape(-1, 3), 6), axis=0, return_inverse=True)
+            F = idx.reshape(-1, 3)
+            F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+        else:
+            # bare 2D: omrisset av lukkede figurer (eller alt) løftes til høyden
+            seg = [LineString(l[:, :2]) for l in L if len(l) >= 2]
+            if not seg:
+                raise ValueError("Fant ingen geometri i blokken")
+            pol = [p for p in polygonize(unary_union(seg)) if p.area > 1e-6]
+            fot = unary_union(pol).buffer(0) if pol else MultiPoint([q for l in L for q in l[:, :2]]).convex_hull
+            if fot.geom_type == "MultiPolygon":
+                fot = max(fot.geoms, key=lambda g: g.area)
+            if fot.geom_type != "Polygon" or fot.area < 1e-6:
+                fot = MultiPoint([q for l in L for q in l[:, :2]]).convex_hull.buffer(0.001)
+            fot = fot.simplify(0.001)
+            ring = list(fot.exterior.coords)[:-1]
+            h = float(hoyde or 0.9)
+            n = len(ring)
+            V = np.array([[x, y, 0.0] for x, y in ring] + [[x, y, h] for x, y in ring], float)
+            import shapely
+            tri = shapely.delaunay_triangles(Polygon(ring)) if hasattr(shapely, "delaunay_triangles") else None
+            F = []
+            pos = {tuple(np.round(q, 6)): i for i, q in enumerate(ring)}
+            for t in (getattr(tri, "geoms", []) if tri is not None else []):
+                if not fot.buffer(1e-6).contains(t.centroid):
+                    continue
+                c = [pos.get(tuple(np.round(q, 6))) for q in list(t.exterior.coords)[:3]]
+                if None in c:
+                    continue
+                F.append([c[0], c[2], c[1]])
+                F.append([c[0] + n, c[1] + n, c[2] + n])
+            for i in range(n):
+                j = (i + 1) % n
+                F.append([i, j, j + n])
+                F.append([i, j + n, i + n])
+            F = np.array(F, int)
+        for t in self.f.by_type(klasse):
+            if t.Name == navn:
+                return t
+        t = API("root.create_entity", self.f, ifc_class=klasse, name=navn)
+        rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V.tolist()], faces=[F.tolist()])
+        API("geometry.assign_representation", self.f, product=t, representation=rep)
+        self._pset(t, "ViddeArch_Import", {"Kilde": os.path.basename(sti), "Blokk": str(blokk or "*")})
+        if flate2d:
+            linjer = [[[round(float(x), 5), round(float(y), 5)] for x, y in l[:, :2]] for l in flate2d][:20000]
+            self._pset(t, "ViddeArch_Plansymbol", {"Linjer": json.dumps(linjer, separators=(",", ":"))})
+            try:
+                import ifcopenshell.util.representation as urep
+                kont = urep.get_context(self.f, "Plan", "Annotation", "PLAN_VIEW")
+                if kont is not None:
+                    P = self.tilp
+                    items = [self.f.createIfcPolyline([self.f.createIfcCartesianPoint((P(x), P(y))) for x, y in l]) for l in linjer[:4000]]
+                    r2 = self.f.createIfcShapeRepresentation(kont, "Annotation", "Curve2D", [self.f.createIfcGeometricCurveSet(items)])
+                    API("geometry.assign_representation", self.f, product=t, representation=r2)
+            except Exception:
+                pass
+        return t
+
+    def plansymbol(self, el):
+        """2D-symbolet fra produsentens tegning, i verdens koordinater (meter), eller None."""
+        t = uel.get_type(el)
+        d = (uel.get_pset(t, "ViddeArch_Plansymbol") or {}) if t is not None else {}
+        if not d.get("Linjer"):
+            return None
+        try:
+            linjer = json.loads(d["Linjer"])
+        except Exception:
+            return None
+        m = upl.get_local_placement(el.ObjectPlacement).copy()
+        m[:3, 3] *= self.skala
+        ut = []
+        for l in linjer:
+            q = np.c_[np.array(l, float), np.zeros(len(l)), np.ones(len(l))] @ m.T
+            ut.append(q[:, :2])
+        return ut
+
     def importer_forhandsvis(self, sti):
         """Hva filen inneholder: for IFC listen over objekter og typer, for nett størrelsen."""
         ext = os.path.splitext(sti)[1].lower()
+        if ext in CAD:
+            return self._cad_forhandsvis(sti)
         if ext == ".ifc":
             f = ifcopenshell.open(sti)
             ut = []
@@ -155,7 +299,7 @@ class Import:
         self._pset(t, "ViddeArch_Import", {"Kilde": os.path.basename(sti)})
         return t
 
-    def importer(self, sti, punkt, etasje_id, valgte=None, navn=None, enhet=1.0, opp="z", vinkel=0.0):
+    def importer(self, sti, punkt, etasje_id, valgte=None, navn=None, enhet=1.0, opp="z", vinkel=0.0, hoyde=None):
         """Importerer fra fil og plasserer ved punktet i etasjen. IFC: de valgte objektene/typene (alle om ingen er valgt)."""
         ext = os.path.splitext(sti)[1].lower()
         e, kote, _ = self._etasje_info(etasje_id)
@@ -187,6 +331,18 @@ class Import:
                     plasser(el, dx)
                     nye.add(el.GlobalId)
                     dx += 1.2
+            elif ext in CAD:
+                blokker = valgte or ["*"]
+                dx = 0.0
+                for bk in blokker:
+                    info = next((b for b in self._cad_forhandsvis(sti)["blokker"] if b["id"] == str(bk)), None)
+                    nv = navn if (navn and len(blokker) == 1) else ((info or {}).get("navn") if bk != "*" else None) or os.path.splitext(os.path.basename(sti))[0]
+                    t = self._cad_type(sti, bk, nv, enhet, hoyde)
+                    el = API("root.create_entity", self.f, ifc_class="IfcFurniture", name=t.Name)
+                    API("type.assign_type", self.f, related_objects=[el], relating_type=t)
+                    plasser(el, dx)
+                    nye.add(el.GlobalId)
+                    dx += 1.2
             else:
                 t = self._mesh_type(sti, navn or os.path.splitext(os.path.basename(sti))[0], enhet, opp)
                 el = API("root.create_entity", self.f, ifc_class="IfcFurniture", name=t.Name)
@@ -211,10 +367,11 @@ class Import:
                         except Exception:
                             meta = {}
                     ut.append({"fil": os.path.join(mappe, n), "navn": meta.get("navn") or os.path.splitext(n)[0], "kategori": meta.get("kategori") or "Importert",
-                               "enhet": meta.get("enhet", 1.0), "opp": meta.get("opp", "z"), "storrelse": meta.get("storrelse")})
+                               "enhet": meta.get("enhet", 1.0), "opp": meta.get("opp", "z"), "storrelse": meta.get("storrelse"),
+                               "valgte": meta.get("valgte"), "hoyde": meta.get("hoyde")})
         return {"objekter": ut}
 
-    def legg_i_bibliotek(self, sti, mappe, navn, kategori="Importert", enhet=1.0, opp="z"):
+    def legg_i_bibliotek(self, sti, mappe, navn, kategori="Importert", enhet=1.0, opp="z", valgte=None, hoyde=None):
         os.makedirs(mappe, exist_ok=True)
         mal = os.path.join(mappe, os.path.basename(sti))
         if os.path.abspath(sti) != os.path.abspath(mal):
@@ -229,7 +386,15 @@ class Import:
             st = self.importer_forhandsvis(mal).get("storrelse")
         except Exception:
             pass
-        json.dump({"navn": navn, "kategori": kategori, "enhet": enhet, "opp": opp, "storrelse": st}, open(mal + ".json", "w"))
+        if mal.lower().endswith(CAD):
+            # én tegning kan gi flere bibliotekdeler (én per blokk): metadata per blokk-valg
+            base, ext_ = os.path.splitext(mal)
+            if valgte and len(valgte) == 1 and valgte[0] != "*":
+                ny = f"{base} – {''.join(c for c in navn if c.isalnum() or c in ' -_')}{ext_}"
+                if not os.path.exists(ny):
+                    shutil.copy2(mal, ny)
+                mal = ny
+        json.dump({"navn": navn, "kategori": kategori, "enhet": enhet, "opp": opp, "storrelse": st, "valgte": valgte, "hoyde": hoyde}, open(mal + ".json", "w"))
         return {"fil": mal}
 
 

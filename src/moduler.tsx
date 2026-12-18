@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { t } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-export type ImportValg = { sti: string; valgte?: string[]; navn?: string; enhet: number; opp: "z" | "y" };
+export type ImportValg = { sti: string; valgte?: string[]; navn?: string; enhet: number; opp: "z" | "y"; hoyde?: number };
 
 const PORTALER: [string, string][] = [["BIMobject", "https://www.bimobject.com"], ["Sketchfab (glTF)", "https://sketchfab.com/search?features=downloadable&type=models"], ["Poly Haven (modeller)", "https://polyhaven.com/models"]];
 
@@ -18,8 +18,10 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
   const [kategori, settKategori] = useState("Importert");
   const [lagre, settLagre] = useState(true);
   const [feil, settFeil] = useState("");
+  const [hoyde, settHoyde] = useState("900");
+  const cad = info && (info.format === "dwg" || info.format === "dxf");
   const velg = async () => {
-    const s = await window.vidde.velgFil([{ name: t("3D-objekter"), extensions: ["ifc", "glb", "gltf", "obj"] }]);
+    const s = await window.vidde.velgFil([{ name: t("3D-objekter"), extensions: ["ifc", "dwg", "dxf", "glb", "gltf", "obj"] }]);
     if (s) settSti(s);
   };
   useEffect(() => { if (!start) velg(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -31,6 +33,7 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
     motor("importerVis", { sti }).then((r) => {
       settInfo(r);
       if (r.storrelse) { const m = Math.max(...r.storrelse); settEnhet(m > 50 ? 0.001 : m > 5 ? 0.01 : 1); }
+      if (r.blokker) { settEnhet(r.enhet || 0.001); const forst = r.blokker.find((b: any) => b.id !== "*") || r.blokker[0]; settValgte(new Set([forst.id])); if (forst.id !== "*") settNavn(forst.navn); }
       if (r.objekter) settValgte(new Set(r.objekter.filter((o: any) => /Furniture|Sanitary|Appliance|Light|Proxy/.test(o.klasse)).map((o: any) => o.id)));
     }).catch((e) => settFeil(String(e.message)));
   }, [sti, motor]);
@@ -38,18 +41,19 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
   const ok = async () => {
     if (!sti) return;
     let fil = sti;
+    const h = cad ? (parseFloat(hoyde) || 900) / 1000 : undefined;
     if (lagre && info?.format !== "ifc") {
       const mappe = await (window.vidde as any).bibliotekMappe();
-      fil = (await motor("leggIBibliotek", { sti, mappe, navn, kategori, enhet, opp })).fil;
+      fil = (await motor("leggIBibliotek", { sti, mappe, navn, kategori, enhet, opp, valgte: cad ? [...valgte] : undefined, hoyde: h })).fil;
     }
-    plasser({ sti: fil, valgte: info?.format === "ifc" ? [...valgte] : undefined, navn, enhet, opp });
+    plasser({ sti: fil, valgte: info?.format === "ifc" || cad ? [...valgte] : undefined, navn, enhet, opp, hoyde: h });
     lukk();
   };
   return (
     <div className="va-dialog-bak" onClick={lukk}>
       <div className="va-dialog" style={{ width: 600 }} onClick={(e) => e.stopPropagation()}>
         <h3>{t("Importer møbler og utstyr")}</h3>
-        <p className="va-tom">{t("IFC fra produsenter og BIM-portaler beholder egenskaper og typer. OBJ og glTF/GLB blir trekantnett.")}</p>
+        <p className="va-tom">{t("IFC fra produsenter og BIM-portaler beholder egenskaper og typer. DWG og DXF: velg blokken – 3D-flater blir formen, 2D-linjene blir plansymbolet. OBJ og glTF/GLB blir trekantnett.")}</p>
         <div className="va-knapperad"><button onClick={velg}>{t("Velg fil …")}</button><span className="va-tom">{sti || t("Ingen fil valgt")}</span></div>
         <div className="va-knapperad"><span className="va-tom">{t("Finn objekter")}:</span>{PORTALER.map(([n, u]) => <button key={u} className="va-lenke" onClick={() => window.vidde.ekstern(u)}>{n} ↗</button>)}</div>
         {feil && <p className="va-advarsel">{feil}</p>}
@@ -59,7 +63,21 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
             {info.objekter.map((o: any) => <li key={o.id}><label className="va-hake"><input type="checkbox" checked={valgte.has(o.id)} onChange={(e) => { const s = new Set(valgte); e.target.checked ? s.add(o.id) : s.delete(o.id); settValgte(s); }} />{o.navn} <small className="va-tom">{o.klasse}</small></label></li>)}
           </ul>
         </>}
-        {info && info.format !== "ifc" && <>
+        {cad && <>
+          <h4>{t("Blokker i tegningen")}</h4>
+          <ul className="va-sjekkliste">
+            {info.blokker.map((b: any) => <li key={b.id}><label className="va-hake"><input type="checkbox" checked={valgte.has(b.id)} onChange={(e) => { const s = new Set(valgte); e.target.checked ? s.add(b.id) : s.delete(b.id); settValgte(s); if (e.target.checked && s.size === 1 && b.id !== "*") settNavn(b.navn); }} />{b.id === "*" ? t("Hele tegningen") : b.navn} <small className="va-tom">{b.flater ? t("3D, {0} flater", b.flater) : t("2D, {0} linjer", b.linjer)}</small></label></li>)}
+          </ul>
+          {info.solider > 0 && <p className="va-advarsel">{t("Tegningen har {0} 3D-solider (ACIS). De kommer ikke med ennå – 2D-linjene og 3D-flatene gjør det.", info.solider)}</p>}
+          <div className="va-to-kol">
+            <label>{t("Navn")}<input value={navn} onChange={(e) => settNavn(e.target.value)} /></label>
+            <label>{t("Kategori")}<input value={kategori} onChange={(e) => settKategori(e.target.value)} /></label>
+            <label title={info.enhetFraFil ? t("Hentet fra tegningen") : t("Anslått ut fra størrelsen – kontroller")}>{t("Enhet i filen")}<select value={enhet} onChange={(e) => settEnhet(+e.target.value)}><option value={0.001}>mm</option><option value={0.01}>cm</option><option value={1}>m</option><option value={0.0254}>{t("tommer")}</option></select></label>
+            <label title={t("Brukes når blokken bare har 2D-linjer: omrisset løftes til denne høyden, og 2D-symbolet vises i planen")}>{t("Høyde for 2D-blokker")}<input type="number" value={hoyde} onChange={(e) => settHoyde(e.target.value)} /></label>
+          </div>
+          <label className="va-hake"><input type="checkbox" checked={lagre} onChange={(e) => settLagre(e.target.checked)} />{t("Legg i Mitt bibliotek")}</label>
+        </>}
+        {info && info.format !== "ifc" && !cad && <>
           <div className="va-to-kol">
             <label>{t("Navn")}<input value={navn} onChange={(e) => settNavn(e.target.value)} /></label>
             <label>{t("Kategori")}<input value={kategori} onChange={(e) => settKategori(e.target.value)} /></label>
@@ -69,7 +87,7 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
           {st && <p className="va-tom">{t("Størrelse")}: {st[0]} × {opp === "y" ? st[2] : st[1]} × {opp === "y" ? st[1] : st[2]} mm · {info.trekanter} {t("trekanter")}</p>}
           <label className="va-hake"><input type="checkbox" checked={lagre} onChange={(e) => settLagre(e.target.checked)} />{t("Legg i Mitt bibliotek")}</label>
         </>}
-        <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!info || (info.format === "ifc" && !valgte.size)} onClick={ok}>{t("Plasser i planen")}</button></div>
+        <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!info || ((info.format === "ifc" || cad) && !valgte.size)} onClick={ok}>{t("Plasser i planen")}</button></div>
       </div>
     </div>
   );

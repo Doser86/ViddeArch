@@ -263,6 +263,16 @@ class Tegning:
         for eid, (klasse, v, f, el) in nett.items():
             if el.GlobalId in kun_kjerne:
                 continue
+            # importerte objekter med produsentens 2D-symbol: symbolet tegnes i stedet for formen sett ovenfra
+            try:
+                sym = self.plansymbol(el) if hasattr(self, "plansymbol") and v[:, 2].min() < zc else None
+            except Exception:
+                sym = None
+            if sym:
+                for q in sym:
+                    for i_ in range(len(q) - 1):
+                        prim.append({"t": "linje", "a": tuple(q[i_]), "b": tuple(q[i_ + 1]), "lag": "symbol", "el": el.GlobalId})
+                continue
             if klasse in UTEN_KUTT or klasse.startswith("IfcRoof") or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
             if v[:, 2].min() >= zc:

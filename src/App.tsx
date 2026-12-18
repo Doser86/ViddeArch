@@ -1582,7 +1582,7 @@ export default function App() {
         {verktoy === "objekt" && <>
           <Felt tittel={t("Bibliotek")}><Objektvelger kategorier={{ ...biblKat, ...(mittBibl.length ? { [t("Mitt bibliotek")]: mittBibl.map((o) => ({ navn: o.navn, farge: [0.8, 0.8, 0.82], deler: o.storrelse ? [[0, 0, 0, o.storrelse[0] * o.enhet, (o.opp === "y" ? o.storrelse[2] : o.storrelse[1]) * o.enhet, (o.opp === "y" ? o.storrelse[1] : o.storrelse[2]) * o.enhet]] : [[0, 0, 0, 0.6, 0.6, 0.6]] })) } : {}) }}
             verdi={forslagImport.current ? forslagImport.current.navn || "" : param.objekt}
-            sett={(v) => { const m = mittBibl.find((o) => o.navn === v); forslagImport.current = m ? { sti: m.fil, navn: m.navn, enhet: m.enhet, opp: m.opp } : null; settParam({ ...param, objekt: m ? param.objekt : v }); settOmtegn((x) => x + 1); }} /></Felt>
+            sett={(v) => { const m = mittBibl.find((o) => o.navn === v); forslagImport.current = m ? { sti: m.fil, navn: m.navn, enhet: m.enhet, opp: m.opp, valgte: m.valgte || undefined, hoyde: m.hoyde ?? undefined } : null; settParam({ ...param, objekt: m ? param.objekt : v }); settOmtegn((x) => x + 1); }} /></Felt>
           <button className="va-lenke" onClick={() => settImportDialog({})}>{t("Importer …")}</button>
           <label>{t("Vinkel")}<input type="number" step="90" value={param.objektVinkel} onChange={(e) => settParam({ ...param, objektVinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>
         </>}
