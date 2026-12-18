@@ -142,6 +142,12 @@ class Tegneverktoy:
                 el = self.f.by_guid(gid)
                 if el.is_a("IfcOpeningElement") or getattr(el, "FillsVoids", None):
                     continue
+                if self._anno_punkter(el) is not None:
+                    if kopi:
+                        el = API("root.copy_class", self.f, product=el)
+                    self._transformer_anno(el, sp)
+                    berort.add(el.GlobalId)
+                    continue
                 if kopi:
                     el = self._kopi_med_form(el)
                 if el.is_a("IfcWall") and self._vegg_akse(el):

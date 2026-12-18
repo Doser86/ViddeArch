@@ -521,7 +521,7 @@ export default function App() {
     if (!etasjeRef.current || !tf.current) return;
     try { const r = await motor("annotasjoner", { etasje: etasjeRef.current }); tf.current.settAnnotasjoner(r.annotasjoner); } catch { /* ingen modell ennå */ }
   }, [motor]);
-  useEffect(() => { hentAnnotasjoner(); }, [etasjeId, status?.sti, hentAnnotasjoner]);
+  useEffect(() => { hentAnnotasjoner(); }, [etasjeId, status, geoTeller, hentAnnotasjoner]);
   // Plantegningen (2D-symboler som på arket) hentes på nytt når modellen, etasjen eller kutthøyden endres
   useEffect(() => {
     if (!tf.current) return;
@@ -1010,8 +1010,9 @@ export default function App() {
             <h3>{t("Egenskaper")}</h3>
             {!valgt.length && <p className="va-tom">{t("Ingenting valgt")}</p>}
             {valgt.length > 1 && <p className="va-tom">{t("{0} valgt", valgt.length)}</p>}
-            {valgt.length === 1 && <button className="va-lenke" onClick={async () => { const r = await motor("sammeType", { id: valgt[0] }); tf.current?.settValgt(r.ids); }}>{t("Velg alle av samme type")}</button>}
-            {egenskaper && <Egenskapsvisning e={egenskaper} kjor={kjor} />}
+            {valgt.length === 1 && !tf.current?.erAnno(valgt[0]) && <button className="va-lenke" onClick={async () => { const r = await motor("sammeType", { id: valgt[0] }); tf.current?.settValgt(r.ids); }}>{t("Velg alle av samme type")}</button>}
+            {valgt.length === 1 && tf.current?.erAnno(valgt[0]) && <Anno2DPanel a={tf.current.annoAv(valgt[0])!} etasje={etasjeId} kjor={kjor} />}
+            {egenskaper && !(valgt.length === 1 && tf.current?.erAnno(valgt[0])) && <Egenskapsvisning e={egenskaper} kjor={kjor} />}
             {valgt.length > 0 && !!elektro?.kurser?.length && (elektro.punkter.concat(elektro.kabler).some((p: any) => valgt.includes(p.id) && p.symbol !== "tavle")) && (
               <label className="va-tf"><span>{t("Kurs")}</span>
                 <select value={(elektro.punkter.concat(elektro.kabler).find((p: any) => valgt.includes(p.id)) || {}).kurs || ""}
@@ -1617,4 +1618,29 @@ function Aapningsegenskaper({ p, sett, dor }: { p: any; sett: (x: any) => void; 
       <label>{t("U-verdi (W/m²K)")}<input value={p.aU} placeholder={dor ? "1,2" : "0,8"} onChange={(e) => sett({ aU: e.target.value })} /></label>
       {dor && <label className="va-hake"><input type="checkbox" checked={p.aTilg} onChange={(e) => sett({ aTilg: e.target.checked })} />{t("Universelt utformet (tilgjengelig)")}</label>}
     </div>}</span>;
+}
+
+const ANNONAVN: Record<string, string> = { tekst: "Tekst", linje: "Linje", bue: "Bue", skravur: "Skravur", maal: "Mål", kote: "Kotemål", etikett: "Etikett", sky: "Revisjonssky",
+  nordpil: "Nordpil", vinkel: "Vinkelmål", radius: "Radiusmål", sone: "Tilgjengelighet", snitt: "Snitt", grense: "Eiendomsgrense", nabobygg: "Nabobygg", vei: "Vei" };
+/** Infoboks for valgt 2D-element: type, tekst som kan endres, lengde/areal og sletting. Flytt, kopier, roter og speil virker som for andre deler. */
+function Anno2DPanel({ a, etasje, kjor }: { a: { id?: string; art: string; punkter: number[][]; tekst: string; situasjon?: boolean }; etasje: string | null; kjor: (c: string, x?: any) => Promise<any> }) {
+  const [tekst, settTekst] = useState(a.tekst);
+  useEffect(() => { settTekst(a.tekst); }, [a.id, a.tekst]);
+  const harTekst = ["tekst", "etikett", "sky", "nabobygg", "grense", "vei"].includes(a.art);
+  const P = a.punkter; let lengde = 0; for (let i = 0; i + 1 < P.length; i++) lengde += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+  const lukket = ["skravur", "sky", "grense", "nabobygg"].includes(a.art) && P.length > 2;
+  if (lukket) lengde += Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]);
+  const areal = lukket ? Math.abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 : 0;
+  const tall = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
+  return <div className="va-infoboks">
+    <div className="va-tf"><span>{t("Type")}</span><b>{t(ANNONAVN[a.art] || a.art)}</b></div>
+    {harTekst && <label className="va-tf"><span>{a.situasjon ? t("Navn") : t("Tekst")}</span>
+      <input value={tekst} onChange={(e) => settTekst(e.target.value)} onBlur={() => { if (tekst !== a.tekst && a.id) kjor("endreAnnotasjon", { id: a.id, tekst, etasje }); }}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></label>}
+    {a.art === "kote" && <div className="va-tf"><span>{t("Kote")}</span><b>{a.tekst}</b></div>}
+    {P.length >= 2 && a.art !== "maal" && <div className="va-tf"><span>{t("Lengde")}</span><b>{tall(lengde)} m</b></div>}
+    {lukket && <div className="va-tf"><span>{t("Areal")}</span><b>{tall(areal)} m²</b></div>}
+    {P.length === 1 && <div className="va-tf"><span>{t("Punkt")}</span><b>X {Math.round(P[0][0] * 1000)} · Y {Math.round(P[0][1] * 1000)}</b></div>}
+    <p className="va-dempet"><small>{t("Flytt, kopier, roter og speil virker som for andre deler. Delete sletter.")}</small></p>
+  </div>;
 }

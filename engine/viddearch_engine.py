@@ -57,6 +57,7 @@ from situasjon import Situasjon  # noqa: E402
 from lag import Lag  # noqa: E402
 from bruksenheter import Bruksenheter  # noqa: E402
 from penner import Penner  # noqa: E402
+from anno2d import Anno2D  # noqa: E402
 
 VERSJON = "0.14.0"
 API = ifcopenshell.api.run
@@ -81,7 +82,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -686,6 +687,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             berort = set()
             for gid in ids:
                 el = self.f.by_guid(gid)
+                if self._transformer_anno(el, lambda p: (p[0] + float(dx), p[1] + float(dy))):
+                    berort.add(gid)
+                    continue
                 if el.is_a("IfcOpeningElement") or not getattr(el, "ObjectPlacement", None):
                     continue
                 # Dør/vindu flyttes med åpningen sin
@@ -1028,6 +1032,7 @@ KOMMANDOER = {
     "eksporter": lambda a: h_eksporter(a),
     "annotasjon": lambda a: {**M.lagre_annotasjon(a["etasje"], a["art"], a["punkter"], a.get("tekst"), a.get("hoyde"), a.get("ekstra")), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "annotasjoner": lambda a: {"annotasjoner": M.annotasjoner(a["etasje"])},
+    "endreAnnotasjon": lambda a: {**M.endre_annotasjon(a["id"], a.get("tekst"), a.get("punkter")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0)), "tegninger": M.tegninger(), "status": M.status()},
     "underlag": lambda a: M.underlag(a["sti"]),

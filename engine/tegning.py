@@ -528,6 +528,15 @@ class Tegning:
                     z = self._kote_for(e, d, pts[0])
                     rad.update({"hoyde": z, "tekst": self.kotetekst(z, d.get("Tekst") or ""), "assosiativ": d.get("Hoyde") is None})
                 ut.append(rad)
+        # situasjonselementene hører til laveste etasje i tegneflaten, så de kan velges, flyttes og slettes der
+        try:
+            if self.etasjer() and self.etasjer()[0]["id"] == etasje_id:
+                sit = self.situasjon()
+                for art, liste in sit.items():
+                    for x in liste:
+                        ut.append({"id": x["id"], "art": art, "punkter": x["punkter"], "tekst": x.get("navn") or "", "hoyde": x.get("hoyde"), "situasjon": True})
+        except Exception:
+            pass
         return ut + self.akser()
 
     # ---------------------------------------------------------------- snitt og fasade

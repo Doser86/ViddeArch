@@ -190,7 +190,7 @@ export class Tegneflate {
       const [x, y] = this.hoyreNed; this.hoyreNed = null;
       if (Math.hypot(e.clientX - x, e.clientY - y) > 4) return;
       if (this.punkter.length) { this.avsluttTegning(); return; }
-      const id = this.treffId(e);
+      const id = this.annoVed(e) || this.treffId(e);
       if (id && !this.valgt.has(id)) this.settValgt([id]);
       this.h.kontekst?.(e.clientX, e.clientY, id || null);
     });
@@ -409,6 +409,7 @@ export class Tegneflate {
     this.valgt = new Set(ids);
     for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, true); }
     if (this.planGruppe) { this.oppdaterSynlighet(); this.oppdaterPlanValg(); }
+    if (this.annoListe.length) this.settAnnotasjoner(this.annoListe as any);
     this.h.velg([...this.valgt]);
     this.rendre();
   }
@@ -523,15 +524,55 @@ export class Tegneflate {
 
   private annoGruppe = new THREE.Group();
   private annoTekster: { p: THREE.Vector3; tekst: string }[] = [];
+  /** 2D-elementene i etasjen (tekst, linjer, mål, koter, skyer, situasjon) – til treff, valg og markering */
+  annoListe: { id?: string; art: string; punkter: number[][]; tekst: string; situasjon?: boolean }[] = [];
+  erAnno(id: string) { return this.annoListe.some((a) => a.id === id); }
+  annoAv(id: string) { return this.annoListe.find((a) => a.id === id) || null; }
+  /** Avstand i meter fra punktet til 2D-elementet (linjer, kanter og innsettingspunkt). */
+  private annoAvstand(a: { art: string; punkter: number[][] }, x: number, y: number) {
+    const P = a.punkter; if (!P.length) return Infinity;
+    const seg = (p: number[], q: number[]) => { const dx = q[0] - p[0], dy = q[1] - p[1]; const L2 = dx * dx + dy * dy; let t = L2 > 1e-12 ? ((x - p[0]) * dx + (y - p[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(x - (p[0] + t * dx), y - (p[1] + t * dy)); };
+    let d = Math.min(...P.map((p) => Math.hypot(x - p[0], y - p[1])));
+    for (let i = 0; i + 1 < P.length; i++) d = Math.min(d, seg(P[i], P[i + 1]));
+    if (["skravur", "sky", "grense", "nabobygg"].includes(a.art) && P.length > 2) d = Math.min(d, seg(P[P.length - 1], P[0]));
+    if (a.art === "sone" && P.length >= 2) { const [p, q] = P; d = Math.min(d, seg(p, [q[0], p[1]]), seg([q[0], p[1]], q), seg(q, [p[0], q[1]]), seg([p[0], q[1]], p)); }
+    if (a.art === "maal" && P.length === 3) { const [p, q, r] = P; const dx = q[0] - p[0], dy = q[1] - p[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L; const off = (r[0] - p[0]) * nx + (r[1] - p[1]) * ny; d = Math.min(d, seg([p[0] + nx * off, p[1] + ny * off], [q[0] + nx * off, q[1] + ny * off])); }
+    return d;
+  }
+  /** Nærmeste 2D-element ved markøren i plan, innenfor 8 skjermpunkter (tekst og punktelementer: 14). */
+  private annoVed(e: PointerEvent | MouseEvent): string | undefined {
+    if (this.modus !== "plan") return undefined;
+    const p = this.planPunkt(e); if (!p) return undefined;
+    const mpp = this.meterPerPx(); let best: string | undefined; let bd = Infinity;
+    for (const a of this.annoListe) {
+      if (!a.id || a.art === "akse") continue;
+      const tol = (["tekst", "kote", "nordpil", "etikett"].includes(a.art) ? 14 : 8) * mpp;
+      const d = this.annoAvstand(a, p.x, p.y);
+      if (d <= tol && d < bd) { bd = d; best = a.id; }
+    }
+    return best;
+  }
   settAnnotasjoner(liste: { art: string; punkter: number[][]; tekst: string }[]) {
+    this.annoListe = liste as any;
     this.hjelp.remove(this.annoGruppe);
     this.annoGruppe.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
     this.annoGruppe = new THREE.Group(); this.annoTekster = [];
     const z = (this.etasje?.kote ?? 0) + 0.05; const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
     const rodMat = new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false });
     const linjeRod = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), rodMat); l.renderOrder = 8; this.annoGruppe.add(l); };
-    const linje = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), mat); l.renderOrder = 8; this.annoGruppe.add(l); };
-    for (const a of liste) {
+    const valgtMat = new THREE.LineBasicMaterial({ color: 0x6366f1, depthTest: false });
+    let aktiv = mat;
+    const linje = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), aktiv); l.renderOrder = 8; this.annoGruppe.add(l); };
+    for (const a of liste as any[]) {
+      aktiv = a.id && this.valgt.has(a.id) ? valgtMat : mat;
+      if (a.situasjon) {
+        // situasjonselementet tegnes av plantegningen; her vises bare markeringen når det er valgt
+        if (aktiv === valgtMat) { for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]); if (a.art !== "vei" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]); }
+        continue;
+      }
+      if (aktiv === valgtMat && ["tekst", "kote", "nordpil"].includes(a.art) && a.punkter.length) {
+        const [x, y] = a.punkter[0]; const r = 0.15; linje([x - r, y - r], [x + r, y - r]); linje([x + r, y - r], [x + r, y + r]); linje([x + r, y + r], [x - r, y + r]); linje([x - r, y + r], [x - r, y - r]);
+      }
       if (a.art === "maal" && a.punkter.length === 3) {
         const [p, q, r] = a.punkter; const dx = q[0] - p[0], dy = q[1] - p[1]; const L = Math.hypot(dx, dy); if (L < 1e-6) continue;
         const nx = -dy / L, ny = dx / L; const off = (r[0] - p[0]) * nx + (r[1] - p[1]) * ny;
@@ -1199,6 +1240,16 @@ export class Tegneflate {
       const berort = !(x1 < ax || x0 > bx || y1 < ay || y0 > by);
       if (kryss ? berort : inne) ut.push(el.pakke.id);
     }
+    if (this.modus === "plan") {
+      const z = this.etasje ? this.etasje.kote : 0;
+      for (const a of this.annoListe) {
+        if (!a.id || a.art === "akse" || !a.punkter.length) continue;
+        const sp = a.punkter.map((q) => { const v = new THREE.Vector3(q[0], q[1], z).project(kam); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; });
+        const alleInne = sp.every(([sx, sy]) => sx >= ax && sx <= bx && sy >= ay && sy <= by);
+        const noen = sp.some(([sx, sy]) => sx >= ax && sx <= bx && sy >= ay && sy <= by);
+        if (kryss ? noen : alleInne) ut.push(a.id);
+      }
+    }
     this.settValgt(st.shift ? [...new Set([...this.valgt, ...ut])] : ut);
   }
 
@@ -1218,7 +1269,7 @@ export class Tegneflate {
   }
 
   private velgVed(e: PointerEvent) {
-    const id = this.treffId(e);
+    const id = this.annoVed(e) || this.treffId(e);
     if (!id) {
       if (this.modus === "plan") this.rammeStart = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
       else if (!e.shiftKey) this.settValgt([]);

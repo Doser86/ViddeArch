@@ -436,6 +436,9 @@ class Del2:
             berort = set()
             for gid in ids:
                 el = self.f.by_guid(gid)
+                if self._transformer_anno(el, lambda p: (M @ np.array([p[0], p[1], 0.0, 1.0]))[:2]):
+                    berort.add(gid)
+                    continue
                 if not getattr(el, "ObjectPlacement", None):
                     continue
                 m = upl.get_local_placement(el.ObjectPlacement).copy()
@@ -471,6 +474,11 @@ class Del2:
             for gid in ids:
                 el = self.f.by_guid(gid)
                 if el.is_a("IfcOpeningElement") or getattr(el, "FillsVoids", None):
+                    continue
+                if self._anno_punkter(el) is not None:
+                    ny = API("root.copy_class", self.f, product=el)
+                    self._transformer_anno(ny, lambda p: (p[0] + float(dx), p[1] + float(dy)))
+                    nye.add(ny.GlobalId)
                     continue
                 ny = self._kopi_med_form(el)
                 m = upl.get_local_placement(ny.ObjectPlacement).copy()
