@@ -80,6 +80,7 @@ TILFELLER = [
     ("avrundVegghjorne", {"id1": "finnesikke", "id2": "x", "radius": 1}), ("avrundVegghjorne", {"id1": "a", "id2": "a", "radius": 0}),
     ("trimLinje", {"id": "finnesikke", "punkt": [0, 0]}), ("trimLinje", {"punkt": [0, 0]}),
     ("nyttArbeidsark", {"navn": ""}), ("endreArbeidsark", {"id": "x", "navn": "y"}), ("slettArbeidsark", {"id": "x"}), ("planvisning", {"etasje": "finnesikke"}), ("annotasjon", {"etasje": "finnesikke", "art": "linje", "punkter": [[0, 0], [1, 1]]}),
+    ("etikettTekst", {"punkt": [99, 99], "etasje": "finnesikke", "innhold": "sjikt"}),
     ("leggBildePaaLayout", {"layout": "finnesikke", "data": "data:image/png;base64,AAAA"}), ("leggBildePaaLayout", {"layout": "x", "data": "tull"}),
     ("trekkInnDekke", {"id": "finnesikke"}), ("trekkInnDekke", {"id": VEGG}),
     ("trappehull", {}), ("trappehull", {"id": "finnesikke"}),

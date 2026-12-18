@@ -1001,6 +1001,8 @@ const O: Record<string, [string, string, string]> = {
   "Arbeidsarket finnes ikke lenger": ["The worksheet no longer exists", "Das Arbeitsblatt existiert nicht mehr", "Arkusz roboczy już nie istnieje"],
   "Arbeidsarket må ha et navn": ["The worksheet must have a name", "Das Arbeitsblatt muss einen Namen haben", "Arkusz roboczy musi mieć nazwę"],
   "Prosjektet har ingen etasje ennå": ["The project has no storey yet", "Das Projekt hat noch kein Geschoss", "Projekt nie ma jeszcze kondygnacji"],
+  "Materiale i sjiktet": ["Material of the layer", "Material der Schicht", "Materiał warstwy"],
+  "Pek på et sjikt inne i veggen for å få materialet i sjiktet": ["Point at a layer inside the wall to get the layer's material", "Zeigen Sie auf eine Schicht in der Wand, um ihr Material zu erhalten", "Wskaż warstwę wewnątrz ściany, aby uzyskać jej materiał"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

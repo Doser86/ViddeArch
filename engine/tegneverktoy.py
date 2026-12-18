@@ -344,7 +344,7 @@ class Tilleggsverktoy:
             tekst = d.get("Tekst") or ""
             if d.get("Element"):
                 try:
-                    tekst = self._etikett_innhold(self.f.by_guid(d["Element"]), d.get("Innhold") or "oppbygging")
+                    tekst = self._etikett_innhold(self.f.by_guid(d["Element"]), d.get("Innhold") or "oppbygging", d.get("Sjikt"))
                 except Exception:
                     pass
             linjer = tekst.split("\n")
@@ -352,8 +352,47 @@ class Tilleggsverktoy:
                 prim.append({"t": "tekst", "p": (b[0] + 0.1, b[1]), "tekst": l, "h": 2.5, "lag": "tekst", "anker": "start", "dy": i * 3.4})
         return prim
 
-    def _etikett_innhold(self, el, innhold="oppbygging"):
+    def _sjikt_ved(self, el, punkt, z=None):
+        """Nummeret på sjiktet i delen (vegg, dekke, tak) som punktet ligger i, eller None."""
+        info = self._lag_bruk(el) if hasattr(self, "_lag_bruk") else None
+        if info is None:
+            return None
+        D, O, start, lag = info
+        if z is None:
+            z = float(O[2])
+        f = float((np.array([float(punkt[0]), float(punkt[1]), float(z)]) - O) @ D)
+        c = start
+        for i, (_, t) in enumerate(lag):
+            if c - 1e-6 <= f <= c + t + 1e-6:
+                return i
+            c += t
+        return None
+
+    def _sjikt_tekst(self, el, nr):
+        for rel in getattr(el, "HasAssociations", []) or []:
+            if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
+                lag = rel.RelatingMaterial.ForLayerSet.MaterialLayers
+                if nr is None or not (0 <= int(nr) < len(lag)):
+                    return None
+                l = lag[int(nr)]
+                navn = (l.Name or (l.Material.Name if l.Material else "") or "Sjikt").strip()
+                t = self.tilm(l.LayerThickness or 0) * 1000
+                if t < 0.05:
+                    return navn
+                tall = f"{t:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+                import re
+                if re.search(r"(?<![\d,])" + re.escape(tall) + r"(?![\d,])", navn):
+                    return navn  # tykkelsen står allerede i navnet («Gips 12,5», «… 48×198 …»)
+                return f"{navn} {tall} mm"
+        return None
+
+    def _etikett_innhold(self, el, innhold="oppbygging", sjikt=None):
         """Teksten til en etikett, regnet ut fra delen hver gang tegningen lages (følger endringer i modellen)."""
+        if innhold == "sjikt":
+            tekst = self._sjikt_tekst(el, sjikt)
+            if tekst:
+                return tekst
+            innhold = "oppbygging"
         t = uel.get_type(el)
         psets = uel.get_psets(el) or {}
         def egenskap(navn):
@@ -415,8 +454,14 @@ class Tilleggsverktoy:
                     best = r
                     break
         if best is None:
-            return None, ""
-        return best.GlobalId, self._etikett_innhold(best, innhold)
+            return None, "", None
+        nr = None
+        if innhold == "sjikt":
+            kote = next((x["kote"] for x in self.etasjer() if x["id"] == etasje_id), 0.0)
+            nr = self._sjikt_ved(best, punkt, kote + 0.5)
+            if nr is None:
+                raise ValueError("Pek på et sjikt inne i veggen for å få materialet i sjiktet")
+        return best.GlobalId, self._etikett_innhold(best, innhold, nr), nr
 
     def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15):
         """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og glassfelt (IfcPlate) samlet i IfcCurtainWall."""

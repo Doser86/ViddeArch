@@ -416,7 +416,7 @@ export default function App() {
           }
           let ekstra: Record<string, string> | undefined;
           if (art === "detalj") { tekst = p.detaljNavn || ""; ekstra = { Nummer: p.detaljNr || "D1", Skala: String(p.detaljSkala || 10) }; settParam({ ...p, detaljNr: nesteDetalj(p.detaljNr || "D1") }); }
-          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold }; } catch { tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
+          if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold, ...(r.sjikt != null ? { Sjikt: r.sjikt } : {}) }; } catch (x: any) { if (x?.art === "bruker") { settFeil(t(x.message)); return; } tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
           if (art === "akse") {
             const [a2, b2] = punkter; const loddrett = Math.abs(b2[1] - a2[1]) > Math.abs(b2[0] - a2[0]);
             let navn = loddrett ? "1" : "A"; try { navn = (await motor("nesteAkse", { retning: loddrett ? "tall" : "bokstav" })).tekst; } catch { /* */ }
@@ -979,7 +979,7 @@ export default function App() {
           <label className="va-hake"><input type="checkbox" checked={param.bjUte} onChange={(e) => settParam({ ...param, bjUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
         {verktoy === "etikett" && <Felt tittel={t("Innhold")}><select value={param.etikettInnhold} onChange={(e) => settParam({ ...param, etikettInnhold: e.target.value })}>
-          <option value="oppbygging">{t("Type og oppbygging")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
+          <option value="oppbygging">{t("Type og oppbygging")}</option><option value="sjikt">{t("Materiale i sjiktet")}</option><option value="type">{t("Type")}</option><option value="merke">{t("Merke og størrelse (dør/vindu)")}</option>
           <option value="overflater">{t("Overflater (rom)")}</option><option value="uverdi">{t("U-verdi")}</option><option value="brann">{t("Brannklasse")}</option></select></Felt>}
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<input type="number" step="10" value={mm(param.rampeB)} onChange={(e) => settParam({ ...param, rampeB: (parseFloat(e.target.value) || 0) / 1000 })} /><i>mm</i></label>

@@ -66,7 +66,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.35.0"
+VERSJON = "0.36.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1154,7 +1154,7 @@ KOMMANDOER = {
     "flerkopi": lambda a: med_geometri(M.flerkopi(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
     "veggTilVegg": lambda a: med_geometri(M.vegg_til_vegg(a["id"], a["mal"])),
     "glassfasade": lambda a: med_geometri(M.glassfasade(a["p1"], a["p2"], a["etasje"], a.get("hoyde"), a.get("rute", 1.2), a.get("losholt"), a.get("profil", 0.06), a.get("dybde", 0.15))),
-    "etikettTekst": lambda a: dict(zip(("id", "tekst"), M.etikett_tekst(a["punkt"], a["etasje"], a.get("innhold", "oppbygging")))),
+    "etikettTekst": lambda a: dict(zip(("id", "tekst", "sjikt"), M.etikett_tekst(a["punkt"], a["etasje"], a.get("innhold", "oppbygging")))),
     "overflater": lambda a: M.overflateliste(),
     "hull": lambda a: med_geometri(M.hull(a["punkter"], a["etasje"])),
     "toppkobling": lambda a: {**M.sett_toppkobling(a["ids"], a.get("kobling", True)), "status": M.status()},
