@@ -1112,6 +1112,8 @@ const O: Record<string, [string, string, string]> = {
   "Skråstrek": ["Slash", "Schrägstrich", "Ukośnik"],
   "Pil": ["Arrow", "Pfeil", "Strzałka"],
   "Prikk": ["Dot", "Punkt", "Kropka"],
+  "Bytt gjennomgående vegg i hjørnet": ["Swap through-running wall at the corner", "Durchlaufende Wand an der Ecke tauschen", "Zamień ścianę przechodzącą w narożniku"],
+  "Markørens posisjon": ["Cursor position", "Cursorposition", "Pozycja kursora"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

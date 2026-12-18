@@ -111,6 +111,8 @@ export class Tegneflate {
   // pågående tegning
   private punkter: THREE.Vector3[] = [];
   private markor = new THREE.Vector3();
+  /** Punktet i planen der hurtigmenyen ble åpnet (for kommandoer som gjelder nærmeste hjørne o.l.). */
+  kontekstPunkt: [number, number] | null = null;
   private lengdeTekst = "";
   private forhand: THREE.Object3D | null = null;
   private festMerke: THREE.Mesh;
@@ -221,6 +223,7 @@ export class Tegneflate {
       if (Math.hypot(e.clientX - x, e.clientY - y) > 4) return;
       if (this.punkter.length) { this.avsluttTegning(); return; }
       const id = this.annoVed(e) || this.treffId(e);
+      const pp = this.planPunkt(e); this.kontekstPunkt = pp ? [pp.x, pp.y] : null;
       if (id && !this.valgt.has(id)) this.settValgt([id]);
       this.h.kontekst?.(e.clientX, e.clientY, id || null);
     });

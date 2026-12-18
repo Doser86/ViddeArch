@@ -70,8 +70,9 @@ from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
 from maalstil import Maalstil  # noqa: E402
+from veggskjot import Veggskjot  # noqa: E402
 
-VERSJON = "0.53.0"
+VERSJON = "0.54.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -94,7 +95,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -150,6 +151,15 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         self.ref = {}
         self.sti = sti
         self._etter_lasting()
+        # filer laget før 0.54 har gjærede hjørner: gjør dem om til butt-skjøt (slik vegger bygges)
+        rettet = 0
+        for w in self.f.by_type("IfcWall"):
+            try:
+                rettet += bool(self._butt_profil(w))
+            except Exception:
+                pass
+        if rettet:
+            self.endret = True
 
     def lagre(self, sti=None):
         sti = sti or self.sti
@@ -563,6 +573,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
     def _regenerer_vegg(self, w):
         try:
             API("geometry.regenerate_wall_representation", self.f, wall=w)
+        except Exception:
+            pass
+        try:
+            self._butt_profil(w)  # hjørner som butt-skjøt, ikke gjæring
         except Exception:
             pass
 
@@ -1422,6 +1436,7 @@ KOMMANDOER = {
     "trimLinje": lambda a: (lambda r: {**r[0], "geometri": M.geometri(sorted(r[1])), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()})(M.trim_linje(a.get("id"), a["punkt"])),
     "buetBjelke": lambda a: med_geometri(M.buet_profilbjelke(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"),
                                                           a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False))),
+    "byttGjennomgaende": lambda a: med_geometri(M.bytt_gjennomgaende(a.get("id"), a.get("punkt"))),
     "maalstil": lambda a: {"maalstil": M.maalstil_standard()},
     "settMaalstil": lambda a: {**M.sett_maalstil_standard(a.get("stil")), "status": M.status()},
     "endreMaal": lambda a: {**M.endre_maal(a.get("id"), a.get("stil"), a.get("plass"), a.get("tekstplass")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
@@ -1505,7 +1520,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

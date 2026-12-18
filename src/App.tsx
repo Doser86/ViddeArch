@@ -815,6 +815,7 @@ export default function App() {
       { navn: t("Avrund hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Avrund hjørner"), tekst: t("Gjelder alle hjørnene i flaten. Angre (Ctrl+Z) hvis resultatet ikke ble som ønsket."), enhet: "mm", verdi: "500", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000 }) }) },
       { navn: t("Hull i bjelke …"), av: valgt.length !== 1 || !/Beam/.test(tf.current?.klasseAv(valgt[0]) || ""), gjor: () => settBjh({ id: valgt[0], form: "rund", d: "110", b: "200", h: "120", avst: "1000", senter: "" }) },
       { navn: t("Hjørnevindu …"), av: valgt.length !== 2, gjor: () => settHjv({ ids: valgt, b1: "1500", b2: "1500", h: "1400", br: "800", plass: "senter" }) },
+      { navn: t("Bytt gjennomgående vegg i hjørnet"), av: valgt.length !== 1, gjor: () => kjor("byttGjennomgaende", { id: valgt[0] }) },
       { navn: t("Avrund vegghjørne …"), av: valgt.length !== 2, gjor: () => settSporsmal({ tittel: t("Avrund vegghjørne"), tekst: t("Velg to vegger som møtes i et hjørne. Veggene kortes inn og en buet vegg av samme type settes inn mellom dem. Radien måles til referanselinjen."), enhet: "mm", verdi: "1500", tall: true, ok: (v) => kjor("avrundVegghjorne", { id1: valgt[0], id2: valgt[1], radius: Number(v) / 1000 }) }) },
       { navn: t("Fas hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Fas hjørner"), tekst: t("Avstanden fra hjørnet langs hver kant."), enhet: "mm", verdi: "300", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000, fas: true }) }) },
       { skille: true, navn: "" },
@@ -904,6 +905,7 @@ export default function App() {
         { navn: t("Snu veggretning"), gjor: () => kjor("snuVegg", { ids }) },
         { navn: t("Referanselinje"), under: [["ute", "Ytterkant"], ["senter", "Senter"], ["inne", "Innerkant"]].map(([k, n]) => ({ navn: t(n), gjor: () => kjor("byttReferanse", { ids, ref: k }) })) },
         { navn: t("Del vegg"), gjor: () => settVerktoy("del") },
+        ...(ids.length === 1 ? [{ navn: t("Bytt gjennomgående vegg i hjørnet"), gjor: () => kjor("byttGjennomgaende", { id: ids[0], punkt: tf.current?.kontekstPunkt || undefined }) }] : []),
         ...(ids.length === 2 ? [{ navn: t("Hjørnevindu …"), gjor: () => settHjv({ ids, b1: "1500", b2: "1500", h: "1400", br: "800", plass: "senter" }) }] : []),
       ] as MenyPunkt[] : []),
       { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
@@ -1202,8 +1204,8 @@ export default function App() {
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
-        <span>X {mm(koord[0])} · Y {mm(koord[1])} mm</span>
-        <span>{t("{0} elementer", status?.antall ?? 0)}</span>
+        <span className="va-koord" title={t("Markørens posisjon")}><i>X</i><b>{mm(koord[0])}</b><i>Y</i><b>{mm(koord[1])}</b><i>mm</i></span>
+        <span className="va-fast-tall">{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
       </footer>

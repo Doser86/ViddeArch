@@ -469,3 +469,9 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-drakant { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 6; }
 .va-drakant:hover, .va-drakant.aktiv { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .va-verktoy-seksjon { font-size: calc(var(--va-verktoy-tekst, 10px) - 1px) !important; }
+
+/* statuslinjen: tall med fast bredde, så ingenting flytter seg når markøren beveger seg */
+.va-koord { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.va-koord b { display: inline-block; min-width: 8ch; text-align: right; font-weight: 400; }
+.va-koord i { font-style: normal; color: var(--subtle); }
+.va-fast-tall { font-variant-numeric: tabular-nums; display: inline-block; min-width: 11ch; text-align: right; }

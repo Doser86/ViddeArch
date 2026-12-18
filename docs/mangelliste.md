@@ -111,3 +111,12 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] «Vis alt» i plan tar med mål og 2D-tegning
 - [ ] Redigere (dra) direkte i snitt/fasade – foreløpig velge og endre egenskaper
 - [ ] Målstil per pennsett/målestokk; assosiative mål som følger veggen når den flyttes
+
+## Veggskjøter (0.54.0)
+- [x] Hjørner bygges som butt-skjøt, ikke gjæring: én vegg går gjennom, den andre butter (3D og IFC-geometri)
+- [x] Sjiktene i hjørnet i plan: kledning/vindsperre/utvendig isolasjon går rundt, kjernene møtes, innvendige plater butter
+- [x] «Bytt gjennomgående vegg i hjørnet» (hurtigmeny og Rediger)
+- [x] Eldre filer med gjærede hjørner rettes ved åpning
+- [x] Statuslinjen: koordinater og tall med fast bredde
+- [ ] Sjiktene rundt hjørnet også i 3D (i dag én solid per vegg)
+- [ ] Hjørnebord/utvendig hjørnelist som eget valg

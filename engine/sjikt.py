@@ -423,12 +423,13 @@ class SjiktSkjot:
         polys[j][1] = ut_poly.difference(para)
 
     def _sjikt_vegger(self, vegger):
-        """Vegger med lagoppbygging tegnes samlet: sjiktene møtes i gjæringen (som ArchiCAD gjør for like vegger i hjørner),
+        """Vegger med lagoppbygging tegnes samlet: i hjørner går kledningen rundt og kjernene møtes (se veggskjot.py),
         og den tykke kuttlinjen trekkes rundt alle veggene samlet, så det ikke blir en strek tvers gjennom hjørnet.
         Returnerer None om en av veggene mangler lagbruk."""
         from shapely.ops import unary_union
         prim = []
         vegger = self._t_skjoter(vegger)
+        vegger = self._l_hjorner_sjikt(vegger)
         vegger = [(el, self._kjerne_poly(el, poly, P3), P3, gid) for el, poly, P3, gid in vegger]
         for el, poly, P3, gid in vegger:
             sj = self._sjikt_prim(el, poly, P3, gid)
