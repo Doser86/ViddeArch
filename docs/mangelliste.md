@@ -327,3 +327,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.167.0) W-takstoler på saltak (Tak og fasade → Takstoler, eller «Bruk takstoler i stedet for sperrer» i egenskapene til taket): overgurt langs begge takflatene, undergurt mellom vegglinjene og fire diagonaler i W, c/c 600/900/1200. Følger taket og kommer med i kapplista (veiledende – dimensjoneres av leverandøren). Raskere stenderverk i prosjekter med mange møbler.
 - ✓ (0.167.1) Elementer-vinduet: Rediger åpner typeredigeringen over vinduet (ikke bak), sjiktlista får ikke lenger vannrett rullefelt, «Ny type …».
 - ✓ (0.168.0) Stendere og sviller i plan og snitt (Vis → Vis stenderverk og sperrer i plan og snitt): tegnes nå over veggsjiktene som treflate med kryss for gjennomskåret virke (før ble de dekket av sjiktfyllet).
+- ✓ (0.168.1) Snitt: sperrer, bjelker, stendere og sviller som kuttes tegnes over sjiktene i tak, dekker og vegger (treflate med kryss).

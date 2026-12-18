@@ -1006,13 +1006,24 @@ class Tegning:
                 prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": fyll_, "lag": "kutt", "el": el.GlobalId})
                 if art_ == "tre":
                     prim += self._skravur_i(g, ("linjer", 45, max(0.004, 1.2 * k_)), None, None, None, el.GlobalId)
-        for poly, klasse, el in kuttfelt:
+        # trevirke fra stenderverk, sperrer og bjelkelag tegnes til slutt (over sjiktene i vegger, tak og dekker)
+        ramme_ = [x for x in kuttfelt if hasattr(self, "_rammesamling") and self._rammesamling(x[2]) is not None]
+        for poly, klasse, el in [x for x in kuttfelt if x not in ramme_]:
             sj = self._sjikt_prim(el, poly, lambda q: o + u * q[0] + np.array([0.0, 0.0, q[1]]), el.GlobalId) if sjikt else None
             if sj:
                 prim += sj
                 continue
             for g in getattr(poly, "geoms", [poly]):
                 prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": _fyll(klasse), "lag": "kutt", "el": el.GlobalId})
+        for poly, klasse, el in ramme_:
+            for g in getattr(poly, "geoms", [poly]):
+                if g.geom_type != "Polygon":
+                    continue
+                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [], "fyll": "#e8cfa4", "lag": "sjikt", "el": el.GlobalId})
+                x0_, y0_, x1_, y1_ = g.bounds
+                if min(x1_ - x0_, y1_ - y0_) > 0.02 and max(x1_ - x0_, y1_ - y0_) < 0.6:
+                    prim.append({"t": "linje", "a": (x0_, y0_), "b": (x1_, y1_), "lag": "skravur", "el": el.GlobalId})
+                    prim.append({"t": "linje", "a": (x0_, y1_), "b": (x1_, y0_), "lag": "skravur", "el": el.GlobalId})
         # Etasjehøyder (koter) til venstre
         alle = [pr for pr in prim if pr["t"] == "flate"]
         if alle:
