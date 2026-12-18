@@ -321,9 +321,10 @@ class EndreTrapp:
             return None
         beh = uel.get_container(el)
         return {"punkter": [list(map(float, q.split(","))) for q in d["Punkter"].split(";") if q], "bredde": float(d.get("Bredde") or 1.0),
-                "hoyde": float(d.get("Hoyde") or 3.0), "maksOpptrinn": float(d.get("MaksOpptrinn") or 0.19), "etasje": beh.GlobalId if beh else None}
+                "hoyde": float(d.get("Hoyde") or 3.0), "maksOpptrinn": float(d.get("MaksOpptrinn") or 0.19), "etasje": beh.GlobalId if beh else None,
+                "vendetrinn": int(d.get("Vendetrinn") or 0)}
 
-    def endre_trapp(self, gid, bredde=None, hoyde=None, maks_opptrinn=None, punkter=None):
+    def endre_trapp(self, gid, bredde=None, hoyde=None, maks_opptrinn=None, punkter=None, vendetrinn=None):
         el = self.f.by_guid(gid)
         d = self.trapp_data(el)
         if d is None:
@@ -340,7 +341,7 @@ class EndreTrapp:
 
         def fn():
             _r, b1 = self.slett([gid])
-            res, b2 = self.trapp_lop(punkter or d["punkter"], d["etasje"], b, H, r)
+            res, b2 = self.trapp_lop(punkter or d["punkter"], d["etasje"], b, H, r, vendetrinn=d["vendetrinn"] if vendetrinn is None else int(vendetrinn))
             return res, set(b1) | set(b2)
         return self.kjor(fn)
 

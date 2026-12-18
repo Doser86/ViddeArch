@@ -272,7 +272,7 @@ export default function App() {
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
     etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
-    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
+    trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -520,7 +520,7 @@ export default function App() {
           if (r?.trinn) settMelding(t("Spiraltrapp: {0} opptrinn à {1} mm, inntrinn {2} mm på ganglinjen", r.trinn, Math.round(r.opptrinn * 1000), Math.round(r.inntrinn * 1000)));
         }
         else if (v === "trapp") {
-          const r = await kjor("trappLop", { punkter: pkt, etasje, bredde: p.trappB, materiale: p.trappMat, typeNavn: p.typeNavn.trapp || null });
+          const r = await kjor("trappLop", { punkter: pkt, etasje, bredde: p.trappB, materiale: p.trappMat, typeNavn: p.typeNavn.trapp || null, vendetrinn: p.trappVende || 0 });
           if (r?.formel) settMelding(t("Trapp: {0} opptrinn à {1} mm, inntrinn {2} mm. 2 × opptrinn + inntrinn = {3} mm (vanlig anbefaling er 600–630).", r.trinn, Math.round(r.opptrinn * 1000), Math.round(r.inntrinn * 1000), Math.round(r.formel * 1000)));
         }
         else if (v === "rekkverk") await kjor("rekkverk", { punkter: pkt, etasje, hoyde: p.rekkverkH, fylling: p.rekkverkFyll, materiale: p.rekkverkMat, typeNavn: p.typeNavn.rekkverk || null });
@@ -1459,6 +1459,8 @@ export default function App() {
           {param.trappForm === "spiral" && <><label>{t("Radius")}<Lengde verdi={param.spiralR} steg={50} sett={(v) => settParam({ ...param, spiralR: v })} /></label>
             <label className="va-hake"><input type="checkbox" checked={param.spiralMotKlokka} onChange={(e) => settParam({ ...param, spiralMotKlokka: e.target.checked })} />{t("Mot klokka opp")}</label></>}
           <label>{t("Bredde")}<Lengde verdi={param.trappB} steg={10} sett={(v) => settParam({ ...param, trappB: v })} /></label>
+          {(param.trappForm === "L" || param.trappForm === "U") && <Felt tittel={t("Hjørne")}><select value={String(param.trappVende)} onChange={(e) => settParam({ ...param, trappVende: Number(e.target.value) })}>
+            <option value="0">{t("Repos")}</option><option value="2">{t("2 vendetrinn")}</option><option value="3">{t("3 vendetrinn")}</option><option value="4">{t("4 vendetrinn")}</option></select></Felt>}
         </>}
         {verktoy === "rekkverk" && <Felt tittel={t("Type")}><Verktoytype verktoy="rekkverk" vt={vtyper} verdi={param.typeNavn.rekkverk || ""} sett={(ti) => settParam({ ...param, typeNavn: { ...param.typeNavn, rekkverk: ti.navn }, rekkverkH: ti.p!.hoyde, rekkverkFyll: ti.p!.fylling, rekkverkMat: ti.p!.materiale })} /></Felt>}
         {verktoy === "rekkverk" && <label>{t("Høyde")}<Lengde verdi={param.rekkverkH} steg={10} sett={(v) => settParam({ ...param, rekkverkH: v })} /></label>}
@@ -2983,13 +2985,15 @@ const velgNy = (r: any) => { if (r?.id) setTimeout(() => (window as any).__vaFla
 
 /** Trappen kan endres etter plassering: bredde, høyde og største opptrinn. Trinnene regnes ut på nytt (trappeformelen vises). */
 function Trappfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
-  const d = (e as any).trapp as { bredde: number; hoyde: number; maksOpptrinn: number; trinn?: number; opptrinn?: number; inntrinn?: number };
+  const d = (e as any).trapp as { bredde: number; hoyde: number; maksOpptrinn: number; trinn?: number; opptrinn?: number; inntrinn?: number; punkter?: number[][]; vendetrinn?: number };
   const endre = async (x: Record<string, unknown>) => velgNy(await kjor("endreTrapp", { id: e.id, ...x }));
   const formel = d.opptrinn && d.inntrinn ? 2 * d.opptrinn + d.inntrinn : null;
   return <>
     <MmFelt tittel="Bredde" verdi={d.bredde} send={(v) => endre({ bredde: v })} />
     <MmFelt tittel="Høyde" verdi={d.hoyde} send={(v) => endre({ hoyde: v })} />
     <MmFelt tittel="Største opptrinn" verdi={d.maksOpptrinn} send={(v) => endre({ maksOpptrinn: v })} />
+    {(d.punkter?.length || 0) > 2 && <label><span>{t("Hjørne")}</span><select value={String(d.vendetrinn || 0)} onChange={(x) => endre({ vendetrinn: Number(x.target.value) })}>
+      <option value="0">{t("Repos")}</option><option value="2">{t("2 vendetrinn")}</option><option value="3">{t("3 vendetrinn")}</option><option value="4">{t("4 vendetrinn")}</option></select></label>}
     {d.trinn && <div><span>{t("Trinn")}</span><b>{d.trinn} × {Math.round((d.opptrinn || 0) * 1000)} / {Math.round((d.inntrinn || 0) * 1000)} mm</b></div>}
     {formel && <div title={t("Trappeformelen: 2 × opptrinn + inntrinn bør ligge mellom 600 og 640 mm")}><span>{t("2R + G")}</span><b style={{ color: formel < 0.6 || formel > 0.64 ? "#f59e0b" : undefined }}>{Math.round(formel * 1000)} mm</b></div>}
   </>;

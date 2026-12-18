@@ -102,7 +102,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.96.0"
+VERSJON = "0.97.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1482,7 +1482,7 @@ KOMMANDOER = {
     "bjelke": lambda a: med_geometri(M.bjelke(a["p1"], a["p2"], a["etasje"], a.get("bredde", 0.115), a.get("hoyde", 0.36), a.get("overkant"), a.get("materiale", "tre"))),
     "tak": lambda a: med_geometri(M.lag_med_type(lambda: M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"), a.get("gavler")), "tak", a.get("typeNavn"), a.get("typeId"))),
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
-    "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
+    "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre"), vendetrinn=a.get("vendetrinn", 0)), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "maal3d": lambda a: M.maal_3d(),
     "skraaVegg": lambda a: med_geometri(M.skraa_vegg(a["p1"], a["p2"], a["etasje"], a.get("tykkelse", 0.2), a.get("hoyde"), a.get("vinkel", 10.0), a.get("vinkel2"), a.get("materiale", "Betong"))),
@@ -1622,7 +1622,7 @@ KOMMANDOER = {
     "visninger": lambda a: M.visninger(),
     "lagreVisning": lambda a: M.lagre_visning(a.get("visning") or {}),
     "slettVisning": lambda a: M.slett_visning(a.get("navn", "")),
-    "endreTrapp": lambda a: med_geometri(M.endre_trapp(a["id"], a.get("bredde"), a.get("hoyde"), a.get("maksOpptrinn"), a.get("punkter"))),
+    "endreTrapp": lambda a: med_geometri(M.endre_trapp(a["id"], a.get("bredde"), a.get("hoyde"), a.get("maksOpptrinn"), a.get("punkter"), a.get("vendetrinn"))),
     "endreRekkverk": lambda a: med_geometri(M.endre_rekkverk(a["id"], a.get("hoyde"), a.get("punkter"))),
     "takvindu": lambda a: med_geometri(M.takvindu(a.get("tak"), a["punkt"], a.get("bredde", 0.78), a.get("lengde", 1.18), a.get("type"))),
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),

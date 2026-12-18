@@ -12,7 +12,33 @@ API = ifcopenshell.api.run
 
 class Trapper:
     @staticmethod
-    def _trapp_oppsett(pts, b, H, maks_opptrinn=0.19):
+    def _vendetrinn(m, u1, u2, b, k):
+        """Vendetrinn i hjørnet (i stedet for repos): k trinn som stråler ut fra det indre hjørnet, i rekkefølge oppover."""
+        h = b / 2
+        n1 = np.array([-u1[1], u1[0]])
+        side = 1.0 if float(u2 @ n1) > 0 else -1.0  # svinger mot venstre (+) eller høyre (−)
+        w = n1 * side  # retningen trappen svinger mot
+        C = lambda s_, t_: m + u1 * s_ * h + w * t_ * h
+        pivot = C(-1, 1)  # indre hjørne
+        sti = [C(-1, -1), C(1, -1), C(1, 1)]  # ytterkanten fra inngangen, rundt ytterhjørnet, til utgangen
+
+        def ved(f):
+            L = f * 4.0  # stien er 4h lang i enheter av h
+            if L <= 2.0:
+                return sti[0] + (sti[1] - sti[0]) * (L / 2.0)
+            return sti[1] + (sti[2] - sti[1]) * ((L - 2.0) / 2.0)
+        ut = []
+        for i in range(k):
+            f0, f1 = i / k, (i + 1) / k
+            poly = [pivot, ved(f0)]
+            if f0 < 0.5 < f1:
+                poly.append(sti[1])
+            poly.append(ved(f1))
+            ut.append(poly)
+        return ut
+
+    @staticmethod
+    def _trapp_oppsett(pts, b, H, maks_opptrinn=0.19, vende=0):
         """Deler senterlinjen i løp og repos, og fordeler trinnene etter lengden på løpene."""
         if len(pts) < 2:
             raise ValueError("Trappen trenger minst to punkter")
@@ -31,9 +57,11 @@ class Trapper:
         ekte = [x for x in lop if x["ekte"]]
         if not ekte:
             raise ValueError("Løpene er for korte for en trapp")
-        n = max(len(ekte) + 1, math.ceil(H / float(maks_opptrinn)))
+        k = int(vende) if vende and int(vende) >= 2 else 1  # opptrinn i hvert hjørne: 1 = repos, k = k vendetrinn
+        hj = sum(1 for x in lop if x["hjorne"] is not None)
+        n = max(len(ekte) + 1 + (k - 1) * hj, math.ceil(H / float(maks_opptrinn)))
         r = H / n
-        trinn_igjen = n - len(ekte)
+        trinn_igjen = n - len(ekte) - (k - 1) * hj
         # inntrinn etter trappeformelen 2 × opptrinn + inntrinn ≈ 620 mm; løpene før siste fylles så langt de rekker,
         # siste løp får resten av trinnene og lengden sin av det (klikket gir bare retningen)
         g = min(0.30, max(0.22, 0.62 - 2 * r))
@@ -42,7 +70,7 @@ class Trapper:
         ekte[-1]["t"] = max(1, trinn_igjen - sum(x["t"] for x in ekte[:-1]))
         # løpene før siste beholder lengden sin (reposet ligger der du klikket), siste løp blir så langt trinnene trenger
         ekte[-1]["R"] = ekte[-1]["t"] * g
-        n = sum(x["t"] + 1 for x in ekte)
+        n = sum(x["t"] + 1 for x in ekte) + (k - 1) * hj
         r = H / n
         z = 0.0
         for x in lop:
@@ -51,6 +79,9 @@ class Trapper:
                 x["g"] = x["R"] / x["t"]
                 z += (x["t"] + 1) * r
             x["z1"] = z
+            if x["hjorne"] is not None and k > 1:
+                x["vende"] = k
+                z += (k - 1) * r  # vendetrinnene: k opptrinn i stedet for ett opp på reposet
         return lop, ekte, n, r
 
     def er_trapp_lop(self, el):
@@ -66,7 +97,7 @@ class Trapper:
             return []
         b = float(d.get("Bredde") or 1.0)
         H = float(d.get("Hoyde") or 3.0)
-        lop, ekte, n, r = self._trapp_oppsett(pts, b, H, float(d.get("MaksOpptrinn") or 0.19))
+        lop, ekte, n, r = self._trapp_oppsett(pts, b, H, float(d.get("MaksOpptrinn") or 0.19), int(d.get("Vendetrinn") or 0))
         m = upl.get_local_placement(el.ObjectPlacement)
         z0 = m[2][3] * self.skala
         kh = zc - z0  # kutthøyden målt fra foten av trappen
@@ -93,7 +124,14 @@ class Trapper:
                 if brudd is None and x["z0"] <= kh < x["z1"]:
                     i_k = min(x["t"], max(0, int((kh - x["z0"]) / r)))
                     brudd = (s + u * (i_k + 0.5) * g, u, v)
-            if x["hjorne"] is not None:
+            if x["hjorne"] is not None and x.get("vende"):
+                j_ = next(i for i, y in enumerate(lop) if y is x)
+                nxt = lop[j_ + 1]["u"] if j_ + 1 < len(lop) else x["u"]
+                for i_, poly in enumerate(self._vendetrinn(x["hjorne"], x["u"], nxt, b, x["vende"])):
+                    over = x["z1"] + i_ * r > kh
+                    for a, e in zip(poly, poly[1:] + poly[:1]):
+                        L(a, e, st=over)
+            elif x["hjorne"] is not None:
                 c = x["hjorne"]
                 h = b / 2
                 ring = [(c[0] - h, c[1] - h), (c[0] + h, c[1] - h), (c[0] + h, c[1] + h), (c[0] - h, c[1] + h)]
@@ -129,14 +167,14 @@ class Trapper:
                      "vinkel": (math.degrees(math.atan2(u0[1], u0[0])) + 90) % 180 - 90})
         return prim
 
-    def trapp_lop(self, punkter, etasje_id, bredde=1.0, hoyde=None, maks_opptrinn=0.19, materiale="tre"):
+    def trapp_lop(self, punkter, etasje_id, bredde=1.0, hoyde=None, maks_opptrinn=0.19, materiale="tre", vendetrinn=0):
         """Trapp langs senterlinjen punkter (nederst først). Hvert knekkpunkt får et repos på bredde × bredde.
         To punkter = rett trapp, tre = L-trapp, fire = U-trapp. Gir trappeformelen 2 × opptrinn + inntrinn tilbake."""
         pts = [np.array(p, float) for p in punkter]
         e, kote, eh = self._etasje_info(etasje_id)
         H = float(hoyde or eh)
         b = float(bredde)
-        lop, ekte, n, r = self._trapp_oppsett(pts, b, H, maks_opptrinn)
+        lop, ekte, n, r = self._trapp_oppsett(pts, b, H, maks_opptrinn, vendetrinn)
 
         def fn():
             P = self.tilp
@@ -161,7 +199,13 @@ class Trapper:
                         c = s + u * (i + 1) * g
                         boks([a - v, c - v, c + v, a + v], max(0.0, topp - r - 0.18), topp)
                 z = x["z1"]
-                if x["hjorne"] is not None:
+                if x["hjorne"] is not None and x.get("vende"):
+                    j_ = next(i for i, y in enumerate(lop) if y is x)
+                    nxt = lop[j_ + 1]["u"] if j_ + 1 < len(lop) else x["u"]
+                    for i_, poly in enumerate(self._vendetrinn(x["hjorne"], x["u"], nxt, b, x["vende"])):
+                        topp = z + i_ * r
+                        boks([tuple(q) for q in poly], max(0.0, topp - r - 0.18), topp)
+                elif x["hjorne"] is not None:
                     m = x["hjorne"]
                     h = b / 2
                     boks([(m[0] - h, m[1] - h), (m[0] + h, m[1] - h), (m[0] + h, m[1] + h), (m[0] - h, m[1] + h)], max(0.0, z - 0.2), z)
@@ -182,7 +226,8 @@ class Trapper:
             self._sett_materiale(el, *{"betong": ("Betong trapp", "concrete", (0.72, 0.72, 0.72)), "stål": ("Stål trapp med tretrinn", "steel", (0.45, 0.47, 0.5))}.get(materiale, ("Tre trapp", "wood", (0.80, 0.66, 0.46))))
             g = min(inntrinn)
             self._pset(el, "Pset_StairCommon", {"NumberOfRiser": n, "NumberOfTreads": n - len(ekte), "RiserHeight": P(r), "TreadLength": P(g)})
-            self._pset(el, "ViddeArch_Trapp", {"Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in pts), "Bredde": b, "Hoyde": H, "MaksOpptrinn": float(maks_opptrinn)})
+            self._pset(el, "ViddeArch_Trapp", {"Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in pts), "Bredde": b, "Hoyde": H, "MaksOpptrinn": float(maks_opptrinn),
+                                               "Vendetrinn": int(vendetrinn or 0)})
             formel = 2 * r + g
             return {"id": el.GlobalId, "trinn": n, "opptrinn": r, "inntrinn": g, "formel": formel, "form": form}, {el.GlobalId}
         return self.kjor(fn)

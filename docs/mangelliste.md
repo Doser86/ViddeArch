@@ -226,3 +226,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.94.0) Spiraltrapp (Trapp → Form → Spiraltrapp): ett klikk for sentrum, radius og dreieretning; trinnene fordeles etter 2R+G på ganglinjen, midtsøyle, spiler og håndløper som følger spiralen, eget plansymbol med ganglinje.
 - ✓ (0.95.0) Lister på ark (som ArchiCADs skjema på layout): dørliste, vindusliste og romliste som tegninger (Prosjektkart → Lister og mengder), tegnes fra modellen hver gang og legges på ark som andre tegninger.
 - ✓ (0.96.0) Skrå og dobbeltskrå vegger (Vegg → Helning): vinkel fra loddrett, endres etter plassering (tykkelse, høyde, vinkler).
+- ✓ (0.97.0) Vendetrinn i L- og U-trapper (Trapp → Hjørne: repos eller 2–4 vendetrinn) – trinnene stråler ut fra det indre hjørnet, antall opptrinn regnes om, og valget kan endres etter plassering.

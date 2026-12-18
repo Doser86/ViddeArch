@@ -40,7 +40,7 @@ class Regelkontroll:
             try:
                 pts = [np.array([float(a) for a in q.split(",")]) for q in d["Punkter"].split(";")]
                 b = float(d.get("Bredde") or 1.0)
-                lop, ekte, n, r = self._trapp_oppsett(pts, b, float(d.get("Hoyde") or 3.0), float(d.get("MaksOpptrinn") or 0.19))
+                lop, ekte, n, r = self._trapp_oppsett(pts, b, float(d.get("Hoyde") or 3.0), float(d.get("MaksOpptrinn") or 0.19), int(d.get("Vendetrinn") or 0))
                 g = min(x["g"] for x in ekte)
             except Exception:
                 continue
