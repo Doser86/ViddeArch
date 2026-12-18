@@ -1163,6 +1163,8 @@ export default function App() {
       { navn: t("Hjørnekasser …"), gjor: () => settHjkDialog(true) },
       { navn: t("Lagre utvalg som objekt …"), av: !valgt.length, gjor: () => lagreObjekt(valgt) },
       { navn: t("Bolske operasjoner …"), gjor: () => settBolsk(true) },
+      { navn: t("Fundament under valgte vegger …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Fundament"), tekst: t("Ringmur 250 mm i lettklinker langs ytterkanten av veggene, med såle 500 × 200 mm i betong under. Skriv dybden fra terreng til underkant ringmur (frostfritt)."), enhet: "mm", verdi: "800", tall: true,
+        ok: async (v) => { const r = await kjor("fundament", { ids: valgt, dybde: Number(v) / 1000 }); if (r?.lengde != null) settMelding(t("Fundament laget: {0} m såle, underkant på kote {1} m.", String(r.lengde).replace(".", ","), String(r.bunn).replace(".", ","))); } }) },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
