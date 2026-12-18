@@ -72,8 +72,9 @@ from nokkel import Nokkel  # noqa: E402
 from maalstil import Maalstil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
+from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.55.0"
+VERSJON = "0.56.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -96,7 +97,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot, Utsparing):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot, Utsparing, Takopplett):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1352,6 +1353,7 @@ KOMMANDOER = {
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
     "utsparing": lambda a: med_geometri(M.utsparing(a.get("vegg"), a.get("avstand", 0), a.get("bredde", 0.2), a.get("hoyde", 0.2), a.get("underkant", 0), a.get("form", "rektangel"), a.get("dybde"), a.get("side", "ute"), a.get("navn"))),
+    "takopplett": lambda a: med_geometri(M.takopplett(a.get("punkt") or [0, 0], a.get("tak"), a.get("bredde", 2.4), a.get("fronthoyde", 1.6), a.get("taktype", "saltak"), a.get("vinkel"), a.get("veggtykkelse", 0.15), a.get("utstikk", 0.3), a.get("taktykkelse"), a.get("vindu", True), a.get("vinduBredde"), a.get("vinduHoyde"), a.get("brystning", 0.2))),
     "multipliser": lambda a: med_geometri(M.multipliser(a.get("ids") or [], a.get("art", "rekke"), a.get("antall", 3), a.get("dx"), a.get("dy"), a.get("vinkel"), a.get("senter"), a.get("fordel", False))),
     # steg 4: skjema, mengder, elektro
     "mengder": lambda a: M.mengder(),

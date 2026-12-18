@@ -22,7 +22,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.19.0) Takvindu i takflaten med åpning gjennom taket (vanlige størrelser, egne mål)
 - ✓ (0.45.0) Hjørnevindu: to glassfelt som møtes i hjørnet uten post, veggene åpnes ut i hjørnet (Rediger → Hjørnevindu med to vegger valgt). Egen geometri, 0 kollisjoner.
 - ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
-- ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ☐ Arker og takopplett.
+- ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ✓ (0.56.0) Ark (saltak), takopplett (pulttak) og flatt opplett: front med vindu, vanger som følger taket, eget tak med utstikk og åpning i hovedtaket – 0 kollisjoner, 0 valideringsfeil.
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
 - ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ✓ (0.47.0) Buet bjelke (Bjelke → Geometrimetode → buet; ekte bue i IFC med IfcRevolvedAreaSolid). ☐ Segmentert bjelke, hull i buet bjelke.
@@ -128,3 +128,9 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Utsparinger vises som gjennomsiktige bokser og kan velges, flyttes og slettes
 - [ ] Endre mål på en utsparing etter plassering (i dag: slett og sett inn på nytt)
 - [ ] Utsparing vist med kryss i plan når den ligger under kuttplanet
+
+## Tak og grupper (0.56.0)
+- [x] Takopplett-verktøy: klikk på takflaten, velg saltak (ark), pulttak eller flatt, bredde, fronthøyde, vinkel, utstikk og vindu
+- [x] Klikk på en del i en gruppe velger hele gruppen (takopplett, egne grupper); Alt-klikk velger bare delen
+- [ ] Endre takopplett etter plassering (i dag: slett og sett inn på nytt)
+- [ ] Takopplett på valmtak og over flere takflater

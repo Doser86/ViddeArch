@@ -62,6 +62,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 1 },
   { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 1 },
   { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
+  { id: "takopplett", navn: "Takopplett", tast: "", ikon: "M2 19L12 7l10 12 M8 15v-4l3-3 3 3v4z", gruppe: 1 },
   { id: "takvindu", navn: "Takvindu", tast: "", ikon: "M3 18L12 6l9 12z M9 13h6v4H9z", gruppe: 1 },
   { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
@@ -166,6 +167,8 @@ export default function App() {
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
+  const altNede = useRef(false); const gruppeUtvider = useRef(false);
+  useEffect(() => { const ned = (e: KeyboardEvent | PointerEvent) => { altNede.current = e.altKey; }; window.addEventListener("keydown", ned); window.addEventListener("keyup", ned); window.addEventListener("pointerdown", ned, true); return () => { window.removeEventListener("keydown", ned); window.removeEventListener("keyup", ned); window.removeEventListener("pointerdown", ned, true); }; }, []);
   const [verktoyB, settVerktoyB0] = useState(() => lesUi("verktoy", 84));
   const [sideB, settSideB0] = useState(() => lesUi("side", 300));
   const [uiZoom, settUiZoom0] = useState(1);
@@ -185,6 +188,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
     utForm: "rektangel", utB: 200, utH: 200, utUk: 1200, utNisje: false, utDybde: 100, utSide: "inne",
     soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
@@ -350,7 +354,16 @@ export default function App() {
   // ---------- oppstart ----------
   useEffect(() => {
     const flate = new Tegneflate(flateRef.current!, {
-      velg: (ids) => settValgt(ids),
+      velg: (ids) => {
+        settValgt(ids);
+        // klikk på en del i en gruppe (takopplett, modul, egen gruppe) velger hele gruppen; Alt-klikk velger bare delen
+        if (ids.length === 1 && !altNede.current && !gruppeUtvider.current) {
+          const id = ids[0];
+          motor("gruppeAv", { id }).then((r: any) => {
+            if (r?.ids?.length > 1 && tf.current && [...tf.current.valgt].join() === id) { gruppeUtvider.current = true; tf.current.settValgt(r.ids); gruppeUtvider.current = false; }
+          }).catch(() => {});
+        }
+      },
       hint: () => settOmtegn((x) => x + 1),
       koordinat: (x, y) => settKoord([x, y]),
       lengdeBuffer: (s) => settBuffer(s),
@@ -389,6 +402,8 @@ export default function App() {
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
         else if (v === "sonegrense") await kjor("sonegrense", { punkter: pkt, etasje: etasjeId });
+        else if ((v as string) === "takopplett") { const r = await kjor("takopplett", { punkt: pkt[0], taktype: p.arkType, bredde: p.arkB / 1000, fronthoyde: p.arkH / 1000, vinkel: p.arkVinkel === "" ? null : Number(p.arkVinkel), utstikk: p.arkUtstikk / 1000, vindu: p.arkVindu });
+          if (r) settMelding(t("Takopplett satt inn: {0} mm dypt, takvinkel {1}°", Math.round(r.dybde * 1000), String(r.vinkel).replace(".", ","))); }
         else if (v === "takvindu") await kjor("takvindu", { punkt: pkt[0], bredde: p.tvB / 1000, lengde: p.tvL / 1000 });
         else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
@@ -745,6 +760,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "takopplett" as any: return t("Klikk på takflaten der fronten av opplettet skal stå (midten). Vanger, tak, vindu og åpning i taket lages automatisk.");
       case "takvindu": return t("Klikk på takflaten der takvinduet skal sitte (midten). Åpningen gjennom taket lages automatisk.");
       case "sonegrense": return t("Klikk punktene der rommet skal deles, fra vegg til vegg. Trykk Enter for å avslutte. Bruk så Rom med «klikk i rom» på hver side.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
@@ -1038,6 +1054,14 @@ export default function App() {
           {param.utNisje && <><Felt tittel={t("Dybde")}><input type="number" step="10" value={param.utDybde} onChange={(e) => settParam({ ...param, utDybde: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
+        </>}
+        {verktoy === "takopplett" && <>
+          <Felt tittel={t("Tak")}><select value={param.arkType} onChange={(e) => settParam({ ...param, arkType: e.target.value })}><option value="saltak">{t("Saltak (ark)")}</option><option value="pulttak">{t("Pulttak (takopplett)")}</option><option value="flatt">{t("Flatt")}</option></select></Felt>
+          <Felt tittel={t("Bredde")}><input type="number" step="50" value={param.arkB} onChange={(e) => settParam({ ...param, arkB: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Fronthøyde")}><input type="number" step="50" value={param.arkH} onChange={(e) => settParam({ ...param, arkH: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          {param.arkType !== "flatt" && <Felt tittel={t("Takvinkel")}><input type="number" step="1" placeholder={param.arkType === "saltak" ? t("som hovedtaket") : t("auto")} value={param.arkVinkel} onChange={(e) => settParam({ ...param, arkVinkel: e.target.value })} /><i>°</i></Felt>}
+          <Felt tittel={t("Utstikk")}><input type="number" step="50" value={param.arkUtstikk} onChange={(e) => settParam({ ...param, arkUtstikk: parseFloat(e.target.value) || 0 })} /><i>mm</i></Felt>
+          <Felt tittel={t("Vindu i fronten")}><input type="checkbox" checked={param.arkVindu} onChange={(e) => settParam({ ...param, arkVindu: e.target.checked })} /></Felt>
         </>}
         {verktoy === "takvindu" && <>
           <Felt tittel={t("Størrelse")}><select value={`${param.tvB}x${param.tvL}`} onChange={(e) => { const [b, l] = e.target.value.split("x").map(Number); settParam({ ...param, tvB: b, tvL: l }); }}>

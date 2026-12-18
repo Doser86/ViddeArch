@@ -11,7 +11,7 @@ STEGNAVN = {
     "flytt": "Flytt", "kopier": "Kopier", "flerkopi": "Kopier", "kopierFull": "Kopier", "kopierTilEtasjer": "Kopier til etasjer",
     "roter": "Roter", "speil": "Speil", "slett": "Slett", "strekkVegg": "Strekk vegg", "delVegg": "Del vegg",
     "forskyv": "Forskyv", "snuVegg": "Snu vegg", "veggTilVegg": "Forleng/kutt vegg", "vegghoyde": "Vegghøyde",
-    "tilpassTilTak": "Tilpass til tak", "toppkobling": "Toppkobling", "endreOmriss": "Endre omriss", "forskyvKant": "Forskyv kant", "bueKant": "Bue en kant", "endreMaal": "Endre mål", "byttGjennomgaende": "Bytt gjennomgående vegg", "multipliser": "Multipliser", "utsparing": "Utsparing i vegg", "settMaalstil": "Målestil", "settNokkelnotater": "Nøkkelnotater",
+    "tilpassTilTak": "Tilpass til tak", "toppkobling": "Toppkobling", "endreOmriss": "Endre omriss", "forskyvKant": "Forskyv kant", "bueKant": "Bue en kant", "endreMaal": "Endre mål", "byttGjennomgaende": "Bytt gjennomgående vegg", "multipliser": "Multipliser", "utsparing": "Utsparing i vegg", "takopplett": "Takopplett", "settMaalstil": "Målestil", "settNokkelnotater": "Nøkkelnotater",
     "avrundHjorner": "Avrund hjørner", "avrundVegghjorne": "Avrund vegghjørne", "trimLinje": "Trim", "hjornevindu": "Hjørnevindu", "bjelkehull": "Hull i bjelke", "buetBjelke": "Buet bjelke", "settMarkorer": "Markørtype", "nyttArbeidsark": "Nytt arbeidsark", "endreArbeidsark": "Endre arbeidsark", "slettArbeidsark": "Slett arbeidsark", "juster": "Juster", "fordel": "Fordel", "las": "Lås", "byttType": "Bytt type",
     "endreAapning": "Endre åpning", "endreTak": "Endre tak", "endreTrapp": "Endre trapp", "endreRekkverk": "Endre rekkverk",
     "endreRom": "Endre rom", "endreSone": "Endre sone", "endreEtasje": "Endre etasje", "nyEtasje": "Ny etasje",
