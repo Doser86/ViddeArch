@@ -197,5 +197,12 @@ class Profiler:
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._pset(el, "Pset_ColumnCommon", {"LoadBearing": bool(baerende), "IsExternal": bool(utvendig)})
             self._pset(el, "ViddeArch_Profil", {"System": system, "Profil": p["navn"]})
-            return {"id": el.GlobalId}, {el.GlobalId}
+            berort = {el.GlobalId}
+            try:
+                for cov in self.f.by_type("IfcCovering"):
+                    if getattr(cov, "PredefinedType", "") == "CEILING":
+                        berort |= self._kutt_rundt_soyler(cov, [el])
+            except Exception:
+                pass
+            return {"id": el.GlobalId}, berort
         return self.kjor(fn)

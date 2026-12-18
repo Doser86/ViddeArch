@@ -62,7 +62,7 @@ from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
-from skjoter import Skjoter, Trappehull, DekkeKant  # noqa: E402
+from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 
 VERSJON = "0.26.0"
 API = ifcopenshell.api.run
@@ -87,7 +87,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle):
     def __init__(self):
         self.f = None
         self.sti = None

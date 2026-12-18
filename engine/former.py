@@ -164,7 +164,12 @@ class Former:
             self._pset(el, "ViddeArch_Himling", {"Hoyde": float(hoyde), "System": materiale, "Nedheng": heng})
             q = API("pset.add_qto", self.f, product=el, name="Qto_CoveringBaseQuantities")
             API("pset.edit_qto", self.f, qto=q, properties={"Width": P(T), "NetArea": poly.area / (self._enheter()[1]), "GrossArea": poly.area / (self._enheter()[1])})
-            return {"id": el.GlobalId}, {el.GlobalId}
+            berort = {el.GlobalId}
+            try:
+                berort |= self._kutt_rundt_soyler(el)
+            except Exception:
+                pass
+            return {"id": el.GlobalId}, berort
         return self.kjor(fn)
 
     # ---------- terreng ----------

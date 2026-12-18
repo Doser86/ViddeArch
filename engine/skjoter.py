@@ -190,3 +190,47 @@ class DekkeKant:
                     ut.append(s.GlobalId)
                     break
         return ut
+
+
+class HimlingSoyle:
+    def _kutt_rundt_soyler(self, cov, soyler=None):
+        """Himlingen får hull der søyler går gjennom (søylens fotavtrykk), så de ikke overlapper."""
+        from shapely.geometry import MultiPoint
+        import ifcopenshell.api
+        API = ifcopenshell.api.run
+        ch = self._mesh(cov)
+        if not ch:
+            return set()
+        cv = ch[0]
+        cz0, cz1 = float(cv[:, 2].min()), float(cv[:, 2].max())
+        cpoly = MultiPoint([tuple(p) for p in cv[:, :2]]).convex_hull
+        berort = set()
+        for s in (soyler if soyler is not None else self.f.by_type("IfcColumn")):
+            sm = self._mesh(s)
+            if not sm:
+                continue
+            v = sm[0]
+            if v[:, 2].min() > cz1 or v[:, 2].max() < cz0:
+                continue
+            fot = MultiPoint([tuple(p) for p in v[:, :2]]).convex_hull
+            if fot.geom_type != "Polygon" or not fot.intersects(cpoly):
+                continue
+            # finnes det allerede et hull for denne søylen?
+            if any((uel.get_pset(rel.RelatedOpeningElement, "ViddeArch_Hull") or {}).get("Soyle") == s.GlobalId for rel in getattr(cov, "HasOpenings", []) or []):
+                continue
+            from ifcopenshell.util.shape_builder import ShapeBuilder
+            sb = ShapeBuilder(self.f)
+            P = self.tilp
+            ring = list(fot.buffer(0.005, join_style=2).exterior.coords)[:-1]
+            o = ring[0]
+            prof = sb.profile(sb.polyline([(P(x - o[0]), P(y - o[1])) for x, y in ring], closed=True))
+            solid = sb.extrude(prof, magnitude=P(cz1 - cz0 + 0.2))
+            ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Hull for søyle")
+            API("geometry.assign_representation", self.f, product=ap, representation=sb.get_representation(self.body, [solid]))
+            M = np.eye(4)
+            M[0][3], M[1][3], M[2][3] = o[0], o[1], cz0 - 0.1
+            self._plasser_si(ap, M)
+            API("feature.add_feature", self.f, feature=ap, element=cov)
+            self._pset(ap, "ViddeArch_Hull", {"Soyle": s.GlobalId})
+            berort |= {cov.GlobalId}
+        return berort

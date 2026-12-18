@@ -46,7 +46,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## Feil funnet underveis
 - ✓ (0.25.0) Vegger under taket gikk opp gjennom taket, og gavlene var åpne. Nå føres veggene under taket automatisk opp til undersiden av taket (også vegger som tegnes etterpå).
-- ☐ Himling rundt søyle: søylen går gjennom himlingen (17 mm overlapp) – himlingen bør kuttes rundt søyler.
+- ✓ (0.26.0) Himlingen får hull rundt søyler automatisk (uansett hva som tegnes først).
 - ✓ (0.26.0) Dekke tegnet ut til fasaden: veilederen varsler og trekker dekket inn til innsiden av veggene med ett klikk; veggene under går da opp til etasjen over igjen.
 - ✓ (0.24.0) Vegger gikk inn i dekket over (etasjeskillet) – volumet ble telt dobbelt og IFC-modellen hadde kollisjoner. Nå stopper veggen under dekket, også når etasjehøyden endres.
 - ✓ (0.24.0) Trapp gjennom dekke uten hull: veilederen varsler og lager trappehullet med ett klikk. Et typisk hus (L, T-skjøter, dør, vindu, to dekker, valmtak, trapp) har nå 0 kollisjoner.
