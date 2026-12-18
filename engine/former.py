@@ -82,9 +82,48 @@ class Former:
             self._plasser_si(v, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote], [0, 0, 0, 1]], float))
             API("spatial.assign_container", self.f, relating_structure=e, products=[v])
             self._pset(v, "Pset_WallCommon", {"IsExternal": ref == "ute"})
-            self._pset(v, "ViddeArch_Bue", {"Senter": f"{c[0]:.4f},{c[1]:.4f}", "Radius": r, "Fra": vinkler[0], "Til": vinkler[-1]})
+            self._pset(v, "ViddeArch_Bue", {"Senter": f"{c[0]:.4f},{c[1]:.4f}", "Radius": r, "Fra": vinkler[0], "Til": vinkler[-1], "Ref": ref})
             self._pset(v, "ViddeArch_Topp", {"TilEtasjenOver": hoyde is None})
             return {"id": v.GlobalId, "radius": r, "lengde": abs(vinkler[-1] - vinkler[0]) * r}, {v.GlobalId}
+        return self.kjor(fn)
+
+    def endre_bueradius(self, gid, radius):
+        """Ny radius på en buet vegg: endepunktene står fast, buen blir flatere eller rundere (samme side som før)."""
+        try:
+            v = self.f.by_guid(gid)
+        except RuntimeError:
+            raise ValueError("Veggen finnes ikke lenger") from None
+        b = uel.get_pset(v, "ViddeArch_Bue") or {}
+        if not b.get("Senter") or not v.is_a("IfcWall"):
+            raise ValueError("Radius kan bare endres på en buet vegg")
+        R = float(radius)
+        cx, cy = map(float, b["Senter"].split(","))
+        r, a0, a1 = float(b["Radius"]), float(b["Fra"]), float(b["Til"])
+        p1 = np.array([cx + r * math.cos(a0), cy + r * math.sin(a0)])
+        p2 = np.array([cx + r * math.cos(a1), cy + r * math.sin(a1)])
+        L = float(np.linalg.norm(p2 - p1))
+        if R < L / 2 + 1e-4:
+            raise ValueError(f"Radien må være minst halve avstanden mellom endene ({round(L / 2 * 1000)} mm)")
+        am = (a0 + a1) / 2
+        m_gml = np.array([cx + r * math.cos(am), cy + r * math.sin(am)])
+        midt = (p1 + p2) / 2
+        nrm = m_gml - midt
+        if np.linalg.norm(nrm) < 1e-9:
+            nrm = np.array([-(p2 - p1)[1], (p2 - p1)[0]])
+        nrm /= np.linalg.norm(nrm)
+        stor = abs(a1 - a0) > math.pi
+        h = R + math.sqrt(R * R - (L / 2) ** 2) if stor else R - math.sqrt(R * R - (L / 2) ** 2)
+        p3 = midt + nrm * h
+        e = uel.get_container(v)
+        t = uel.get_type(v)
+        topp = (uel.get_pset(v, "ViddeArch_Topp") or {}).get("TilEtasjenOver")
+        H = None if topp else self._vegg_hoyde(v)
+        ref = b.get("Ref") or "ute"
+
+        def fn():
+            API("root.remove_product", self.f, product=v)
+            res, berort = self.buet_vegg(list(p1), list(p2), list(p3), e.GlobalId, t.GlobalId if t else None, H, ref)
+            return {**res, "erstattet": gid}, set(berort) | {gid}
         return self.kjor(fn)
 
     def rampe(self, p1, p2, etasje_id, bredde=1.2, hoyde=None, tykkelse=0.2):

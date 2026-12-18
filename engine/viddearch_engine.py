@@ -74,7 +74,7 @@ from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.59.0"
+VERSJON = "0.60.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1108,6 +1108,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["rekkverk"] = self.rekkverk_data(el)
         if el.is_a("IfcOpeningElement") and uel.get_pset(el, "ViddeArch_Utsparing"):
             ut["utsparing"] = self.utsparing_data(el)
+        _bue = uel.get_pset(el, "ViddeArch_Bue") if el.is_a("IfcWall") else None
+        if _bue and _bue.get("Radius"):
+            ut["bueradius"] = float(_bue["Radius"])
         try:
             to = self.takopplett_data(gid)
         except Exception:
@@ -1380,6 +1383,7 @@ KOMMANDOER = {
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys()), "kategorier": {k: [{"navn": n, "deler": v[2], "farge": v[3]} for n, v in o.items()] for k, o in __import__("bibliotek").KATEGORIER.items()}},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
+    "endreBueradius": lambda a: med_geometri(M.endre_bueradius(a.get("id"), a.get("radius", 0))),
     "endreUtsparing": lambda a: med_geometri(M.endre_utsparing(a.get("id"), a.get("bredde"), a.get("hoyde"), a.get("underkant"), a.get("form"), a.get("dybde", "uendret"), a.get("side"))),
     "utsparing": lambda a: med_geometri(M.utsparing(a.get("vegg"), a.get("avstand", 0), a.get("bredde", 0.2), a.get("hoyde", 0.2), a.get("underkant", 0), a.get("form", "rektangel"), a.get("dybde"), a.get("side", "ute"), a.get("navn"))),
     "endreTakopplett": lambda a: med_geometri(M.endre_takopplett(a.get("id"), **{k: a.get(k2) for k, k2 in (("bredde", "bredde"), ("fronthoyde", "fronthoyde"), ("taktype", "taktype"), ("vinkel", "vinkel"), ("utstikk", "utstikk"), ("vindu", "vindu"), ("vindu_bredde", "vinduBredde"), ("vindu_hoyde", "vinduHoyde"), ("brystning", "brystning")) if k2 in a})),
@@ -1564,7 +1568,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

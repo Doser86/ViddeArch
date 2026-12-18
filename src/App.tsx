@@ -1585,6 +1585,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
+      {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
       {e.lag.length > 0 && <>
         <h4>{t("Lag")}</h4>
         {e.lag.map((l, i) => <div key={i}><span>{l.materiale}</span><b>{mm(l.tykkelse)} mm</b></div>)}
@@ -2075,6 +2076,15 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
 }
 
 /** Taket kan endres etter plassering: taktype, vinkel, tykkelse, utstikk og høyde for takfoten. Hjørnehåndtakene endrer omrisset. */
+/** Buet vegg: radien kan endres; endene står fast. */
+function Bueradius({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const r0 = String(Math.round((e as any).bueradius * 1000)); const [r, settR] = useState(r0);
+  useEffect(() => settR(r0), [e.id, r0]);
+  return <label><span>{t("Radius")}</span><input type="number" step="50" value={r} onChange={(x) => settR(x.target.value)}
+    onBlur={async () => { if (r !== r0 && parseFloat(r) > 0) { const res = await kjor("endreBueradius", { id: e.id, radius: parseFloat(r) / 1000 }); if (res?.id) (window as any).__vaFlate?.settValgt([res.id]); } }}
+    onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
+}
+
 /** Takopplett: taktype, mål, vinkel, utstikk og vindu kan endres etter plassering (bygges på nytt på samme sted). */
 function Takoppletfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const o = (e as any).takopplett; const mm = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 1000)));

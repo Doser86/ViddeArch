@@ -7,7 +7,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.15.0) **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
 - ✓ (0.15.0) **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
 - ◐ (0.15.0/0.18.0) **Hjørnehåndtak på flater:** dekke, rom, himling, sonegrense og tak. ✓ (0.31.0) Terreng og hull i dekker og tak (hullene får egne blå håndtak når dekket er valgt).
-- ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ✓ (0.48.0) Bue en kant: Shift + midthåndtak, klikk punktet buen skal gå gjennom. ☐ Endre en eksisterende bue (radius), forskyv alle kanter.
+- ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ✓ (0.48.0) Bue en kant: Shift + midthåndtak, klikk punktet buen skal gå gjennom. ✓ (0.60.0) Radius på buet vegg kan endres i egenskapene (endene står fast). ☐ Radius på buede kanter i dekker, forskyv alle kanter.
 - ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
 - ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.
 - ✓ (0.16.0) **Avrund og fas hjørner** på flater. ✓ (0.32.0) Vegghjørner: Rediger → Avrund vegghjørne (to vegger kortes inn, buet vegg av samme type settes inn mellom dem).

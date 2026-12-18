@@ -1158,6 +1158,7 @@ const O: Record<string, [string, string, string]> = {
   "Du tegner nå rett på tegningen. Tekst, etiketter, mål, linjer og skravur kommer med på arket.": ["You are now drawing directly on the drawing. Text, labels, dimensions, lines and hatches appear on the sheet.", "Sie zeichnen jetzt direkt auf der Zeichnung. Text, Beschriftungen, Maße, Linien und Schraffuren erscheinen auf dem Blatt.", "Rysujesz teraz bezpośrednio na rysunku. Tekst, etykiety, wymiary, linie i kreskowanie pojawią się na arkuszu."],
   "2D på tegningen «{0}»": ["2D on the drawing «{0}»", "2D auf der Zeichnung «{0}»", "2D na rysunku «{0}»"],
   "Tilbake til tegningen": ["Back to the drawing", "Zurück zur Zeichnung", "Powrót do rysunku"],
+  "Radius": ["Radius", "Radius", "Promień"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
