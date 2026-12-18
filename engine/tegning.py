@@ -391,6 +391,14 @@ class Tegning:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
                 prim += self._revisjonssky(pts, d.get("Tekst") or "")
+            elif art == "detalj" and len(pts) >= 2:
+                (xa, ya), (xb, yb) = pts[0][:2], pts[1][:2]
+                x0, x1, y0, y1 = min(xa, xb), max(xa, xb), min(ya, yb), max(ya, yb)
+                for a_, b_ in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+                    prim.append({"t": "linje", "a": a_, "b": b_, "lag": "maal", "stiplet": True, "detaljmerke": True})
+                nr = d.get("Nummer") or "D"
+                prim.append({"t": "sirkel", "p": (x1, y1), "r": 0.35, "lag": "maal", "detaljmerke": True})
+                prim.append({"t": "tekst", "p": (x1, y1 - 0.08), "tekst": nr, "h": 2.5, "lag": "tekst", "detaljmerke": True})
             elif art == "kote" and pts:
                 z = self._kote_for(e, d, pts[0])
                 prim += self._anno_prim(art, pts, {**d, "Hoyde": z, "_tekst": self.kotetekst(z, d.get("Tekst") or "")})
@@ -524,6 +532,8 @@ class Tegning:
             if d.get("Art"):
                 pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
                 rad = {"id": a.GlobalId, "art": d.get("Art"), "punkter": pts, "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")}
+                if d.get("Art") == "detalj":
+                    rad.update({"nummer": d.get("Nummer") or "D", "skala": d.get("Skala")})
                 if d.get("Art") == "kote" and pts:
                     z = self._kote_for(e, d, pts[0])
                     rad.update({"hoyde": z, "tekst": self.kotetekst(z, d.get("Tekst") or ""), "assosiativ": d.get("Hoyde") is None})
@@ -948,6 +958,61 @@ class Tegning:
             ut += self.oppriss_defs()
         except Exception:
             pass
+        try:
+            ut += self.detalj_defs()
+        except Exception:
+            pass
+        return ut
+
+    def detalj_defs(self):
+        """Detaljtegninger: utsnitt av planen i stor målestokk (1:5, 1:10, 1:20) fra detaljmarkører."""
+        ut = []
+        for s in self.etasjer():
+            e = self.etasje(s["id"])
+            for a in [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation")]:
+                d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
+                if d.get("Art") != "detalj":
+                    continue
+                pts = [list(map(float, q.split(","))) for q in (d.get("Punkter") or "").split(";") if q]
+                if len(pts) < 2:
+                    continue
+                boks = [min(pts[0][0], pts[1][0]), min(pts[0][1], pts[1][1]), max(pts[0][0], pts[1][0]), max(pts[0][1], pts[1][1])]
+                nr = d.get("Nummer") or "D"
+                ut.append({"id": "detalj-" + a.GlobalId, "type": "detalj", "navn": f"Detalj {nr} {d.get('Tekst') or ''}".strip(), "etasje": s["id"],
+                           "boks": boks, "skala": float(d.get("Skala") or 10)})
+        return ut
+
+    def _klipp(self, prim, boks):
+        """Klipper tegningen til detaljrammen. Linjer og flater kuttes ved rammen; tekst og symboler beholdes når de ligger innenfor."""
+        from shapely.geometry import LineString, Polygon, box as sbox
+        B = sbox(*boks)
+        ut = []
+        for p in prim:
+            t = p["t"]
+            if t == "linje":
+                g = LineString([p["a"], p["b"]]).intersection(B)
+                for gg in getattr(g, "geoms", [g]):
+                    if gg.geom_type == "LineString" and gg.length > 1e-6:
+                        c = list(gg.coords)
+                        ut.append({**p, "a": c[0][:2], "b": c[-1][:2]})
+            elif t == "flate":
+                try:
+                    g = Polygon(p["ytre"], p.get("hull") or []).buffer(0).intersection(B)
+                except Exception:
+                    continue
+                for gg in getattr(g, "geoms", [g]):
+                    if gg.geom_type == "Polygon" and gg.area > 1e-9:
+                        ut.append({**p, "ytre": list(gg.exterior.coords), "hull": [list(h.coords) for h in gg.interiors]})
+            elif t in ("tekst", "kotemerke", "strek"):
+                x, y = p["p"][:2]
+                if boks[0] <= x <= boks[2] and boks[1] <= y <= boks[3]:
+                    ut.append(p)
+            elif t in ("sirkel", "bue"):
+                x, y = p["p"][:2]
+                if boks[0] - p["r"] <= x <= boks[2] + p["r"] and boks[1] - p["r"] <= y <= boks[3] + p["r"]:
+                    ut.append(p)
+            else:
+                ut.append(p)
         return ut
 
     def tegn(self, def_):
@@ -959,6 +1024,13 @@ class Tegning:
         self._koter_alle_sjikt = ks == "alle" or (ks == "auto" and float(def_.get("skala") or 100) <= 20)
         if def_["type"] == "situasjon":
             return self._tegn_situasjon()
+        if def_["type"] == "detalj":
+            # detalj: planen med alle sjikt og koter, klippet til rammen
+            self._koter_alle_sjikt = True
+            t = self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), False, def_.get("renovering", ""), sjikt=True)
+            boks = def_["boks"]
+            prim = [p for p in self._klipp(t["prim"], boks) if not p.get("detaljmerke")]
+            return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         if def_["type"] == "oppriss":

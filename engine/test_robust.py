@@ -74,6 +74,7 @@ TILFELLER = [
     ("aapning", {"vegg": "finnesikke", "avstand": 1, "art": "dor", "bredde": 0.9, "hoyde": 2.1, "slag": "TULL"}),
     ("bruksenheter", {}), ("bruksenhet", {"rom": []}), ("bruksenhet", {"rom": ["finnesikke"]}), ("bruksenhet", {"rom": [VEGG]}), ("slettBruksenhet", {"id": "finnesikke"}),
     ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [1, 3]}), ("tak", {"punkter": [[0, 0], [10, 0], [10, 6], [0, 6]], "etasje": E, "taktype": "valm", "gavler": [0, 1, 2]}),
+    ("annotasjon", {"etasje": E, "art": "detalj", "punkter": [[0, 0], [1, 1]], "ekstra": {"Nummer": "D9", "Skala": 5}}), ("tegninger", {}),
     ("visninger", {}), ("lagreVisning", {}), ("lagreVisning", {"visning": {"navn": "a", "modus": "plan"}}), ("slettVisning", {"navn": "finnesikke"}),
     ("endreTrapp", {"id": "finnesikke"}), ("endreTrapp", {"id": VEGG, "bredde": 1}), ("endreRekkverk", {"id": "finnesikke"}), ("endreRekkverk", {"id": VEGG, "hoyde": 1}),
     ("takvindu", {"punkt": [500, 500]}), ("takvindu", {"tak": "finnesikke", "punkt": [1, 1]}), ("takvindu", {"tak": VEGG, "punkt": [1, 1]}),

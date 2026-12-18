@@ -63,7 +63,7 @@ from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 
-VERSJON = "0.20.0"
+VERSJON = "0.21.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending

@@ -96,6 +96,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
+  { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
   { id: "nordpil", navn: "Nordpil", tast: "", ikon: "M12 2l4 14-4-3-4 3z M12 21v1", gruppe: 3 },
   // Rediger
   { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3", gruppe: 4 },
@@ -154,7 +155,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -390,7 +391,7 @@ export default function App() {
       annotasjon: async (art, punkter) => {
         if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
-        else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse", "vinkel", "radius"].includes(art)) {
+        else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse", "vinkel", "radius", "sirkel", "spline", "detalj"].includes(art)) {
           const p = paramRef.current; const etasje = etasjeRef.current; const et = statusRef.current?.etasjer.find((x) => x.id === etasje);
           let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
           if (art === "skravur") tekst = p.skravur;
@@ -409,6 +410,7 @@ export default function App() {
             else { const [a2, b2] = punkter; tekst = `${Math.round(Math.abs(b2[0] - a2[0]) * 1000)} × ${Math.round(Math.abs(b2[1] - a2[1]) * 1000)}`; }
           }
           let ekstra: Record<string, string> | undefined;
+          if (art === "detalj") { tekst = p.detaljNavn || ""; ekstra = { Nummer: p.detaljNr || "D1", Skala: String(p.detaljSkala || 10) }; settParam({ ...p, detaljNr: nesteDetalj(p.detaljNr || "D1") }); }
           if (art === "etikett") { try { const r = await motor("etikettTekst", { punkt: punkter[0], etasje, innhold: p.etikettInnhold }); tekst = r.tekst || ""; if (r.id) ekstra = { Element: r.id, Innhold: p.etikettInnhold }; } catch { tekst = ""; } if (!tekst) { settFeil(t("Fant ingen del ved punktet. Klikk på en vegg eller del.")); return; } }
           if (art === "akse") {
             const [a2, b2] = punkter; const loddrett = Math.abs(b2[1] - a2[1]) > Math.abs(b2[0] - a2[0]);
@@ -664,6 +666,7 @@ export default function App() {
       case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
       case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
+      case "detalj": return t("Klikk to hjørner for detaljrammen. Detaljtegningen kommer i Tegningsboken med alle sjikt.");
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "takvindu": return t("Klikk på takflaten der takvinduet skal sitte (midten). Åpningen gjennom taket lages automatisk.");
@@ -914,6 +917,12 @@ export default function App() {
         </>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+        {verktoy === "detalj" && <>
+          <Felt tittel={t("Nummer")}><input value={param.detaljNr} onChange={(e) => settParam({ ...param, detaljNr: e.target.value })} style={{ width: 60 }} /></Felt>
+          <Felt tittel={t("Navn")}><input value={param.detaljNavn} placeholder={t("f.eks. Hjørne yttervegg")} onChange={(e) => settParam({ ...param, detaljNavn: e.target.value })} /></Felt>
+          <Felt tittel={t("Målestokk")}><select value={param.detaljSkala} onChange={(e) => settParam({ ...param, detaljSkala: Number(e.target.value) })}>
+            {[1, 2, 5, 10, 20].map((x) => <option key={x} value={x}>1:{x}</option>)}</select></Felt>
+        </>}
         {verktoy === "takvindu" && <>
           <Felt tittel={t("Størrelse")}><select value={`${param.tvB}x${param.tvL}`} onChange={(e) => { const [b, l] = e.target.value.split("x").map(Number); settParam({ ...param, tvB: b, tvL: l }); }}>
             {[[550, 780], [660, 1180], [780, 980], [780, 1180], [780, 1400], [940, 1600], [1140, 1180], [1340, 980]].map(([b, l]) => <option key={b + "x" + l} value={`${b}x${l}`}>{b / 10} × {l / 10} cm</option>)}</select></Felt>
@@ -1407,7 +1416,7 @@ function Romfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
 }
 
 type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string; etasje?: string; p1?: number[]; p2?: number[] };
-const SKALAER = [20, 50, 100, 200, 500];
+const SKALAER = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
 function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null }) {
@@ -1444,6 +1453,8 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, motor]);
   const def = liste.find((x) => x.id === valgt) || null;
+  // detaljer åpnes i målestokken de ble tegnet med (1:5, 1:10 …)
+  useEffect(() => { if (def && (def as any).type === "detalj" && (def as any).skala) settSkala((def as any).skala); }, [def?.id]);
   const lagre = (p: Record<string, unknown>) => window.vidde.settProfil(p);
   useEffect(() => {
     if (lay) {
@@ -1797,3 +1808,6 @@ function Rekkverkfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
   const d = (e as any).rekkverk as { hoyde: number };
   return <MmFelt tittel="Høyde" verdi={d.hoyde} send={async (v) => velgNy(await kjor("endreRekkverk", { id: e.id, hoyde: v }))} />;
 }
+
+/** D1 → D2, A → B: neste detaljnummer. */
+function nesteDetalj(n: string) { const m = n.match(/^(.*?)(\d+)$/); return m ? m[1] + (parseInt(m[2]) + 1) : n + "2"; }

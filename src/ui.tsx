@@ -197,6 +197,8 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
               for (const x of tegninger.filter((y) => y.type === "oppriss")) { const [r, v] = x.navn.replace(/^Oppriss\s+/, "").split(" – "); (per.get(r) || per.set(r, []).get(r)!).push({ id: x.id, navn: v || x.navn }); }
               return [...per.entries()].map(([r, l]) => gren("i:" + r, r, l.map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "⊟"))));
             })())}
+            {tegninger.some((x) => x.type === "detalj") && gren("d", t("Detaljer"), tegninger.filter((x) => x.type === "detalj").map((x) => blad({ id: "tegning:" + x.id, navn: x.navn, modus: "tegning", tegning: x.id }, "◳")))}
+            {tegninger.some((x) => x.type === "situasjon") && blad({ id: "tegning:situasjon", navn: t("Situasjonsplan"), modus: "tegning", tegning: "situasjon" }, "▱")}
             {blad({ id: "3d", navn: t("3D-vindu"), modus: "3d" }, "◈")}
             {gren("l", t("Lister og mengder"), <>{blad({ id: "lister", navn: t("Lister"), modus: "lister" }, "☰")}</>)}
             {gren("k", t("Kontroll"), <>{blad({ id: "kontroll", navn: t("Kontroll"), modus: "kontroll" }, "✓")}{blad({ id: "render", navn: t("Render"), modus: "render" }, "☀")}</>)}

@@ -30,7 +30,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 3. Dokumentasjon
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
-- ☐ Detaljtegning (utsnitt i større målestokk med detaljmarkør) og arbeidsark
+- ◐ (0.21.0) Detaljtegning fra plan: detaljramme med nummer og målestokk (1:1–1:20) gir egen tegning med alle sjikt og koter, klippet til rammen. ☐ Detalj fra snitt, arbeidsark, materialetiketter i detaljen, veggskjøter med sjiktprioritet (i dag gjæres hjørnet).
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
 - ☐ Tegningstittel og markørtyper som kan velges
 - ☐ Bilde/figur på ark og i tegning
@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+- ✓ (0.21.0) Sirkel og spline fra verktøylinjen ble ikke lagret (bare via kommando) – rettet og testet med ekte klikk.
+- ✓ (0.21.0) Situasjonsplanen var ikke med i Prosjektkartet – lagt til.
 - ✓ (0.16.0) «Lagre som favoritt» brukte window.prompt, som ikke virker i Electron – knappen gjorde ingenting. Erstattet med egen dialog.
 
 ## 5. Allerede bygget (til sammenligning)

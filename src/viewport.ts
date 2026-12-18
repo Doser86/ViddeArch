@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -558,7 +558,7 @@ export class Tegneflate {
     if (["skravur", "sky", "grense", "nabobygg"].includes(a.art) && P.length > 2) d = Math.min(d, seg(P[P.length - 1], P[0]));
     if (a.art === "sirkel" && P.length === 2) { const r = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]); return Math.abs(Math.hypot(x - P[0][0], y - P[0][1]) - r); }
     if (a.art === "spline" && P.length >= 2) { const sp = splinePunkter(P); for (let i = 0; i + 1 < sp.length; i++) d = Math.min(d, seg(sp[i], sp[i + 1])); }
-    if (a.art === "sone" && P.length >= 2) { const [p, q] = P; d = Math.min(d, seg(p, [q[0], p[1]]), seg([q[0], p[1]], q), seg(q, [p[0], q[1]]), seg([p[0], q[1]], p)); }
+    if ((a.art === "sone" || a.art === "detalj") && P.length >= 2) { const [p, q] = P; d = Math.min(d, seg(p, [q[0], p[1]]), seg([q[0], p[1]], q), seg(q, [p[0], q[1]]), seg([p[0], q[1]], p)); }
     if (a.art === "maal" && P.length === 3) { const [p, q, r] = P; const dx = q[0] - p[0], dy = q[1] - p[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L; const off = (r[0] - p[0]) * nx + (r[1] - p[1]) * ny; d = Math.min(d, seg([p[0] + nx * off, p[1] + ny * off], [q[0] + nx * off, q[1] + ny * off])); }
     return d;
   }
@@ -605,6 +605,9 @@ export class Tegneflate {
       } else if (a.art === "linje" || a.art === "skravur") {
         for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
         if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
+      } else if (a.art === "detalj" && a.punkter.length === 2) {
+        const [p, q] = a.punkter; linje(p, [q[0], p[1]]); linje([q[0], p[1]], q); linje(q, [p[0], q[1]]); linje([p[0], q[1]], p);
+        this.annoTekster.push({ p: new THREE.Vector3(Math.max(p[0], q[0]), Math.max(p[1], q[1]), z), tekst: "◯ " + ((a as any).nummer || "D") + (a.tekst ? " " + a.tekst : "") });
       } else if (a.art === "sirkel" && a.punkter.length === 2) {
         const [c, q] = a.punkter; const r = Math.hypot(q[0] - c[0], q[1] - c[1]); const N = 72;
         for (let i = 0; i < N; i++) { const v0 = (i / N) * Math.PI * 2, v1 = ((i + 1) / N) * Math.PI * 2; linje([c[0] + r * Math.cos(v0), c[1] + r * Math.sin(v0)], [c[0] + r * Math.cos(v1), c[1] + r * Math.sin(v1)]); }
@@ -1174,7 +1177,7 @@ export class Tegneflate {
       if (!this.valgt.size) return;
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.speil(ids, xy(a), xy(p)); return; }
-    } else if (v === "glassfasade" || v === "akse" || v === "etikett" || v === "sirkel" || (v === "sone" && this.soneForm === "rektangel")) {
+    } else if (v === "glassfasade" || v === "akse" || v === "etikett" || v === "sirkel" || v === "detalj" || (v === "sone" && this.soneForm === "rektangel")) {
       if (!this.punkter.length) this.punkter.push(p);
       else {
         const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
