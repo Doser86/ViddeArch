@@ -803,3 +803,8 @@ M.sett_paneltype([_lw], "staende_dobbeltfals")
 _V = M._mesh(_staende()[0])[0]
 assert (_V[:, 2].max() - _V[:, 2].min()) < 0.1, "stående kledning: lektene ligger"
 print("Lekter i vegg ok")
+M.sett_rammeverk(vis2d=True)
+_pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala": 50})["prim"]
+assert any(q.get("t") == "tekst" and str(q.get("tekst", "")).startswith("V") and str(q["tekst"])[1:].isdigit() for q in _pt)
+M.sett_rammeverk(vis2d=False)
+print("Veggnumre ok")

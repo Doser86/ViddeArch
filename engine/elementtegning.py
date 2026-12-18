@@ -12,21 +12,24 @@ SKALAER = (10, 15, 20, 25, 50, 100)
 
 
 class Elementtegning:
-    def elementtegninger(self):
-        """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""
+    def elementnummer(self):
+        """{vegg-id: 'V1', …} i samme rekkefølge som elementtegningene."""
         vegger = []
         for w in self.f.by_type("IfcWall"):
             if self._stenderverk_for(w):
                 a = self._vegg_akse(w)
-                beh = self._beholder(w)
-                kote = float(a[0][2]) if a else 0.0
-                vegger.append((round(kote, 2), round(float(a[0][1]), 2) if a else 0, round(float(a[0][0]), 2) if a else 0, w))
-        vegger.sort(key=lambda x: x[:3])
+                vegger.append((round(float(a[0][2]), 2) if a else 0, round(float(a[0][1]), 2) if a else 0, round(float(a[0][0]), 2) if a else 0, w.GlobalId))
+        vegger.sort()
+        return {g: f"V{i}" for i, (_a, _b, _c, g) in enumerate(vegger, 1)}
+
+    def elementtegninger(self):
+        """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""
+        nr = self.elementnummer()
         ut = []
-        for i, (_k, _y, _x, w) in enumerate(vegger, 1):
+        for g, n in sorted(nr.items(), key=lambda x: int(x[1][1:])):
             try:
-                r = self.elementtegning(w.GlobalId, f"V{i}")
-                ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": f"V{i}", "id": w.GlobalId})
+                r = self.elementtegning(g, n)
+                ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": n, "id": g})
             except ValueError:
                 pass
         if not ut:

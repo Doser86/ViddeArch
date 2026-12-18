@@ -270,6 +270,21 @@ class Tegning:
                 if min(x1 - x0, y1 - y0) > 0.02 and max(x1 - x0, y1 - y0) < 0.6:
                     prim.append({"t": "linje", "a": (x0, y0), "b": (x1, y1), "lag": "skravur", "el": el.GlobalId})
                     prim.append({"t": "linje", "a": (x0, y1), "b": (x1, y0), "lag": "skravur", "el": el.GlobalId})
+        # elementnumre (V1, V2 …) ved veggene når stenderverket vises, så de kan kobles til elementtegningene
+        if rammekutt and hasattr(self, "elementnummer"):
+            try:
+                nr = self.elementnummer()
+                for w in [x for x in elementer if x.is_a("IfcWall") and x.GlobalId in nr]:
+                    a = self._vegg_akse(w)
+                    if not a:
+                        continue
+                    m = (np.asarray(a[0][:2], float) + np.asarray(a[1][:2], float)) / 2
+                    d = np.asarray(a[1][:2], float) - np.asarray(a[0][:2], float)
+                    n = np.array([-d[1], d[0]]) / max(np.linalg.norm(d), 1e-9)
+                    p_ = m - n * (float(a[3] or 0.3) + 0.35)
+                    prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": nr[w.GlobalId], "h": 3.0, "lag": "tekst"})
+            except Exception:
+                pass
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
