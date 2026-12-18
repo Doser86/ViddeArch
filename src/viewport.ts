@@ -43,6 +43,7 @@ export type Hendelser = {
   /** Del vegg ved punktet. */
   del?: (vegg: string, punkt: [number, number]) => Promise<void>;
   trim?: (id: string, punkt: [number, number]) => Promise<void>;
+  bueKant?: (id: string, indeks: number, punkt: [number, number]) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
   /** Pipetten har plukket opp en del. */
   pipette?: (id: string) => void;
@@ -743,7 +744,9 @@ export class Tegneflate {
         const om = ring.pts; const kl = ring.hull ? " hull" : "";
         for (let i = 0; i < om.length; i++) {
           const q = om[(i + 1) % om.length];
-          ut.push(`<div class="grep${kl}" style="${pos(om[i][0], om[i][1])}"></div>`, `<div class="grep midt${kl}" style="${pos((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2)}"></div>`);
+          const bi = this.iBue(om, i), bj = this.iBue(om, (i + 1) % om.length);
+          if (!bi) ut.push(`<div class="grep${kl}" style="${pos(om[i][0], om[i][1])}"></div>`);
+          if (!bi && !bj) ut.push(`<div class="grep midt${kl}" style="${pos((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2)}"></div>`);
         }
       }
     }
@@ -1109,6 +1112,7 @@ export class Tegneflate {
     if (this.verktoy === "velg") {
       if (this.grep) {
         const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
+        if (g.node?.bue) { await this.h.bueKant?.(g.id, g.node.i, [this.markor.x, this.markor.y]); return; }
         if (g.node?.forskyv) {
           const a = g.node.pts[g.node.i], b = g.node.pts[(g.node.i + 1) % g.node.pts.length];
           const dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1;
@@ -1125,7 +1129,7 @@ export class Tegneflate {
         await this.h.strekk?.(g.id, g.ende, [this.markor.x, this.markor.y]); return;
       }
       const g = this.grepVed(e);
-      if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.node ? (g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
+      if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.node ? (g.node.bue ? "bueKant" : g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
       this.velgVed(e); return;
     }
     if (this.verktoy === "trim") {
@@ -1266,6 +1270,14 @@ export class Tegneflate {
     await this.h.ferdig(v, pts);
   }
 
+  /** Indre punkt i en bue (korte kanter og liten knekk): får ikke eget håndtak, så buen oppfører seg som én kant. */
+  private iBue(pts: number[][], i: number) {
+    const n = pts.length, a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (l1 > 0.2 || l2 > 0.2 || l1 < 1e-6 || l2 < 1e-6) return false;
+    const k = ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / (l1 * l2);
+    return k > Math.cos((8 * Math.PI) / 180);
+  }
   /** Omrisset til en valgt flate pluss hullene i den – hver ring får egne hjørne- og kanthåndtak. */
   private ringer(id: string): { id: string; pts: number[][]; hull: boolean }[] {
     const p = this.elementer.get(id)?.pakke; if (!p) return [];
@@ -1276,7 +1288,7 @@ export class Tegneflate {
   }
   private hoyreNed: [number, number] | null = null;
   /** Håndtak på valgte vegger: endepunktene kan dras (klikk, flytt, klikk) med fangpunkter og sporing. */
-  private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3; node?: { i: number; midt: boolean; pts: number[][]; forskyv?: boolean } } | null = null;
+  private grep: { id: string; ende: "start" | "slutt"; fast: THREE.Vector3; node?: { i: number; midt: boolean; pts: number[][]; forskyv?: boolean; bue?: boolean } } | null = null;
   private grepVed(e: PointerEvent) {
     if (this.modus !== "plan") return null;
     const r = this.vert.getBoundingClientRect();
@@ -1285,12 +1297,14 @@ export class Tegneflate {
     if (this.valgt.size === 1) for (const vid of this.valgt) for (const ring of this.ringer(vid)) {
       const om = ring.pts, id = ring.id; if (om.length < 3) continue;
       for (let i = 0; i < om.length; i++) {
+        if (this.iBue(om, i)) continue;
         const [sx, sy] = skjerm(om[i][0], om[i][1]);
         if (Math.hypot(sx - e.clientX, sy - e.clientY) < 9) return { id, ende: "start" as const, fast: new THREE.Vector3(om[(i - 1 + om.length) % om.length][0], om[(i - 1 + om.length) % om.length][1], z0), node: { i, midt: false, pts: om } };
       }
       for (let i = 0; i < om.length; i++) {
+        if (this.iBue(om, i) || this.iBue(om, (i + 1) % om.length)) continue;
         const q = om[(i + 1) % om.length]; const [sx, sy] = skjerm((om[i][0] + q[0]) / 2, (om[i][1] + q[1]) / 2);
-        if (Math.hypot(sx - e.clientX, sy - e.clientY) < 8) return { id, ende: "start" as const, fast: new THREE.Vector3(om[i][0], om[i][1], z0), node: { i, midt: true, pts: om, forskyv: e.altKey || e.ctrlKey } };
+        if (Math.hypot(sx - e.clientX, sy - e.clientY) < 8) return { id, ende: "start" as const, fast: new THREE.Vector3(om[i][0], om[i][1], z0), node: { i, midt: true, pts: om, forskyv: e.altKey || e.ctrlKey, bue: e.shiftKey && !e.altKey && !e.ctrlKey } };
       }
     }
     for (const id of this.valgt) {

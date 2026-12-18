@@ -86,6 +86,7 @@ TILFELLER = [
     ("hjornevindu", {"id1": "x", "id2": "y", "bredde1": 1, "bredde2": 1, "hoyde": 1}),
     ("bjelkehull", {"id": "x", "avstand": 1}), ("bjelkehull", {}),
     ("buetBjelke", {"p1": [0, 0], "p2": [1, 0], "p3": [2, 0], "etasje": "x"}),
+    ("bueKant", {"id": "x", "indeks": 0, "punkt": [0, 0]}),
     ("endreAapning", {"id": "finnesikke", "sprosser": "2x2"}),
     ("endreAapning", {"id": "finnesikke", "foring": False, "terskel": 0.02}),
     ("leggBildePaaLayout", {"layout": "finnesikke", "data": "data:image/png;base64,AAAA"}), ("leggBildePaaLayout", {"layout": "x", "data": "tull"}),

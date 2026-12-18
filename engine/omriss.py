@@ -1,6 +1,7 @@
 # ViddeArch – hjørne- og kantredigering av flater (dekke, rom, himling, flate tak, sonegrense m.fl.), som ArchiCADs
 # «pet palette»: flytt et hjørne, sett inn et hjørne midt på en kant, fjern et hjørne, forskyv en kant.
 # Omrisset leses fra og skrives til profilet i IfcExtrudedAreaSolid, så IFC-fila får den nye formen direkte.
+import math
 import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.placement as upl
@@ -151,6 +152,37 @@ class Omriss:
                 berort.add(rel.RelatedOpeningElement.GlobalId)
             return {"id": gid, "areal": round(poly.area, 3)}, berort
         return self.kjor(fn)
+
+    def bue_kant(self, gid, indeks, punkt):
+        """Gjør kant nr. indeks om til en bue gjennom punktet (som «bue en kant» i ArchiCAD). Buen deles i korte rette biter
+        (høyst 150 mm og 5°), så flaten beholder et vanlig omriss som kan endres videre."""
+        try:
+            el = self.f.by_guid(gid) if gid else None
+        except RuntimeError:
+            el = None
+        om = self.omriss_av(el) if el is not None else None
+        if not om:
+            raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
+        n = len(om)
+        i, j = int(indeks) % n, (int(indeks) + 1) % n
+        a, b, c = np.array(om[i], float), np.array(om[j], float), np.array(punkt[:2], float)
+        # sirkelen gjennom a, b og c
+        d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+        if abs(d) < 1e-9:
+            raise ValueError("Punktet ligger på kanten – dra det ut fra kanten for å lage en bue")
+        ux = ((a @ a) * (b[1] - c[1]) + (b @ b) * (c[1] - a[1]) + (c @ c) * (a[1] - b[1])) / d
+        uy = ((a @ a) * (c[0] - b[0]) + (b @ b) * (a[0] - c[0]) + (c @ c) * (b[0] - a[0])) / d
+        m = np.array([ux, uy])
+        r = float(np.linalg.norm(a - m))
+        va, vb, vc = (math.atan2(*(q - m)[::-1]) for q in (a, b, c))
+        sweep = (vb - va) % (2 * math.pi)
+        if (vc - va) % (2 * math.pi) > sweep:
+            sweep -= 2 * math.pi  # gå den veien som passerer punktet
+        biter = max(2, int(math.ceil(max(abs(sweep) * r / 0.15, abs(math.degrees(sweep)) / 5))))
+        nye = [[float(m[0] + r * math.cos(va + sweep * k / biter)), float(m[1] + r * math.sin(va + sweep * k / biter))] for k in range(1, biter)]
+        pts = [list(map(float, q)) for q in om]
+        pts[i + 1:i + 1] = nye
+        return self.endre_omriss(gid, pts)
 
     def forskyv_kant(self, gid, indeks, avstand):
         """Forskyver kant nr. indeks (fra hjørne indeks til indeks+1) parallelt utover (+) eller innover (−)."""

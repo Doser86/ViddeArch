@@ -69,7 +69,7 @@ from arbeidsark import Arbeidsark  # noqa: E402
 from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 
-VERSJON = "0.47.0"
+VERSJON = "0.48.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1362,6 +1362,7 @@ KOMMANDOER = {
     "avrundVegghjorne": lambda a: med_geometri(M.avrund_vegghjorne(a["id1"], a["id2"], a["radius"])),
     "avrundHjorner": lambda a: med_geometri(M.avrund_hjorner(a["id"], a["radius"], a.get("fas", False), a.get("hjorner"))),
     "endreOmriss": lambda a: med_geometri(M.endre_omriss(a["id"], a["punkter"])),
+    "bueKant": lambda a: med_geometri(M.bue_kant(a["id"], a["indeks"], a["punkt"])),
     "forskyvKant": lambda a: med_geometri(M.forskyv_kant(a["id"], a["indeks"], a["avstand"])),
     "sonegrense": lambda a: med_geometri(M.sonegrense(a.get("punkter") or [], a["etasje"])),
     "settPennsett": lambda a: {**M.sett_pennsett(a["navn"]), "status": M.status()},
@@ -1434,7 +1435,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

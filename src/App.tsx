@@ -378,6 +378,7 @@ export default function App() {
       strekk: async (vegg, ende, punkt) => { await kjor("strekkVegg", { id: vegg, ende, punkt }); },
       endreOmriss: async (id, punkter) => { await kjor("endreOmriss", { id, punkter }); },
       forskyvKant: async (id, indeks, avstand) => { await kjor("forskyvKant", { id, indeks, avstand }); },
+      bueKant: async (id, indeks, punkt) => { await kjor("bueKant", { id, indeks, punkt }); },
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
       trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); },
       pipette: async (id) => {
@@ -678,7 +679,8 @@ export default function App() {
       case "nabobygg": return t("Klikk hjørnene i nabobygget. Sett mønehøyden i infoboksen.");
       case "vei": return t("Klikk punktene langs veikanten. Trykk Enter for å avslutte.");
       case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
-      case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten.");
+      case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten, eller Shift for å gjøre kanten til en bue.");
+      case "bueKant" as any: return t("Klikk et punkt som buen skal gå gjennom. Esc avbryter.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
       case "detalj": return t("Klikk to hjørner for detaljrammen. Detaljtegningen kommer i Tegningsboken med alle sjikt.");
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
