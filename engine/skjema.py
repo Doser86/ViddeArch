@@ -2,16 +2,63 @@
 Tabellen lages fra modellen hver gang arket tegnes, så den alltid stemmer med prosjektet."""
 
 SKJEMA = {
-    "liste-dor": ("Dørliste", [("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Slag", 2.2), ("Brann", 1.6), ("Lyd", 1.4), ("Ute", 1.0)]),
-    "liste-vindu": ("Vindusliste", [("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Brystning", 2.0), ("U-verdi", 1.8), ("Ute", 1.0)]),
+    "liste-dor": ("Dørliste", [("Oppriss", 2.6), ("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Slag", 2.2), ("Brann", 1.6), ("Lyd", 1.4), ("Ute", 1.0)]),
+    "liste-vindu": ("Vindusliste", [("Oppriss", 2.6), ("Merke", 1.6), ("Type", 4.6), ("Etasje", 2.2), ("B × H", 2.4), ("Brystning", 2.0), ("U-verdi", 1.8), ("Ute", 1.0)]),
     "liste-ark": ("Tegningsliste", [("Nr.", 1.6), ("Tittel", 6.4), ("Ark", 1.2), ("Målestokk", 2.4), ("Rev.", 1.2), ("Dato", 2.2)]),
     "liste-rom": ("Romliste", [("Nr.", 1.4), ("Navn", 4.8), ("Etasje", 2.2), ("Areal m²", 2.0), ("Høyde", 1.6), ("Volum m³", 2.0)]),
 }
-SLAG = {"SINGLE_SWING_LEFT": "Venstre", "SINGLE_SWING_RIGHT": "Høyre", "DOUBLE_DOOR_SINGLE_SWING": "Dobbel", "SLIDING_TO_LEFT": "Skyve", "SLIDING_TO_RIGHT": "Skyve"}
+SLAG = {"ROLLINGUP": "Leddport", "SINGLE_SWING_LEFT": "Venstre", "SINGLE_SWING_RIGHT": "Høyre", "DOUBLE_DOOR_SINGLE_SWING": "Dobbel", "SLIDING_TO_LEFT": "Skyve", "SLIDING_TO_RIGHT": "Skyve"}
 
 
-def tabell_prim(kolonner, rader, tittel=None):
-    """Tabell som tegningsprimitiver (meter ved 1:100 = 10 × mm på arket). Første rad er overskriften."""
+def figur_prim(art, b, h, slag, apning, felt, x0, y0, x1, y1):
+    """Lite oppriss av en dør eller et vindu i en tabellcelle (sett utenfra): åpningslinjene møtes på hengselsiden."""
+    if not b or not h:
+        return []
+    k = min((x1 - x0 - 0.3) / b, (y1 - y0 - 0.3) / h)
+    w, H = b * k, h * k
+    ax, ay = x0 + (x1 - x0 - w) / 2, y0 + (y1 - y0 - H) / 2
+    L = lambda a, c, lag="symbol", **ek: {"t": "linje", "a": a, "b": c, "lag": lag, **ek}
+    ut = [L((ax, ay), (ax + w, ay), "kutt"), L((ax + w, ay), (ax + w, ay + H), "kutt"), L((ax + w, ay + H), (ax, ay + H), "kutt"), L((ax, ay + H), (ax, ay), "kutt")]
+    slag = slag or ""
+    if art == "dør":
+        if slag == "ROLLINGUP":
+            n = max(3, round(h / 0.5))
+            ut += [L((ax, ay + H * i / n), (ax + w, ay + H * i / n)) for i in range(1, n)]
+        elif slag.startswith("SLIDING") or slag == "DOUBLE_DOOR_SLIDING":
+            ym = ay + H * 0.5
+            ut += [L((ax + w * 0.25, ym), (ax + w * 0.75, ym)), L((ax + w * 0.75, ym), (ax + w * 0.68, ym + H * 0.04)), L((ax + w * 0.75, ym), (ax + w * 0.68, ym - H * 0.04))]
+        elif slag.startswith("DOUBLE"):
+            m = ax + w / 2
+            ut.append(L((m, ay), (m, ay + H)))
+            ut += [L((m, ay), (ax, ay + H / 2), stiplet=True), L((m, ay + H), (ax, ay + H / 2), stiplet=True),
+                   L((m, ay), (ax + w, ay + H / 2), stiplet=True), L((m, ay + H), (ax + w, ay + H / 2), stiplet=True)]
+        else:
+            hx, fx = (ax, ax + w) if "RIGHT" not in slag else (ax + w, ax)
+            ut += [L((fx, ay), (hx, ay + H / 2), stiplet=True), L((fx, ay + H), (hx, ay + H / 2), stiplet=True)]
+        return ut
+    r = 0.06 * k
+    ut += [L((ax + r, ay + r), (ax + w - r, ay + r)), L((ax + w - r, ay + r), (ax + w - r, ay + H - r)),
+           L((ax + w - r, ay + H - r), (ax + r, ay + H - r)), L((ax + r, ay + H - r), (ax + r, ay + r))]
+    felt = felt or ""
+    if "VERTICAL" in felt or felt in ("TRIPLE_PANEL_TOP", "TRIPLE_PANEL_BOTTOM"):
+        deler = 3 if felt == "TRIPLE_PANEL_VERTICAL" else 2
+        ut += [L((ax + w * i / deler, ay + r), (ax + w * i / deler, ay + H - r)) for i in range(1, deler)]
+    if "HORIZONTAL" in felt:
+        deler = 3 if felt.startswith("TRIPLE") else 2
+        ut += [L((ax + r, ay + H * i / deler), (ax + w - r, ay + H * i / deler)) for i in range(1, deler)]
+    ap = (apning or "").lower()
+    if ap.startswith("sidehengslet") or ap.startswith("dreie"):
+        ut += [L((ax + w - r, ay + r), (ax + r, ay + H / 2), stiplet=True), L((ax + w - r, ay + H - r), (ax + r, ay + H / 2), stiplet=True)]
+    if ap.startswith("topphengslet") or ap.startswith("dreie"):
+        ut += [L((ax + r, ay + r), (ax + w / 2, ay + H - r), stiplet=True), L((ax + w - r, ay + r), (ax + w / 2, ay + H - r), stiplet=True)]
+    if ap.startswith("vippe"):
+        ut += [L((ax + r, ay + H / 2), (ax + w - r, ay + H / 2), stiplet=True)]
+    return ut
+
+
+def tabell_prim(kolonner, rader, tittel=None, figurer=None, rad_h=None):
+    """Tabell som tegningsprimitiver (meter ved 1:100 = 10 × mm på arket). Første rad er overskriften.
+    figurer: én funksjon per rad (eller None) som tegner i første kolonne: f(x0, y0, x1, y1) -> prim."""
     rad = 0.7
     B = sum(b for _, b in kolonner)
     prim = []
@@ -22,10 +69,13 @@ def tabell_prim(kolonner, rader, tittel=None):
     prim.append({"t": "linje", "a": (0.0, y), "b": (B, y), "lag": "kutt"})
     for i, r in enumerate(alle):
         x = 0.0
+        rh = rad if i == 0 or not rad_h else rad_h
         for (k, b), v in zip(kolonner, r):
-            prim.append({"t": "tekst", "p": (x + 0.1, y - 0.48), "tekst": str(v if v is not None else ""), "h": 2.3 if i else 2.5, "lag": "tekst", "anker": "start"})
+            prim.append({"t": "tekst", "p": (x + 0.1, y - (0.48 if rh == rad else rh / 2 + 0.12)), "tekst": str(v if v is not None else ""), "h": 2.3 if i else 2.5, "lag": "tekst", "anker": "start"})
             x += b
-        y -= rad
+        if i and figurer and figurer[i - 1]:
+            prim += figurer[i - 1](0.0, y - rh, kolonner[0][1], y)
+        y -= rh
         prim.append({"t": "linje", "a": (0.0, y), "b": (B, y), "lag": "kutt" if i == 0 else "maal"})
     x = 0.0
     for _, b in [("", 0)] + kolonner:
@@ -77,10 +127,17 @@ class Skjema:
         rader = []
         if sid in ("liste-dor", "liste-vindu"):
             art = "dør" if sid == "liste-dor" else "vindu"
+            figurer = []
             for r in sorted((x for x in self.dorvindu()["rader"] if x["art"] == art), key=lambda x: (x.get("merke") or "~", x.get("etasje") or "")):
                 bh = f"{mm(r.get('bredde'))} × {mm(r.get('hoyde'))}"
+                try:
+                    ea = __import__("ifcopenshell.util.element", fromlist=["x"]).get_pset(self.f.by_guid(r["id"]), "ViddeArch_Aapning") or {}
+                except Exception:
+                    ea = {}
+                felt_ = r.get("slag") if art == "vindu" else None
+                figurer.append(lambda x0, y0, x1, y1, r=r, ea=ea, felt_=felt_: figur_prim(art, r.get("bredde"), r.get("hoyde"), r.get("slag") if art == "dør" else "", ea.get("Apning"), felt_, x0, y0, x1, y1))
                 if art == "dør":
-                    rader.append([r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, SLAG.get(r.get("slag") or "", ""),
+                    rader.append(["", r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, SLAG.get(r.get("slag") or "", ""),
                                   r.get("brann") or "", r.get("lyd") or "", "Ja" if r.get("utvendig") else ""])
                 else:
                     try:
@@ -88,8 +145,9 @@ class Skjema:
                     except Exception:
                         br = ""
                     u = r.get("uverdi")
-                    rader.append([r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, br,
+                    rader.append(["", r.get("merke") or "–", r.get("type") or r.get("navn") or "", r.get("etasje") or "", bh, br,
                                   (f"{float(u):.2f}".replace(".", ",") if u not in (None, "") else ""), "Ja" if r.get("utvendig") else ""])
+            return {"prim": tabell_prim(kol, rader, f"{navn} ({len(rader)})", figurer, 2.4), "navn": navn, "type": "liste"}
         elif sid == "liste-ark":
             alle = {d["id"]: d for d in self.tegninger()}
             for lay in self.layouter()["layouter"]:
