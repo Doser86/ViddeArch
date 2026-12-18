@@ -164,6 +164,29 @@ class Regelkontroll:
             legg("tak-torv-bratt", f"{len(bratte_t)} torvtak er brattere enn {GRONT['torv_maks']}° og trenger avlastningsrammer eller annen skliforhindring", bratte_t)
         if bratte_s:
             legg("tak-sedum-bratt", f"{len(bratte_s)} sedumtak er brattere enn {GRONT['sedum_skli']}°: vurder skliforhindring", bratte_s)
+        # bjelkelag: lange spenn for dimensjonen (tommelfingerregel for C24 c/c 600 i bolig: spenn ≈ 20 × bjelkehøyden)
+        lange = []
+        for a in self.f.by_type("IfcElementAssembly"):
+            d = uel.get_pset(a, "ViddeArch_Bjelkelag") or {}
+            if not d.get("Dekke"):
+                continue
+            try:
+                h = float(str(d.get("Dimensjon", "")).split("×")[1]) / 1000
+            except Exception:
+                continue
+            cc = float(d.get("Cc") or 0.6)
+            maks = 20 * h * (0.6 / cc) ** 0.33
+            spenn = 0.0
+            for rel in getattr(a, "IsDecomposedBy", []) or []:
+                for m in rel.RelatedObjects:
+                    if m.Name == "Bjelke":
+                        q = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
+                        if q:
+                            spenn = max(spenn, self.tilm(q))
+            if spenn > maks + 0.05:
+                lange.append(d["Dekke"])
+        if lange:
+            legg("bjelke-spenn", f"{len(lange)} bjelkelag har lengre spenn enn vanlig for dimensjonen (ca. 20 × bjelkehøyden ved c/c 600) – kontroller med spenntabell eller statiker", lange)
         return {"regelsett": rs["navn"], "funn": funn}
 
     def sett_regelsett(self, valg):

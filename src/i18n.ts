@@ -2492,6 +2492,7 @@ const O: Record<string, [string, string, string]> = {
   "Undergurt": ["Bottom chord", "Untergurt", "Pas dolny"],
   "Diagonal": ["Web", "Diagonale", "Krzyżulec"],
   "Ny type …": ["New type …", "Neuer Typ …", "Nowy typ …"],
+  "{0} bjelkelag har lengre spenn enn vanlig for dimensjonen (ca. 20 × bjelkehøyden ved c/c 600) – kontroller med spenntabell eller statiker": ["{0} floor joist layouts span further than usual for the size (about 20 × joist depth at 600 centres) – check with a span table or structural engineer", "{0} Balkenlagen spannen weiter als üblich für den Querschnitt (ca. 20 × Balkenhöhe bei 600 Achsabstand) – mit Spanntabelle oder Statiker prüfen", "{0} układów belek ma rozpiętość większą niż zwykle dla przekroju (ok. 20 × wysokość belki przy rozstawie 600) – sprawdź w tabeli rozpiętości lub u konstruktora"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

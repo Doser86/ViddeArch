@@ -780,3 +780,7 @@ M.sperrer(_lv)
 _ln = [m.Name for a in M._sperrer_for(_lv) for m in a.IsDecomposedBy[0].RelatedObjects]
 assert _ln.count("Sperre") >= 60 and _ln.count("Kilerennesperre") == 1 and _ln.count("Mønebord") == 2 and _ln.count("Gradsperre") == 5, _ln.count("Sperre")
 print("Vinkelhus ok")
+# for langt spenn i bjelkelaget gir varsel
+_ls = M.dekke([(1500, 0), (1510, 0), (1510, 6), (1500, 6)], M.status()["etasjer"][0]["id"], _sty["Trebjelkelag 250"])[0]["id"]
+assert [x for x in M.regelkontroll()["funn"] if x["id"] == "bjelke-spenn" and _ls in x["ids"]], "6 m spenn med 48×223 skal varsles"
+print("Bjelkespenn ok")
