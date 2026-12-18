@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 contextBridge.exposeInMainWorld("viddeMeny", {
   status: (s) => ipcRenderer.send("meny.status", s),
   onKommando: (cb) => ipcRenderer.on("meny", (_e, id) => cb(id)),
@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld("vidde", {
   velgMappe: () => ipcRenderer.invoke("velg-mappe"),
   velgFil: (filtre) => ipcRenderer.invoke("velg-fil", filtre),
   velgBilde: () => ipcRenderer.invoke("velg-bilde"),
+  // grensesnittstørrelse: skalerer hele vinduet (tekst, ikoner, paneler) – musekoordinatene følger med
+  settZoom: (f) => { const z = Math.min(2.5, Math.max(0.75, Number(f) || 1)); webFrame.setZoomFactor(z); return z; },
+  zoom: () => webFrame.getZoomFactor(),
   update: {
     check: (manual) => ipcRenderer.invoke("update.check", manual),
     install: () => ipcRenderer.invoke("update.install"),

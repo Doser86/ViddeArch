@@ -96,3 +96,18 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 5. Takplan med flere flater og takvindu
 6. Detaljtegning, sirkel/polylinje/spline, kamera og lagrede visninger
 7. Resten av listen
+
+## Mål, paneler og valg (0.53.0)
+- [x] Målelinje kan dras ut/inn etter plassering (håndtak, trykk–dra–slipp eller klikk–flytt–klikk)
+- [x] Måltekst kan flyttes langs linjen; målepunktene kan flyttes
+- [x] Utseende per mål: endemerke (skråstrek/pil/prikk/sirkel), teksthøyde, enhet (mm/cm/m), desimaler, prefiks/suffiks, hjelpelinjer (korte/helt inn/ingen)
+- [x] Målekjeder (Ctrl-klikk flere punkter) med valgfritt totalmål
+- [x] Prosjektstandard for nye mål (verktøyinnstillinger og «Bruk som standard»)
+- [x] Planvisningen viser målet med de samme streker som tegningen
+- [x] Dra-kanter: bredden på verktøylinjen og høyre panel kan endres og huskes
+- [x] Grensesnittstørrelse 100–200 % (Vis-menyen); 125 % automatisk på store, uskalerte skjermer
+- [x] Velge deler ved å klikke i tegningsvisningen (plan, snitt, fasade) – egenskapene vises til høyre
+- [x] Shift-klikk velger med hvilket som helst verktøy; Esc går tilbake til Velg
+- [x] «Vis alt» i plan tar med mål og 2D-tegning
+- [ ] Redigere (dra) direkte i snitt/fasade – foreløpig velge og endre egenskaper
+- [ ] Målstil per pennsett/målestokk; assosiative mål som følger veggen når den flyttes

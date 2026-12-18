@@ -69,8 +69,9 @@ from arbeidsark import Arbeidsark  # noqa: E402
 from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
+from maalstil import Maalstil  # noqa: E402
 
-VERSJON = "0.52.0"
+VERSJON = "0.53.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -93,7 +94,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1421,6 +1422,9 @@ KOMMANDOER = {
     "trimLinje": lambda a: (lambda r: {**r[0], "geometri": M.geometri(sorted(r[1])), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()})(M.trim_linje(a.get("id"), a["punkt"])),
     "buetBjelke": lambda a: med_geometri(M.buet_profilbjelke(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"),
                                                           a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False))),
+    "maalstil": lambda a: {"maalstil": M.maalstil_standard()},
+    "settMaalstil": lambda a: {**M.sett_maalstil_standard(a.get("stil")), "status": M.status()},
+    "endreMaal": lambda a: {**M.endre_maal(a.get("id"), a.get("stil"), a.get("plass"), a.get("tekstplass")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "nokkelnotater": lambda a: {"nokkelnotater": M.nokkelnotater()},
     "settNokkelnotater": lambda a: {**M.sett_nokkelnotater(a.get("liste")), "status": M.status()},
     "bjelkehull": lambda a: med_geometri(M.bjelkehull(a.get("id"), a.get("avstand", 0), a.get("form", "rund"), a.get("diameter", 0.1), a.get("bredde"), a.get("hoyde"), a.get("senter"))),
@@ -1501,7 +1505,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

@@ -425,15 +425,20 @@ class Tegning:
         kilde = liste if liste is not None else [x for x in uel.get_decomposition(e) if x.is_a("IfcAnnotation") and self._ark_av(x) is None]
         if e is None:
             e = self._forste_etasje()
+        n0, forrige = len(prim), None
         for a in kilde:
+            # alt et 2D-element tegnet får elementets id, så det kan velges i tegningsvisningen
+            for q in prim[n0:]:
+                q.setdefault("el", forrige)
+            n0, forrige = len(prim), a.GlobalId
             d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
             art = d.get("Art")
             try:
                 pts = [tuple(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
             except Exception:
                 continue
-            if art == "maal" and len(pts) == 3:
-                prim += self._maallinje(pts[0], pts[1], pts[2])
+            if art == "maal" and len(pts) >= 3:
+                prim += self._maalkjede(pts[:-1], pts[-1], d, getattr(self, "_skala_naa", 100))
             elif art == "tekst" and pts:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
@@ -453,6 +458,9 @@ class Tegning:
                 prim += self._anno_prim(art, pts, d)
             elif art in ("sone", "skravur", "etikett"):
                 prim += self._tillegg_prim(art, pts, d)
+        for q in prim[n0:]:
+            if forrige:
+                q.setdefault("el", forrige)
         # akser ligger på bygget og vises i alle planer (ikke på arbeidsark)
         if liste is None:
             for a in self.akser():
@@ -603,6 +611,14 @@ class Tegning:
             if d.get("Art"):
                 pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
                 rad = {"id": a.GlobalId, "art": d.get("Art"), "punkter": pts, "tekst": d.get("Tekst") or "", "hoyde": d.get("Hoyde")}
+                if d.get("Art") == "maal" and len(pts) >= 3:
+                    # tegneflaten viser målet med akkurat de samme linjene som tegningen
+                    try:
+                        rad["prim"] = self._maalkjede(pts[:-1], pts[-1], d, 100)
+                        rad["maalstil"] = self.maalstil_for(d)
+                        rad["tekstplass"] = float(d.get("Tekstplass") or 0)
+                    except Exception:
+                        pass
                 if d.get("Art") == "detalj":
                     rad.update({"nummer": d.get("Nummer") or "D", "skala": d.get("Skala")})
                 if d.get("Art") == "kote" and pts:
@@ -1359,6 +1375,20 @@ class Tegning:
             penn, regler = {}, []
         overst = {}
         for p in prim:
+            n_for = len(ut)
+            self._svg_prim(p, ut, penn, regler, overst, X, Y, k, farge)
+            if p.get("el") and len(ut) > n_for:
+                # elementets id på hver strek og flate: tegningsvisningen kan velge og redigere det
+                el = str(p["el"]).replace('"', "")
+                for i in range(n_for, len(ut)):
+                    s0 = ut[i]
+                    j = s0.find(" ")
+                    if s0.startswith("<") and j > 0:
+                        ut[i] = s0[:j] + f' data-el="{el}"' + s0[j:]
+        return "\n".join(ut)
+
+    def _svg_prim(self, p, ut, penn, regler, overst, X, Y, k, farge):
+        if True:
             w = penn.get(p.get("lag"), STREK.get(p.get("lag"), 0.18))
             if p["t"] == "flate" and regler and p.get("el"):
                 if p["el"] not in overst:
@@ -1377,7 +1407,8 @@ class Tegning:
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
                 if p.get("strekprikk"):
                     st = ' stroke-dasharray="8 1.2 0.6 1.2"'  # lang strek – prikk (snittlinje, ISO 128)
-                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{w}" stroke-linecap="round"{st}/>')
+                ww = max(float(w) * 2.5, 0.35) if p.get("tykk") else w  # skråstreken på mål er tykkere (ISO 129)
+                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{ww}" stroke-linecap="round"{st}/>')
             elif p["t"] == "sirkel" and p.get("stiplet"):
                 ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}" stroke-dasharray="1.6 1"/>')
             elif p["t"] == "sirkel":
@@ -1405,9 +1436,8 @@ class Tegning:
                     h = float(p.get("h", 2.5)); bw = len(str(p["tekst"])) * h * 0.62 + 1.6
                     ut.append(f'<rect x="{x - bw / 2:.3f}" y="{y - h * 0.75:.3f}" width="{bw:.3f}" height="{h * 1.5:.3f}" rx="0.4" fill="#fff" stroke="{farge}" stroke-width="0.18"/>')
                     ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{h}" text-anchor="middle" dominant-baseline="central" fill="{farge}">{html.escape(str(p["tekst"]))}</text>')
-                    continue
+                    return
                 ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
-        return "\n".join(ut)
 
     def svg_ark(self, tegning, skala=100, format="A3", felt=None):
         """Et helt ark: ramme, tittelfelt og tegningen sentrert i ledig område."""

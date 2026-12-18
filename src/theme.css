@@ -46,9 +46,9 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-verktoynavn { font-weight: 600; color: var(--accent-text); min-width: 52px; }
 .va-hake { gap: 6px; }
 
-.va-midt { display: grid; grid-template-columns: 64px 1fr auto; min-height: 0; }
-.va-midt > .va-side { width: 300px; }
-.va-midt > .va-side.va-kontroll { width: 340px; }
+.va-midt { display: grid; grid-template-columns: var(--va-verktoy-b, 76px) 1fr auto; min-height: 0; position: relative; }
+.va-midt > .va-side { width: var(--va-side-b, 300px); }
+.va-midt > .va-side.va-kontroll { width: max(340px, var(--va-side-b, 300px)); }
 .va-verktoy { display: flex; flex-direction: column; gap: 2px; padding: 6px 5px; background: var(--surface); border-right: 1px solid var(--border); }
 .va-verktoy button { height: auto; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid transparent; background: transparent; font-size: 10.5px; color: var(--muted); }
 .va-verktoy button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
@@ -203,8 +203,8 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-favrad { display: flex; gap: 4px; } .va-favrad button:first-child { flex: 1; text-align: left; }
 .va-lagsnitt { border-radius: 2px; }
 .va-innst { height: 28px; margin-left: 8px !important; }
-.va-verktoy { width: 76px; padding: 4px; gap: 1px; }
-.va-verktoy button { padding: 4px 2px; font-size: 10px; }
+.va-verktoy { width: auto; min-width: 0; padding: 4px; gap: 1px; }
+.va-verktoy button { padding: 4px 2px; font-size: var(--va-verktoy-tekst, 10px); white-space: normal; line-height: 1.15; }
 .va-verktoy-seksjon { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); padding: 8px 2px 3px; text-align: center; border-top: 1px solid var(--border); margin-top: 4px; }
 .va-nav-seksjon { padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .va-navigator { display: flex; flex-direction: column; gap: 6px; }
@@ -235,9 +235,9 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-innst-felt label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; color: var(--muted); }
 .va-innst-felt .va-typeknapp { min-width: 0; width: 100%; }
 .va-typeliste-rull { overflow-x: hidden; }
-.va-verktoy { width: 84px; overflow-x: hidden; }
+.va-verktoy { width: auto; overflow-x: hidden; }
 .va-verktoy button span { font-size: 9.5px; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.va-midt { grid-template-columns: 84px 1fr auto; }
+.va-midt { grid-template-columns: var(--va-verktoy-b, 84px) 1fr auto; }
 
 /* biblioteksvelger */
 .va-bibl { z-index: 60; width: 600px; height: 430px; display: grid; grid-template-columns: 190px 1fr; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.35); overflow: hidden; }
@@ -456,3 +456,16 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-etiketter div.maal3d { background: #f59e0b; color: #111; font-weight: 600; font-size: 12px; padding: 2px 6px; border-radius: 4px; transform: translate(-50%, -50%); white-space: nowrap; text-shadow: none; }
 .va-etiketter div.maal3d span { font-weight: 400; margin-left: 6px; opacity: .8; }
 .va-etiketter div.origo { font-size: 10px; color: #e5e7eb; opacity: .8; transform: translate(6px, 4px); text-shadow: 0 0 3px #000; }
+
+/* målevalg */
+.va-endemerker { display: flex; gap: 4px; }
+.va-endemerker button { padding: 2px 4px; border: 1px solid var(--border); background: var(--bg-raised); color: var(--text); border-radius: 4px; cursor: pointer; line-height: 0; }
+.va-endemerker button.aktiv { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.va-etiketter div.grep.maallinje { width: 11px; height: 11px; border-radius: 50%; }
+.va-etiketter div.grep.maaltekstgrep { width: 12px; height: 8px; border-radius: 2px; border-color: var(--cyan); }
+.va-etiketter div.anno.maaltekst { font-size: 10px; font-weight: 500; }
+
+/* dra-kanter mellom panelene */
+.va-drakant { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 6; }
+.va-drakant:hover, .va-drakant.aktiv { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.va-verktoy-seksjon { font-size: calc(var(--va-verktoy-tekst, 10px) - 1px) !important; }

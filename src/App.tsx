@@ -126,9 +126,31 @@ const VERSJON: string = (pakke as any).version;
 const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
 const VVS_SYSTEMER = ["Tilluft", "Avtrekk", "Kaldtvann", "Varmtvann", "Spillvann", "Varme tur", "Varme retur", "Sprinkler"];
 const ELSYMBOLER = ["stikkontakt", "dobbel stikkontakt", "datauttak", "bryter", "dimmer", "lampe", "spot", "røykvarsler", "koblingsboks", "tavle"];
+/** Lagrede innstillinger for grensesnittet (bredder, størrelse) – per maskin, ikke i prosjektfila. */
+const lesUi = (k: string, std: number) => { try { const v = parseFloat(localStorage.getItem("va.ui." + k) || ""); return Number.isFinite(v) ? v : std; } catch { return std; } };
+const skrivUi = (k: string, v: number) => { try { localStorage.setItem("va.ui." + k, String(v)); } catch { /* lagring ikke tilgjengelig */ } };
+/** Startstørrelse: på store skjermer uten skalering i operativsystemet blir alt for smått på 100 %. */
+function startZoom() {
+  const lagret = lesUi("zoom", 0); if (lagret) return lagret;
+  const dpr = window.devicePixelRatio || 1; const bredde = window.screen.width * dpr;
+  return dpr < 1.2 && bredde >= 2400 ? 1.25 : 1;
+}
 const Ikon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  <svg viewBox="0 0 24 24" style={{ width: "var(--va-ikon, 18px)", height: "var(--va-ikon, 18px)" }} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
+
+/** Dra-kant mellom paneler: endrer bredden mens man drar, og lagrer den. */
+function DraKant({ side, bredde, sett, min, maks }: { side: "venstre" | "hoyre"; bredde: number; sett: (b: number) => void; min: number; maks: number }) {
+  return <div className={`va-drakant ${side}`} title={t("Dra for å endre bredden. Dobbeltklikk for standard.")}
+    style={side === "venstre" ? { left: bredde - 3 } : { right: bredde - 3 }}
+    onDoubleClick={() => sett(side === "venstre" ? 84 : 300)}
+    onPointerDown={(e) => {
+      e.preventDefault(); const x0 = e.clientX, b0 = bredde; const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* ingen aktiv peker */ } el.classList.add("aktiv");
+      const flytt = (m: PointerEvent) => { const d = side === "venstre" ? m.clientX - x0 : x0 - m.clientX; sett(Math.round(Math.min(maks, Math.max(min, b0 + d)))); };
+      const slipp = () => { el.removeEventListener("pointermove", flytt); el.removeEventListener("pointerup", slipp); el.classList.remove("aktiv"); window.dispatchEvent(new Event("resize")); };
+      el.addEventListener("pointermove", flytt); el.addEventListener("pointerup", slipp);
+    }} />;
+}
 
 export default function App() {
   const flateRef = useRef<HTMLDivElement>(null);
@@ -142,6 +164,13 @@ export default function App() {
   const [veilHint, settVeilHint] = useState<Hint[]>([]);
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
+  const [verktoyB, settVerktoyB0] = useState(() => lesUi("verktoy", 84));
+  const [sideB, settSideB0] = useState(() => lesUi("side", 300));
+  const [uiZoom, settUiZoom0] = useState(1);
+  const settVerktoyB = (b: number) => { settVerktoyB0(b); skrivUi("verktoy", b); };
+  const settSideB = (b: number) => { settSideB0(b); skrivUi("side", b); };
+  const settUiZoom = (z: number) => { const f = (window.vidde as any).settZoom?.(z) ?? z; settUiZoom0(f); skrivUi("zoom", f); setTimeout(() => window.dispatchEvent(new Event("resize")), 50); };
+  useEffect(() => { const z = startZoom(); const f = (window.vidde as any).settZoom?.(z) ?? 1; settUiZoom0(f); }, []);
   const [tekstDialog, settTekstDialog] = useState<{ art: "tekst" | "snitt" | "sky" | "fasade"; punkter: [number, number][]; verdi: string } | null>(null);
   const [etasjeId, settEtasjeId] = useState<string | null>(null);
   const [verktoy, settVerktoy] = useState<Verktoy>("velg");
@@ -280,7 +309,7 @@ export default function App() {
   const kjor = useCallback(async (cmd: string, args?: unknown) => {
     if (opptatt.current) return null;
     opptatt.current = true; settFeil("");
-    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); return r; }
+    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); return r; }
     catch (e) { settFeil(String((e as Error).message)); return null; }
     finally { opptatt.current = false; }
   }, [motor]);
@@ -385,6 +414,12 @@ export default function App() {
       forskyvKant: async (id, indeks, avstand) => { await kjor("forskyvKant", { id, indeks, avstand }); },
       bueKant: async (id, indeks, punkt) => { await kjor("bueKant", { id, indeks, punkt }); },
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
+      tilVelg: () => settVerktoy("velg"),
+      endreMaal: async (id, endring) => {
+        const r = endring.punkter ? await kjor("endreAnnotasjon", { id, punkter: endring.punkter, etasje: etasjeRef.current })
+          : await kjor("endreMaal", { id, plass: endring.plass, tekstplass: endring.tekstplass, etasje: etasjeRef.current });
+        if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
+      },
       trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); if (r?.areal != null) settMelding(t("Trimmet – arealet er nå {0} m²", r.areal.toFixed(2).replace(".", ","))); },
       pipette: async (id) => {
         try {
@@ -688,6 +723,9 @@ export default function App() {
       case "vei": return t("Klikk punktene langs veikanten. Trykk Enter for å avslutte.");
       case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
       case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten, eller Shift for å gjøre kanten til en bue.");
+      case "maalLinje" as any: return t("Dra målelinjen ut eller inn og slipp (eller klikk). Esc avbryter.");
+      case "maalTekst" as any: return t("Flytt teksten langs målelinjen og slipp. Esc avbryter.");
+      case "maalPunkt" as any: return t("Flytt målepunktet og slipp. Esc avbryter.");
       case "bueKant" as any: return t("Klikk et punkt som buen skal gå gjennom. Esc avbryter.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
       case "detalj": return t("Klikk to hjørner for detaljrammen. Detaljtegningen kommer i Tegningsboken med alle sjikt.");
@@ -709,7 +747,7 @@ export default function App() {
       case "objekt": return t("Klikk der objektet skal stå.");
       case "dor": case "vindu": return t("Pek på en vegg og klikk for å sette inn.");
       case "flytt": case "kopier": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
-      case "maal": return [t("Klikk første punkt."), t("Klikk andre punkt."), t("Klikk der målelinjen skal ligge.")][np] || "";
+      case "maal": return [t("Klikk første punkt."), t("Klikk andre punkt. Hold Ctrl for å legge til flere punkter i en målekjede."), t("Klikk der målelinjen skal ligge – eller Ctrl-klikk neste punkt i kjeden.")][Math.min(np, 2)] || "";
       case "tekst": return t("Klikk der teksten skal stå.");
       case "sky": return t("Klikk hjørnene rundt det som er endret. Enter lukker skyen.");
       case "snitt": return np ? t("Klikk sluttpunktet. Snittet ser mot venstre side av linjen.") : t("Klikk startpunktet for snittlinjen.");
@@ -794,6 +832,10 @@ export default function App() {
       { navn: t("Render"), tast: "F7", haket: modus === "render", gjor: () => settModus("render") },
       { skille: true, navn: "" },
       { navn: t("Vis alt"), tast: "Ctrl+Shift+H", gjor: () => kommando("tilpass") },
+      { skille: true, navn: "" },
+      ...[1, 1.25, 1.5, 1.75, 2].map((z) => ({ navn: t("Grensesnitt {0} %", Math.round(z * 100)), haket: Math.abs(uiZoom - z) < 0.01, gjor: () => settUiZoom(z) })),
+      { navn: t("Standard panelbredder"), gjor: () => { settVerktoyB(84); settSideB(300); } },
+      { skille: true, navn: "" },
       { navn: t("Lagre visning …"), av: !status, gjor: () => settSporsmal({ tittel: t("Lagre visning"), tekst: t("Lagrer etasje, kamera, synlige lag og pennsett. Visningen følger prosjektfila."), verdi: "", ok: async (navn) => {
         if (!navn.trim() || !tf.current) return;
         const lag = await motor("lagliste").catch(() => null); const pen = await motor("pennsett").catch(() => null);
@@ -958,6 +1000,7 @@ export default function App() {
           {param.soneType === "snurektangel" && <Felt tittel={t("Retning")}><select value={param.soneVinkel} onChange={(e) => settParam({ ...param, soneVinkel: +e.target.value })}><option value={0}>{t("Langs y")}</option><option value={90}>{t("Langs x")}</option></select></Felt>}
           <span className="va-tom">{t("Mål etter TEK17-veiledningen. Sjekk gjeldende krav for bygget.")}</span>
         </>}
+        {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
         {verktoy === "detalj" && <>
@@ -1082,7 +1125,9 @@ export default function App() {
         {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}
       </div>
 
-      <div className="va-midt">
+      <div className="va-midt" style={{ ["--va-verktoy-b" as any]: verktoyB + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
+        <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={180} />
+        {modus !== "kontroll" && modus !== "render" && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
         <nav className="va-verktoy">
           {VERKTOY.map((v, i) => (<Fragment key={v.id}>
             {(i === 0 || VERKTOY[i - 1].gruppe !== v.gruppe) && SEKSJONER[v.gruppe] && <span className="va-verktoy-seksjon">{t(SEKSJONER[v.gruppe])}</span>}
@@ -1091,7 +1136,7 @@ export default function App() {
             </button>
           </Fragment>))}
         </nav>
-        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} />}
+        {modus === "tegning" && <Tegninger motor={motor} kjor={kjor} status={status} start={startTegning} valgteDeler={valgt} velgDel={(id) => tf.current?.settValgt(id ? [id] : [])} />}
         {modus === "lister" && <Lister motor={motor} kjor={kjor} status={status} visDel={visDel} />}
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
@@ -1502,7 +1547,8 @@ type TegningDef = { id: string; type: "plan" | "fasade" | "snitt"; navn: string;
 const SKALAER = [1, 2, 5, 10, 20, 50, 100, 200, 500];
 const ARK_MM: Record<string, [number, number]> = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 
-function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null }) {
+function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; status: Status | null; start?: string | null; valgteDeler?: string[]; velgDel?: (id: string | null) => void }) {
+  const klikkStart = useRef<[number, number] | null>(null);
   const [liste, settListe] = useState<TegningDef[]>([]);
   const [valgt, settValgt] = useState<string | null>(start ?? null);
   useEffect(() => { if (start) settValgt(start); }, [start]);
@@ -1658,10 +1704,22 @@ function Tegninger({ motor, kjor, status, start }: { motor: (c: string, a?: unkn
         </div>
         <div className="va-ark-flate"
           onWheel={(e) => { const f = e.deltaY < 0 ? 1.15 : 1 / 1.15; settZoom((z) => Math.min(20, Math.max(0.2, z * f))); }}
-          onPointerDown={(e) => { dra.current = [e.clientX, e.clientY, pan[0], pan[1]]; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerDown={(e) => {
+            // klikk på en strek i tegningen velger delen (vegg, dør, mål …) – dra flytter arket
+            klikkStart.current = [e.clientX, e.clientY];
+            const hit = !lay && !velgDetalj ? (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest?.("[data-el]") : null;
+            (e.currentTarget as any).__treff = hit?.getAttribute("data-el") || null;
+            dra.current = [e.clientX, e.clientY, pan[0], pan[1]]; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+          }}
           onPointerMove={(e) => { if (dra.current) { const [x, y, px, py] = dra.current; settPan([px + e.clientX - x, py + e.clientY - y]); } }}
-          onPointerUp={() => { dra.current = null; }}
+          onPointerUp={(e) => {
+            dra.current = null; const st = klikkStart.current; klikkStart.current = null;
+            if (!st || Math.hypot(e.clientX - st[0], e.clientY - st[1]) > 4 || lay || velgDetalj) return;
+            const id = (e.currentTarget as any).__treff as string | null;
+            velgDel?.(id);
+          }}
           onDoubleClick={() => { settZoom(1); settPan([0, 0]); }}>
+          {valgteDeler.length > 0 && !lay && <style>{valgteDeler.map((id) => `.va-ark [data-el="${id.replace(/["\\]/g, "")}"]`).join(",") + "{stroke:#6366f1 !important;stroke-width:0.5px;fill-opacity:.85}" + valgteDeler.map((id) => `.va-ark text[data-el="${id.replace(/["\\]/g, "")}"]`).join(",") + "{fill:#6366f1 !important;stroke:none !important}"}</style>}
           {detaljRamme && <div className="va-detaljramme" style={{ left: detaljRamme.x, top: detaljRamme.y, width: detaljRamme.w, height: detaljRamme.h }} />}
           <div className={"va-ark" + (velgDetalj ? " va-krysskursor" : "")} style={{ aspectRatio: `${w} / ${h}`, transform: `translate(${pan[0]}px, ${pan[1]}px) scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: svg }}
             onPointerDown={(e) => {
@@ -1835,10 +1893,65 @@ function Anno2DPanel({ a, etasje, kjor }: { a: { id?: string; art: string; punkt
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></label>}
     {a.art === "kote" && <div className="va-tf"><span>{t("Kote")}</span><b>{a.tekst}</b></div>}
     {P.length >= 2 && a.art !== "maal" && <div className="va-tf"><span>{t("Lengde")}</span><b>{tall(lengde)} m</b></div>}
+    {a.art === "maal" && a.id && <Maalvalg id={a.id} stil={(a as any).maalstil} punkter={P} etasje={etasje} kjor={kjor} />}
     {lukket && <div className="va-tf"><span>{t("Areal")}</span><b>{tall(areal)} m²</b></div>}
     {P.length === 1 && <div className="va-tf"><span>{t("Punkt")}</span><b>X {Math.round(P[0][0] * 1000)} · Y {Math.round(P[0][1] * 1000)}</b></div>}
     <p className="va-dempet"><small>{t("Flytt, kopier, roter og speil virker som for andre deler. Delete sletter.")}</small></p>
   </div>;
+}
+
+const ENDEMERKER: [string, string][] = [["skraastrek", "Skråstrek"], ["pil", "Pil"], ["prikk", "Prikk"], ["sirkel", "Sirkel"]];
+/** Utseendet på ett mål (endemerke, tekst, enhet, desimaler, prefiks/suffiks, hjelpelinjer, totalmål) – og knapp for å gjøre det til standard for nye mål. */
+export function Maalvalg({ id, stil, punkter, etasje, kjor, standard }: { id?: string; stil: any; punkter?: number[][]; etasje?: string | null; kjor: (c: string, x?: any) => Promise<any>; standard?: boolean }) {
+  const [s, settS] = useState<any>(stil || {});
+  useEffect(() => { settS(stil || {}); }, [id, JSON.stringify(stil)]);
+  const sett = (k: string, v: any) => {
+    const ny = { ...s, [k]: v }; settS(ny);
+    if (standard) kjor("settMaalstil", { stil: { [k]: v } }); else kjor("endreMaal", { id, stil: { [k]: v }, etasje });
+  };
+  const kjede = (punkter?.length || 0) > 3;
+  const L = punkter && punkter.length >= 3 ? Math.hypot(punkter[punkter.length - 2][0] - punkter[0][0], punkter[punkter.length - 2][1] - punkter[0][1]) : 0;
+  return <>
+    {!standard && <div className="va-tf"><span>{t(kjede ? "Målekjede" : "Mål")}</span><b>{Math.round(L * 1000).toLocaleString("nb-NO")} mm{kjede ? ` · ${punkter!.length - 2} ${t("deler")}` : ""}</b></div>}
+    <div className="va-tf"><span>{t("Endemerke")}</span><div className="va-endemerker">{ENDEMERKER.map(([k, n]) =>
+      <button key={k} className={s.stil === k ? "aktiv" : ""} title={t(n)} onClick={() => sett("stil", k)}><svg viewBox="0 0 28 12" width="28" height="12">
+        <line x1="2" y1="6" x2="26" y2="6" stroke="currentColor" strokeWidth="1" /><line x1="6" y1="1" x2="6" y2="11" stroke="currentColor" strokeWidth=".8" />
+        {k === "skraastrek" && <line x1="3.5" y1="9" x2="8.5" y2="3" stroke="currentColor" strokeWidth="2" />}
+        {k === "pil" && <path d="M6 6 L13 3.8 L13 8.2Z" fill="currentColor" />}
+        {k === "prikk" && <circle cx="6" cy="6" r="2" fill="currentColor" />}
+        {k === "sirkel" && <circle cx="6" cy="6" r="2.2" fill="none" stroke="currentColor" strokeWidth="1" />}</svg></button>)}</div></div>
+    <label className="va-tf"><span>{t("Teksthøyde")}</span><select value={String(s.tekst ?? 2.5)} onChange={(e) => sett("tekst", parseFloat(e.target.value))}>
+      {[1.8, 2, 2.5, 3, 3.5, 5].map((h) => <option key={h} value={h}>{String(h).replace(".", ",")} mm</option>)}</select></label>
+    <label className="va-tf"><span>{t("Enhet")}</span><select value={s.enhet || "mm"} onChange={(e) => sett("enhet", e.target.value)}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label>
+    <label className="va-tf"><span>{t("Desimaler")}</span><select value={String(s.desimaler ?? 0)} onChange={(e) => sett("desimaler", parseInt(e.target.value))}>{[0, 1, 2, 3].map((d) => <option key={d}>{d}</option>)}</select></label>
+    <label className="va-tf"><span>{t("Hjelpelinjer")}</span><select value={s.hjelpelinje || "kort"} onChange={(e) => sett("hjelpelinje", e.target.value)}>
+      <option value="kort">{t("Korte")}</option><option value="hel">{t("Helt inn (med avstand)")}</option><option value="ingen">{t("Ingen")}</option></select></label>
+    {s.hjelpelinje === "hel" && <label className="va-tf"><span>{t("Avstand til målepunkt")}</span><select value={String(s.hjelpeavstand ?? 2)} onChange={(e) => sett("hjelpeavstand", parseFloat(e.target.value))}>{[0, 1, 2, 3, 5].map((d) => <option key={d} value={d}>{d} mm</option>)}</select></label>}
+    <Tekstfelt navn={t("Prefiks")} verdi={s.prefiks || ""} sett={(v) => sett("prefiks", v)} />
+    <Tekstfelt navn={t("Suffiks")} verdi={s.suffiks || ""} sett={(v) => sett("suffiks", v)} />
+    {(kjede || standard) && <label className="va-tf va-sjekk"><input type="checkbox" checked={!!s.total} onChange={(e) => sett("total", e.target.checked)} /><span>{t("Totalmål utenfor kjeden")}</span></label>}
+    {!standard && <button onClick={() => kjor("settMaalstil", { stil: s })}>{t("Bruk som standard for nye mål")}</button>}
+    {!standard && <p className="va-dempet"><small>{t("Dra håndtakene: linjen ut/inn, teksten langs linjen, punktene for å måle noe annet.")}</small></p>}
+  </>;
+}
+/** Verktøyinnstillinger for Mål: utseendet nye mål får (prosjektets standard). */
+function MaalStandard({ motor, kjor }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [s, settS] = useState<any>(null);
+  useEffect(() => { motor("maalstil").then((r) => settS(r.maalstil)).catch(() => {}); }, [motor]);
+  if (!s) return null;
+  const sett = async (k: string, v: any) => { settS({ ...s, [k]: v }); const r = await kjor("settMaalstil", { stil: { [k]: v } }); if (r?.maalstil) settS(r.maalstil); };
+  return <>
+    <Felt tittel={t("Endemerke")}><select value={s.stil} onChange={(e) => sett("stil", e.target.value)}>{ENDEMERKER.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
+    <Felt tittel={t("Enhet")}><select value={s.enhet} onChange={(e) => sett("enhet", e.target.value)}><option>mm</option><option>cm</option><option>m</option></select></Felt>
+    <Felt tittel={t("Desimaler")}><select value={String(s.desimaler)} onChange={(e) => sett("desimaler", parseInt(e.target.value))}>{[0, 1, 2, 3].map((d) => <option key={d}>{d}</option>)}</select></Felt>
+    <Felt tittel={t("Teksthøyde")}><select value={String(s.tekst)} onChange={(e) => sett("tekst", parseFloat(e.target.value))}>{[1.8, 2, 2.5, 3, 3.5, 5].map((h) => <option key={h} value={h}>{String(h).replace(".", ",")} mm</option>)}</select></Felt>
+    <Felt tittel={t("Hjelpelinjer")}><select value={s.hjelpelinje} onChange={(e) => sett("hjelpelinje", e.target.value)}><option value="kort">{t("Korte")}</option><option value="hel">{t("Helt inn (med avstand)")}</option><option value="ingen">{t("Ingen")}</option></select></Felt>
+    <span className="va-tom">{t("Ctrl-klikk: målekjede · Shift-klikk: velg · Esc: tilbake til Velg")}</span>
+  </>;
+}
+function Tekstfelt({ navn, verdi, sett }: { navn: string; verdi: string; sett: (v: string) => void }) {
+  const [v, settV] = useState(verdi); useEffect(() => settV(verdi), [verdi]);
+  return <label className="va-tf"><span>{navn}</span><input value={v} maxLength={20} onChange={(e) => settV(e.target.value)} onBlur={() => v !== verdi && sett(v)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></label>;
 }
 
 /** Type kan byttes etter plassering (vegg, dekke, himling, dør, vindu, søyle, bjelke); lagene og tykkelsen følger den nye typen. */
