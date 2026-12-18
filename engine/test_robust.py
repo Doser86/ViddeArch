@@ -83,6 +83,7 @@ TILFELLER = [
     ("etikettTekst", {"punkt": [99, 99], "etasje": "finnesikke", "innhold": "sjikt"}),
     ("settMarkorer", {"snitt": "feil"}), ("settMarkorer", {}),
     ("endreAapning", {"id": "finnesikke", "sprosser": "2x2"}),
+    ("endreAapning", {"id": "finnesikke", "foring": False, "terskel": 0.02}),
     ("leggBildePaaLayout", {"layout": "finnesikke", "data": "data:image/png;base64,AAAA"}), ("leggBildePaaLayout", {"layout": "x", "data": "tull"}),
     ("trekkInnDekke", {"id": "finnesikke"}), ("trekkInnDekke", {"id": VEGG}),
     ("trappehull", {}), ("trappehull", {"id": "finnesikke"}),

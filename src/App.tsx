@@ -1811,6 +1811,9 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
     {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
       <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
       <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
+    <label className="va-hake" title={t("Foring i smygen, innvendig sålbenk og gerikt rundt (norsk montasje)")}><input type="checkbox" checked={(e as any).foring !== false} onChange={(x) => endre({ foring: x.target.checked })} />{t("Foring og gerikt")}</label>
+    {dor && <label><span>{t("Terskel")}</span><select value={String(Math.round(((e as any).terskel || 0) * 1000))} onChange={(x) => endre({ terskel: Number(x.target.value) / 1000 })}>
+      <option value="0">{t("Ingen")}</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="25">{t("25 mm (maks. trinnfri, TEK17 – skråskåret kant)")}</option><option value="40">40 mm</option></select></label>}
     {!dor && <label title={t("Sprosser i hver rute: ruter i bredden × ruter i høyden")}><span>{t("Sprosser")}</span><select value={(e as any).sprosser || ""} onChange={(x) => endre({ sprosser: x.target.value })}>
       <option value="">{t("Ingen")}</option>{["2x2", "2x3", "3x2", "3x3", "1x2", "2x1", "4x3"].map((x) => <option key={x} value={x}>{x.replace("x", " × ")}</option>)}</select></label>}
   </>;

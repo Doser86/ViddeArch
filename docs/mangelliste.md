@@ -26,7 +26,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
 - ☐ Buet og segmentert bjelke, hull i bjelke
-- ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ☐ Foring og terskel i 3D.
+- ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ✓ (0.42.0) Foring i smygen, innvendig sålbenk, gerikt 12 × 58 og terskel i 3D og IFC (kan slås av per dør/vindu).
 
 ## 3. Dokumentasjon
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)

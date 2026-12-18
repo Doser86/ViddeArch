@@ -67,7 +67,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.41.0"
+VERSJON = "0.42.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -681,6 +681,21 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             sprosser = str(egen.get("sprosser") or "").strip().lower().replace("×", "x")
             if not dor and sprosser:
                 self._legg_til_sprosser(r, sprosser)
+            # foring, gerikt og terskel (norsk montasje): på som standard, kan slås av per dør/vindu
+            foring = egen.get("foring")
+            foring = True if foring is None else bool(foring)
+            terskel = float(egen.get("terskel") or 0) if dor else 0.0
+            plass_ = egen.get("plassering", "senter")
+            yy_ = y0 + (tykkelse - dybde) / 2
+            if plass_ == "utvendig":
+                yy_ = y0 + min(0.05, max(0.0, tykkelse - dybde))
+            elif plass_ == "innvendig":
+                yy_ = y0 + max(0.0, tykkelse - dybde)
+            ute_ = egen.get("ute")
+            if ute_ is None:
+                ute_ = bool((uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal"))
+            if foring or terskel > 0:
+                self._legg_til_foring(r, bredde, hoyde, dybde, yy_, y0, tykkelse, dor, bool(ute_), foring, terskel, speil)
             API("geometry.assign_representation", self.f, product=el, representation=r)
             lok = np.eye(4)
             # plassering i veggtykkelsen: senter, mot utside (ytterste 50 mm innenfor ytterlivet) eller mot innside
@@ -712,6 +727,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 eget["Apning"] = str(egen["apning"])
             if not dor and sprosser:
                 eget["Sprosser"] = sprosser
+            if not foring:
+                eget["Foring"] = False
             if dor and egen.get("terskel") not in (None, ""):
                 eget["Terskel"] = float(egen["terskel"])
             self._pset(el, "ViddeArch_Aapning", eget)
@@ -720,6 +737,57 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
         return self.kjor(fn)
+
+    def _legg_til_foring(self, rep, bredde, hoyde, dybde, yy, y0, T, dor, ute, foring, terskel, speil):
+        """Foring i smygen fra karmen inn til veggflaten, innvendig sålbenk under vinduet, gerikt 12 × 58 rundt på veggen
+        og terskel under døren. Mål i dørens/vinduets egen retning: x langs bredden, y inn i veggen, z opp (meter)."""
+        from ifcopenshell.util.shape_builder import ShapeBuilder, V
+        sb = ShapeBuilder(self.f)
+        P = self.tilp
+        nye = []
+
+        def boks(x0, x1, ya, yb, z0, z1):
+            if x1 - x0 < 1e-4 or yb - ya < 1e-4 or z1 - z0 < 1e-4:
+                return
+            prof = sb.rectangle(size=(P(x1 - x0), P(yb - ya)), position=(P(x0), P(ya)))
+            nye.append(sb.extrude(prof, magnitude=P(z1 - z0), position=V(0.0, 0.0, P(z0))))
+        t, g = 0.012, 0.058
+        # veggflatene i vinduets koordinater (y = 0 er der vinduet/døren begynner)
+        inne = y0 + T - yy  # innvendig veggflate
+        ute_flate = y0 - yy  # utvendig veggflate
+        if speil:  # snudd 180° om loddrett akse: lokal y = dybde − y
+            inne, ute_flate = dybde - (y0 + T - yy), dybde - (y0 - yy)
+        flater = [inne] if ute else [inne, ute_flate]
+        if foring:
+            # foringen begynner der karmen slutter (IfcOpenShell forskyver karmen litt inn i veggen)
+            karm = dybde
+            try:
+                import ifcopenshell.geom
+                st = ifcopenshell.geom.settings()
+                ymax = []
+                for it in rep.Items:
+                    v_ = np.array(ifcopenshell.geom.create_shape(st, it).verts).reshape(-1, 3)
+                    ymax.append(float(v_[:, 1].max()))
+                if ymax:
+                    karm = max(ymax)
+            except Exception:
+                pass
+            if not dor and ute and inne - karm > 0.02:
+                boks(0, t, karm, inne, 0, hoyde)                     # foring venstre
+                boks(bredde - t, bredde, karm, inne, 0, hoyde)       # foring høyre
+                boks(0, bredde, karm, inne, hoyde - t, hoyde)        # foring topp
+                boks(-0.03, bredde + 0.03, karm, inne + 0.025, 0, 0.022)  # innvendig sålbenk, stikker 25 mm ut
+            for fl in flater:
+                ya, yb = (fl, fl + t) if fl >= dybde / 2 else (fl - t, fl)
+                boks(-g, 0, ya, yb, 0, hoyde + g)                    # gerikt venstre
+                boks(bredde, bredde + g, ya, yb, 0, hoyde + g)       # gerikt høyre
+                boks(0, bredde, ya, yb, hoyde, hoyde + g)            # gerikt topp
+                if not dor:
+                    boks(-g, bredde + g, ya, yb, -g, 0)              # gerikt under sålbenken
+        if dor and terskel > 0:
+            boks(0, bredde, min(inne, ute_flate), max(inne, ute_flate), 0, terskel)
+        if nye:
+            rep.Items = tuple(rep.Items) + tuple(nye)
 
     def _legg_til_sprosser(self, rep, sprosser):
         """Sprosser i hver glassrute: «2x3» = to ruter i bredden og tre i høyden per felt. Stavene (25 × 22 mm) ligger midt i
@@ -940,7 +1008,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             except Exception:
                 ut["brystning"] = None
             ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
-            ut["sprosser"] = (uel.get_pset(el, "ViddeArch_Aapning") or {}).get("Sprosser") or ""
+            _ap = uel.get_pset(el, "ViddeArch_Aapning") or {}
+            ut["sprosser"] = _ap.get("Sprosser") or ""
+            ut["foring"] = _ap.get("Foring", True) is not False
+            ut["terskel"] = _ap.get("Terskel")
         return ut
 
     def status(self):
@@ -1266,7 +1337,7 @@ KOMMANDOER = {
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
-    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"))),
+    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"))),
     "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
