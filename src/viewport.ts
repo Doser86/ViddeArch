@@ -296,7 +296,8 @@ export class Tegneflate {
   private flateDel(): Element | null {
     if (this.modus !== "3d" || this.valgt.size !== 1) return null;
     const el = this.elementer.get([...this.valgt][0]);
-    return el && !el.pakke.ref && el.pakke.klasse === "IfcBuildingElementProxy" && /^Morph/.test(el.pakke.navn || "") && (el.pakke as any).omriss?.length >= 3 ? el : null;
+    const ok = el && !el.pakke.ref && ((el.pakke.klasse === "IfcBuildingElementProxy" && /^Morph/.test(el.pakke.navn || "")) || /IfcSlab|IfcCovering|IfcSpace/.test(el.pakke.klasse));
+    return ok && (el!.pakke as any).omriss?.length >= 3 && (el!.pakke as any).omriss.length <= 40 ? el! : null;
   }
   private plasserFlateGrep() {
     const el = this.flateDel();
