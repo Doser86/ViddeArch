@@ -706,6 +706,7 @@ export class Tegneflate {
       if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
       if (el.pakke.ifcLag && this.skjulteLag.has(el.pakke.ifcLag)) el.gruppe.visible = false;
       if ((el.pakke as any).altSkjult) el.gruppe.visible = false; // designalternativ som ikke er aktivt
+      if ((el.pakke as any).mvo && this.mvoSkjul.has((el.pakke as any).mvo)) el.gruppe.visible = false; // slått av i modellvisningen
       if (el.pakke.klasse === "IfcVirtualElement" && this.modus !== "plan") el.gruppe.visible = false; // sonegrenser vises bare i plan
       if ((el.pakke as any).operator && !this.visOperatorer) el.gruppe.visible = false; // skjulte operatorer fra bolske operasjoner
       // Plan med 2D-tegning: modellen tegnes som plansymboler; 3D-formene blir usynlige, men kan fortsatt velges
@@ -1335,6 +1336,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   skjulteLag = new Set<string>(); lasteLag = new Set<string>();
   settLagTilstand(skjult: string[], last: string[]) { this.skjulteLag = new Set(skjult); this.lasteLag = new Set(last); this.oppdaterSynlighet(); this.rendre(); }
   lagAv(id: string) { return this.elementer.get(id)?.pakke.ifcLag || ""; }
+  private mvoSkjul = new Set<string>();
+  /** Modellvisning: grupper av deler som ikke vises (innredning, elektro, takutstyr …). */
+  settModellvisning(skjul: string[]) { this.mvoSkjul = new Set(skjul); this.fangCache = null; this.oppdaterSynlighet(); if (this.kveld) this.byggLampelys(); this.rendre(); }
   settLagFilter(f: ((klasse: string) => boolean) | null) { this.lagFilter = f; this.oppdaterSynlighet(); this.rendre(); }
   private forlengVegg: string | null = null;
   private forlengLinje: { id: string; punkt: [number, number] } | null = null;

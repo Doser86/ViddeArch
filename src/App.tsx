@@ -498,6 +498,7 @@ export default function App() {
   const [biblKat, settBiblKat] = useState<Record<string, BiblObjekt[]>>({});
   const [visRom3d, settVisRom3d] = useState(false);
   const [kveld, settKveld] = useState(false);
+  const [mvoDialog, settMvoDialog] = useState(false);
   const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
   const [underlagDialog, settUnderlagDialog] = useState(false);
   const underlagData = useRef<{ sti: string; linjer?: Float32Array; bilde?: HTMLCanvasElement; pw?: number; ph?: number } | null>(null);
@@ -982,6 +983,8 @@ export default function App() {
   useEffect(() => { if (tf.current) tf.current.festRutenett = rutenett; }, [rutenett]);
   useEffect(() => { tf.current?.settVisRom3d(visRom3d); }, [visRom3d]);
   useEffect(() => { (tf.current as any)?.settKveld?.(kveld); }, [kveld]);
+  // modellvisningen følger prosjektet
+  useEffect(() => { void motor("modellvisning", {}).then((r: any) => (tf.current as any)?.settModellvisning?.(r?.skjul || [])).catch(() => {}); }, [status?.etasjer?.map((e) => e.id).join()]);
   // hjelpelinjene følger prosjektet (lastes når et prosjekt åpnes eller etasjene endres)
   useEffect(() => { void motor("hjelpelinjer", {}).then((r: any) => (tf.current as any)?.settHjelpelinjer?.(r?.hjelpelinjer || {})).catch(() => {}); }, [status?.etasjer?.map((e) => e.id).join()]);
   useEffect(() => {
@@ -1285,6 +1288,7 @@ export default function App() {
       ...verktoyPunkter(4),
     ] },
     { navn: t("Vis"), punkter: [
+      { navn: t("Modellvisning …"), gjor: () => settMvoDialog(true) },
       { navn: t("Plan"), tast: "F2", haket: modus === "plan", gjor: () => settModus("plan") },
       { navn: t("3D-vindu"), tast: "F3", haket: modus === "3d", gjor: () => settModus("3d") },
       { navn: t("Tegninger"), tast: "F4", haket: modus === "tegning", gjor: () => settModus("tegning") },
@@ -2024,6 +2028,7 @@ export default function App() {
         melding={(m, feil) => (feil ? settFeil(m) : settMelding(m))} />}
       {etasjeDialog2 && status && <Etasjedialog etasjer={status.etasjer as any} kjor={kjor} lukk={() => settEtasjeDialog2(false)} ferdig={() => { void lastHele(); }} />}
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
+      {mvoDialog && <Modellvisningsdialog motor={motor} kjor={kjor} lukk={() => settMvoDialog(false)} bruk={(sk) => (tf.current as any)?.settModellvisning?.(sk)} />}
       {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} angre={async (n) => { for (let i = 0; i < n; i++) await kjor("angre"); const r = await motor("annotasjoner", { etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}
       {aksDialog && etasjeId && <Aksedialog kjor={kjor} etasje={etasjeId} lukk={() => settAksDialog(false)} />}
@@ -2808,6 +2813,20 @@ function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
  *  eller for materialet i hele prosjektet. */
+/** Modellvisning (som Model View Options i ArchiCAD): grupper av deler som vises eller skjules i plan, snitt, fasader og 3D. */
+function Modellvisningsdialog({ motor, kjor, lukk, bruk }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; bruk: (s: string[]) => void }) {
+  const [d, settD] = useState<{ kategorier: { id: string; navn: string }[]; skjul: string[] } | null>(null);
+  useEffect(() => { void motor("modellvisning", {}).then(settD); }, []);
+  if (!d) return null;
+  const veksle = async (id: string) => { const sk = d.skjul.includes(id) ? d.skjul.filter((x) => x !== id) : [...d.skjul, id]; const r = await kjor("settModellvisning", { skjul: sk }); if (r) { settD({ ...d, skjul: r.skjul }); bruk(r.skjul); } };
+  return <div className="va-dialog-bak va-dialog-side" ><div className="va-dialog" style={{ width: 380 }}>
+    <h3>{t("Modellvisning")}</h3>
+    <p className="va-tom">{t("Det som slås av, vises ikke i plan, snitt, fasader og 3D. Delene ligger fortsatt i modellen og i IFC.")}</p>
+    {d.kategorier.map((k) => <label key={k.id} className="va-avkryss"><input type="checkbox" checked={!d.skjul.includes(k.id)} onChange={() => veksle(k.id)} />{t(k.navn)}</label>)}
+    <div className="va-dialog-knapper"><button onClick={async () => { const r = await kjor("settModellvisning", { skjul: [] }); if (r) { settD({ ...d, skjul: [] }); bruk([]); } }}>{t("Vis alt")}</button><button className="hoved" onClick={lukk}>{t("Ferdig")}</button></div>
+  </div></div>;
+}
+
 /** Randsone på plate på mark: L-elementer av EPS langs kanten. */
 function Randsonefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const r = (e as any).randsone as { hoyde: number; tykkelse: number; fot: number; lengde: number } | null;

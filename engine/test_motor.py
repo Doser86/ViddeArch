@@ -514,3 +514,12 @@ assert M.l_elementer(_dk2)[0]["lengde"] == 28.0
 M.sett_hjelpelinjer(_e2, [[0, 1, 5, 1]])
 assert M.hjelpelinjer()[_e2] == [[0, 1, 5, 1]]
 print("Takvegger, L-elementer og hjelpelinjer ok")
+
+# Modellvisning: takutstyr slås av i tegningene
+_tk3 = M.tak([(130, 0), (138, 0), (138, 6), (130, 6)], M.status()["etasjer"][0]["id"], "saltak")[0]["id"]
+_sf = M.f.by_guid(M.snofangere(_tk3)[0]["id"])
+assert M.mvo_kategori(_sf) == "takutstyr" and not M.skjult_lag(_sf)
+M.sett_modellvisning(["takutstyr"])
+assert M.skjult_lag(_sf)
+M.sett_modellvisning([])
+print("Modellvisning ok")
