@@ -2476,6 +2476,7 @@ const O: Record<string, [string, string, string]> = {
   "Plater": ["Boards", "Platten", "Płyty"],
   "Platemål": ["Board size", "Plattenmaß", "Wymiar płyty"],
   "Hjørnestender": ["Corner stud", "Eckständer", "Słupek narożny"],
+  "Spikerslag": ["Nogging (fixing)", "Montagelattung", "Przewiązka montażowa"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

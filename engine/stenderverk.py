@@ -23,7 +23,8 @@ def overligger_hoyde(lys):
             return h
     return max(0.27, math.ceil(lys / 10 / 0.045) * 0.045)
 MAKS_L, MAKS_H = 200.0, 30.0  # grenser så ekstreme vegger ikke gir hundretusenvis av stendere
-KLARING = 0.01  # råhullet er 10 mm større enn karmen på hver side og over (til kiler og fuging)
+KLARING = 0.01
+SPIKERSLAG = 0.098  # høyde på kubbing for innfesting (48×98 liggende mellom stenderne)  # råhullet er 10 mm større enn karmen på hver side og over (til kiler og fuging)
 
 
 class Stenderverk:
@@ -126,7 +127,15 @@ class Stenderverk:
                 nb = sorted((round(p0, 3), round(p1, 3)) for _z, p0, p1 in self._veggnaboer(w))
             except Exception:
                 nb = []
-            return repr((nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
+            try:
+                mm_ = upl.get_local_placement(w.ObjectPlacement)
+                O_ = mm_[:3, 3] * self.skala
+                X_ = mm_[:3, 0] / np.linalg.norm(mm_[:3, 0])
+                Y_ = mm_[:3, 1] / np.linalg.norm(mm_[:3, 1])
+                hm = [(tuple(round(z, 3) for z in h), round(a, 3), round(c, 3)) for h, a, c in self._veggmontert(w, O_, X_, Y_, float(ak[2]) if ak else 0.0)]
+            except Exception:
+                hm = []
+            return repr((hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
@@ -196,6 +205,37 @@ class Stenderverk:
                 continue
             xs = (Vz - O) @ X
             ut.append((z, float(xs.min()), float(xs.max())))
+        return ut
+
+    MONTERT = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal", "IfcElectricAppliance", "IfcBuildingElementProxy")
+
+    def _veggmontert(self, w, O, X, Y, L):
+        """Ting som henger på veggen (står ikke på gulvet) innenfor 120 mm fra veggflaten: [(høyder for spikerslag, x0, x1)]."""
+        ut = []
+        fw, _V = self._fotavtrykk(w)
+        if fw is None:
+            return ut
+        beh = uel.get_container(w)
+        for k in self.MONTERT:
+            for el in self.f.by_type(k):
+                if uel.get_container(el) != beh or uel.get_pset(el, "ViddeArch_Takutstyr") or uel.get_aggregate(el) is not None:
+                    continue
+                mf = self._mesh(el)
+                if mf is None:
+                    continue
+                V = mf[0]
+                z0, z1 = float(V[:, 2].min()) - O[2], float(V[:, 2].max()) - O[2]
+                if z0 < 0.15 or z1 - z0 < 0.1:
+                    continue  # står på gulvet
+                from shapely.geometry import MultiPoint
+                if MultiPoint([(float(x), float(y)) for x, y in V[:, :2]]).convex_hull.distance(fw) > 0.12:
+                    continue
+                xs = (V - O) @ X
+                x0, x1 = max(0.0, float(xs.min()) - 0.05), min(L, float(xs.max()) + 0.05)
+                if x1 - x0 < 0.1:
+                    continue
+                h = [z0 + 0.08, z1 - 0.08] if z1 - z0 > 0.35 else [(z0 + z1) / 2]
+                ut.append((h, x0, x1))
         return ut
 
     def _bygg_stenderverk(self, w, cc=None):
@@ -319,6 +359,21 @@ class Stenderverk:
                     staa("Kortstender", xm, ok, zt(xm))
                 if not dor and br > 2 * b:
                     staa("Kortstender", xm, b, br - b)
+
+        # spikerslag bak veggmonterte ting (overskap, vegghengt WC, servant, TV …): liggende kubbing mellom stenderne
+        brukt_felt = set()
+        for zs, xr0, xr1 in self._veggmontert(w, O, X, Y, L):
+            for z in zs:
+                z = round(z / 0.05) * 0.05  # like høyder fra skap ved siden av hverandre blir samme kubbing
+                if not (b < z < zt((xr0 + xr1) / 2) - 0.12):
+                    continue
+                staende = sorted((x0_ + x1_) / 2 for n_, pd_, x0_, x1_, z0_, z1_ in deler if pd_ == "STUD" and z0_ < z < z1_)
+                for p_, q_ in zip(staende, staende[1:]):
+                    a_, c_ = max(p_ + b / 2, xr0), min(q_ - b / 2, xr1)
+                    nok = (round(p_, 3), round(z, 3))
+                    if c_ - a_ > 0.05 and not i_aapning((a_ + c_) / 2) and nok not in brukt_felt and q_ - p_ - b > 0.05:
+                        brukt_felt.add(nok)
+                        deler.append(("Spikerslag", "MEMBER", p_ + b / 2, q_ - b / 2, z - SPIKERSLAG / 2, z + SPIKERSLAG / 2))
 
         def fn_bygg():
             beh = self._beholder(w)
@@ -502,6 +557,29 @@ class Stenderverk:
                 except Exception:
                     pass
         auto = self.rammeverk_innstillinger()["auto"]
+        for g in berort:
+            try:
+                el = self.f.by_guid(g)
+            except RuntimeError:
+                continue
+            if any(el.is_a(k) for k in self.MONTERT) and not uel.get_pset(el, "ViddeArch_Takutstyr"):
+                try:
+                    from shapely.geometry import MultiPoint
+                    mf = self._mesh(el)
+                    if mf is None:
+                        continue
+                    hull = MultiPoint([(float(x), float(y)) for x, y in mf[0][:, :2]]).convex_hull
+                    from shapely.geometry import LineString
+                    for w in self.f.by_type("IfcWall"):
+                        if uel.get_container(w) == uel.get_container(el):
+                            aw = self._vegg_akse(w)
+                            if aw is None or LineString([tuple(aw[0][:2]), tuple(aw[1][:2])]).distance(hull) > 1.0:
+                                continue
+                            fw, _V = self._fotavtrykk(w)
+                            if fw is not None and fw.distance(hull) <= 0.12:
+                                vegger.add(w)
+                except Exception:
+                    pass
         for w in list(vegger):
             try:
                 vegger |= {z for z, _a, _b in self._veggnaboer(w)}

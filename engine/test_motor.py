@@ -748,3 +748,9 @@ assert not [1 for i in range(len(_hb)) for j in range(i + 1, len(_hb)) if _hb[i]
 _hn = [m.Name for _w in _hw for a in M._stenderverk_for(M.f.by_guid(_w)) for m in a.IsDecomposedBy[0].RelatedObjects]
 assert "Hjørnestender" in _hn, "veggen som går gjennom hjørnet skal ha spikerslag for den andre veggen"
 print("Hjørner ok")
+# spikerslag bak overskap: kommer automatisk når kjøkkenet tegnes langs veggen
+_kv = M.vegg((1200, 0), (1206, 0), M.status()["etasjer"][0]["id"], _sty["Innervegg 98"], None, "midt")[0]["id"]
+M.kjokkenrad((1200.6, 0.06), (1204.2, 0.06), M.status()["etasjer"][0]["id"])
+_kn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kv)) for m in a.IsDecomposedBy[0].RelatedObjects]
+assert _kn.count("Spikerslag") >= 8, _kn
+print("Spikerslag ok")
