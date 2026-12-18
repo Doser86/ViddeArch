@@ -15,7 +15,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
 - ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
 - ☐ **Angrehistorikk** som liste (angre og gjør om finnes, ett steg om gangen).
-- ◐ (0.17.0) Bytt type etter plassering for vegg, dekke, himling, dør, vindu, søyle og bjelke (lag og tykkelse følger; dekket beholder overkant). Dør/vindu: bredde, høyde, brystning og slagretning kan endres. ☐ Trapp og rekkverk: parametre kan ikke endres etter plassering ennå (tak kan fra 0.18.0).
+- ◐ (0.17.0) Bytt type etter plassering for vegg, dekke, himling, dør, vindu, søyle og bjelke (lag og tykkelse følger; dekket beholder overkant). Dør/vindu: bredde, høyde, brystning og slagretning kan endres. ✓ (0.20.0) Trapp (bredde, høyde, største opptrinn – trinn og 2R+G vises) og rekkverk (høyde) kan endres etter plassering.
 - ? Kopier/lim inn mellom etasjer og prosjekter (kopierTilEtasjer finnes i motoren).
 
 ## 2. Design-verktøy som mangler

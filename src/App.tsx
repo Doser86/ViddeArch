@@ -1339,6 +1339,8 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcStair" && (e as any).trapp && <Trappfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcRailing" && (e as any).rekkverk && <Rekkverkfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.lag.length > 0 && <>
@@ -1741,4 +1743,33 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
           {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>; })}
     </>}
   </>;
+}
+
+/** Felles: tallfelt i mm som sender ved Enter/forlat og velger den nye delen etterpå (delen bygges på nytt). */
+function MmFelt({ tittel, verdi, send, enhet = "mm", skala = 1000 }: { tittel: string; verdi: number; send: (v: number) => void; enhet?: string; skala?: number }) {
+  const [v, settV] = useState(String(Math.round(verdi * skala)));
+  useEffect(() => { settV(String(Math.round(verdi * skala))); }, [verdi]);
+  return <label><span>{t(tittel)}</span><input type="number" value={v} onChange={(x) => settV(x.target.value)}
+    onBlur={() => { const n = parseFloat(v); if (!isNaN(n) && Math.abs(n / skala - verdi) > 1e-6) send(n / skala); }}
+    onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>{enhet}</i></label>;
+}
+const velgNy = (r: any) => { if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
+
+/** Trappen kan endres etter plassering: bredde, høyde og største opptrinn. Trinnene regnes ut på nytt (trappeformelen vises). */
+function Trappfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const d = (e as any).trapp as { bredde: number; hoyde: number; maksOpptrinn: number; trinn?: number; opptrinn?: number; inntrinn?: number };
+  const endre = async (x: Record<string, unknown>) => velgNy(await kjor("endreTrapp", { id: e.id, ...x }));
+  const formel = d.opptrinn && d.inntrinn ? 2 * d.opptrinn + d.inntrinn : null;
+  return <>
+    <MmFelt tittel="Bredde" verdi={d.bredde} send={(v) => endre({ bredde: v })} />
+    <MmFelt tittel="Høyde" verdi={d.hoyde} send={(v) => endre({ hoyde: v })} />
+    <MmFelt tittel="Største opptrinn" verdi={d.maksOpptrinn} send={(v) => endre({ maksOpptrinn: v })} />
+    {d.trinn && <div><span>{t("Trinn")}</span><b>{d.trinn} × {Math.round((d.opptrinn || 0) * 1000)} / {Math.round((d.inntrinn || 0) * 1000)} mm</b></div>}
+    {formel && <div title={t("Trappeformelen: 2 × opptrinn + inntrinn bør ligge mellom 600 og 640 mm")}><span>{t("2R + G")}</span><b style={{ color: formel < 0.6 || formel > 0.64 ? "#f59e0b" : undefined }}>{Math.round(formel * 1000)} mm</b></div>}
+  </>;
+}
+
+function Rekkverkfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const d = (e as any).rekkverk as { hoyde: number };
+  return <MmFelt tittel="Høyde" verdi={d.hoyde} send={async (v) => velgNy(await kjor("endreRekkverk", { id: e.id, hoyde: v }))} />;
 }

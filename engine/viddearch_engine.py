@@ -60,7 +60,7 @@ from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
-from endre import Endre, EndreTak, Takvindu  # noqa: E402
+from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 
 VERSJON = "0.19.0"
 API = ifcopenshell.api.run
@@ -85,7 +85,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -815,6 +815,14 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ut["maleverdig"] = None
         if el.is_a("IfcRoof"):
             ut["tak"] = self.tak_data(el)
+        if el.is_a("IfcStair"):
+            ut["trapp"] = self.trapp_data(el)
+            if ut["trapp"]:
+                q = uel.get_pset(el, "Pset_StairCommon") or {}
+                ut["trapp"].update({"trinn": q.get("NumberOfRiser"), "opptrinn": self.tilm(q["RiserHeight"]) if q.get("RiserHeight") else None,
+                                    "inntrinn": self.tilm(q["TreadLength"]) if q.get("TreadLength") else None})
+        if el.is_a("IfcRailing"):
+            ut["rekkverk"] = self.rekkverk_data(el)
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["slag"] = getattr(el, "OperationType", None)
@@ -1132,6 +1140,8 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "endreTrapp": lambda a: med_geometri(M.endre_trapp(a["id"], a.get("bredde"), a.get("hoyde"), a.get("maksOpptrinn"), a.get("punkter"))),
+    "endreRekkverk": lambda a: med_geometri(M.endre_rekkverk(a["id"], a.get("hoyde"), a.get("punkter"))),
     "takvindu": lambda a: med_geometri(M.takvindu(a.get("tak"), a["punkt"], a.get("bredde", 0.78), a.get("lengde", 1.18), a.get("type"))),
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
@@ -1210,7 +1220,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

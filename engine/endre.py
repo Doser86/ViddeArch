@@ -260,3 +260,57 @@ class Takvindu:
             self._pset(el, "ViddeArch_Takvindu", {"Tak": tak.GlobalId, "Helning": round(helning, 2)})
             return {"id": el.GlobalId, "helning": round(helning, 1)}, {el.GlobalId, tak.GlobalId}
         return self.kjor(fn)
+
+
+class EndreTrapp:
+    def trapp_data(self, el):
+        d = uel.get_pset(el, "ViddeArch_Trapp") or {}
+        if not d.get("Punkter"):
+            return None
+        beh = uel.get_container(el)
+        return {"punkter": [list(map(float, q.split(","))) for q in d["Punkter"].split(";") if q], "bredde": float(d.get("Bredde") or 1.0),
+                "hoyde": float(d.get("Hoyde") or 3.0), "maksOpptrinn": float(d.get("MaksOpptrinn") or 0.19), "etasje": beh.GlobalId if beh else None}
+
+    def endre_trapp(self, gid, bredde=None, hoyde=None, maks_opptrinn=None, punkter=None):
+        el = self.f.by_guid(gid)
+        d = self.trapp_data(el)
+        if d is None:
+            raise ValueError("Denne trappen kan ikke endres her; tegn den på nytt")
+        b = float(bredde) if bredde is not None else d["bredde"]
+        H = float(hoyde) if hoyde is not None else d["hoyde"]
+        r = float(maks_opptrinn) if maks_opptrinn is not None else d["maksOpptrinn"]
+        if b < 0.5:
+            raise ValueError("Trappen må være minst 500 mm bred")
+        if H <= 0.2:
+            raise ValueError("Trappen må ha en høyde over 200 mm")
+        if not (0.1 <= r <= 0.25):
+            raise ValueError("Største opptrinn må være mellom 100 og 250 mm")
+
+        def fn():
+            _r, b1 = self.slett([gid])
+            res, b2 = self.trapp_lop(punkter or d["punkter"], d["etasje"], b, H, r)
+            return res, set(b1) | set(b2)
+        return self.kjor(fn)
+
+    def rekkverk_data(self, el):
+        d = uel.get_pset(el, "ViddeArch_Rekkverk") or {}
+        if not d.get("Punkter"):
+            return None
+        beh = uel.get_container(el)
+        return {"punkter": [list(map(float, q.split(","))) for q in d["Punkter"].split(";") if q], "hoyde": float(d.get("Hoyde") or 1.0),
+                "etasje": beh.GlobalId if beh else None}
+
+    def endre_rekkverk(self, gid, hoyde=None, punkter=None):
+        el = self.f.by_guid(gid)
+        d = self.rekkverk_data(el)
+        if d is None:
+            raise ValueError("Dette rekkverket ble laget i en eldre versjon og kan ikke endres; tegn det på nytt")
+        H = float(hoyde) if hoyde is not None else d["hoyde"]
+        if not (0.3 <= H <= 2.5):
+            raise ValueError("Rekkverkshøyden må være mellom 300 og 2500 mm")
+
+        def fn():
+            _r, b1 = self.slett([gid])
+            res, b2 = self.rekkverk(punkter or d["punkter"], d["etasje"], H)
+            return res, set(b1) | set(b2)
+        return self.kjor(fn)

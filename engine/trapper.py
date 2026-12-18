@@ -65,7 +65,7 @@ class Trapper:
             return []
         b = float(d.get("Bredde") or 1.0)
         H = float(d.get("Hoyde") or 3.0)
-        lop, ekte, n, r = self._trapp_oppsett(pts, b, H)
+        lop, ekte, n, r = self._trapp_oppsett(pts, b, H, float(d.get("MaksOpptrinn") or 0.19))
         m = upl.get_local_placement(el.ObjectPlacement)
         z0 = m[2][3] * self.skala
         kh = zc - z0  # kutthøyden målt fra foten av trappen
@@ -181,7 +181,7 @@ class Trapper:
             self._sett_materiale(el, "Tre trapp", "wood", (0.80, 0.66, 0.46))
             g = min(inntrinn)
             self._pset(el, "Pset_StairCommon", {"NumberOfRiser": n, "NumberOfTreads": n - len(ekte), "RiserHeight": P(r), "TreadLength": P(g)})
-            self._pset(el, "ViddeArch_Trapp", {"Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in pts), "Bredde": b, "Hoyde": H})
+            self._pset(el, "ViddeArch_Trapp", {"Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in pts), "Bredde": b, "Hoyde": H, "MaksOpptrinn": float(maks_opptrinn)})
             formel = 2 * r + g
             return {"id": el.GlobalId, "trinn": n, "opptrinn": r, "inntrinn": g, "formel": formel, "form": form}, {el.GlobalId}
         return self.kjor(fn)
