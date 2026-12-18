@@ -3685,6 +3685,13 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
   </>;
 }
 
+/** Bjelkelagsplan eller sperreplan som PDF. */
+async function lagRammeplan(id: string, navn: string) {
+  const r: any = await window.vidde.motor("rammeplan", { id }); const x = r?.result || r;
+  if (x?.svg) { const sti = await window.vidde.lagPdf([{ svg: x.svg, w: x.w, h: x.h }], `${navn}.pdf`); if (sti) window.dispatchEvent(new CustomEvent("va-melding", { detail: t("Lagret") + ": " + sti })); }
+  else if (r?.error) window.dispatchEvent(new CustomEvent("va-melding", { detail: t(String(r.error)) }));
+}
+
 /** Bjelkelag i dekket: av/på, c/c og mengder. */
 function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?: number; vekslinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
@@ -3695,6 +3702,7 @@ function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("bjelkelag", { id, cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       <div className="va-rad"><button onClick={() => kjor("bjelkelag", { id, roter: !(d as any).roter })}>{t("Snu spennretningen")}</button>
+      <button onClick={() => lagRammeplan(id, t("Bjelkelagsplan"))}>{t("Bjelkelagsplan (PDF)")}</button>
       <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></div></>}
   </>;
 }
@@ -3721,7 +3729,8 @@ function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: n
       <div className="va-rad"><span>{d.dimensjon} · {d.sperrer} {t("sperrer")} · {d.vekslinger} {t("vekslinger")} · {n(d.lopemeter)} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("sperrer", { id, cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
-      <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></>}
+      <div className="va-rad"><button onClick={() => lagRammeplan(id, t("Sperreplan"))}>{t("Sperreplan (PDF)")}</button>
+      <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></div></>}
   </>;
 }
 

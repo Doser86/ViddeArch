@@ -826,3 +826,6 @@ _b0 = M.bjelkelag_data(M.f.by_guid(_rd))["bjelker"]
 M.bjelkelag(_rd, None, True)
 assert M.bjelkelag_data(M.f.by_guid(_rd))["roter"] and M.bjelkelag_data(M.f.by_guid(_rd))["bjelker"] < _b0, "snudd: færre, lengre bjelker"
 print("Snu bjelkelag ok")
+_rpl = M.rammeplan(_rd)
+assert _rpl["svg"].startswith("<svg") and "Bjelkelagsplan" in _rpl["svg"]
+print("Rammeplan ok")

@@ -216,3 +216,96 @@ def _maalkjede(xs, P, y, f):
             continue
         ut.append(f'<text x="{(pa + pb) / 2:.2f}" y="{y - 0.9:.2f}" font-size="2.2" text-anchor="middle">{round((q - p) * 1000)}</text>')
     return "".join(ut)
+
+
+class Rammeplan:
+    def rammeplan(self, el_id):
+        """Bjelkelagsplan for et dekke eller sperreplan for et tak: delene sett ovenfra med mål mellom bjelkene/sperrene
+        og kappliste. A4 liggende."""
+        el = self.f.by_guid(el_id)
+        if el.is_a("IfcSlab"):
+            sm = self._bjelkelag_for(el.GlobalId)
+            tittel = "Bjelkelagsplan"
+        elif el.is_a("IfcRoof"):
+            sm = self._sperrer_for(el.GlobalId) + (self._takstoler_for(el.GlobalId) if hasattr(self, "_takstoler_for") else [])
+            tittel = "Sperreplan"
+        else:
+            raise ValueError("Velg et dekke eller et tak")
+        if not sm:
+            raise ValueError("Delen har ikke bjelkelag eller sperrer")
+        import ifcopenshell.util.element as uel
+        deler = []
+        for a in sm:
+            for rel in a.IsDecomposedBy or []:
+                for d in rel.RelatedObjects:
+                    mf = self._mesh(d)
+                    if mf is None:
+                        continue
+                    pts = np.unique(np.round(mf[0][:, :2], 4), axis=0)
+                    L_ = self.tilm(uel_lengde(d)) if uel_lengde(d) else 0.0
+                    dim = (uel.get_pset(d, "ViddeArch_Kapp") or {}).get("Dimensjon") or next((uel.get_pset(a, k) or {}).get("Dimensjon") for k in ("ViddeArch_Bjelkelag", "ViddeArch_Sperrer") if uel.get_pset(a, k)) or ""
+                    deler.append((d.Name or "", pts, L_, dim))
+        allp = np.vstack([p for _n, p, _l, _d in deler])
+        x0_, y0_ = allp.min(0)
+        x1_, y1_ = allp.max(0)
+        Bm, Hm = float(x1_ - x0_), float(y1_ - y0_)
+        felt_w, felt_h = 205.0, 150.0
+        sk = next((s for s in SKALAER if Bm * 1000 / s <= felt_w + 1e-6 and Hm * 1000 / s <= felt_h + 1e-6), SKALAER[-1])
+        f = 1000.0 / sk
+        ox, oy = 22.0, 32.0 + Hm * f
+
+        def P(x, y):
+            return ox + (x - x0_) * f, oy - (y - y0_) * f
+        ut = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{ARK_W}mm" height="{ARK_H}mm" viewBox="0 0 {ARK_W} {ARK_H}" font-family="Inter, Arial, sans-serif">',
+              f'<rect x="0" y="0" width="{ARK_W}" height="{ARK_H}" fill="#fff"/>',
+              f'<rect x="8" y="8" width="{ARK_W - 16}" height="{ARK_H - 16}" fill="none" stroke="#000" stroke-width="0.5"/>',
+              f'<text x="14" y="18" font-size="5" font-weight="600">{tittel} – {escape(el.Name or "")}</text>',
+              f'<text x="14" y="24" font-size="3">Sett ovenfra · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>']
+        farge = {"Veksling": "#d9b27a", "Randbord": "#d9b27a", "Gradsperre": "#c9a46a", "Mønebord": "#c9a46a", "Kilerennesperre": "#c9a46a"}
+        for nv, pts, _l, _d in sorted(deler, key=lambda d_: 0 if d_[0] in ("Himlingslekt", "Lekt", "Sløyfe") else 1):
+            hull = _konveks(pts)
+            if len(hull) < 3:
+                continue
+            ps = " ".join(f"{P(x, y)[0]:.2f},{P(x, y)[1]:.2f}" for x, y in hull)
+            if nv in ("Himlingslekt", "Lekt", "Sløyfe"):
+                ut.append(f'<polygon points="{ps}" fill="none" stroke="#8a6d3b" stroke-width="0.2" stroke-dasharray="1,0.6"/>')
+            else:
+                ut.append(f'<polygon points="{ps}" fill="{farge.get(nv, "#e8cfa4")}" stroke="#000" stroke-width="0.25"/>')
+        # målkjede på tvers av hovedbjelkene/sperrene (deres senter langs den retningen der de ligger tettest)
+        hoved = [p for nv, p, _l, _d in deler if nv in ("Bjelke", "Sperre", "Overgurt")]
+        if hoved:
+            sx = [float(p[:, 0].max() - p[:, 0].min()) for p in hoved]
+            sy = [float(p[:, 1].max() - p[:, 1].min()) for p in hoved]
+            langs_y = np.median(sy) > np.median(sx)
+            # bare delene som går i hovedretningen (ikke kortsperrer mot valmen)
+            hoved = [p for p, a_, b_ in zip(hoved, sx, sy) if (b_ > a_) == langs_y]
+            if langs_y:
+                xs = sorted({round(float(p[:, 0].mean()), 3) for p in hoved})
+                y = oy + 8
+                kj = [x0_] + xs + [x1_]
+                ut.append(_maalkjede([float(v) - float(x0_) for v in kj], lambda x, z: (ox + x * f, 0), y, f))
+            else:
+                ys = sorted({round(float(p[:, 1].mean()), 3) for p in hoved})
+                # loddrett målkjede til venstre: bruk samme funksjon rotert
+                kj = [0.0] + [float(v) - float(y0_) for v in ys] + [Hm]
+                g = _maalkjede(kj, lambda x, z: (ox + x * f, 0), 0, f)
+                ut.append(f'<g transform="translate({ox - 8:.2f},{oy:.2f}) rotate(-90) translate({-ox:.2f},0)">{g}</g>')
+        rad = {}
+        for nv, _p, ln, dim in deler:
+            k = (nv, dim, round(ln * 1000))
+            rad[k] = rad.get(k, 0) + 1
+        tx, ty = 232.0, 32.0
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Kappliste</text>')
+        ty += 5
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 26}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
+                  f'<text x="{tx + 44}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
+        for (nv, dim, ln), n in sorted(rad.items(), key=lambda x: (x[0][0], -x[0][2])):
+            ty += 3.6
+            if ty > ARK_H - 14:
+                ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">…</text>')
+                break
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 26}" y="{ty}" font-size="2.4">{escape(dim)}</text>'
+                      f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
+        ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm til senter. Lengder er kappmål fra modellen. Dimensjoner er veiledende og skal kontrolleres av statiker.</text>')
+        ut.append("</svg>")
+        return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk}
