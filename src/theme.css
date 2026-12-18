@@ -612,3 +612,8 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-takkant .va-hake > span { display: none; }
 .va-takkant input[type="number"] { width: 100%; }
 .va-takkant > i { font-style: normal; opacity: 0.7; }
+
+.va-kameraliste { margin: 4px 0; padding-left: 18px; }
+.va-kameraliste li { display: flex; gap: 3px; align-items: center; margin: 2px 0; }
+.va-kameraliste input { flex: 1; min-width: 0; }
+.va-kameraliste button { padding: 1px 5px; }

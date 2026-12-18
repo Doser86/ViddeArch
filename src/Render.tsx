@@ -2,6 +2,7 @@
 // For interiørarkitekter: materialer med teksturer (parkett, fliser, tekstil, betong …), lamper fra modellen,
 // kameraer i øyehøyde per rom, to-punkts perspektiv, stiler (foto, hvit modell) og bilder i høy oppløsning.
 // Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import { feilTekst } from "./feil";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -133,6 +134,9 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
   const [brennvidde, settBrennvidde] = useState(24);
   const [topunkt, settTopunkt] = useState(true);
   const [kameraer, settKameraer] = useState<Kamera[]>([]);
+  const [bane, settBane] = useState({ sekunder: 20, fps: 30, lukket: false });
+  const [spiller, settSpiller] = useState<"" | "spill" | "opptak">("");
+  const avbrytBane = useRef(false);
   const [rom, settRom] = useState<any[]>([]);
   const [oppl, settOppl] = useState("skjerm");
   const [melding, settMelding] = useState("");
@@ -143,7 +147,13 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
   // bygg scenen (på nytt når stilen endres)
   useEffect(() => {
     const el = vert.current!; const f = tf();
-    try { settKameraer((JSON.parse(localStorage.getItem("va-kameraer") || "[]") as any[]).map((k) => ({ ...k, pos: new THREE.Vector3(...k.pos), mal: new THREE.Vector3(...k.mal) }))); } catch { /* */ }
+    // kameraene ligger i prosjektet (eldre versjoner lagret dem bare på denne maskinen)
+    window.vidde.motor("kameraer", {}).then((r: any) => {
+      let liste: any[] = r?.ok ? r.result.kameraer : [];
+      if (r?.ok) settBane(r.result.bane);
+      if (!liste.length) { try { liste = JSON.parse(localStorage.getItem("va-kameraer") || "[]"); } catch { /* */ } }
+      settKameraer(liste.map((k) => ({ ...k, pos: new THREE.Vector3(...k.pos), mal: new THREE.Vector3(...k.mal) })));
+    }).catch(() => {});
     settRom(f?.romListe?.() || []);
     const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     r.setPixelRatio(1); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMappingExposure = sol.eksponering;
@@ -192,6 +202,7 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
     });
     const loop = () => {
       if (st.stopp) return;
+      if ((st as any).bane) { requestAnimationFrame(loop); return; }
       if (pt.samples < maksRef.current) { try { pt.renderSample(); } catch { /* */ } settProver(Math.floor(pt.samples)); }
       requestAnimationFrame(loop);
     };
@@ -229,11 +240,65 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
     const p = new THREE.Vector3(r.x - r.bredde * 0.38, r.y - r.dybde * 0.38, r.z + 1.6);
     settKamera(p, new THREE.Vector3(r.x + r.bredde * 0.5, r.y + r.dybde * 0.5, r.z + 1.6)); settBrennvidde(20);
   };
+  const lagreKameraer = (ny: Kamera[], b = bane) => {
+    settKameraer(ny);
+    window.vidde.motor("settKameraer", { kameraer: ny.map((x) => ({ ...x, pos: x.pos.toArray(), mal: x.mal.toArray() })), bane: b }).then((r: any) => { if (!r?.ok) settMelding(feilTekst(r?.error || "").tekst); });
+  };
   const lagreKamera = () => {
     const st = tilstand.current; if (!st) return;
-    const k = { navn: `${t("Kamera")} ${kameraer.length + 1}`, pos: st.kam.position.clone(), mal: st.ktr.target.clone(), fov: st.kam.fov };
-    const ny = [...kameraer, k]; settKameraer(ny);
-    try { localStorage.setItem("va-kameraer", JSON.stringify(ny.map((x) => ({ ...x, pos: x.pos.toArray(), mal: x.mal.toArray() })))); } catch { /* */ }
+    lagreKameraer([...kameraer, { navn: `${t("Kamera")} ${kameraer.length + 1}`, pos: st.kam.position.clone(), mal: st.ktr.target.clone(), fov: st.kam.fov }]);
+  };
+  const flytt = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= kameraer.length) return; const ny = [...kameraer]; [ny[i], ny[j]] = [ny[j], ny[i]]; lagreKameraer(ny); };
+
+  /** Kamerabane: myk kurve (Catmull-Rom) gjennom kameraene i rekkefølge; avspilling og opptak bruker vanlig 3D (ikke stisporing) så den går i sanntid. */
+  const kjorBane = async (opptak: boolean) => {
+    const st = tilstand.current; if (!st || kameraer.length < 2) return;
+    let sti = "";
+    if (opptak) { sti = (await window.vidde.velgLagre([{ name: "WebM", extensions: ["webm"] }], `${t("Kamerabane")}.webm`)) || ""; if (!sti) return; if (!/\.webm$/i.test(sti)) sti += ".webm"; }
+    const pos = new THREE.CatmullRomCurve3(kameraer.map((k) => k.pos.clone()), bane.lukket, "centripetal");
+    const mal = new THREE.CatmullRomCurve3(kameraer.map((k) => k.mal.clone()), bane.lukket, "centripetal");
+    const fov0 = kameraer.map((k) => k.fov);
+    const el = vert.current!; const w0 = el.clientWidth, h0 = el.clientHeight;
+    const [w, h] = opptak && oppl !== "skjerm" ? ({ fullhd: [1920, 1080], "4k": [3840, 2160], a3: [1920, 1080] } as Record<string, number[]>)[oppl] : [w0, h0];
+    (st as any).bane = true; avbrytBane.current = false; settSpiller(opptak ? "opptak" : "spill");
+    st.r.setSize(w, h, false); st.kam.aspect = w / h; st.kam.updateProjectionMatrix();
+    let rec: MediaRecorder | null = null; const biter: Blob[] = [];
+    if (opptak) {
+      const strom = st.r.domElement.captureStream(bane.fps);
+      const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((x) => MediaRecorder.isTypeSupported(x)) || "video/webm";
+      rec = new MediaRecorder(strom, { mimeType: type, videoBitsPerSecond: Math.round(w * h * bane.fps * 0.12) });
+      rec.ondataavailable = (e) => { if (e.data.size) biter.push(e.data); };
+      rec.start(1000);
+    }
+    const start = performance.now(); const varighet = bane.sekunder * 1000;
+    await new Promise<void>((ok) => {
+      const steg = () => {
+        const u = Math.min(1, (performance.now() - start) / varighet);
+        if (avbrytBane.current) return ok();
+        const p = pos.getPointAt(u), m = mal.getPointAt(u);
+        const fi = u * (fov0.length - (bane.lukket ? 0 : 1)); const a = Math.floor(fi) % fov0.length, b = (a + 1) % fov0.length;
+        st.kam.position.copy(p); st.kam.fov = fov0[a] + (fov0[b] - fov0[a]) * (fi - Math.floor(fi)); st.kam.updateProjectionMatrix();
+        if (topRef.current) m.z = p.z;
+        st.kam.lookAt(m);
+        st.r.render(st.scene, st.kam);
+        settProver(Math.round(u * 100));
+        if (u >= 1) return ok();
+        requestAnimationFrame(steg);
+      };
+      requestAnimationFrame(steg);
+    });
+    if (rec) {
+      await new Promise<void>((ok) => { rec!.onstop = () => ok(); rec!.stop(); });
+      if (!avbrytBane.current) {
+        const blob = new Blob(biter, { type: "video/webm" });
+        const data = await new Promise<string>((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.readAsDataURL(blob); });
+        await window.vidde.lagreBase64(sti, data);
+        settMelding(t("Lagret"));
+      }
+    }
+    st.r.setSize(w0, h0); st.kam.aspect = w0 / h0; st.kam.updateProjectionMatrix();
+    const k = kameraer[kameraer.length - 1]; settKamera(k.pos, k.mal);
+    (st as any).bane = false; st.pt.updateCamera(); st.pt.reset(); settSpiller("");
   };
 
   const lagre = async () => {
@@ -267,6 +332,22 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
           <label title={t("Brennvidde på fullformat")}>{t("Objektiv")} <i>{brennvidde} mm</i><input type="range" min="12" max="85" value={brennvidde} onChange={(e) => settBrennvidde(+e.target.value)} /></label>
           <label className="va-hake" title={t("Loddrette linjer står rett, som i arkitekturfoto")}><input type="checkbox" checked={topunkt} onChange={(e) => settTopunkt(e.target.checked)} />{t("To-punkts perspektiv")}</label>
         </section>
+        <section><h4>{t("Kamerabane")}</h4>
+          {kameraer.length === 0 && <span className="va-tom">{t("Lagre to eller flere kameraer – banen går gjennom dem i rekkefølge.")}</span>}
+          <ol className="va-kameraliste">{kameraer.map((k, i) => <li key={i}>
+            <input value={k.navn} onChange={(e) => settKameraer(kameraer.map((x, j) => (j === i ? { ...x, navn: e.target.value } : x)))} onBlur={() => lagreKameraer(kameraer)} />
+            <button title={t("Gå til")} onClick={() => settKamera(k.pos, k.mal)}>◎</button>
+            <button title={t("Flytt opp")} disabled={i === 0} onClick={() => flytt(i, -1)}>↑</button>
+            <button title={t("Flytt ned")} disabled={i === kameraer.length - 1} onClick={() => flytt(i, 1)}>↓</button>
+            <button title={t("Erstatt med kameraet nå")} onClick={() => { const st = tilstand.current; if (st) lagreKameraer(kameraer.map((x, j) => (j === i ? { ...x, pos: st.kam.position.clone(), mal: st.ktr.target.clone(), fov: st.kam.fov } : x))); }}>⟳</button>
+            <button title={t("Slett")} onClick={() => lagreKameraer(kameraer.filter((_, j) => j !== i))}>×</button></li>)}</ol>
+          <label>{t("Varighet")} <i>{bane.sekunder} s</i><input type="range" min="3" max="120" value={bane.sekunder} onChange={(e) => settBane({ ...bane, sekunder: +e.target.value })} onMouseUp={() => lagreKameraer(kameraer, bane)} /></label>
+          <label>{t("Bilder per sekund")}<select value={bane.fps} onChange={(e) => { const b = { ...bane, fps: +e.target.value }; settBane(b); lagreKameraer(kameraer, b); }}>{[24, 25, 30, 60].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          <label className="va-hake"><input type="checkbox" checked={bane.lukket} onChange={(e) => { const b = { ...bane, lukket: e.target.checked }; settBane(b); lagreKameraer(kameraer, b); }} />{t("Lukket bane (tilbake til start)")}</label>
+          {spiller ? <button onClick={() => { avbrytBane.current = true; }}>{t("Stopp")}</button> : <>
+            <button disabled={kameraer.length < 2} onClick={() => kjorBane(false)}>▶ {t("Spill av")}</button>
+            <button disabled={kameraer.length < 2} title={t("Lagrer gjennomgangen som video (WebM) i valgt oppløsning")} onClick={() => kjorBane(true)}>{t("Lagre video …")}</button></>}
+        </section>
         <section><h4>{t("Lys")}</h4>
           <label>{t("Solretning")} <i>{sol.retning}°</i><input type="range" min="0" max="360" value={sol.retning} onChange={(e) => settSol({ ...sol, retning: +e.target.value })} /></label>
           <label>{t("Solhøyde")} <i>{sol.hoyde}°</i><input type="range" min="2" max="85" value={sol.hoyde} onChange={(e) => settSol({ ...sol, hoyde: +e.target.value })} /></label>
@@ -283,7 +364,7 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
             <option value={100}>{t("Rask")} (100)</option><option value={400}>{t("God")} (400)</option><option value={1500}>{t("Best")} (1500)</option></select></label>
           <label>{t("Oppløsning")}<select value={oppl} onChange={(e) => settOppl(e.target.value)}><option value="skjerm">{t("Som skjermen")}</option><option value="fullhd">Full HD</option><option value="4k">4K</option><option value="a3">A3 300 dpi</option></select></label>
           <div className="va-render-fremdrift"><div style={{ width: `${Math.min(100, (prover / maks) * 100)}%` }} /></div>
-          <span className="va-tom">{t("{0} av {1} prøver", prover, maks)}</span>
+          <span className="va-tom">{spiller ? t("Kamerabane {0} %", prover) : t("{0} av {1} prøver", prover, maks)}</span>
           {melding && <span className="va-tom" onClick={() => settMelding("")}>{melding}</span>}
           <button className="hoved" onClick={lagre}>{t("Lagre bilde")}</button>
         </section>

@@ -32,7 +32,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Snitt, fasade, interiøroppriss, arbeidsark, detalj | Alle | ✓ |
 | Endringsmarkør (revisjonssky) | Revisjonssky | ✓ |
 | Akser (rutenett) | Aksesystem | ✓ |
-| Kamera / kamerabane (gjennomgang) | Lagrede kameraer | ◐ kamerabane/animasjon mangler |
+| Kamera / kamerabane (gjennomgang) | Kameraer i prosjektet, kamerabane med avspilling og video (0.134) | ✓ |
 
 ## Redigering
 | ArchiCAD | ViddeArch | Status |

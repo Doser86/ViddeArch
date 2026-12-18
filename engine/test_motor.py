@@ -270,3 +270,14 @@ assert _sv["ark"] == "A1" and " side " in _sv["svg"] and "{side}" not in _sv["sv
 M.sett_masterark([])
 assert not M.layouter()["layouter"][-1].get("master")
 print("Masterark ok")
+
+# kameraer og kamerabane lagres i prosjektet
+M.sett_kameraer([{"navn": "Inngang", "pos": [-8, -10, 2], "mal": [3, 2, 1.5], "fov": 45}, {"pos": [14, -4, 3], "mal": [3, 2, 1.5]}], {"sekunder": 12, "fps": 25})
+_k = M.kameraer()
+assert len(_k["kameraer"]) == 2 and _k["bane"]["fps"] == 25 and _k["kameraer"][1]["navn"] == "Kamera 2"
+try:
+    M.sett_kameraer([{"pos": [0, 0], "mal": [0, 0, 0]}])
+    raise AssertionError("ugyldig kamera ble godtatt")
+except ValueError:
+    pass
+print("Kameraer ok")
