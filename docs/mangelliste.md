@@ -11,7 +11,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
 - ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.
 - ✓ (0.16.0) **Avrund og fas hjørner** på flater. ✓ (0.32.0) Vegghjørner: Rediger → Avrund vegghjørne (to vegger kortes inn, buet vegg av samme type settes inn mellom dem).
-- ◐ (0.33.0) **Trim** for 2D-linjer: klikk delen som skal bort, kuttes mot linjer, skyer, skravurer og veggflater (vegger har Forleng/kutt og Del vegg). ☐ Trim av flater (dekker/skravur) mot linje.
+- ◐ (0.33.0) **Trim** for 2D-linjer: klikk delen som skal bort, kuttes mot linjer, skyer, skravurer og veggflater (vegger har Forleng/kutt og Del vegg). ✓ (0.49.0) Trim av flater: dekker, rom, himlinger og skravurer kuttes langs linjer og veggflater (klikk delen som skal bort).
 - ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
 - ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
 - ✓ (0.30.0) **Angrehistorikk** som liste: pilen ved Gjør om viser alle steg med navn; klikk et steg for å angre eller gjøre om dit med ett klikk.

@@ -1133,7 +1133,7 @@ export class Tegneflate {
       this.velgVed(e); return;
     }
     if (this.verktoy === "trim") {
-      const id = this.annoVed(e); const p = this.planPunkt(e);
+      const id = this.annoVed(e) || this.treffId(e); const p = this.planPunkt(e);
       if (id && p) await this.h.trim?.(id, [p.x, p.y]);
       return;
     }

@@ -69,7 +69,7 @@ from arbeidsark import Arbeidsark  # noqa: E402
 from hjornevindu import Hjornevindu  # noqa: E402
 from bjelkehull import Bjelkehull  # noqa: E402
 
-VERSJON = "0.48.0"
+VERSJON = "0.49.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1354,7 +1354,7 @@ KOMMANDOER = {
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
     "finn": lambda a: M.finn(a.get("klasse", ""), a.get("typenavn", ""), a.get("lag", ""), a.get("materiale", ""), a.get("egenskap", ""), a.get("verdi", ""), a.get("etasje")),
-    "trimLinje": lambda a: {**M.trim_linje(a.get("id"), a["punkt"])[0], "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
+    "trimLinje": lambda a: (lambda r: {**r[0], "geometri": M.geometri(sorted(r[1])), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()})(M.trim_linje(a.get("id"), a["punkt"])),
     "buetBjelke": lambda a: med_geometri(M.buet_profilbjelke(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"),
                                                           a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False))),
     "bjelkehull": lambda a: med_geometri(M.bjelkehull(a.get("id"), a.get("avstand", 0), a.get("form", "rund"), a.get("diameter", 0.1), a.get("bredde"), a.get("hoyde"), a.get("senter"))),

@@ -106,6 +106,46 @@ class Trim:
                 ut.append(Polygon([tuple(p + a0), tuple(q + a0), tuple(q + a1), tuple(p + a1)]).exterior)
         return ut
 
+    def trim_flate(self, el, punkt):
+        """Trim av flate: delen av dekket, rommet, himlingen eller skravuren der brukeren klikket, skjæres bort langs
+        kryssende 2D-linjer og veggflater (som Trim i ArchiCAD)."""
+        from shapely.geometry import Polygon, Point
+        from shapely.ops import split, unary_union
+        d = uel.get_pset(el, "ViddeArch_Annotasjon") or {}
+        if el.is_a("IfcAnnotation"):
+            if d.get("Art") not in ("skravur",):
+                raise ValueError("Trim virker på 2D-linjer og på flater (dekke, rom, himling, skravur)")
+            pts = self._anno_punkter(el)[1]
+            etasje = uel.get_container(el)
+        else:
+            pts = self.omriss_av(el)
+            if not pts:
+                raise ValueError("Denne delen kan ikke trimmes")
+            etasje = uel.get_container(el)
+        poly = Polygon(pts)
+        if not poly.is_valid or poly.area < 1e-6:
+            raise ValueError("Flaten har et ugyldig omriss")
+        kuttere = self._kuttere_2d(etasje, el)
+        if not kuttere:
+            raise ValueError("Det er ingen linjer eller vegger å trimme mot")
+        biter = [g for g in split(poly, unary_union(kuttere)).geoms if g.geom_type == "Polygon" and g.area > 1e-6]
+        if len(biter) < 2:
+            raise ValueError("Ingen linje eller vegg deler flaten her – tegn en linje over flaten først")
+        P = Point(float(punkt[0]), float(punkt[1]))
+        bort = min(biter, key=lambda g: g.distance(P))
+        rest = unary_union([g for g in biter if g is not bort])
+        if rest.geom_type != "Polygon":
+            raise ValueError("Flaten ville blitt delt i flere biter – trim en bit om gangen fra kanten")
+        rest = rest.simplify(1e-6)
+        ny = [list(map(float, q)) for q in list(rest.exterior.coords)[:-1]]
+        if el.is_a("IfcAnnotation"):
+            def fn():
+                self._sett_anno_punkter(el, "ViddeArch_Annotasjon", [(x, y) for x, y in ny])
+                return {"id": el.GlobalId, "areal": rest.area}, {el.GlobalId}
+            return self.kjor(fn)
+        res = self.endre_omriss(el.GlobalId, ny)
+        return ({**res[0], "areal": rest.area}, res[1])
+
     def trim_linje(self, gid, punkt):
         """Trim (som i ArchiCAD): fjerner den delen av 2D-linjen som ligger mellom de nærmeste kryssende
         linjene eller veggflatene på hver side av punktet der brukeren klikket."""
@@ -116,6 +156,8 @@ class Trim:
         except RuntimeError:
             el = None
         d = uel.get_pset(el, "ViddeArch_Annotasjon") if el is not None else None
+        if el is not None and (not d or d.get("Art") != "linje"):
+            return self.trim_flate(el, punkt)
         if not d or d.get("Art") != "linje":
             raise ValueError("Trim virker på 2D-linjer. Klikk på den delen av linjen som skal bort.")
         pset, pts = self._anno_punkter(el)

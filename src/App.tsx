@@ -380,7 +380,7 @@ export default function App() {
       forskyvKant: async (id, indeks, avstand) => { await kjor("forskyvKant", { id, indeks, avstand }); },
       bueKant: async (id, indeks, punkt) => { await kjor("bueKant", { id, indeks, punkt }); },
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
-      trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); },
+      trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); if (r?.areal != null) settMelding(t("Trimmet – arealet er nå {0} m²", r.areal.toFixed(2).replace(".", ","))); },
       pipette: async (id) => {
         try {
           const r = await motor("pipette", { id });
@@ -669,7 +669,7 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
-      case "trim": return t("Klikk på den delen av en 2D-linje som skal bort. Den kuttes ved nærmeste kryssende linje eller veggflate på hver side.");
+      case "trim": return t("Klikk på den delen av en 2D-linje, et dekke, et rom eller en skravur som skal bort. Den kuttes langs kryssende linjer og veggflater.");
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
