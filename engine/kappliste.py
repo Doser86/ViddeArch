@@ -20,6 +20,8 @@ class Kappliste:
                 kilde, dim = "Stenderverk", ps["ViddeArch_Stenderverk"].get("Dimensjon")
             elif "ViddeArch_Sperrer" in ps:
                 kilde, dim = "Sperrer", ps["ViddeArch_Sperrer"].get("Dimensjon")
+            elif "ViddeArch_Bjelkelag" in ps:
+                kilde, dim = "Bjelkelag", ps["ViddeArch_Bjelkelag"].get("Dimensjon")
             elif "ViddeArch_Lekter" in ps:
                 kilde, dim = "Sløyfer og lekter", None
             else:

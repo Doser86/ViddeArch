@@ -375,7 +375,7 @@ class Stenderverk:
         if agg is None:
             return False
         ps = uel.get_psets(agg) or {}
-        if not any(k in ps for k in ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter")):
+        if not any(k in ps for k in ("ViddeArch_Stenderverk", "ViddeArch_Sperrer", "ViddeArch_Lekter", "ViddeArch_Bjelkelag")):
             return False
         return not self.rammeverk_innstillinger()["vis2d"]
 

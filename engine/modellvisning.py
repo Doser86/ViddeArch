@@ -11,7 +11,7 @@ KATEGORIER = [
     ("takutstyr", "Takutstyr (snøfangere, stigetrinn, renner, solceller)"), ("kantbord", "Forkantbord og vindskier"),
     ("kledning", "Kledningsprofil (paneltyper)"), ("gulv", "Gulvbelegg og himling"), ("randsone", "L-elementer i randsonen"),
     ("mellom", "Plater og kubbing mellom bjelker"), ("terreng", "Terreng og vegetasjon"),
-    ("stenderverk", "Stenderverk i vegger"), ("sperrer", "Sperrer, sløyfer og lekter i tak"), ("tak", "Tak (skjul dem for å se sperrene)"), ("vegger", "Vegger (skjul dem for å se stenderverket)"),
+    ("stenderverk", "Stenderverk i vegger"), ("bjelkelag", "Bjelkelag i dekker"), ("sperrer", "Sperrer, sløyfer og lekter i tak"), ("tak", "Tak (skjul dem for å se sperrene)"), ("vegger", "Vegger (skjul dem for å se stenderverket)"),
 ]
 _ELEKTRO = ("IfcOutlet", "IfcSwitchingDevice", "IfcLightFixture", "IfcAlarm", "IfcJunctionBox", "IfcElectricDistributionBoard",
             "IfcCableSegment", "IfcCableCarrierSegment", "IfcElectricAppliance")
@@ -64,6 +64,8 @@ class Modellvisning:
             agg = el if k == "IfcElementAssembly" else uel.get_aggregate(el)
             if agg is not None and uel.get_pset(agg, "ViddeArch_Stenderverk"):
                 return "stenderverk"
+            if agg is not None and uel.get_pset(agg, "ViddeArch_Bjelkelag"):
+                return "bjelkelag"
             if agg is not None and (uel.get_pset(agg, "ViddeArch_Sperrer") or uel.get_pset(agg, "ViddeArch_Lekter")):
                 return "sperrer"
         if k == "IfcRoof":

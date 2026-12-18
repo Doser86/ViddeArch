@@ -652,6 +652,14 @@ assert M.sperre_data(M.f.by_guid(_rt)), "sperrene skal følge med når takvinkel
 assert len(M._sperrer_for(_rt)) == 1
 M.slett([_rt])
 assert not [a for a in M.f.by_type("IfcElementAssembly") if (uel.get_pset(a, "ViddeArch_Sperrer") or {}).get("Tak") == _rt]
+_vt = M.tak([(420, 0), (428, 0), (428, 6), (420, 6)], M.status()["etasjer"][0]["id"], "valm", 30, 0.35)[0]["id"]
+M.bruk_verktoytype(_vt, "tak", "Saltak, takstein, sperretak 223")
+M.sperrer(_vt)
+_vn = [m.Name for a in M._sperrer_for(_vt) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+assert _vn.count("Gradsperre") == 4 and _vn.count("Mønebord") == 1, _vn
+# ingen sperre skal stikke over takflaten: toppen av hver sperre ligger under takets overflate
+_tv = float(M._mesh(M.f.by_guid(_vt))[0][:, 2].max())
+assert all(float(M._mesh(m)[0][:, 2].max()) < _tv for a in M._sperrer_for(_vt) for r in a.IsDecomposedBy for m in r.RelatedObjects)
 print("Sperrer ok")
 
 # kappliste: stykkene fra stenderverk, gruppert, og bestilling i handelslengder
@@ -699,3 +707,15 @@ _m0 = [d for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArc
 assert M.rammedel_skjult_2d(_m0)
 M.sett_rammeverk(vis2d=True); assert not M.rammedel_skjult_2d(_m0); M.sett_rammeverk(vis2d=False)
 print("Automatisk stenderverk ok")
+
+# bjelkelag: automatisk i trebjelkelag, korteste spennretning, vekslinger rundt hull
+_bd = M.dekke([(900, 0), (908, 0), (908, 5), (900, 5)], M.status()["etasjer"][0]["id"], _sty["Trebjelkelag 250"])[0]["id"]
+_bdat = M.bjelkelag_data(M.f.by_guid(_bd))
+assert _bdat and _bdat["bjelker"] >= 14 and _bdat["dimensjon"] == "48×223", _bdat
+_bm = [m for a in M._bjelkelag_for(_bd) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Bjelke"]
+_V = M._mesh(_bm[3])[0]
+assert (_V[:, 1].max() - _V[:, 1].min()) > 4.5 and (_V[:, 0].max() - _V[:, 0].min()) < 0.06, "bjelkene skal spenne den korte veien"
+M.hull([(903, 1.5), (904.1, 1.5), (904.1, 4), (903, 4)], M.status()["etasjer"][0]["id"])
+_bd = [x.GlobalId for x in M.f.by_type("IfcSlab") if abs(float(M._mesh(x)[0][:, 0].min()) - 900) < 0.01][0]
+assert M.bjelkelag_data(M.f.by_guid(_bd))["vekslinger"] == 2
+print("Bjelkelag ok")

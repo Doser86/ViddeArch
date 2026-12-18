@@ -95,3 +95,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Kappliste og bestilling for trevirke | Kappmål fra stenderverk og sperrer, handelslengder, svinn, CSV | ✓ |
 | Sløyfer og lekter på tak | Fra lektesjiktet i taktypen, valgfri lekteavstand, i kapplista | ✓ |
 | Element-bibliotek med egne grupper (Favoritter/Element Settings) | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |
+| Bjelkelag i dekker (Floor Frame) | Bjelker i korteste spenn, randbord, vekslinger rundt hull, automatisk | ✓ |

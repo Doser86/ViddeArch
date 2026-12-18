@@ -99,6 +99,29 @@ class Sperrer:
             ut.append((nn, opp, u, Q0, pol))
         return ut
 
+    @staticmethod
+    def _kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, D, naboer):
+        """Kapper sperra [ya, yb] (langs fallet) så linjen på undersiden (dybde D) ligger under sin egen flate og ikke
+        under nabotakflatene (samme dybde). Gir møne- og gradkapp."""
+        def P(o):
+            return Q0 + u * x + opp * o - nn * D
+        for nj, dj in naboer:
+            def f(o):
+                p = P(o)
+                return (dj - D - nj[0] * p[0] - nj[1] * p[1]) / nj[2] - p[2]
+            fa, fb = f(ya), f(yb)
+            if fa >= 0 and fb >= 0:
+                continue
+            if fa < 0 and fb < 0:
+                return ya, ya  # hele sperra ligger under naboflaten
+            t = fa / (fa - fb)
+            o = ya + t * (yb - ya)
+            if fa < 0:
+                ya = o
+            else:
+                yb = o
+        return ya, yb
+
     def _bygg_sperrer(self, tak, cc=None):
         from shapely.geometry import LineString, Polygon
         berort = set()
@@ -115,7 +138,6 @@ class Sperrer:
             raise ValueError("Fant ingen takflater")
         deler = []  # (navn, predef, sentrum, x, y, lx, ly, lz, lengde)
         skraa = [f_ for f_ in flater if f_[1] is not None]
-        ztopp = max((float((f_[3] + f_[2] * x_ + f_[1] * y_)[2]) for f_ in skraa for x_, y_ in [(0.0, f_[4].bounds[3])]), default=None)
         for nn, opp, u, Q0, pol in flater:
             if opp is None:
                 # flatt tak: bjelker i korteste retning av omrisset
@@ -133,6 +155,18 @@ class Sperrer:
             u0, o0, u1, o1 = pol.bounds
             if u1 - u0 > 200 or o1 - o0 > 200:
                 raise ValueError("Taket er for stort til sperrer (høyst 200 m)")
+            # naboflater som møter denne i møne eller grad (over flaten ved midten); kilerenner (lavere) tas ikke med
+            c_ = pol.representative_point()
+            Qc = Q0 + u * c_.x + opp * c_.y
+            naboer = []
+            for f_ in skraa:
+                nj = f_[0]
+                if f_[1] is None or np.allclose(nj, nn, atol=1e-4) or abs(nj[2]) < 1e-3:
+                    continue
+                dj = float(nj @ f_[3])
+                zj = (dj - nj[0] * Qc[0] - nj[1] * Qc[1]) / nj[2]
+                if zj >= Qc[2] - 1e-6:
+                    naboer.append((nj, dj))
             # sperrer c/c langs takfoten, første og siste ved kantene
             pos = [u0 + b / 2]
             k = 1
@@ -155,9 +189,8 @@ class Sperrer:
                         continue
                     (xa, ya), (xb, yb) = s_.coords[0], s_.coords[-1]
                     ya, yb = min(ya, yb), max(ya, yb)
-                    # mot mønet: kapp så undersiden av sperra møter sperra fra den andre siden (ikke stikker gjennom)
-                    if len(skraa) > 1 and ztopp is not None and float((Q0 + opp * yb)[2]) > ztopp - 0.05 and nn[2] > 0.05:
-                        yb -= (dybde + tyk) * math.sqrt(max(0.0, 1 - nn[2] ** 2)) / nn[2]
+                    # mot møne og grader: kapp så undersiden av sperra ikke går inn under nabotakflaten
+                    ya, yb = self._kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, dybde + tyk, naboer)
                     if yb - ya < 0.2:
                         continue
                     sentrum = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
@@ -172,6 +205,45 @@ class Sperrer:
                     xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
                     sentrum = Q0 + u * ((hu0 + hu1) / 2) + opp * o - n_ * (dybde + tyk)
                     deler.append(("Veksling", "MEMBER", sentrum, xx, opp, hu1 - hu0, b, tyk, hu1 - hu0))
+        # gradsperrer, mønebord og kilerennesperrer der to takflater møtes
+        kanter = []
+        for i, (nk, ok_, uk, Qk, pk) in enumerate(skraa):
+            if pk.is_empty:
+                continue
+            for g_ in getattr(pk, "geoms", [pk]):
+                cc_ = list(g_.exterior.coords)
+                for (xa, ya_), (xb, yb_) in zip(cc_, cc_[1:]):
+                    A = Qk + uk * xa + ok_ * ya_
+                    B = Qk + uk * xb + ok_ * yb_
+                    if np.linalg.norm(B - A) < 0.3:
+                        continue
+                    for j, (nj, oj, uj, Qj, pj) in enumerate(skraa):
+                        if j <= i or np.allclose(nj, nk, atol=1e-4):
+                            continue
+                        dj = float(nj @ Qj)
+                        if abs(float(nj @ A) - dj) < 0.01 and abs(float(nj @ B) - dj) < 0.01:
+                            kanter.append((A, B, nk, nj))
+        for A, B, nk, nj in kanter:
+            e = B - A
+            Le = float(np.linalg.norm(e))
+            ex = e / Le
+            vann = abs(float(ex[2])) < 0.02
+            nb = nk + nj
+            nb = nb / np.linalg.norm(nb)
+            # konveks kant (møne/grad): midtpunktet på kanten ligger over begge flatene innenfor; ellers kilerenne
+            mid = (A + B) / 2
+            ned = mid - nb * 0.5
+            konveks = float(nk @ ned) < float(nk @ mid) and float(nj @ ned) < float(nj @ mid)
+            navn = "Mønebord" if vann else ("Gradsperre" if konveks else "Kilerennesperre")
+            w = np.cross([0.0, 0.0, 1.0], ex)
+            if np.linalg.norm(w) < 1e-6:
+                continue
+            w = w / np.linalg.norm(w)
+            zz = np.cross(ex, w)
+            hoyde = tyk + (0.05 if navn == "Mønebord" else 0.0)
+            topp = mid - nb * dybde
+            sentrum = topp - zz * hoyde
+            deler.append((navn, "RAFTER" if navn != "Mønebord" else "MEMBER", sentrum, ex, w, Le, b if navn != "Gradsperre" else 2 * b, hoyde, Le))
         if not deler:
             raise ValueError("Fant ingen plass til sperrer i takflatene")
         beh = self._beholder(tak)

@@ -175,6 +175,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "velg", navn: "Velg", poster: ["velg", { id: "ramme", navn: "Markeringsramme", ikon: IK.ramme, base: "velg", tips: "Dra en ramme i planen for å velge flere deler. Shift legger til." }] },
   { id: "bygg", navn: "Konstruksjon", poster: ["vegg", "soyle", "bjelke", "dekke", "tak", "trapp", "rekkverk", "glassfasade", "terreng", "morph", "skall", "rampe", "balkong", "pipe", "himling", "sjakt", "carport",
     { id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." },
+    { id: "bjelkelag", navn: "Bjelkelag", ikon: IK.lekt, handling: "bjelkelag", tips: "Velg dekket. Bjelker c/c i korteste spennretning, randbord og vekslinger rundt hull legges inn etter dekketypen." },
     { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
   { id: "aapning", navn: "Åpninger", poster: ["dor", "vindu", "takvindu", { id: "hjornevindu", navn: "Hjørnevindu", ikon: "M4 4h8v16H4z M12 12h8v8h-8", handling: "hjornevindu", tips: "Velg de to veggene som møtes i hjørnet." },
     "utsparing", "hull", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
@@ -435,6 +436,8 @@ export default function App() {
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
       else if (h === "lekter") { if (!trengTak()) return; const r = await kjor("lekter", { id: tak }); if (r) settMelding(t("{0} sløyfer og {1} lekter, {2} lm.", r.sloyfer, r.lekter, String(r.lopemeter).replace(".", ","))); }
       else if (h === "sperrer") { if (!trengTak()) return; const r = await kjor("sperrer", { id: tak }); if (r) settMelding(t("{0} sperrer og {1} vekslinger, {2} lm.", r.sperrer, r.vekslinger, String(r.lopemeter).replace(".", ","))); }
+      else if (h === "bjelkelag") { const dk = av(/IfcSlab/); if (!dk.length) { settMelding(t("Velg dekkene først, og trykk så på {0} igjen.", t(p.navn))); return; }
+        for (const id of dk) { const r = await kjor("bjelkelag", { id }); if (r) settMelding(t("{0} bjelker og {1} vekslinger, {2} lm.", r.bjelker, r.vekslinger, String(r.lopemeter).replace(".", ","))); } }
       else if (h === "stenderverk") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
         const r = await kjor("stenderverk", { ids: v }); if (r) settMelding(t("Stenderverk lagt inn i {0} vegger. Det følger veggen, dørene og vinduene når de endres.", r.vegger)); }
       else if (h === "paneltype") { const v = av(/IfcWall/); if (!v.length) { settMelding(t("Velg veggene først, og trykk så på {0} igjen.", t(p.navn))); return; }
@@ -2289,6 +2292,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {(e as any).lys && <Lysfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSlab" && <Gulvfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSlab" && <Randsonefelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcSlab" && (e as any).harBjelkesjikt && <Bjelkelagfelt id={e.id} d={(e as any).bjelkelag} kjor={kjor} />}
       {!/IfcSpace|IfcAnnotation|IfcOpeningElement|IfcVirtualElement|IfcGrid/.test(e.klasse) && <Fargefelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
@@ -3659,6 +3663,19 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
     <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
     <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
     {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
+  </>;
+}
+
+/** Bjelkelag i dekket: av/på, c/c og mengder. */
+function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?: number; vekslinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  return <>
+    <h4>{t("Bjelkelag")}</h4>
+    {!d ? <button onClick={() => kjor("bjelkelag", { id })}>{t("Legg inn bjelkelag")}</button> : <>
+      <div className="va-rad"><span>{d.dimensjon} · {d.bjelker} {t("bjelker")} · {d.vekslinger} {t("vekslinger")} · {n(d.lopemeter)} lm</span></div>
+      <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("bjelkelag", { id, cc: Number(x.target.value) })}>
+        {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
+      <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></>}
   </>;
 }
 
