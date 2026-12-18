@@ -29,9 +29,33 @@ async function check() {
   latest = { version, current: app.getVersion(), notes: String(rel.body || "").slice(0, 2000), page: rel.html_url, file: asset ? { name: asset.name, url: asset.browser_download_url, size: asset.size } : null };
   return latest;
 }
-/** Kjører et program og svarer true hvis det avsluttet uten feil (false også hvis det ikke finnes eller brukeren avbrøt). */
-function kjor(cmd, args) {
-  return new Promise((res) => { const p = spawn(cmd, args, { stdio: "ignore" }); p.on("error", () => res(false)); p.on("exit", (c) => res(c === 0)); });
+/** Kjører et program og gir avslutningskoden (-1 når programmet ikke finnes). */
+function kjorKode(cmd, args) {
+  return new Promise((res) => { const p = spawn(cmd, args, { stdio: "ignore" }); p.on("error", () => res(-1)); p.on("exit", (c) => res(c == null ? -1 : c)); });
+}
+async function kjor(cmd, args) { return (await kjorKode(cmd, args)) === 0; }
+/** Logg for oppdateringer (~/.config/ViddeArch/oppdatering.log), så det går an å se hvorfor en installasjon ikke gikk. */
+function logg(tekst) {
+  try { fs.appendFileSync(path.join(app.getPath("userData"), "oppdatering.log"), `${new Date().toISOString()} ${tekst}\n`); } catch { /* */ }
+}
+/** Installerer en .deb på Linux: først pkexec (grafisk passordvindu), så et terminalvindu med sudo når pkexec ikke finnes
+ *  eller ikke har noe passordvindu å vise. Avbryter brukeren, prøves ikke mer. */
+async function installerDeb(fil) {
+  const k = await kjorKode("pkexec", ["dpkg", "-i", fil]);
+  logg(`pkexec dpkg -i ${fil}: ${k}`);
+  if (k === 0) return true;
+  if (k === 126) return false; // brukeren avbrøt passordvinduet
+  const skript = `sudo dpkg -i '${fil.replace(/'/g, "'\\''")}' && echo && echo 'Ferdig – ViddeArch starter på nytt.' && sleep 2`;
+  for (const [cmd, args] of [["gnome-terminal", ["--wait", "--", "bash", "-c", skript]], ["x-terminal-emulator", ["-e", "bash", "-c", skript]], ["konsole", ["-e", "bash", "-c", skript]], ["xterm", ["-e", "bash", "-c", skript]]]) {
+    const t = await kjorKode(cmd, args);
+    logg(`${cmd} sudo dpkg -i: ${t}`);
+    if (t === -1) continue;
+    // terminalen kan avslutte før dpkg er ferdig: sjekk installert versjon
+    const v = await new Promise((res) => { const p = spawn("dpkg-query", ["-W", "-f=${Version}", "viddearch"]); let o = ""; p.stdout?.on("data", (d) => (o += d)); p.on("error", () => res("")); p.on("exit", () => res(o.trim())); });
+    logg(`installert versjon etter terminal: ${v}`);
+    return !!latest && !!v && !newer(latest.version, v);
+  }
+  return false;
 }
 
 async function install(onProgress) {
@@ -57,9 +81,12 @@ async function install(onProgress) {
     fs.copyFileSync(target, ny); fs.chmodSync(ny, 0o755); fs.renameSync(ny, gammel);
     app.relaunch({ execPath: gammel }); app.exit(0); return { file: target, how: "installed" };
   }
-  if (process.platform === "linux" && /\.deb$/i.test(target) && (await kjor("pkexec", ["dpkg", "-i", target]))) {
+  if (process.platform === "linux" && /\.deb$/i.test(target) && (await installerDeb(target))) {
+    logg(`installert ${latest.version}, starter på nytt`);
+    try { fs.rmSync(target, { force: true }); } catch { /* */ }
     app.relaunch(); app.exit(0); return { file: target, how: "installed" };
   }
+  logg(`kunne ikke installere ${target} automatisk – åpner fila`);
   if (process.platform === "win32" && /\.exe$/i.test(target)) {
     spawn(target, ["/S", "--force-run"], { detached: true, stdio: "ignore" }).unref(); app.exit(0); return { file: target, how: "installed" };
   }

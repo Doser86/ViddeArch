@@ -55,8 +55,26 @@ class Tegning:
         s.set("use-world-coords", True)
         s.set("weld-vertices", True)
         ut = {}
+        self._nett_mat = {}
         if not elementer:
             return ut
+
+        def mat(el, g):
+            try:
+                mats = []
+                for m in g.materials:
+                    d_ = m.diffuse
+                    try:
+                        rgb = [d_.r(), d_.g(), d_.b()]
+                    except Exception:
+                        rgb = list(d_) if d_ else [0.8, 0.8, 0.8]
+                    tr = float(m.transparency) if getattr(m, "has_transparency", False) else 0.0
+                    mats.append({"farge": rgb, "gjennomsiktig": tr if math.isfinite(tr) else 0.0, "navn": self._stilnavn(m.name) if hasattr(self, "_stilnavn") else m.name})
+                if hasattr(self, "_bruk_farger"):
+                    mats = self._bruk_farger(el, mats)
+                self._nett_mat[el.id()] = (np.asarray(g.material_ids, int), mats)
+            except Exception:
+                pass
         try:
             it = ifcopenshell.geom.iterator(s, self.f, max(1, (os.cpu_count() or 2) - 1), include=elementer)
             if it.initialize():
@@ -65,6 +83,7 @@ class Tegning:
                     el = self.f.by_id(sh.id)
                     g = sh.geometry
                     ut[el.id()] = (el.is_a(), np.asarray(g.verts, float).reshape(-1, 3), np.asarray(g.faces, int).reshape(-1, 3), el)
+                    mat(el, g)
                     if not it.next():
                         break
         except Exception:
@@ -917,14 +936,32 @@ class Tegning:
                     monster = self._overflatemonster(el, klasse, v, f, mot, tilvis, n, nn, se)
                 except Exception:
                     monster = []
-            bak.append((float(np.median(dd)), flate, kanter, klasse, el.GlobalId, monster))
+            fyll = "#ffffff"
+            if getattr(self, "_farger_naa", False) and not kutt and mot:
+                try:
+                    mids, mats = self._nett_mat.get(eid, (None, None))
+                    lagfarge = self._fasade_lagfarge(el, n[mot].sum(axis=0)) if el.is_a("IfcWall") else None
+                    if lagfarge is not None:
+                        fyll = lagfarge
+                    elif mids is not None and len(mids) == len(f) and mats:
+                        vekt = {}
+                        for ti in mot:
+                            vekt[int(mids[ti])] = vekt.get(int(mids[ti]), 0.0) + float(nn[ti])
+                        mi_ = max(vekt, key=vekt.get)
+                        if 0 <= mi_ < len(mats):
+                            mm_ = mats[mi_]
+                            c_ = [0.72, 0.84, 0.92] if (mm_.get("gjennomsiktig") or 0) > 0.3 else mm_["farge"]
+                            fyll = "#" + "".join(f"{max(0, min(255, round(float(x) * 255))):02x}" for x in c_[:3])
+                except Exception:
+                    fyll = "#ffffff"
+            bak.append((float(np.median(dd)), flate, kanter, klasse, el.GlobalId, monster, fyll))
         bak.sort(key=lambda x: -x[0])
         # hver flate og kant merkes med delen, så den kan velges (og dras) i snittet og fasaden
-        for _, flate, kanter, klasse, gid, monster in bak:
+        for _, flate, kanter, klasse, gid, monster, fyll in bak:
             for g in getattr(flate, "geoms", [flate]):
                 if g.geom_type != "Polygon" or g.area < 1e-8:
                     continue
-                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": "#ffffff", "lag": "projeksjon", "strek0": True, "el": gid})
+                prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors], "fyll": fyll, "lag": "projeksjon", "strek0": True, "el": gid})
             prim += monster
             for a, b in kanter:
                 prim.append({"t": "linje", "a": a, "b": b, "lag": "projeksjon", "el": gid})
@@ -1184,6 +1221,25 @@ class Tegning:
             prim.append({"t": "tekst", "p": (x + 0.15, (z + y) / 2), "tekst": "Fri høyde", "h": 2.0, "lag": "maal", "anker": "start", "vinkel": 90})
         return prim
 
+    def _fasade_lagfarge(self, el, normal):
+        """Fargen på sjiktet som vender mot betrakteren (kledningen ute, platen inne), med delens egne farger."""
+        bruk = uel.get_material(el)
+        if bruk is None or not bruk.is_a("IfcMaterialLayerSetUsage"):
+            return None
+        lag = [l for l in bruk.ForLayerSet.MaterialLayers if l.Material is not None]
+        if not lag:
+            return None
+        m = np.array(upl.get_local_placement(el.ObjectPlacement), float)
+        y = m[:3, 1] / (np.linalg.norm(m[:3, 1]) or 1)
+        if (bruk.DirectionSense or "POSITIVE") == "NEGATIVE":
+            y = -y
+        l = lag[0] if float(np.asarray(normal) @ y) < 0 else lag[-1]
+        ov = self.fargeoverstyring(el) if hasattr(self, "fargeoverstyring") else {}
+        if l.Material.Name in ov:
+            return ov[l.Material.Name]
+        c = self._mat_farge(l.Material) or [0.9, 0.9, 0.9]
+        return "#" + "".join(f"{max(0, min(255, round(float(x) * 255))):02x}" for x in c[:3])
+
     def _sjiktkoter(self, kuttfelt, alle_sjikt=False):
         """Kotehøyder i kuttede dekker, tak og himlinger som norsk praksis: OK ferdig gulv og OK dekke (bærende sjikt),
         OK/UK himling. Med alle_sjikt=True: OK på hvert sjikt og UK dekke (detaljsnitt). Folier under 5 mm får ikke egen kote."""
@@ -1368,9 +1424,9 @@ class Tegning:
         snitt = d.get("Snitt") if d.get("Snitt") in self.MARKORTYPER else "iso"
         detalj = d.get("Detalj") if d.get("Detalj") in self.DETALJTYPER else "sirkel"
         return {"snitt": snitt, "typer": list(self.MARKORTYPER), "detalj": detalj, "detaljtyper": list(self.DETALJTYPER),
-                "hoydemaal": bool(d.get("Hoydemaal", False))}
+                "hoydemaal": bool(d.get("Hoydemaal", False)), "farger": bool(d.get("Farger", False))}
 
-    def sett_markorer(self, snitt=None, detalj=None, hoydemaal=None):
+    def sett_markorer(self, snitt=None, detalj=None, hoydemaal=None, farger=None):
         if snitt is not None and snitt not in self.MARKORTYPER:
             raise ValueError("Ukjent markørtype")
         if detalj is not None and detalj not in self.DETALJTYPER:
@@ -1384,6 +1440,8 @@ class Tegning:
                 ny["Detalj"] = detalj
             if hoydemaal is not None:
                 ny["Hoydemaal"] = bool(hoydemaal)
+            if farger is not None:
+                ny["Farger"] = bool(farger)
             self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer", ny)
             return self.markorinnstillinger(), set()
         return self.kjor(fn)[0]
@@ -1680,6 +1738,7 @@ class Tegning:
         sjikt = sj is True or sj == "alltid" or (sj == "auto" and (float(def_.get("skala") or 100) <= 50 or self._arbeid_naa))
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
         self._skala_naa = float(def_.get("skala") or 100)
+        self._farger_naa = bool(def_["farger"]) if "farger" in def_ else (self.markorinnstillinger().get("farger") if self.f is not None else False)
         self._konstruksjon = "kjerne" if def_.get("konstruksjon") == "kjerne" else "hele"
         if self._konstruksjon == "kjerne":
             sjikt = True  # kjernen vises som sjikt, ellers er det ingenting å skille

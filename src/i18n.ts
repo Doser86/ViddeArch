@@ -2075,6 +2075,7 @@ const O: Record<string, [string, string, string]> = {
   "fant ikke seksjonskartet": ["section map not found", "Abschnittsverzeichnis nicht gefunden", "nie znaleziono mapy sekcji"],
   "fant ikke objektene i fila": ["objects not found in the file", "Objekte nicht in der Datei gefunden", "nie znaleziono obiektów w pliku"],
   "{0} 3D-solider i tegningen kunne ikke leses og er utelatt.": ["{0} 3D solids in the drawing could not be read and are left out.", "{0} 3D-Volumenkörper in der Zeichnung konnten nicht gelesen werden und fehlen.", "{0} brył 3D w rysunku nie udało się odczytać i zostały pominięte."],
+  "Fasader og snitt i farger: flatene får fargen til materialet som vender mot deg (kledning, vinduer, tak), med delenes egne farger. Gjelder hele prosjektet.": ["Elevations and sections in colour: surfaces get the colour of the material facing you (cladding, windows, roof), including element colours. Applies to the whole project.", "Ansichten und Schnitte in Farbe: Flächen erhalten die Farbe des zugewandten Materials (Verkleidung, Fenster, Dach) mit den Elementfarben. Gilt für das ganze Projekt.", "Elewacje i przekroje w kolorze: powierzchnie mają kolor materiału zwróconego do widza (okładzina, okna, dach), z kolorami elementów. Dotyczy całego projektu."],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

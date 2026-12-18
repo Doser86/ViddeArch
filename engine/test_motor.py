@@ -400,3 +400,14 @@ _T = _np.array(_acis.trianguler(*_acis.les_sat(_SAT)))
 _A = 0.5 * _np.linalg.norm(_np.cross(_T[:, 1] - _T[:, 0], _T[:, 2] - _T[:, 0]), axis=1).sum()
 assert abs(_A - 4 * _np.pi) < 0.2
 print("ACIS ok")
+
+# fargede fasader: kledningen får delens farge
+M.ny()
+_e = M.etasjer()[0]["id"]
+_T = {t["navn"]: t["id"] for t in M.typer()}
+_vv = [M.vegg(_a, _b, _e, _T["Yttervegg bindingsverk 198"])[0]["id"] for _a, _b in (([0, 0], [6, 0]), ([6, 0], [6, 4]), ([6, 4], [0, 4]), ([0, 4], [0, 0]))]
+M.sett_farge(_vv, "Kledning tre", "#9b2d20")
+M.sett_markorer(farger=True)
+_fs = [t for t in M.tegninger() if t["type"] == "fasade"][0]
+assert any(q.get("fyll") == "#9b2d20" for q in M.tegn({**_fs, "skala": 100})["prim"])
+print("Fargede fasader ok")
