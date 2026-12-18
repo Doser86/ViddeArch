@@ -394,7 +394,7 @@ class Tegning:
             elif art == "kote" and pts:
                 z = self._kote_for(e, d, pts[0])
                 prim += self._anno_prim(art, pts, {**d, "Hoyde": z, "_tekst": self.kotetekst(z, d.get("Tekst") or "")})
-            elif art in ("linje", "bue", "nordpil", "vinkel", "radius"):
+            elif art in ("linje", "bue", "nordpil", "vinkel", "radius", "sirkel", "spline"):
                 prim += self._anno_prim(art, pts, d)
             elif art in ("sone", "skravur", "etikett"):
                 prim += self._tillegg_prim(art, pts, d)

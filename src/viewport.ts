@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -539,6 +539,8 @@ export class Tegneflate {
     let d = Math.min(...P.map((p) => Math.hypot(x - p[0], y - p[1])));
     for (let i = 0; i + 1 < P.length; i++) d = Math.min(d, seg(P[i], P[i + 1]));
     if (["skravur", "sky", "grense", "nabobygg"].includes(a.art) && P.length > 2) d = Math.min(d, seg(P[P.length - 1], P[0]));
+    if (a.art === "sirkel" && P.length === 2) { const r = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]); return Math.abs(Math.hypot(x - P[0][0], y - P[0][1]) - r); }
+    if (a.art === "spline" && P.length >= 2) { const sp = splinePunkter(P); for (let i = 0; i + 1 < sp.length; i++) d = Math.min(d, seg(sp[i], sp[i + 1])); }
     if (a.art === "sone" && P.length >= 2) { const [p, q] = P; d = Math.min(d, seg(p, [q[0], p[1]]), seg([q[0], p[1]], q), seg(q, [p[0], q[1]]), seg([p[0], q[1]], p)); }
     if (a.art === "maal" && P.length === 3) { const [p, q, r] = P; const dx = q[0] - p[0], dy = q[1] - p[1]; const L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L; const off = (r[0] - p[0]) * nx + (r[1] - p[1]) * ny; d = Math.min(d, seg([p[0] + nx * off, p[1] + ny * off], [q[0] + nx * off, q[1] + ny * off])); }
     return d;
@@ -586,6 +588,11 @@ export class Tegneflate {
       } else if (a.art === "linje" || a.art === "skravur") {
         for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
         if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
+      } else if (a.art === "sirkel" && a.punkter.length === 2) {
+        const [c, q] = a.punkter; const r = Math.hypot(q[0] - c[0], q[1] - c[1]); const N = 72;
+        for (let i = 0; i < N; i++) { const v0 = (i / N) * Math.PI * 2, v1 = ((i + 1) / N) * Math.PI * 2; linje([c[0] + r * Math.cos(v0), c[1] + r * Math.sin(v0)], [c[0] + r * Math.cos(v1), c[1] + r * Math.sin(v1)]); }
+      } else if (a.art === "spline" && a.punkter.length >= 2) {
+        const sp = splinePunkter(a.punkter); for (let i = 0; i + 1 < sp.length; i++) linje(sp[i], sp[i + 1]);
       } else if (a.art === "bue" && a.punkter.length === 3) {
         const bp = buePunkter(a.punkter[0], a.punkter[1], a.punkter[2]); for (let i = 0; i + 1 < bp.length; i++) linje(bp[i], bp[i + 1]);
       } else if (a.art === "akse" && a.punkter.length === 2) {
@@ -1150,7 +1157,7 @@ export class Tegneflate {
       if (!this.valgt.size) return;
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.speil(ids, xy(a), xy(p)); return; }
-    } else if (v === "glassfasade" || v === "akse" || v === "etikett" || (v === "sone" && this.soneForm === "rektangel")) {
+    } else if (v === "glassfasade" || v === "akse" || v === "etikett" || v === "sirkel" || (v === "sone" && this.soneForm === "rektangel")) {
       if (!this.punkter.length) this.punkter.push(p);
       else {
         const a = this.punkter[0]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) < 0.01) return;
@@ -1223,10 +1230,10 @@ export class Tegneflate {
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei", "sonegrense"].includes(v) ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei", "sonegrense", "spline"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
-    if (v === "sky" || v === "linje" || v === "skravur") { await this.h.annotasjon(v, pts); return; }
+    if (v === "sky" || v === "linje" || v === "skravur" || v === "spline") { await this.h.annotasjon(v, pts); return; }
     await this.h.ferdig(v, pts);
   }
 
@@ -1424,5 +1431,26 @@ function buePunkterTre(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): TH
   if (d3 > dv) dv -= tau;
   const ut: THREE.Vector2[] = [];
   for (let i = 0; i <= 48; i++) { const v = a1 + (dv * i) / 48; ut.push(new THREE.Vector2(ux + r * Math.cos(v), uy + r * Math.sin(v))); }
+  return ut;
+}
+
+/** Glatt kurve gjennom punktene (Catmull-Rom, sentripetal) – samme som motoren tegner på arket. */
+export function splinePunkter(pts: number[][], steg = 12): number[][] {
+  if (pts.length < 3) return pts.map((p) => [p[0], p[1]]);
+  const P = [[2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1]], ...pts, [2 * pts[pts.length - 1][0] - pts[pts.length - 2][0], 2 * pts[pts.length - 1][1] - pts[pts.length - 2][1]]];
+  const L = (a: number[], b: number[]) => Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-9) ** 0.5;
+  const mix = (a: number[], b: number[], ta: number, tb: number, t: number) => [((tb - t) / (tb - ta)) * a[0] + ((t - ta) / (tb - ta)) * b[0], ((tb - t) / (tb - ta)) * a[1] + ((t - ta) / (tb - ta)) * b[1]];
+  const ut: number[][] = [];
+  for (let i = 1; i < P.length - 2; i++) {
+    const p0 = P[i - 1], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2];
+    const t0 = 0, t1 = t0 + L(p0, p1), t2 = t1 + L(p1, p2), t3 = t2 + L(p2, p3);
+    const n = steg + (i === P.length - 3 ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const t = t1 + ((t2 - t1) * k) / steg;
+      const A1 = mix(p0, p1, t0, t1, t), A2 = mix(p1, p2, t1, t2, t), A3 = mix(p2, p3, t2, t3, t);
+      const B1 = mix(A1, A2, t0, t2, t), B2 = mix(A2, A3, t1, t3, t);
+      ut.push(mix(B1, B2, t1, t2, t));
+    }
+  }
   return ut;
 }

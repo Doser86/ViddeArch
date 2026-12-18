@@ -90,6 +90,8 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "etikett", navn: "Etikett", tast: "", ikon: "M4 20l6-6 M10 14h10v-6H10z", gruppe: 3 },
   { id: "linje", navn: "Linje", tast: "", ikon: "M4 20L20 4 M4 20h2 M18 4h2", gruppe: 3 },
   { id: "bue", navn: "Bue", tast: "", ikon: "M4 18a10 10 0 0 1 16 0", gruppe: 3 },
+  { id: "sirkel", navn: "Sirkel", tast: "", ikon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 12h9", gruppe: 3 },
+  { id: "spline", navn: "Spline", tast: "", ikon: "M3 17c4-10 8 4 11-4s5-6 7-6", gruppe: 3 },
   { id: "skravur", navn: "Skravur", tast: "", ikon: "M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8", gruppe: 3 },
   { id: "akse", navn: "Akse", tast: "", ikon: "M12 7v14 M12 1a3 3 0 1 0 .01 0", gruppe: 3 },
   { id: "snitt", navn: "Snitt", tast: "J", ikon: "M12 3v18 M6 3h6 M12 21h6 M6 3l0 4 M18 21l0-4", gruppe: 3 },
@@ -660,6 +662,8 @@ export default function App() {
       case "flyttHjorne" as any: return t("Klikk der hjørnet skal ligge. Delete fjerner hjørnet, Esc avbryter.");
       case "nyttHjorne" as any: return t("Klikk der det nye hjørnet skal ligge. Esc avbryter. Tips: hold Alt når du tar tak i kanten for å forskyve hele kanten.");
       case "forskyvKant" as any: return t("Klikk der kanten skal ligge. Nabokantene beholder retningen. Esc avbryter.");
+      case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
+      case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "takvindu": return t("Klikk på takflaten der takvinduet skal sitte (midten). Åpningen gjennom taket lages automatisk.");
       case "sonegrense": return t("Klikk punktene der rommet skal deles, fra vegg til vegg. Trykk Enter for å avslutte. Bruk så Rom med «klikk i rom» på hver side.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");

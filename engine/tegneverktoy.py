@@ -38,6 +38,31 @@ def bue_punkter(a, b, c, n=32):
     return [(ux + r * math.cos(va + span * i / n), uy + r * math.sin(va + span * i / n)) for i in range(n + 1)]
 
 
+def spline_punkter(pts, steg=12):
+    """Glatt kurve gjennom alle punktene (Catmull-Rom, sentripetal), som korte linjestykker."""
+    P = [np.array(p[:2], float) for p in pts]
+    if len(P) < 3:
+        return [tuple(p) for p in P]
+    P = [P[0] + (P[0] - P[1])] + P + [P[-1] + (P[-1] - P[-2])]
+    ut = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        t0 = 0.0
+        t1 = t0 + max(np.linalg.norm(p1 - p0), 1e-9) ** 0.5
+        t2 = t1 + max(np.linalg.norm(p2 - p1), 1e-9) ** 0.5
+        t3 = t2 + max(np.linalg.norm(p3 - p2), 1e-9) ** 0.5
+        for k in range(steg + (1 if i == len(P) - 3 else 0)):
+            t = t1 + (t2 - t1) * k / steg
+            A1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+            A2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+            A3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+            B1 = (t2 - t) / (t2 - t0) * A1 + (t - t0) / (t2 - t0) * A2
+            B2 = (t3 - t) / (t3 - t1) * A2 + (t - t1) / (t3 - t1) * A3
+            C = (t2 - t) / (t2 - t1) * B1 + (t - t1) / (t2 - t1) * B2
+            ut.append((float(C[0]), float(C[1])))
+    return ut
+
+
 class Tegneverktoy:
     # ---------- 2D-tegning (lagres som IfcAnnotation, som mål og tekst) ----------
     def _anno_prim(self, art, pts, d):
@@ -46,6 +71,13 @@ class Tegneverktoy:
         if art == "linje" and len(pts) >= 2:
             for a, b in zip(pts, pts[1:]):
                 prim.append({"t": "linje", "a": a[:2], "b": b[:2], "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+        elif art == "sirkel" and len(pts) == 2:
+            c = np.array(pts[0][:2], float)
+            prim.append({"t": "sirkel", "p": tuple(c), "r": float(np.linalg.norm(np.array(pts[1][:2], float) - c)), "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
+        elif art == "spline" and len(pts) >= 2:
+            q = spline_punkter(pts)
+            for a, b in zip(q, q[1:]):
+                prim.append({"t": "linje", "a": a, "b": b, "lag": "symbol", "stiplet": bool(d.get("Stiplet"))})
         elif art == "vinkel" and len(pts) == 3:
             # vinkelmål: toppunkt, første arm, andre arm. Buen tegnes i 60 % av korteste arm
             c, a1, a2 = (np.array(p[:2]) for p in pts)

@@ -29,7 +29,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ☐ Parametriske vinduer og dører med karm, ramme, sprosser, foring og terskel vist i 3D
 
 ## 3. Dokumentasjon
-- ☐ Sirkel, polylinje og spline som egne tegneverktøy
+- ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
 - ☐ Detaljtegning (utsnitt i større målestokk med detaljmarkør) og arbeidsark
 - ☐ Eget verktøy for fasade og innvendig oppriss med markør (fasadene lages i dag automatisk per himmelretning)
 - ☐ Tegningstittel og markørtyper som kan velges
