@@ -74,7 +74,7 @@ from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
 from takopplett import Takopplett  # noqa: E402
 
-VERSJON = "0.58.0"
+VERSJON = "0.59.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -909,6 +909,26 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
     def slett(self, ids):
         # et hjørnevindu er to felt som hører sammen: slettes det ene, slettes begge
         ids = list(ids or [])
+        # takopplett: slettes en del, slettes hele opplettet med åpningen i taket
+        opplett = []
+        for gid in list(ids):
+            try:
+                g = self._opplett_gruppe(gid)
+            except Exception:
+                g = None
+            if g is not None and g not in opplett:
+                opplett.append(g)
+        if opplett:
+            def fn_o():
+                berort = set()
+                for g in opplett:
+                    berort |= self._fjern_opplett(g)
+                rest = [i for i in ids if i not in berort]
+                if rest:
+                    res, b2 = self.slett(rest)
+                    berort |= set(b2)
+                return {"slettet": list(ids)}, berort
+            return self.kjor(fn_o)
         for gid in list(ids):
             try:
                 makker = (uel.get_pset(self.f.by_guid(gid), "ViddeArch_Aapning") or {}).get("Hjornevindu")
@@ -1088,6 +1108,12 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["rekkverk"] = self.rekkverk_data(el)
         if el.is_a("IfcOpeningElement") and uel.get_pset(el, "ViddeArch_Utsparing"):
             ut["utsparing"] = self.utsparing_data(el)
+        try:
+            to = self.takopplett_data(gid)
+        except Exception:
+            to = None
+        if to:
+            ut["takopplett"] = to
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["slag"] = getattr(el, "OperationType", None)
@@ -1356,6 +1382,7 @@ KOMMANDOER = {
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
     "endreUtsparing": lambda a: med_geometri(M.endre_utsparing(a.get("id"), a.get("bredde"), a.get("hoyde"), a.get("underkant"), a.get("form"), a.get("dybde", "uendret"), a.get("side"))),
     "utsparing": lambda a: med_geometri(M.utsparing(a.get("vegg"), a.get("avstand", 0), a.get("bredde", 0.2), a.get("hoyde", 0.2), a.get("underkant", 0), a.get("form", "rektangel"), a.get("dybde"), a.get("side", "ute"), a.get("navn"))),
+    "endreTakopplett": lambda a: med_geometri(M.endre_takopplett(a.get("id"), **{k: a.get(k2) for k, k2 in (("bredde", "bredde"), ("fronthoyde", "fronthoyde"), ("taktype", "taktype"), ("vinkel", "vinkel"), ("utstikk", "utstikk"), ("vindu", "vindu"), ("vindu_bredde", "vinduBredde"), ("vindu_hoyde", "vinduHoyde"), ("brystning", "brystning")) if k2 in a})),
     "takopplett": lambda a: med_geometri(M.takopplett(a.get("punkt") or [0, 0], a.get("tak"), a.get("bredde", 2.4), a.get("fronthoyde", 1.6), a.get("taktype", "saltak"), a.get("vinkel"), a.get("veggtykkelse", 0.15), a.get("utstikk", 0.3), a.get("taktykkelse"), a.get("vindu", True), a.get("vinduBredde"), a.get("vinduHoyde"), a.get("brystning", 0.2))),
     "multipliser": lambda a: med_geometri(M.multipliser(a.get("ids") or [], a.get("art", "rekke"), a.get("antall", 3), a.get("dx"), a.get("dy"), a.get("vinkel"), a.get("senter"), a.get("fordel", False))),
     # steg 4: skjema, mengder, elektro
@@ -1537,7 +1564,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

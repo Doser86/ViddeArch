@@ -134,5 +134,5 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 ## Tak og grupper (0.56.0)
 - [x] Takopplett-verktøy: klikk på takflaten, velg saltak (ark), pulttak eller flatt, bredde, fronthøyde, vinkel, utstikk og vindu
 - [x] Klikk på en del i en gruppe velger hele gruppen (takopplett, egne grupper); Alt-klikk velger bare delen
-- [ ] Endre takopplett etter plassering (i dag: slett og sett inn på nytt)
+- [x] (0.59.0) Endre takopplett etter plassering (taktype, bredde, fronthøyde, vinkel, utstikk, vindu); sletting av én del sletter hele opplettet med åpningen i taket, og kan angres
 - [ ] Takopplett på valmtak og over flere takflater

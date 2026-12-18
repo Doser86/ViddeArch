@@ -207,7 +207,98 @@ class Takopplett:
                 deler.append(vi)
             g = API("root.create_entity", self.f, ifc_class="IfcGroup", name="Takopplett")
             API("group.assign_group", self.f, products=deler, group=g)
-            self._pset(g, "ViddeArch_Takopplett", {"Taktype": taktype, "Bredde": bredde, "Fronthoyde": fronthoyde, "Vinkel": vinkel})
+            self._pset(g, "ViddeArch_Takopplett", {"Taktype": taktype, "Bredde": bredde, "Fronthoyde": fronthoyde, "Vinkel": vinkel,
+                                                    "Punkt": f"{x:.4f},{y:.4f}", "Tak": tak.GlobalId, "Aapning": ap.GlobalId, "Veggtykkelse": t,
+                                                    "Utstikk": u, "Vindu": bool(vindu), "VinduBredde": vb, "VinduHoyde": vh, "Brystning": float(brystning)})
             ids = {x.GlobalId for x in deler} | {tak.GlobalId}
             return {"id": g.GlobalId, "deler": [x.GlobalId for x in deler], "dybde": round(s_bak, 3), "vinkel": round(vinkel, 1)}, ids
+        return self.kjor(fn)
+
+    # ---------- endre og slette ----------
+    def _opplett_gruppe(self, gid):
+        try:
+            el = self.f.by_guid(gid)
+        except RuntimeError:
+            return None
+        if el.is_a("IfcGroup") and uel.get_pset(el, "ViddeArch_Takopplett"):
+            return el
+        for rel in getattr(el, "HasAssignments", []) or []:
+            if rel.is_a("IfcRelAssignsToGroup") and uel.get_pset(rel.RelatingGroup, "ViddeArch_Takopplett"):
+                return rel.RelatingGroup
+        return None
+
+    def takopplett_data(self, gid):
+        g = self._opplett_gruppe(gid)
+        if g is None:
+            return None
+        d = uel.get_pset(g, "ViddeArch_Takopplett") or {}
+        return {"gruppe": g.GlobalId, "taktype": d.get("Taktype"), "bredde": d.get("Bredde"), "fronthoyde": d.get("Fronthoyde"),
+                "vinkel": d.get("Vinkel"), "utstikk": d.get("Utstikk"), "vindu": d.get("Vindu", True), "vinduBredde": d.get("VinduBredde"),
+                "vinduHoyde": d.get("VinduHoyde"), "brystning": d.get("Brystning")}
+
+    def _fjern_opplett(self, g):
+        d = uel.get_pset(g, "ViddeArch_Takopplett") or {}
+        berort = set()
+        deler = []
+        for rel in getattr(g, "IsGroupedBy", []) or []:
+            deler += list(rel.RelatedObjects)
+        fjernet = set()
+        for el in deler:
+            berort.add(el.GlobalId)
+            for rel in list(getattr(el, "HasOpenings", []) or []):
+                ap = rel.RelatedOpeningElement
+                for fr in list(ap.HasFillings or []):
+                    fyll = fr.RelatedBuildingElement
+                    berort.add(fyll.GlobalId)
+                    fjernet.add(fyll.id())
+                    API("root.remove_product", self.f, product=fyll)
+                API("root.remove_product", self.f, product=ap)
+        for el in deler:
+            if el.id() in fjernet:
+                continue  # vinduet er allerede fjernet sammen med åpningen sin
+            API("root.remove_product", self.f, product=el)
+        if d.get("Aapning"):
+            try:
+                API("root.remove_product", self.f, product=self.f.by_guid(d["Aapning"]))
+            except Exception:
+                pass
+        if d.get("Tak"):
+            berort.add(d["Tak"])
+        API("group.remove_group", self.f, group=g)
+        return berort
+
+    def endre_takopplett(self, gid, **endring):
+        g = self._opplett_gruppe(gid)
+        if g is None:
+            raise ValueError("Fant ikke takopplettet")
+        d = uel.get_pset(g, "ViddeArch_Takopplett") or {}
+        try:
+            px, py = map(float, (d.get("Punkt") or "").split(","))
+        except ValueError:
+            raise ValueError("Takopplettet mangler plassering – slett det og sett det inn på nytt") from None
+        a = {"bredde": d.get("Bredde"), "fronthoyde": d.get("Fronthoyde"), "taktype": d.get("Taktype"), "vinkel": d.get("Vinkel"),
+             "veggtykkelse": d.get("Veggtykkelse") or 0.15, "utstikk": d.get("Utstikk") if d.get("Utstikk") is not None else 0.3,
+             "vindu": d.get("Vindu", True), "vindu_bredde": d.get("VinduBredde"), "vindu_hoyde": d.get("VinduHoyde"), "brystning": d.get("Brystning") or 0.2}
+        endret_type = "taktype" in endring and endring["taktype"] != a["taktype"]
+        a.update({k: v for k, v in endring.items() if v is not None and k in a})
+        if endret_type and "vinkel" not in endring:
+            a["vinkel"] = None  # ny taktype får sin vanlige vinkel
+        if ("bredde" in endring or "fronthoyde" in endring) and "vindu_bredde" not in endring:
+            a["vindu_bredde"] = a["vindu_hoyde"] = None  # vinduet følger fronten
+        tak = d.get("Tak")
+
+        def fn():
+            berort = self._fjern_opplett(g)
+            res, b2 = self.takopplett([px, py], tak, a["bredde"], a["fronthoyde"], a["taktype"], a["vinkel"], a["veggtykkelse"], a["utstikk"],
+                                      None, a["vindu"], a["vindu_bredde"], a["vindu_hoyde"], a["brystning"])
+            return res, berort | set(b2)
+        return self.kjor(fn)
+
+    def slett_takopplett(self, gid):
+        g = self._opplett_gruppe(gid)
+        if g is None:
+            raise ValueError("Fant ikke takopplettet")
+
+        def fn():
+            return {"slettet": g.GlobalId}, self._fjern_opplett(g)
         return self.kjor(fn)
