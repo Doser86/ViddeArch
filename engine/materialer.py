@@ -268,7 +268,7 @@ class Materialer:
         tot = {}
         rader = []
         for el in self.f.by_type("IfcElement"):
-            if el.is_a("IfcOpeningElement") or not getattr(el, "Representation", None):
+            if el.is_a("IfcOpeningElement") or el.is_a("IfcVirtualElement") or not getattr(el, "Representation", None):
                 continue
             beh = self._beholder(el) if hasattr(self, "_beholder") else None
             for r in self.materialmengder(el):
@@ -304,7 +304,7 @@ class Materialer:
         def fn():
             n = 0
             for el in self.f.by_type("IfcElement"):
-                if el.is_a("IfcOpeningElement") or not getattr(el, "Representation", None):
+                if el.is_a("IfcOpeningElement") or el.is_a("IfcVirtualElement") or not getattr(el, "Representation", None):
                     continue
                 mm = self.materialmengder(el)
                 if not mm:

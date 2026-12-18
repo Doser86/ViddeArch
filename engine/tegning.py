@@ -158,7 +158,7 @@ class Tegning:
         zc = kote + float(kutt)
         prim = []
         elementer = [x for x in uel.get_decomposition(e) if x.is_a("IfcProduct") and getattr(x, "Representation", None)
-                     and not x.is_a("IfcOpeningElement") and not x.is_a("IfcAnnotation") and not self.skjult_lag(x)]
+                     and not x.is_a("IfcOpeningElement") and not x.is_a("IfcAnnotation") and not x.is_a("IfcVirtualElement") and not self.skjult_lag(x)]
         nett = self._nett(elementer)
         kuttfelt = []
         for eid, (klasse, v, f, el) in nett.items():
@@ -542,7 +542,7 @@ class Tegning:
         se = np.array([-u[1], u[0], 0.0])  # synsretningen (inn i modellen)
         o = np.array([p1[0], p1[1], 0.0])
         elementer = [x for x in self.f.by_type("IfcProduct") if getattr(x, "Representation", None) and not x.is_a("IfcOpeningElement")
-                     and not x.is_a("IfcSpace") and not x.is_a("IfcAnnotation") and not x.is_a("IfcSite") and not self.skjult_lag(x)]
+                     and not x.is_a("IfcSpace") and not x.is_a("IfcAnnotation") and not x.is_a("IfcSite") and not x.is_a("IfcVirtualElement") and not self.skjult_lag(x)]
         nett = self._nett(elementer)
         prim = []
         def tilvis(q):

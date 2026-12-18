@@ -38,6 +38,54 @@ class Soner:
     def romkategorier(self):
         return {"kategorier": [{"kode": k, "navn": v[0], "farge": v[1], "arealtype": v[2], "utvendig": v[3]} for k, v in KATEGORIER.items()]}
 
+    # ---------------------------------------------------------------- sonegrense (som ArchiCADs Zone Boundary)
+    def _sonegrenser(self, e):
+        """Sonegrensene i etasjen som linjer (IfcVirtualElement – IFC-standarden for romgrenser uten fysisk del)."""
+        from shapely.geometry import LineString
+        ut = []
+        for el in uel.get_decomposition(e):
+            if el.is_a("IfcVirtualElement") and el.ObjectType == "SONEGRENSE":
+                d = uel.get_pset(el, "ViddeArch_Sonegrense") or {}
+                try:
+                    pts = [tuple(map(float, q.split(","))) for q in (d.get("Punkter") or "").split(";") if q]
+                except ValueError:
+                    continue
+                if len(pts) >= 2:
+                    ut.append((el, LineString(pts)))
+        return ut
+
+    def sonegrense(self, punkter, etasje_id):
+        """Tegner en sonegrense: en linje som deler et rom uten vegg, f.eks. stue og kjøkken i samme åpne rom.
+        «Klikk i rom» og referanselinje-metoden stopper ved den som ved en vegg. Den vises ikke i 3D, snitt eller mengder."""
+        from shapely.geometry import LineString
+        pts = []
+        for q in punkter or []:
+            q = (float(q[0]), float(q[1]))
+            if not pts or (abs(q[0] - pts[-1][0]) > 1e-4 or abs(q[1] - pts[-1][1]) > 1e-4):
+                pts.append(q)
+        if len(pts) < 2 or LineString(pts).length < 0.05:
+            raise ValueError("Sonegrensen trenger minst to punkter med avstand mellom")
+        e, kote, eh = self._etasje_info(etasje_id)
+
+        def fn():
+            P = self.tilp
+            sb = self._sb()
+            o = pts[0]
+            flate = LineString(pts).buffer(0.02, cap_style=2, join_style=2)
+            ring = list(flate.exterior.coords)[:-1]
+            if not flate.exterior.is_ccw:
+                ring = ring[::-1]
+            profil = sb.profile(sb.polyline([(P(x - o[0]), P(y - o[1])) for x, y in ring], closed=True))
+            solid = sb.extrude(profil, magnitude=P(0.01))
+            el = API("root.create_entity", self.f, ifc_class="IfcVirtualElement", name="Sonegrense")
+            el.ObjectType = "SONEGRENSE"
+            API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, [solid]))
+            self._plasser_si(el, self._ramme((o[0], o[1], kote), (1, 0)))
+            API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+            self._pset(el, "ViddeArch_Sonegrense", {"Punkter": ";".join(f"{x:.4f},{y:.4f}" for x, y in pts)})
+            return {"id": el.GlobalId}, {el.GlobalId}
+        return self.kjor(fn)
+
     def finn_rom_ref(self, punkt, etasje_id):
         """Referanselinje-metoden: rommet avgrenses av veggenes referanselinjer (som i ArchiCAD)."""
         from shapely.geometry import LineString, Point
@@ -57,6 +105,14 @@ class Soner:
                 continue
             d /= n
             linjer.append(LineString([tuple(p0 - d * 0.02), tuple(p1 + d * 0.02)]))
+        for _el, ls in self._sonegrenser(e):
+            c = list(ls.coords)
+            a0, a1 = np.array(c[0]), np.array(c[1])
+            b0, b1 = np.array(c[-1]), np.array(c[-2])
+            da = (a0 - a1) / max(np.linalg.norm(a0 - a1), 1e-9)
+            db = (b0 - b1) / max(np.linalg.norm(b0 - b1), 1e-9)
+            c[0], c[-1] = tuple(a0 + da * 0.5), tuple(b0 + db * 0.5)  # overheng fjernes av polygonize
+            linjer.append(LineString(c))
         if not linjer:
             raise ValueError("Fant ingen vegger rundt punktet")
         p = Point(punkt)

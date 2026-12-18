@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -301,6 +301,7 @@ export class Tegneflate {
       if (el.pakke.ref && this.skjulteRef.has(el.pakke.ref)) el.gruppe.visible = false;
       if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
       if (el.pakke.ifcLag && this.skjulteLag.has(el.pakke.ifcLag)) el.gruppe.visible = false;
+      if (el.pakke.klasse === "IfcVirtualElement" && this.modus !== "plan") el.gruppe.visible = false; // sonegrenser vises bare i plan
       // Plan med 2D-tegning: modellen tegnes som plansymboler; 3D-formene blir usynlige, men kan fortsatt velges
       const skjul2d = this.modus === "plan" && !!this.planGruppe && !rom && !el.pakke.ref && !this.valgt.has(el.pakke.id) && !this.farger?.has(el.pakke.id);
       el.masker.forEach((m) => { m.visible = !skjul2d; });
@@ -465,7 +466,7 @@ export class Tegneflate {
   renderDeler() {
     const ut: { geo: THREE.BufferGeometry; mat: ElementPakke["mat"]; klasse: string }[] = [];
     for (const el of this.elementer.values()) {
-      if (el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite/.test(el.pakke.klasse)) continue;
+      if (el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite|IfcVirtualElement/.test(el.pakke.klasse)) continue;
       ut.push({ geo: el.masker[0].geometry, mat: el.pakke.mat, klasse: el.pakke.klasse, navn: el.pakke.navn } as any);
     }
     return ut;
@@ -1090,7 +1091,7 @@ export class Tegneflate {
     } else if (v === "dekke" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "grense" || v === "nabobygg") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei") {
+    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei" || v === "sonegrense") {
       if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "maal") {
@@ -1138,7 +1139,7 @@ export class Tegneflate {
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei"].includes(v) ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei", "sonegrense"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     if (v === "sky" || v === "linje" || v === "skravur") { await this.h.annotasjon(v, pts); return; }

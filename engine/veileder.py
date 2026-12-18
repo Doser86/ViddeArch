@@ -185,7 +185,7 @@ class Veileder:
 
         # 9 NS 3451 på deler
         try:
-            uten_ns = [el.GlobalId for el in self.f.by_type("IfcElement") if not el.is_a("IfcOpeningElement") and getattr(el, "Representation", None)
+            uten_ns = [el.GlobalId for el in self.f.by_type("IfcElement") if not el.is_a("IfcOpeningElement") and not el.is_a("IfcVirtualElement") and getattr(el, "Representation", None)
                        and self.ns3451(el)[2] != "IFC"]
             if uten_ns:
                 legg("ns3451", "anbefalt", "Deler uten NS 3451-bygningsdel i IFC", "Kalkyle og prosjektøkonomi grupperer på NS 3451. Forslaget lages ut fra delens type.",

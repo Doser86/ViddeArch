@@ -301,6 +301,22 @@ class Del2:
         vegger = self._veggomriss(e)
         if vegger is None or vegger.is_empty:
             raise ValueError("Fant ingen vegger rundt punktet")
+        try:
+            grenser = [ls for _el, ls in self._sonegrenser(e)]
+        except Exception:
+            grenser = []
+        if grenser:
+            from shapely.ops import unary_union
+            # sonegrensen deler rommet; den forlenges litt så den når inn i veggen den slutter mot
+            biter_ = []
+            for ls in grenser:
+                c = [np.array(q) for q in ls.coords]
+                da = (c[0] - c[1]) / max(np.linalg.norm(c[0] - c[1]), 1e-9)
+                db = (c[-1] - c[-2]) / max(np.linalg.norm(c[-1] - c[-2]), 1e-9)
+                c[0], c[-1] = c[0] + da * 0.05, c[-1] + db * 0.05
+                from shapely.geometry import LineString
+                biter_.append(LineString([tuple(q) for q in c]).buffer(0.0005, cap_style=2))
+            vegger = unary_union([vegger] + biter_)
         minx, miny, maxx, maxy = vegger.bounds
         ramme = box(minx - 10, miny - 10, maxx + 10, maxy + 10)
         rest = ramme.difference(vegger)

@@ -62,6 +62,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "dor", navn: "Dør", tast: "D", ikon: "M4 20h16 M6 20V6h7v14 M13 6a9 9 0 0 1 7 14", gruppe: 1 },
   { id: "vindu", navn: "Vindu", tast: "N", ikon: "M5 5h14v14H5z M12 5v14 M5 12h14", gruppe: 1 },
   { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
+  { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
@@ -327,6 +328,7 @@ export default function App() {
         else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
+        else if (v === "sonegrense") await kjor("sonegrense", { punkter: pkt, etasje: etasjeId });
         else if (v === "grense" || v === "nabobygg" || v === "vei") await kjor("situasjonselement", { art: v, punkter: pkt, navn: v === "nabobygg" ? p.naboNavn : null, hoyde: v === "nabobygg" && p.naboH !== "" ? Number(p.naboH) / 1000 : null });
         else if (v === "terrengpunkt") { try { await kjor("terrengpunkt", { x: pkt[0][0], y: pkt[0][1], z: p.terrengZ }); } catch (e) { settFeil(String((e as Error).message)); } }
         else if (v === "hull") { try { await kjor("hull", { punkter: pkt, etasje }); } catch (e) { settFeil(String((e as Error).message)); } }
@@ -646,6 +648,7 @@ export default function App() {
       case "grense": return t("Klikk hjørnene i eiendomsgrensen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "nabobygg": return t("Klikk hjørnene i nabobygget. Sett mønehøyden i infoboksen.");
       case "vei": return t("Klikk punktene langs veikanten. Trykk Enter for å avslutte.");
+      case "sonegrense": return t("Klikk punktene der rommet skal deles, fra vegg til vegg. Trykk Enter for å avslutte. Bruk så Rom med «klikk i rom» på hver side.");
       case "terrengpunkt": return t("Klikk der høydepunktet skal stå. Koten settes i infoboksen.");
       case "tak": return t("Klikk hjørnene i takflaten. Første kant er takfoten. Enter lukker.");
       case "soyle": return t("Klikk der søylen skal stå.");

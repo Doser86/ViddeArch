@@ -164,7 +164,7 @@ class Norsk:
         navn = f"{self.prosjektinfo()['prefiks']}_Felles"
 
         def fn():
-            alle = ids or [x.GlobalId for x in self.f.by_type("IfcElement") if not x.is_a("IfcOpeningElement")]
+            alle = ids or [x.GlobalId for x in self.f.by_type("IfcElement") if not x.is_a("IfcOpeningElement") and not x.is_a("IfcVirtualElement")]
             n = 0
             for gid in alle:
                 el = self.f.by_guid(gid)
@@ -281,7 +281,7 @@ class Norsk:
             legg("Klassifikasjon", "råd", f"{len(uten_ns)} deler mangler NS 3451-klassifikasjon. «Mengder til IFC» i Lister kan skrive forslagene inn.", uten_ns)
         # MMI
         navn = f"{info['prefiks']}_Felles"
-        uten_mmi = [x.GlobalId for x in self.f.by_type("IfcElement") if not x.is_a("IfcOpeningElement")
+        uten_mmi = [x.GlobalId for x in self.f.by_type("IfcElement") if not x.is_a("IfcOpeningElement") and not x.is_a("IfcVirtualElement")
                     and not (uel.get_pset(x, navn) or {}).get("MMI")]
         if uten_mmi:
             legg("MMI", "råd", f"{len(uten_mmi)} deler mangler MMI i {navn}.", uten_mmi)

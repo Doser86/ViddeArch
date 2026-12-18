@@ -1107,6 +1107,7 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "sonegrense": lambda a: med_geometri(M.sonegrense(a.get("punkter") or [], a["etasje"])),
     "settPennsett": lambda a: {**M.sett_pennsett(a["navn"]), "status": M.status()},
     "settOverstyringer": lambda a: {**M.sett_overstyringer(a.get("regler") or [], a.get("farger")), "status": M.status()},
     "bruksenhet": lambda a: {**M.bruksenhet(a.get("rom") or [], a.get("navn", ""), a.get("nummer"), a.get("art", "bolig"), a.get("id")), "status": M.status()},

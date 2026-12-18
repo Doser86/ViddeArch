@@ -47,7 +47,7 @@ def standardlag_for(el):
         return "A-Dør og vindu"
     if k in ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcRailing"):
         return "A-Trapp og rekkverk"
-    if k == "IfcSpace":
+    if k in ("IfcSpace", "IfcVirtualElement"):
         return "A-Rom"
     if k in ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal", "IfcSystemFurnitureElement"):
         return "A-Inventar"

@@ -73,6 +73,7 @@ TILFELLER = [
     ("lagreLagkombinasjon", {"navn": "Min", "lag": ["A-Ny"]}), ("lagreLagkombinasjon", {"navn": "Min", "lag": None}),
     ("aapning", {"vegg": "finnesikke", "avstand": 1, "art": "dor", "bredde": 0.9, "hoyde": 2.1, "slag": "TULL"}),
     ("bruksenheter", {}), ("bruksenhet", {"rom": []}), ("bruksenhet", {"rom": ["finnesikke"]}), ("bruksenhet", {"rom": [VEGG]}), ("slettBruksenhet", {"id": "finnesikke"}),
+    ("sonegrense", {"punkter": [], "etasje": E}), ("sonegrense", {"punkter": [[0, 0]], "etasje": E}), ("sonegrense", {"punkter": [[0, 0], [0, 0.01]], "etasje": E}), ("sonegrense", {"punkter": [[1, 1], [2, 2]], "etasje": "finnesikke"}), ("sonegrense", {"punkter": [[1, 1], [3, 1]], "etasje": E}),
     ("pennsett", {}), ("settPennsett", {"navn": "X"}), ("settPennsett", {"navn": "Arkitekt 1:50"}), ("settOverstyringer", {"regler": [{"navn": ""}]}),
     ("settOverstyringer", {"regler": [{"navn": "a", "fyll": "rød"}]}), ("settOverstyringer", {"regler": [{"navn": "a", "klasse": "IfcWall", "egenskap": "FireRating", "fyll": "#ff0000"}]}),
     ("tegnSvg", {"tegning": {"id": "situasjon", "type": "situasjon", "navn": "Situasjonsplan"}, "ark": True, "skala": 500, "format": "A3", "felt": {"arealtabell": "1"}}),

@@ -393,6 +393,16 @@ class Planvisning:
                 t = {**t, "prim": t["prim"] + [p for p in self._tegn_situasjon()["prim"] if p.get("t") in ("linje", "sirkel") or (p.get("t") == "flate" and p.get("lag") == "projeksjon")]}
         except Exception:
             pass
+        # sonegrenser vises stiplet på skjermen (ikke på arket, som i ArchiCAD)
+        try:
+            sg = []
+            for _el, ls in self._sonegrenser(self.etasje(etasje_id)):
+                c = list(ls.coords)
+                sg += [{"t": "linje", "a": c[i], "b": c[i + 1], "lag": "sone", "stiplet": True} for i in range(len(c) - 1)]
+            if sg:
+                t = {**t, "prim": t["prim"] + sg}
+        except Exception:
+            pass
         linjer = {}
         flater, tekster = [], []
 
