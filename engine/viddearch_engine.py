@@ -96,6 +96,7 @@ from egenskaper import Egenskapsbehandler  # noqa: E402
 from takrenner import Takrenner  # noqa: E402
 from skorstein import Skorstein  # noqa: E402
 from solceller import Solceller  # noqa: E402
+from trapperekkverk import Trapperekkverk  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -106,7 +107,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.104.0"
+VERSJON = "0.105.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -129,7 +130,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1229,6 +1230,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["skorstein"] = self.skorstein_egenskaper(el)
         if el.is_a("IfcStair"):
             ut["trapp"] = self.trapp_data(el)
+            ut["trapperekkverk"] = self.trapperekkverk_data(el)
             if ut["trapp"]:
                 q = uel.get_pset(el, "Pset_StairCommon") or {}
                 ut["trapp"].update({"trinn": q.get("NumberOfRiser"), "opptrinn": self.tilm(q["RiserHeight"]) if q.get("RiserHeight") else None,
@@ -1561,6 +1563,8 @@ KOMMANDOER = {
     "endreSkorstein": lambda a: med_geometri(M.endre_skorstein(a["id"], **{k: a[k] for k in ("form", "bredde", "dybde", "vinkel", "lop", "overTak", "topp", "materiale") if k in a})),
     "solceller": lambda a: med_geometri(M.solceller(a["id"], a.get("flate"), a.get("staende", True), a.get("bredde", 1.134), a.get("hoyde", 1.722), a.get("kant", 0.3), a.get("watt", 420))),
     "fjernSolceller": lambda a: med_geometri(M.fjern_solceller(a["id"])),
+    "trapperekkverk": lambda a: med_geometri(M.trapperekkverk(a["id"], a.get("side", "begge"), a.get("hoyde", 0.9), a.get("fylling", "spiler"), a.get("materiale", "stål"))),
+    "fjernTrapperekkverk": lambda a: med_geometri(M.fjern_trapperekkverk(a["id"])),
     "takrenner": lambda a: med_geometri(M.takrenner(a["id"], a.get("diameter", 0.125), a.get("nedlop", 0.075), a.get("bunn"))),
     "fjernTakrenner": lambda a: med_geometri(M.fjern_takrenner(a["id"])),
     "settEgenEgenskap": lambda a: {**M.sett_egen_egenskap(a["ids"], a["gruppe"], a["navn"], a.get("verdi"))[0], "status": M.status()},
@@ -1818,7 +1822,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

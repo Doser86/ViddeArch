@@ -360,10 +360,19 @@ class EndreTrapp:
         if not (0.1 <= r <= 0.25):
             raise ValueError("Største opptrinn må være mellom 100 og 250 mm")
 
+        rv = self.trapperekkverk_data(el) if hasattr(self, "trapperekkverk_data") else None
+
         def fn():
+            b0 = set(self._fjern_trapperekkverk(el)) if rv else set()
             _r, b1 = self.slett([gid])
             res, b2 = self.trapp_lop(punkter or d["punkter"], d["etasje"], b, H, r, vendetrinn=d["vendetrinn"] if vendetrinn is None else int(vendetrinn))
-            return res, set(b1) | set(b2)
+            if rv:
+                try:
+                    _r2, b3 = self.trapperekkverk(res["id"], rv["side"], rv["hoyde"], rv["fylling"], rv["materiale"])
+                    b2 = set(b2) | set(b3)
+                except ValueError:
+                    pass
+            return res, b0 | set(b1) | set(b2)
         return self.kjor(fn)
 
     def rekkverk_data(self, el):

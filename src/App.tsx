@@ -3092,6 +3092,24 @@ function Trappfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
       <option value="0">{t("Repos")}</option><option value="2">{t("2 vendetrinn")}</option><option value="3">{t("3 vendetrinn")}</option><option value="4">{t("4 vendetrinn")}</option></select></label>}
     {d.trinn && <div><span>{t("Trinn")}</span><b>{d.trinn} × {Math.round((d.opptrinn || 0) * 1000)} / {Math.round((d.inntrinn || 0) * 1000)} mm</b></div>}
     {formel && <div title={t("Trappeformelen: 2 × opptrinn + inntrinn bør ligge mellom 600 og 640 mm")}><span>{t("2R + G")}</span><b style={{ color: formel < 0.6 || formel > 0.64 ? "#f59e0b" : undefined }}>{Math.round(formel * 1000)} mm</b></div>}
+    {d.punkter && <Trapperekkverkfelt id={e.id} d={(e as any).trapperekkverk} kjor={kjor} />}
+  </>;
+}
+
+/** Rekkverk som følger trappeløpene på skrå og går rundt reposet. */
+function Trapperekkverkfelt({ id, d, kjor }: { id: string; d: { side: string; hoyde: number; fylling: string; materiale: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const lag = (x: Record<string, unknown>) => kjor("trapperekkverk", { id, ...(d || {}), ...x });
+  return <>
+    <h4>{t("Rekkverk på trappen")}</h4>
+    {!d && <><p className="va-dempet"><small>{t("Følger løpene på skrå, 900 mm over inntrinnsforkanten, og går rundt reposet på yttersiden av svingen.")}</small></p>
+      <button onClick={() => lag({})}>{t("Legg på rekkverk")}</button></>}
+    {d && <>
+      <label><span>{t("Side")}</span><select value={d.side} onChange={(x) => lag({ side: x.target.value })}><option value="begge">{t("Begge sider")}</option><option value="venstre">{t("Venstre (sett oppover)")}</option><option value="hoyre">{t("Høyre (sett oppover)")}</option></select></label>
+      <label><span>{t("Fylling")}</span><select value={d.fylling} onChange={(x) => lag({ fylling: x.target.value })}><option value="spiler">{t("Spiler")}</option><option value="ingen">{t("Bare håndløper")}</option></select></label>
+      <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => lag({ materiale: x.target.value })}><option value="stål">{t("Stål")}</option><option value="tre">{t("Tre")}</option></select></label>
+      <MmFelt tittel="Høyde" verdi={d.hoyde} send={(v) => lag({ hoyde: v })} />
+      <button onClick={() => kjor("fjernTrapperekkverk", { id })}>{t("Fjern rekkverket")}</button>
+    </>}
   </>;
 }
 
