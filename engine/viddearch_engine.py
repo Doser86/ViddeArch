@@ -110,7 +110,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.113.0"
+VERSJON = "0.113.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1499,6 +1499,20 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 M = Modell()
 
 
+def _med_annotasjoner(ids, res):
+    """Når 2D-elementer er endret: send med 2D-elementene i etasjen, så tegneflaten viser dem med en gang."""
+    for gid in ids:
+        try:
+            el = M.f.by_guid(gid)
+        except RuntimeError:
+            continue
+        if el.is_a("IfcAnnotation"):
+            beh = M._beholder(el)
+            if beh is not None:
+                return {**res, "annotasjoner": M.annotasjoner(beh.GlobalId)}
+    return res
+
+
 def med_geometri(res_berort):
     res, berort = res_berort
     return {**res, "geometri": M.geometri(sorted(berort)), "status": M.status()}
@@ -1828,7 +1842,7 @@ KOMMANDOER = {
     "losriv": lambda a: M.loesriv(a["gruppe"]),
     "delVegg": lambda a: med_geometri(M.del_vegg(a["id"], a["punkt"])),
     "strekkVegg": lambda a: med_geometri(M.strekk_vegg(a["id"], a["ende"], a["punkt"])),
-    "forskyv": lambda a: med_geometri(M.forskyv(a["ids"], a["avstand"], a.get("kopi", False))),
+    "forskyv": lambda a: _med_annotasjoner(a["ids"], med_geometri(M.forskyv(a["ids"], a["avstand"], a.get("kopi", False)))),
     "snuVegg": lambda a: med_geometri(M.snu_vegger(a["ids"], a.get("aapninger", True))),
     "snuAapning": lambda a: med_geometri(M.snu_aapninger(a["ids"], a.get("hva", "inn_ut"))),
     "byttReferanse": lambda a: med_geometri(M.bytt_referanselinje(a["ids"], a["ref"])),
