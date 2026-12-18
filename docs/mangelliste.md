@@ -337,3 +337,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.174.0) Elementnumre V1, V2 … ved veggene i planen når stenderverket vises (Vis → Vis stenderverk og sperrer i plan og snitt), de samme som på elementtegningene.
 - ✓ (0.175.0) Isolasjon i kapplista: mineralull mellom stendere, bjelker og sperrer per tykkelse, netto m² fratrukket virket og antall plater 565 × 1170 (+5 % kapp), også i CSV.
 - ✓ (0.176.0) Himlingslekter (lekter eller lydbøyler) på tvers av bjelkene under bjelkelaget, fra sjiktet i dekketypen (f.eks. etasjeskille med lydhimling). Med i kapplista.
+- ✓ (0.176.1) Takstoler: overgurten trekkes inn ved takfoten så hjørnet ikke stikker ut av takkanten.

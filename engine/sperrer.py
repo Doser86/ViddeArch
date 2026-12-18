@@ -632,8 +632,11 @@ class Takstoler:
             deler.append((navn, (A + B) / 2 - zz * (h / 2), ex, yy, L, 0.048, h, L))
         for t in pos:
             # overgurt fra takfoten til mønet på begge sider
-            stav("Overgurt", s0, zg(s0), sr, zg(sr), GURT, t)
-            stav("Overgurt", sr, zg(sr), s1, zg(s1), GURT, t)
+            # overgurten kappes loddrett ved takfoten: trekk inn så hjørnet ikke stikker ut av takkanten
+            ds0 = (GURT / 2) * abs((zg(s0 + 0.01) - zg(s0)) / 0.01)
+            ds1 = (GURT / 2) * abs((zg(s1) - zg(s1 - 0.01)) / 0.01)
+            stav("Overgurt", s0 + ds0, zg(s0 + ds0), sr, zg(sr), GURT, t)
+            stav("Overgurt", sr, zg(sr), s1 - ds1, zg(s1 - ds1), GURT, t)
             stav("Undergurt", sv0, zb, sv1, zb, GURT, t)
             b1, b2 = sv0 + span / 3, sv0 + 2 * span / 3
             q1, q2 = sv0 + (sr - sv0) / 2, sr + (sv1 - sr) / 2
