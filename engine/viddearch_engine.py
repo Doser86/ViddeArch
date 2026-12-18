@@ -25,6 +25,7 @@ import ifcopenshell.geom
 import ifcopenshell.guid
 import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
+import ifcopenshell.util.shape_builder
 import ifcopenshell.util.unit as uunit
 import ifcopenshell.util.representation as urep
 
@@ -66,7 +67,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.40.0"
+VERSJON = "0.41.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -677,6 +678,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 if hasattr(el, "PredefinedType"):
                     el.PredefinedType = "WINDOW"
             el.OverallHeight, el.OverallWidth = self.tilp(hoyde), self.tilp(bredde)
+            sprosser = str(egen.get("sprosser") or "").strip().lower().replace("×", "x")
+            if not dor and sprosser:
+                self._legg_til_sprosser(r, sprosser)
             API("geometry.assign_representation", self.f, product=el, representation=r)
             lok = np.eye(4)
             # plassering i veggtykkelsen: senter, mot utside (ytterste 50 mm innenfor ytterlivet) eller mot innside
@@ -706,6 +710,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             eget = {"Plassering": plass}
             if not dor and egen.get("apning"):
                 eget["Apning"] = str(egen["apning"])
+            if not dor and sprosser:
+                eget["Sprosser"] = sprosser
             if dor and egen.get("terskel") not in (None, ""):
                 eget["Terskel"] = float(egen["terskel"])
             self._pset(el, "ViddeArch_Aapning", eget)
@@ -714,6 +720,55 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId}
         return self.kjor(fn)
+
+    def _legg_til_sprosser(self, rep, sprosser):
+        """Sprosser i hver glassrute: «2x3» = to ruter i bredden og tre i høyden per felt. Stavene (25 × 22 mm) ligger midt i
+        glassplanet og blir en del av vinduets form i IFC."""
+        import re
+        import ifcopenshell.geom
+        from ifcopenshell.util.shape_builder import ShapeBuilder
+        m = re.fullmatch(r"(\d{1,2})x(\d{1,2})", sprosser)
+        if not m:
+            raise ValueError("Sprosser skrives som kolonner × rader, for eksempel 2x2")
+        nx, ny = int(m.group(1)), int(m.group(2))
+        if not (1 <= nx <= 8 and 1 <= ny <= 8):
+            raise ValueError("Sprosser: mellom 1 og 8 ruter hver vei")
+        if nx == 1 and ny == 1:
+            return
+        st = ifcopenshell.geom.settings()
+        boks = []
+        for it in rep.Items:
+            try:
+                sh = ifcopenshell.geom.create_shape(st, it)
+            except Exception:
+                continue
+            v = np.array(sh.verts).reshape(-1, 3)
+            boks.append((v.min(0), v.max(0)))
+        if not boks:
+            return
+        X0, X1 = min(b[0][0] for b in boks), max(b[1][0] for b in boks)
+        Z0, Z1 = min(b[0][2] for b in boks), max(b[1][2] for b in boks)
+        # glasset: tynt i dybden og trukket inn fra kanten av vinduet (karmen går helt ut til kanten)
+        ruter = [(lo, hi) for lo, hi in boks if hi[1] - lo[1] < 0.015 and hi[0] - lo[0] > 0.05 and hi[2] - lo[2] > 0.05
+                 and lo[0] > X0 + 0.02 and hi[0] < X1 - 0.02 and lo[2] > Z0 + 0.02 and hi[2] < Z1 - 0.02]
+        sb = ShapeBuilder(self.f)
+        P = self.tilp
+        b, d = 0.025, 0.022
+        nye = []
+        for lo, hi in ruter:
+            yc = (lo[1] + hi[1]) / 2
+            for i in range(1, nx):
+                x = lo[0] + (hi[0] - lo[0]) * i / nx
+                prof = sb.rectangle(size=(P(b), P(d)), position=(P(x - b / 2), P(yc - d / 2)))
+                nye.append(sb.extrude(prof, magnitude=P(hi[2] - lo[2]), position=ifcopenshell.util.shape_builder.V(0.0, 0.0, P(lo[2]))))
+            for j in range(1, ny):
+                z = lo[2] + (hi[2] - lo[2]) * j / ny
+                prof = sb.rectangle(size=(P(d), P(b)), position=(P(yc - d / 2), P(z - b / 2)))
+                nye.append(sb.extrude(prof, magnitude=P(hi[0] - lo[0]), position=ifcopenshell.util.shape_builder.V(P(lo[0]), 0.0, 0.0),
+                                      position_x_axis=ifcopenshell.util.shape_builder.V(0.0, 1.0, 0.0),
+                                      position_z_axis=ifcopenshell.util.shape_builder.V(1.0, 0.0, 0.0)))
+        if nye:
+            rep.Items = tuple(rep.Items) + tuple(nye)
 
     def slett(self, ids):
         def fn():
@@ -885,6 +940,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             except Exception:
                 ut["brystning"] = None
             ut["hoyde"] = self.tilm(el.OverallHeight) if el.OverallHeight else None
+            ut["sprosser"] = (uel.get_pset(el, "ViddeArch_Aapning") or {}).get("Sprosser") or ""
         return ut
 
     def status(self):
@@ -1210,7 +1266,7 @@ KOMMANDOER = {
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
-    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"))),
+    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"))),
     "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),

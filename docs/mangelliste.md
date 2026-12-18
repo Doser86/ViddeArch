@@ -26,7 +26,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
 - ☐ Buet og segmentert bjelke, hull i bjelke
-- ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ☐ Sprosser, foring og terskel i 3D.
+- ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ☐ Foring og terskel i 3D.
 
 ## 3. Dokumentasjon
 - ✓ (0.20.0) Sirkel og spline som egne tegneverktøy (Linje er polylinje med flere punkter)
@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+
+- ✓ (0.41.0) En speilet dør (slår til den andre siden) snudde tilbake når bredde, høyde eller slagretning ble endret. Nå beholdes speilingen.
 
 - ✓ (0.40.0) Vinduer med to eller tre felt fikk skjeve felt (midtposten 300 mm fra kanten uansett bredde, fra IfcOpenShells standardverdier). Nå deles vinduet i like felt.
 

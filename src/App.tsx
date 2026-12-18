@@ -156,7 +156,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vApning: "Sidehengslet", vSprosser: "", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U", rekkverkH: 1.0, romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
@@ -364,7 +364,7 @@ export default function App() {
         await kjor("aapning", { vegg, avstand, art: dor ? "dor" : "vindu", bredde: dor ? p.dorB : p.vinduB, hoyde: dor ? p.dorH : p.vinduH,
           brystning: dor ? 0 : p.brystning, type: (dor ? p.dorType : p.vinduType) || null, slag: p.slag, speil: dor ? speil : false,
           egen: { plassering: p.aPlass, brannklasse: p.aBrann || null, lydklasse: p.aLyd || null, uverdi: p.aU === "" ? null : Number(String(p.aU).replace(",", ".")),
-            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, tilgjengelig: dor ? p.aTilg : undefined } });
+            felt: dor ? undefined : p.vFelt, apning: dor ? undefined : p.vApning, sprosser: dor ? undefined : (p.vSprosser || undefined), tilgjengelig: dor ? p.aTilg : undefined } });
       },
       flytt: async (ids, dx, dy, kopi) => { const n = paramRef.current.kopiAntall; if (kopi && n > 1) await kjor("flerkopi", { ids, dx, dy, antall: n }); else await kjor(kopi ? "kopier" : "flytt", { ids, dx, dy }); },
       speil: async (ids, p1, p2) => { await kjor("speil", { ids, p1, p2, kopi: paramRef.current.kopiAntall > 0 && (window as any).__speilKopi === true }); },
@@ -920,6 +920,8 @@ export default function App() {
             <option value="TRIPLE_PANEL_VERTICAL">{t("Tre felt side om side")}</option><option value="TRIPLE_PANEL_TOP">{t("Overlys over to felt")}</option><option value="TRIPLE_PANEL_BOTTOM">{t("To felt over ett")}</option></select></Felt>
           <Felt tittel={t("Åpning")}><select value={param.vApning} onChange={(e) => settParam({ ...param, vApning: e.target.value })}>
             {["Fast", "Sidehengslet", "Topphengslet", "Vippevindu", "Dreie-/kippvindu", "Skyvevindu"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>
+          <Felt tittel={t("Sprosser")}><select value={param.vSprosser} onChange={(e) => settParam({ ...param, vSprosser: e.target.value })}>
+            <option value="">{t("Ingen")}</option>{["2x2", "2x3", "3x2", "3x3", "1x2", "2x1", "4x3"].map((x) => <option key={x} value={x}>{x.replace("x", " × ")}</option>)}</select></Felt>
           <Aapningsegenskaper p={param} sett={(x) => settParam({ ...param, ...x })} />
         </>}
         {verktoy === "glassfasade" && <>
@@ -1809,6 +1811,8 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
     {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
       <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
       <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
+    {!dor && <label title={t("Sprosser i hver rute: ruter i bredden × ruter i høyden")}><span>{t("Sprosser")}</span><select value={(e as any).sprosser || ""} onChange={(x) => endre({ sprosser: x.target.value })}>
+      <option value="">{t("Ingen")}</option>{["2x2", "2x3", "3x2", "3x3", "1x2", "2x1", "4x3"].map((x) => <option key={x} value={x}>{x.replace("x", " × ")}</option>)}</select></label>}
   </>;
 }
 

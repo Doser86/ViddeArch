@@ -83,7 +83,16 @@ class Endre:
         brystning = float(lok[2][3]) * s
         return vegg, venstre + bredde / 2, bredde, hoyde, brystning
 
-    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None):
+    def _er_speilet(self, el, vegg):
+        """Døren slår til den andre siden når x-aksen dens peker motsatt av veggens (snudd 180° ved innsetting)."""
+        try:
+            em = upl.get_local_placement(el.ObjectPlacement)
+            vm = upl.get_local_placement(vegg.ObjectPlacement)
+            return float(em[:3, 0] @ vm[:3, 0]) < 0
+        except Exception:
+            return False
+
+    def endre_aapning(self, gid, bredde=None, hoyde=None, brystning=None, slag=None, avstand=None, sprosser=None):
         """Endrer mål og slagretning på en dør eller et vindu. Delen bygges på nytt på samme sted med samme egenskaper."""
         el = self.f.by_guid(gid)
         if not (el.is_a("IfcDoor") or el.is_a("IfcWindow")):
@@ -107,13 +116,15 @@ class Endre:
         egen_ps = {k: v for k, v in (ps.get("ViddeArch_Aapning") or {}).items() if k != "id"}
         egen = {"plassering": egen_ps.get("Plassering", "senter"), "brannklasse": felles.get("FireRating"), "lydklasse": felles.get("AcousticRating"),
                 "uverdi": felles.get("ThermalTransmittance"), "ute": felles.get("IsExternal"), "tilgjengelig": felles.get("HandicapAccessible"),
-                "felt": getattr(el, "PartitioningType", None), "apning": egen_ps.get("Apning"), "terskel": egen_ps.get("Terskel")}
+                "felt": getattr(el, "PartitioningType", None), "apning": egen_ps.get("Apning"), "terskel": egen_ps.get("Terskel"),
+                "sprosser": sprosser if sprosser is not None else egen_ps.get("Sprosser")}
+        speil = self._er_speilet(el, vegg)
         slag = slag or getattr(el, "OperationType", None) or "SINGLE_SWING_LEFT"
         merke, navn = el.Tag, el.Name
         mid = float(avstand) if avstand is not None else midt
         def fn():
             _r, b1 = self.slett([gid])
-            res, b2 = self.aapning(vegg.GlobalId, mid, b, h, br, "dor" if dor else "vindu", t.GlobalId if t else None, slag, False, egen)
+            res, b2 = self.aapning(vegg.GlobalId, mid, b, h, br, "dor" if dor else "vindu", t.GlobalId if t else None, slag, speil, egen)
             ny = self.f.by_guid(res["id"])
             ny.Tag, ny.Name = merke, navn or ny.Name
             return res, set(b1) | set(b2)
