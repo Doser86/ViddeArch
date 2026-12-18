@@ -1047,6 +1047,11 @@ export default function App() {
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) },
       { navn: t("Bytt hengselside"), tast: "Shift+F", av: !valgt.length, gjor: () => snuDeler(valgt, true) },
       { navn: t("Multipliser …"), tast: "Ctrl+U", av: !valgt.length, gjor: () => aapneMulti(valgt) },
+      { navn: t("Skaler …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Skaler"), tekst: t("Faktor eller prosent (1,5 eller 150 %). Vegger beholder tykkelsen, dører og vinduer beholder størrelsen og flyttes med. Skaleres fra nederste venstre hjørne av utvalget."), verdi: "1,5", ok: async (sv) => {
+        const txt = sv.replace(",", ".").trim(); let f = parseFloat(txt); if (txt.endsWith("%")) f = f / 100;
+        if (!(f > 0)) { settFeil(t("Skriv en faktor, f.eks. 1,5 eller 150 %")); return; }
+        await kjor("skaler", { ids: valgt, faktor: f });
+      } }) },
       { navn: t("Kopier til etasjer …"), av: !valgt.length, gjor: () => settEtasjeDialog(true) },
       { navn: t("Moduler (like leiligheter) …"), gjor: () => settModulDialog(true) },
       { navn: t("Velg alle av samme type"), av: valgt.length !== 1, gjor: async () => { const r = await motor("sammeType", { id: valgt[0] }); tf.current?.settValgt(r.ids); } },
