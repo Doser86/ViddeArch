@@ -145,12 +145,11 @@ class Stenderverk:
             if not i_aapning(xm):
                 staa("Stender", xm, b, ztopp)
         for a0, a1, br, tp, dor in aap:
-            zb = b if not dor else 0.0
             # karmstendere (hele høyden) og dobbeltstendere (bærer overliggeren)
             staa("Karmstender", a0 - 1.5 * b, b, ztopp)
             staa("Karmstender", a1 + 1.5 * b, b, ztopp)
-            staa("Dobbeltstender", a0 - b / 2, zb if dor else b, tp)
-            staa("Dobbeltstender", a1 + b / 2, zb if dor else b, tp)
+            staa("Dobbeltstender", a0 - b / 2, b, tp)
+            staa("Dobbeltstender", a1 + b / 2, b, tp)
             ok = min(tp + OVERLIGGER, ztopp)
             ligg("Overligger", a0 - b, a1 + b, tp, ok - tp, "LINTEL")
             if not dor and br > 2 * b:

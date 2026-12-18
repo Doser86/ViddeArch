@@ -652,3 +652,16 @@ assert len([a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "Vid
 M.slett([_rt])
 assert not [a for a in M.f.by_type("IfcElementAssembly") if uel.get_pset(a, "ViddeArch_Sperrer")]
 print("Sperrer ok")
+
+# kappliste: stykkene fra stenderverk, gruppert, og bestilling i handelslengder
+_kw = M.vegg((500, 0), (505, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.aapning(_kw, 2.0, 1.0, 1.2, 0.9, "vindu")
+M.stenderverk([_kw])
+_kl = M.kappliste()
+_k198 = [b for b in _kl["bestilling"] if b["dimensjon"] == "48×198"][0]
+assert _kl["stykker"] > 10 and _k198["brutto"] >= _k198["netto"] > 0 and 0 <= _k198["svinn"] < 40, _k198
+assert sum(r["antall"] for r in _kl["rader"]) == _kl["stykker"]
+assert "Handelslengde" in M.kappliste_csv()
+_t, _sv, _l = M._bestilling([2.4, 2.4, 1.2, 1.2, 6.5])
+assert _l == 6.5 and sum(_t.values()) >= 2, (_t, _sv, _l)
+print("Kappliste ok")

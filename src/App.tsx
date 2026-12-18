@@ -510,6 +510,7 @@ export default function App() {
   useEffect(() => { if (!visAnalytisk) { (tf.current as any)?.settAnalytisk(null); return; } void motor("analytiskGeometri", {}).then((g: any) => (tf.current as any)?.settAnalytisk(g)).catch(() => {}); }, [visAnalytisk, status]);
   const [mvoDialog, settMvoDialog] = useState(false);
   const [oversDialog, settOversDialog] = useState(false);
+  const [kappDialog, settKappDialog] = useState(false);
   const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("va.avsthjelp", avstHjelp ? "1" : "0"); } catch { /* */ } if (tf.current) (tf.current as any).avstandshjelpPaa = avstHjelp; }, [avstHjelp]);
   const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
@@ -1385,6 +1386,7 @@ export default function App() {
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       { navn: t("Oversendelser …"), gjor: () => settOversDialog(true) },
+      { navn: t("Kappliste for trevirke …"), gjor: () => settKappDialog(true) },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
       { navn: t("Aksesystem …"), gjor: () => settAksDialog(true) },
       { navn: t("Innvendig målkjede"), gjor: () => { settModus("plan"); settVerktoy("innmaal" as any); } },
@@ -2059,6 +2061,7 @@ export default function App() {
         melding={(m, feil) => (feil ? settFeil(m) : settMelding(m))} />}
       {etasjeDialog2 && status && <Etasjedialog etasjer={status.etasjer as any} kjor={kjor} lukk={() => settEtasjeDialog2(false)} ferdig={() => { void lastHele(); }} />}
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
+      {kappDialog && <Kapplistedialog motor={motor} lukk={() => settKappDialog(false)} melding={settMelding} />}
       {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
       {mvoDialog && <Modellvisningsdialog motor={motor} kjor={kjor} lukk={() => settMvoDialog(false)} bruk={(sk) => (tf.current as any)?.settModellvisning?.(sk)} />}
       {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} angre={async (n) => { for (let i = 0; i < n; i++) await kjor("angre"); const r = await motor("annotasjoner", { etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
@@ -2906,6 +2909,32 @@ function Oversendelsesdialog({ motor, kjor, lukk, melding }: { motor: (c: string
             <button onClick={async () => { await kjor("slettOversendelse", { id: o.id }); await hent(); }}>{t("Slett")}</button></td></tr>)}
       </tbody></table></>}
     <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button></div>
+  </div></div>;
+}
+
+/** Kappliste for stenderverk og sperrer, med bestillingsforslag i handelslengder. */
+function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; melding: (s: string) => void }) {
+  const [d, settD] = useState<any>(null);
+  useEffect(() => { void motor("kappliste", {}).then(settD); }, []);
+  if (!d) return null;
+  const n = (x: number) => String(x).replace(".", ",");
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 760, maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Kappliste for trevirke")}</h3>
+    {!d.stykker && <p className="va-tom">{t("Ingen stenderverk eller sperrer i modellen ennå. Legg dem inn med Stenderverk og Sperrer i verktøykassa.")}</p>}
+    {!!d.stykker && <>
+      <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
+        {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
+      </tbody></table>
+      <h4>{t("Bestilling i handelslengder")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
+        {d.bestilling.map((b: any) => <tr key={b.dimensjon}><td>{b.dimensjon}</td><td>{b.lengder.map((l: any) => `${l.antall} × ${n(l.lengde)} m`).join(", ")}{b.skjotes ? ` · ${t("skjøtes")}: ${n(b.skjotes)} lm` : ""}</td>
+          <td>{n(b.netto)} lm</td><td>{n(b.brutto)} lm</td><td>{n(b.svinn)} %</td></tr>)}
+      </tbody></table>
+      <p className="va-tom">{t("Lengdene er kappmål fra modellen med 4 mm sagsnitt. Kontroller mot statiske beregninger og leverandørens lengder før bestilling.")}</p>
+    </>}
+    <div className="va-dialog-knapper">
+      {!!d.stykker && <button onClick={async () => { const r = await motor("kapplisteCsv", {}); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Kappliste")}.csv`); if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); melding(t("Lagret") + ": " + sti); } }}>CSV</button>}
+      <button onClick={lukk}>{t("Lukk")}</button></div>
   </div></div>;
 }
 
