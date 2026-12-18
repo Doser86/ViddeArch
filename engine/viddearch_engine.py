@@ -100,7 +100,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.91.0"
+VERSJON = "0.91.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1224,6 +1224,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(alle=True), "typer": self.typer(),
             "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
             "enheter": self.enhetssystem(),
+            "regelvalg": (uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Regler") or {}).get("Regelsett") or "auto",
         }
 
     # ---------- geometri ----------
@@ -1475,7 +1476,7 @@ KOMMANDOER = {
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "maal3d": lambda a: M.maal_3d(),
     "regelkontroll": lambda a: M.regelkontroll(),
-    "settRegelsett": lambda a: M.sett_regelsett(a["valg"]),
+    "settRegelsett": lambda a: {**M.sett_regelsett(a["valg"]), "status": M.status()},
     "sproyte": lambda a: med_geometri(M.sproyte(a["kilde"], a.get("ids") or [])),
     "forlengLinje": lambda a: {**M.forleng_linje(a["id"], a["punkt"], a["mal"], a.get("malPunkt"))[0], "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "eksploder": lambda a: {**med_geometri(M.eksploder(a["ids"], a["etasje"], a.get("behold", False))), "annotasjoner": M.annotasjoner(a["etasje"])},

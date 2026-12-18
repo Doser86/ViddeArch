@@ -1031,6 +1031,11 @@ export default function App() {
         { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
         { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
       ] },
+      { navn: t("Regelsett for kontroll"), under: [
+        { navn: t("Automatisk (etter enhetene)"), haket: (status as any)?.regelvalg === "auto", gjor: () => kjor("settRegelsett", { valg: "auto" }) },
+        { navn: t("Norge (TEK17-veiledning)"), haket: (status as any)?.regelvalg === "norge", gjor: () => kjor("settRegelsett", { valg: "norge" }) },
+        { navn: t("USA (IRC, boliger)"), haket: (status as any)?.regelvalg === "usa", gjor: () => kjor("settRegelsett", { valg: "usa" }) },
+      ] },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
       { navn: t("Komplekse profiler …"), gjor: () => settProfbeh(true) },
       { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
