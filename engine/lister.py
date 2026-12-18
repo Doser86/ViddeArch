@@ -199,6 +199,16 @@ class Lister:
                         sett("arealBrutto", ut["arealNetto"] + aapn, "beregnet")
             if not fra_ifc("volum", "NetVolume", "GrossVolume") and m():
                 sett("volum", self._mesh_tall(*m())[2], "beregnet")
+        elif (k in ("IfcFooting", "IfcPipeSegment") or (k == "IfcCovering" and getattr(el, "PredefinedType", None) == "SKIRTINGBOARD")) and \
+                any((uel.get_pset(el, ps) or {}).get("Lengde") for ps in ("ViddeArch_Fundament", "ViddeArch_Takrenne", "ViddeArch_Belegg")):
+            # løpemeter fra delen selv (fotlist, såle, takrenne, nedløp)
+            for ps in ("ViddeArch_Fundament", "ViddeArch_Takrenne", "ViddeArch_Belegg"):
+                d = uel.get_pset(el, ps) or {}
+                if d.get("Lengde"):
+                    sett("lengde", float(d["Lengde"]), "beregnet")
+                    break
+            if m():
+                sett("volum", self._mesh_tall(*m())[2], "beregnet")
         elif k == "IfcCovering" and (getattr(el, "ObjectType", None) or "") in ("HJORNEKASSE", "HJORNELIST"):
             d = uel.get_pset(el, "ViddeArch_Hjornekasse") or {}
             h = d.get("Hoyde")
@@ -456,6 +466,10 @@ class Lister:
         "IfcDoor": ("Qto_DoorBaseQuantities", {"bredde": "Width", "hoyde": "Height", "arealNetto": "Area"}),
         "IfcWindow": ("Qto_WindowBaseQuantities", {"bredde": "Width", "hoyde": "Height", "arealNetto": "Area"}),
         "IfcRailing": ("Qto_RailingBaseQuantities", {"lengde": "Length"}),
+        "IfcFooting": ("Qto_FootingBaseQuantities", {"lengde": "Length", "volum": "NetVolume"}),
+        "IfcMember": ("Qto_MemberBaseQuantities", {"lengde": "Length", "volum": "NetVolume"}),
+        "IfcPipeSegment": ("Qto_PipeSegmentBaseQuantities", {"lengde": "Length"}),
+        "IfcCovering": ("Qto_CoveringBaseQuantities", {"arealNetto": "NetArea", "arealBrutto": "GrossArea"}),
     }
 
     def skriv_mengder(self, med_ns=False):

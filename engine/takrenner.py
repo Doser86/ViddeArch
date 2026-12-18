@@ -130,7 +130,8 @@ class Takrenner:
             rep = self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", solider)
             API("geometry.assign_representation", self.f, product=renne, representation=rep)
             API("geometry.edit_object_placement", self.f, product=renne, matrix=np.eye(4), is_si=False)
-            self._pset(renne, "ViddeArch_Takrenne", {"Tak": tak.GlobalId, "Diameter": diameter, "Nedlop": nedlop, "Bunn": bunn})
+            self._pset(renne, "ViddeArch_Takrenne", {"Tak": tak.GlobalId, "Diameter": diameter, "Nedlop": nedlop, "Bunn": bunn,
+                                                      "Lengde": round(sum(float(np.linalg.norm(b - a)) for a, b, _ in linjer), 3)})
             ut = [renne]
             for q, n in nedlop_pkt:
                 rr = nedlop / 2
@@ -160,7 +161,7 @@ class Takrenner:
                 API("geometry.assign_representation", self.f, product=ned,
                     representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", biter))
                 API("geometry.edit_object_placement", self.f, product=ned, matrix=np.eye(4), is_si=False)
-                self._pset(ned, "ViddeArch_Takrenne", {"Tak": tak.GlobalId, "Nedlop": nedlop})
+                self._pset(ned, "ViddeArch_Takrenne", {"Tak": tak.GlobalId, "Nedlop": nedlop, "Lengde": round(float(topp - bunn - 0.1), 3)})
                 ut.append(ned)
             stil = self._overflatestil("Takrenne", (0.22, 0.23, 0.25))
             for el in ut:

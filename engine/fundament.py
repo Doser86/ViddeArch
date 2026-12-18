@@ -10,12 +10,20 @@ class Fundament:
     def _veggfot(self, vegger):
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
+        import ifcopenshell.geom
+        st = ifcopenshell.geom.settings()
+        st.set("use-world-coords", True)
+        st.set("disable-opening-subtractions", True)  # dørene skal ikke bryte fundamentet
         biter, zmin = [], None
         for w in vegger:
-            mh = self._mesh(w)
-            if not mh:
+            try:
+                sh = ifcopenshell.geom.create_shape(st, w)
+            except Exception:
                 continue
-            v, f = mh
+            v = np.asarray(sh.geometry.verts, float).reshape(-1, 3)
+            f = np.asarray(sh.geometry.faces, int).reshape(-1, 3)
+            if not len(f):
+                continue
             z0 = float(v[:, 2].min())
             zmin = z0 if zmin is None else min(zmin, z0)
             for t in f:
@@ -86,11 +94,11 @@ class Fundament:
                 m = {"lettklinker": ("Lettklinkerblokk (ringmur)", (0.66, 0.64, 0.6)), "betong": ("Betong B35 (ringmur)", (0.72, 0.72, 0.72))}.get(materiale, ("Lettklinkerblokk (ringmur)", (0.66, 0.64, 0.6)))
                 rm = lag("IfcWall", "Ringmur", mur, zbunn, ztopp, "SOLIDWALL", m[0], m[1])
                 self._pset(rm, "Pset_WallCommon", {"IsExternal": True, "LoadBearing": True})
-                self._pset(rm, "ViddeArch_Fundament", {"Art": "ringmur", "Dybde": dybde})
+                self._pset(rm, "ViddeArch_Fundament", {"Art": "ringmur", "Dybde": dybde, "Lengde": round(float(mur.area) / t if lukket else float(mur.area) / max(ringmur, 0.01), 3)})
                 ut.append(rm)
             sa = lag("IfcFooting", "Såle", saale, zbunn - saale_h, zbunn, "STRIP_FOOTING", "Betong B30 (såle)", (0.7, 0.7, 0.7))
             self._pset(sa, "Pset_FootingCommon", {"LoadBearing": True})
-            self._pset(sa, "ViddeArch_Fundament", {"Art": "saale", "Dybde": dybde})
+            self._pset(sa, "ViddeArch_Fundament", {"Art": "saale", "Dybde": dybde, "Lengde": round(float(saale.area) / saale_b, 3)})
             ut.append(sa)
             lengde = round(float(saale.area) / saale_b, 2)  # løpemeter såle
             return {"ids": [x.GlobalId for x in ut], "lengde": lengde, "bunn": round(zbunn - saale_h, 3)}, {x.GlobalId for x in ut}

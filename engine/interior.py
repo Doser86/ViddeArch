@@ -142,14 +142,15 @@ class Interior:
         items = []
         for g_ in deler:
             pts = [(P(x), P(y)) for x, y in list(g_.exterior.coords)[:-1]]
-            items.append(sb.extrude(sb.profile(sb.polyline(pts, closed=True)), magnitude=P(h)))
+            hull = [sb.polyline([(P(x), P(y)) for x, y in list(i_.coords)[:-1]], closed=True) for i_ in g_.interiors]
+            items.append(sb.extrude(sb.profile(sb.polyline(pts, closed=True), inner_curves=hull), magnitude=P(h)))  # ringen rundt rommet (med hullet)
         el = API("root.create_entity", self.f, ifc_class="IfcCovering", name=f"Gulvlist – {navn}")
         el.PredefinedType = "SKIRTINGBOARD"
         API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, items))
         self._plasser_si(el, np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, kote], [0, 0, 0, 1]], float))
         API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
         self._sett_materiale(el, navn, "finish", farge)
-        lengde = sum(g.length for g in deler) / 2  # ytre og indre kant
+        lengde = sum(g.area for g in deler) / tykk  # løpemeter langs veggen
         self._pset(el, "ViddeArch_Belegg", {"Rom": sp.GlobalId, "Art": "list", "Lengde": round(float(lengde), 3)})
         return el
 
