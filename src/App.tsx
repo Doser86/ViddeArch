@@ -749,6 +749,7 @@ export default function App() {
         { navn: t("Lik avstand loddrett"), gjor: () => kjor("fordel", { ids: valgt, akse: "y" }) },
       ] },
       { navn: t("Avrund hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Avrund hjørner"), tekst: t("Gjelder alle hjørnene i flaten. Angre (Ctrl+Z) hvis resultatet ikke ble som ønsket."), enhet: "mm", verdi: "500", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000 }) }) },
+      { navn: t("Avrund vegghjørne …"), av: valgt.length !== 2, gjor: () => settSporsmal({ tittel: t("Avrund vegghjørne"), tekst: t("Velg to vegger som møtes i et hjørne. Veggene kortes inn og en buet vegg av samme type settes inn mellom dem. Radien måles til referanselinjen."), enhet: "mm", verdi: "1500", tall: true, ok: (v) => kjor("avrundVegghjorne", { id1: valgt[0], id2: valgt[1], radius: Number(v) / 1000 }) }) },
       { navn: t("Fas hjørner …"), av: valgt.length !== 1, gjor: () => settSporsmal({ tittel: t("Fas hjørner"), tekst: t("Avstanden fra hjørnet langs hver kant."), enhet: "mm", verdi: "300", tall: true, ok: (v) => kjor("avrundHjorner", { id: valgt[0], radius: Number(v) / 1000, fas: true }) }) },
       { skille: true, navn: "" },
       { navn: t("Lås"), av: !valgt.length, gjor: () => kjor("las", { ids: valgt, last: true }) },

@@ -72,6 +72,11 @@ class Sjikt:
         D, O, start, lag = info
         if sum(t for _, t in lag) < 1e-4:
             return None
+        bue = uel.get_pset(el, "ViddeArch_Bue") if el is not None else None
+        if bue and bue.get("Senter"):
+            p0, px, py = P3(np.array([0.0, 0.0])), P3(np.array([1.0, 0.0])), P3(np.array([0.0, 1.0]))
+            if np.allclose(px - p0, [1, 0, 0], atol=1e-6) and np.allclose(py - p0, [0, 1, 0], atol=1e-6):
+                return self._sjikt_bue(el, poly, bue, lag, gid, p0)
         # f(q) = (P3(q) - O)·D er lineær i q: f(q) = f0 + g·q
         q0 = np.array([0.0, 0.0])
         f0 = float((P3(q0) - O) @ D)
@@ -125,6 +130,89 @@ class Sjikt:
                         cc = list(s_.coords)
                         prim.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "sjikt", "el": gid})
         # tykk omrisslinje rundt hele kuttet
+        for gp in getattr(poly, "geoms", [poly]):
+            if gp.geom_type == "Polygon":
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors], "fyll": None, "lag": "kutt", "el": gid})
+        return prim
+
+    def _sjikt_bue(self, el, poly, bue, lag, gid, p0):
+        """Sjikt i buet vegg (plan): ringsektorer rundt buens sentrum; skravuren følger buen bit for bit."""
+        from shapely.geometry import Polygon, Point, LineString
+        try:
+            cx, cy = [float(v) for v in str(bue["Senter"]).split(",")]
+        except (ValueError, KeyError):
+            return None
+        c = np.array([cx - p0[0], cy - p0[1]])
+        fra, til = float(bue.get("Fra") or 0), float(bue.get("Til") or 0)
+        ccw = til > fra
+        ring = [np.array(q) for g in getattr(poly, "geoms", [poly]) if g.geom_type == "Polygon" for q in g.exterior.coords]
+        if not ring:
+            return None
+        rmin = Point(tuple(c)).distance(poly)
+        rmax = max(float(np.linalg.norm(q - c)) for q in ring)
+        T = sum(t for _, t in lag)
+        # første sjikt ligger mot referansesiden: buen mot klokka har veggen på venstre side (innover), ellers utover
+        r_start, retn = (rmax, -1.0) if ccw else (rmin, 1.0)
+        if abs((rmax - rmin) - T) > max(0.02, 0.1 * T):
+            r_start = rmax if ccw else rmin  # snitt som ikke går gjennom hele tykkelsen: start likevel på ytterkanten
+        a0, a1 = sorted((fra, til))
+        a0, a1 = a0 - 0.05, a1 + 0.05
+        n = max(8, int((a1 - a0) * (rmax + 0.1) / 0.05))
+        vink = [a0 + (a1 - a0) * i / n for i in range(n + 1)]
+        def sektor(r_i, r_y, v0=a0, v1=a1, m=n):
+            vv = [v0 + (v1 - v0) * i / m for i in range(m + 1)]
+            ytre = [(c[0] + r_y * math.cos(v), c[1] + r_y * math.sin(v)) for v in vv]
+            indre = [(c[0] + r_i * math.cos(v), c[1] + r_i * math.sin(v)) for v in reversed(vv)]
+            return Polygon(ytre + indre)
+        def bueline(rr):
+            return LineString([(c[0] + rr * math.cos(v), c[1] + rr * math.sin(v)) for v in vink])
+        prim = []
+        grenser = [r_start]
+        for _, t in lag:
+            grenser.append(grenser[-1] + retn * t)
+        for i, (mat, t) in enumerate(lag):
+            ra, rb = grenser[i], grenser[i + 1]
+            if t < 1e-4:
+                L = poly.intersection(bueline(ra))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 1e-4:
+                        cc = list(s_.coords)
+                        for k in range(len(cc) - 1):
+                            prim.append({"t": "linje", "a": cc[k], "b": cc[k + 1], "lag": "sjikt", "stiplet": True, "el": gid})
+                continue
+            ri, ry = min(ra, rb), max(ra, rb)
+            del_ = poly.intersection(sektor(max(ri, 1e-4), ry))
+            kat = kategori(mat)
+            fyll, sk = STIL.get(kat, STIL["concrete"])
+            for gp in getattr(del_, "geoms", [del_]):
+                if gp.geom_type != "Polygon" or gp.area < 1e-8:
+                    continue
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors],
+                             "fyll": fyll, "lag": "sjikt", "strek0": True, "el": gid, "kat": kat})
+                if sk:
+                    # skravur bit for bit: hver bit behandles som et rett stykke med lokal retning
+                    bit = max(0.15, 2.5 * t)
+                    m = max(1, int((a1 - a0) * ry / bit))
+                    for j in range(m):
+                        v0, v1 = a0 + (a1 - a0) * j / m, a0 + (a1 - a0) * (j + 1) / m
+                        stykke = gp.intersection(sektor(max(ri - 1e-6, 1e-4), ry + 1e-6, v0, v1, 2))
+                        if stykke.is_empty or stykke.area < 1e-8:
+                            continue
+                        vm = (v0 + v1) / 2
+                        rad = np.array([math.cos(vm), math.sin(vm)])
+                        tang = np.array([-rad[1], rad[0]])
+                        a = c + rad * ra
+                        b = c + rad * rb
+                        for sp in getattr(stykke, "geoms", [stykke]):
+                            if sp.geom_type == "Polygon":
+                                prim += self._skravur_i(sp, sk, a, b, tang, gid)
+            if i > 0:
+                L = poly.intersection(bueline(ra))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 1e-4:
+                        cc = list(s_.coords)
+                        for k in range(len(cc) - 1):
+                            prim.append({"t": "linje", "a": cc[k], "b": cc[k + 1], "lag": "sjikt", "el": gid})
         for gp in getattr(poly, "geoms", [poly]):
             if gp.geom_type == "Polygon":
                 prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors], "fyll": None, "lag": "kutt", "el": gid})

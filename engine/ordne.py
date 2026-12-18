@@ -2,6 +2,8 @@
 import math
 import numpy as np
 import ifcopenshell.util.element as uel
+import ifcopenshell.api
+API = ifcopenshell.api.run
 
 JUSTER = ("venstre", "hoyre", "topp", "bunn", "midtX", "midtY")
 
@@ -191,3 +193,84 @@ class Ordne:
                 v = a0 + da * k / steg
                 ut.append([sentrum[0] + r * math.cos(v), sentrum[1] + r * math.sin(v)])
         return self.endre_omriss(gid, ut)
+
+
+class VeggHjorne:
+    def avrund_vegghjorne(self, id1, id2, radius):
+        """Avrunder hjørnet der to rette vegger møtes: begge kortes inn og en buet vegg av samme type,
+        høyde og lagretning settes inn mellom dem (tangent til begge). Radius målt til referanselinjen."""
+        r = float(radius)
+        if r <= 0:
+            raise ValueError("Radien må være større enn 0")
+        if id1 == id2:
+            raise ValueError("Velg to forskjellige vegger som møtes i et hjørne")
+        try:
+            w1, w2 = self.f.by_guid(id1), self.f.by_guid(id2)
+        except RuntimeError:
+            raise ValueError("Veggen finnes ikke i prosjektet lenger") from None
+        for w in (w1, w2):
+            if not w.is_a("IfcWall") or uel.get_pset(w, "ViddeArch_Bue"):
+                raise ValueError("Avrunding av hjørner virker på to rette vegger")
+        a1, a2 = self._vegg_akse(w1), self._vegg_akse(w2)
+        if self._beholder(w1) != self._beholder(w2):
+            raise ValueError("Veggene må stå i samme etasje")
+        P1, Q1 = np.array(a1[0][:2], float), np.array(a1[1][:2], float)
+        P2, Q2 = np.array(a2[0][:2], float), np.array(a2[1][:2], float)
+        # hjørnet: skjæringen mellom aksene
+        d1, d2 = Q1 - P1, Q2 - P2
+        k = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(k) < 1e-9 * np.linalg.norm(d1) * np.linalg.norm(d2):
+            raise ValueError("Veggene er parallelle og danner ikke noe hjørne")
+        t = ((P2[0] - P1[0]) * d2[1] - (P2[1] - P1[1]) * d2[0]) / k
+        C = P1 + t * d1
+        # hvilken ende av hver vegg ligger i hjørnet
+        e1 = "slutt" if np.linalg.norm(Q1 - C) < np.linalg.norm(P1 - C) else "start"
+        e2 = "slutt" if np.linalg.norm(Q2 - C) < np.linalg.norm(P2 - C) else "start"
+        naer1, fjern1 = (Q1, P1) if e1 == "slutt" else (P1, Q1)
+        naer2, fjern2 = (Q2, P2) if e2 == "slutt" else (P2, Q2)
+        if np.linalg.norm(naer1 - C) > 0.5 or np.linalg.norm(naer2 - C) > 0.5:
+            raise ValueError("Veggene møtes ikke i et hjørne – endene må ligge i hjørnet")
+        u1 = (fjern1 - C) / np.linalg.norm(fjern1 - C)
+        u2 = (fjern2 - C) / np.linalg.norm(fjern2 - C)
+        vinkel = math.acos(max(-1.0, min(1.0, float(np.dot(u1, u2)))))
+        if vinkel < 1e-3 or abs(vinkel - math.pi) < 1e-3:
+            raise ValueError("Veggene ligger på linje – det er ikke noe hjørne å avrunde")
+        inn = r / math.tan(vinkel / 2)
+        if inn > np.linalg.norm(fjern1 - C) - 0.05 or inn > np.linalg.norm(fjern2 - C) - 0.05:
+            raise ValueError("Radien er for stor – veggene er for korte for denne avrundingen")
+        T1, T2 = C + u1 * inn, C + u2 * inn
+        b = (u1 + u2) / np.linalg.norm(u1 + u2)
+        O = C + b * (r / math.sin(vinkel / 2))
+        M = O - b * r
+        # buen følger veggretningen: fra veggen som ender i hjørnet til veggen som starter der
+        p_fra, p_til = (T1, T2) if e1 == "slutt" else (T2, T1)
+        # referanselinje og høyde fra den første veggen
+        ref = "ute"
+        m = uel.get_material(w1, should_skip_usage=False)
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            T = sum(self.tilm(l.LayerThickness or 0) for l in m.ForLayerSet.MaterialLayers) or 0
+            off = self.tilm(m.OffsetFromReferenceLine or 0)
+            if T and abs(off + T / 2) < 1e-4:
+                ref = "senter"
+            elif T and abs(off + T) < 1e-4:
+                ref = "inne"
+        typ = uel.get_type(w1)
+        topp = (uel.get_pset(w1, "ViddeArch_Topp") or {}).get("TilEtasjenOver")
+        hoyde = None if topp else self._vegg_hoyde(w1)
+        etasje = self._beholder(w1)
+
+        def fn():
+            berort = set()
+            # hjørneskjøten mellom de to veggene oppheves, ellers trekkes de tilbake til hjørnet
+            for x, y in ((w1, w2), (w2, w1)):
+                for rel in list(getattr(x, "ConnectedTo", []) or []):
+                    if rel.is_a("IfcRelConnectsPathElements") and rel.RelatedElement == y:
+                        API("geometry.disconnect_path", self.f, relating_element=x, related_element=y)
+            for w, e, ny in ((w1, e1, T1), (w2, e2, T2)):
+                res, b_ = self.strekk_vegg(w.GlobalId, e, ny.tolist())
+                berort |= set(b_)
+            res, b_ = self.buet_vegg(p_fra.tolist(), p_til.tolist(), M.tolist(), etasje.GlobalId,
+                                     typ.GlobalId if typ is not None else None, hoyde, ref)
+            berort |= set(b_)
+            return {"id": res["id"], "radius": r}, berort
+        return self.kjor(fn)

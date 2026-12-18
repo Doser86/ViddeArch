@@ -10,7 +10,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ☐ Bue en kant, forskyv alle kanter.
 - ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
 - ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.
-- ◐ (0.16.0) **Avrund og fas hjørner** på flater. ☐ Vegghjørner.
+- ✓ (0.16.0) **Avrund og fas hjørner** på flater. ✓ (0.32.0) Vegghjørner: Rediger → Avrund vegghjørne (to vegger kortes inn, buet vegg av samme type settes inn mellom dem).
 - ☐ **Kutt mot linje / trim** for flater og linjer (vegger har Forleng/kutt og Del vegg).
 - ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
 - ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+
+- ✓ (0.32.0) Buede vegger ble tegnet med sjiktene som en rett stripe langs korden i plan og på tegninger – nå følger sjikt og skravur buen.
 - ✓ (0.27.0) Når en del fikk en type, ble delens egen PredefinedType tom (IfcOpenShell flytter den til typen). Programmet leste bare delens egen verdi, så himlinger havnet på laget A-Dekke, søyler laget etter himlingen fikk ikke hull, og gulv på grunn ble ikke med i energiberegningen. Nå leses typen riktig overalt (20 steder).
 - ✓ (0.25.0) Vegger under taket gikk opp gjennom taket, og gavlene var åpne. Nå føres veggene under taket automatisk opp til undersiden av taket (også vegger som tegnes etterpå).
 - ✓ (0.26.0) Himlingen får hull rundt søyler automatisk (uansett hva som tegnes først).
