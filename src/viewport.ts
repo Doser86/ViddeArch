@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1874,7 +1874,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     } else if (v === "rom" && this.romMetode === "rektangel") {
       if (!this.punkter.length) { this.punkter.push(p); }
       else { const r = rektangelHjorner(this.punkter[0], p); this.avsluttTegning(); await this.h.ferdig("rom", r.map((q) => [q.x, q.y] as [number, number])); return; }
-    } else if (v === "soyle" || v === "objekt" || v === "rom" || v === "elektro" || v === "ventil" || v === "aggregat") {
+    } else if (v === "soyle" || v === "pipe" || v === "objekt" || v === "rom" || v === "elektro" || v === "ventil" || v === "aggregat") {
       this.avsluttTegning(); await this.h.ferdig(v, [xy(p)]); return;
     } else if (v === "trapp") {
       if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.01) return;

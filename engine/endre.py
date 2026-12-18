@@ -211,6 +211,8 @@ class EndreTak:
                     b2 = set(b2) | set(b3)
                 except ValueError:
                     pass  # taket fikk ingen takfot: rennene faller bort
+            if hasattr(self, "oppdater_skorsteiner"):
+                b2 = set(b2) | self.oppdater_skorsteiner()
             return res, b0 | set(b1) | set(b2)
         return self.kjor(fn)
 

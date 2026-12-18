@@ -73,6 +73,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "rampe", navn: "Rampe", tast: "", ikon: "M3 19h18 M3 19L21 9v10", gruppe: 1 },
   { id: "skall", navn: "Skall (buet tak)", tast: "", ikon: "M3 18c0-7 4-12 9-12s9 5 9 12 M6 18c0-5 3-9 6-9s6 4 6 9", gruppe: 1 },
   { id: "morph", navn: "Morph (fri form)", tast: "", ikon: "M4 18l4-12 8 3 4 9z M8 6l4 9 8 3 M12 15L4 18", gruppe: 1 },
+  { id: "pipe", navn: "Pipe", tast: "", ikon: "M8 21V7h8v14 M7 7h10V5H7z M11 11a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M10 3c0-1 2-1 2-2", gruppe: 1 },
   { id: "himling", navn: "Himling", tast: "", ikon: "M3 6h18 M5 6v3h14V6 M8 9v2 M16 9v2", gruppe: 1 },
   { id: "terreng", navn: "Terreng", tast: "", ikon: "M2 18l5-6 4 3 4-7 7 10z", gruppe: 1 },
   { id: "grense", navn: "Eiendomsgrense", tast: "", ikon: "M4 5h16v14H4z M4 5l1 1 M20 5l-1 1 M20 19l-1-1 M4 19l1-1", gruppe: 1 },
@@ -271,7 +272,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -510,6 +511,10 @@ export default function App() {
           const r = await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk, typeNavn: p.typeNavn.tak || null, typeId: p.takTypeId || null });
           // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
           if (r?.id && p.taktype !== "flatt") { try { await kjor("tilpassTilTak", { vegger: [], tak: r.id }); settMelding(t("Veggene er ført opp til taket. Angre for å oppheve.")); } catch { /* */ } }
+        }
+        else if (v === "pipe") {
+          const r = await kjor("skorstein", { punkt: pkt[0], etasje, form: p.pipeForm, bredde: p.pipeB / 1000, dybde: p.pipeD / 1000, lop: p.pipeLop / 1000, overTak: p.pipeOver / 1000, materiale: p.pipeMat });
+          if (r?.topp != null) settMelding(t("Pipe satt inn. Toppen er på kote {0} m og hull er laget i dekker og tak.", r.topp.toFixed(2).replace(".", ",")));
         }
         else if (v === "soyle" && p.soKompleks) await kjor("kompleksElement", { art: "soyle", p1: pkt[0], etasje, profil: p.soKompleks, hoyde: p.soH === "" ? null : Number(p.soH) / 1000 });
         else if (v === "bjelke" && p.bjKompleks) await kjor("kompleksElement", { art: "bjelke", p1: pkt[0], p2: pkt[1], etasje, profil: p.bjKompleks, overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000 });
@@ -954,6 +959,7 @@ export default function App() {
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
+      case "pipe": return t("Klikk der pipa skal stå. Den går fra etasjen opp gjennom dekker og tak.");
       case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
       case "terreng": return t("Klikk hjørnene i tomten/terrenget. Legg til høydepunkter etterpå med Høydepunkt.");
       case "grense": return t("Klikk hjørnene i eiendomsgrensen. Klikk det første punktet eller trykk Enter for å lukke.");
@@ -1411,6 +1417,14 @@ export default function App() {
           {param.taktype !== "flatt" && <label>{t("Takvinkel")}<input type="number" step="1" value={param.takvinkel} onChange={(e) => settParam({ ...param, takvinkel: parseFloat(e.target.value) || 0 })} /><i>°</i></label>}
           <label>{t("Tykkelse")}<Lengde verdi={param.taktykkelse} steg={10} sett={(v) => settParam({ ...param, taktykkelse: v })} /></label>
           <label>{t("Utstikk")}<Lengde verdi={param.utstikk} steg={10} sett={(v) => settParam({ ...param, utstikk: v })} /></label>
+        </>}
+        {verktoy === "pipe" && <>
+          <Felt tittel={t("Form")}><select value={param.pipeForm} onChange={(e) => settParam({ ...param, pipeForm: e.target.value })}><option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></Felt>
+          <Felt tittel={t(param.pipeForm === "rund" ? "Diameter" : "Bredde")}><Mm verdi={param.pipeB} sett={(v) => settParam({ ...param, pipeB: Number(v) || 0 })} /></Felt>
+          {param.pipeForm === "rektangel" && <Felt tittel={t("Dybde")}><Mm verdi={param.pipeD} sett={(v) => settParam({ ...param, pipeD: Number(v) || 0 })} /></Felt>}
+          <Felt tittel={t("Røykløp")}><Mm verdi={param.pipeLop} sett={(v) => settParam({ ...param, pipeLop: Number(v) || 0 })} /></Felt>
+          <Felt tittel={t("Over taket")}><Mm verdi={param.pipeOver} sett={(v) => settParam({ ...param, pipeOver: Number(v) || 0 })} /></Felt>
+          <Felt tittel={t("Materiale")}><select value={param.pipeMat} onChange={(e) => settParam({ ...param, pipeMat: e.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></Felt>
         </>}
         {verktoy === "soyle" && <>
           <Felt tittel={t("Kompleks profil")}><select value={param.soKompleks} onChange={(e) => settParam({ ...param, soKompleks: e.target.value })}><option value="">{t("Ingen (standardprofil)")}</option>{kompProf.filter((x) => x.bruk.includes("soyle")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
@@ -1947,6 +1961,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcChimney" && (e as any).skorstein && <Skorsteinfelt id={e.id} d={(e as any).skorstein} kjor={kjor} />}
       {e.klasse === "IfcStair" && (e as any).trapp && <Trappfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRailing" && (e as any).rekkverk && <Rekkverkfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
@@ -2536,7 +2551,7 @@ function Hoydefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
   const mm0 = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 1000)));
   const hent = () => window.vidde.motor("hoydeinfo", { id: e.id }).then((r: any) => { if (r.ok) { settH(r.result); settF({ underkant: mm0(r.result.underkant), overkant: mm0(r.result.overkant), hoyde: mm0(r.result.hoyde) }); } });
   useEffect(() => { hent(); }, [e.id, e.hoyde, (e as any).brystning]);
-  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcGeographicElement|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
+  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcGeographicElement|IfcChimney|IfcPipeSegment|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
   const sett = async (k: "underkant" | "overkant" | "hoyde") => {
     const v = parseFloat(f[k]); if (isNaN(v) || f[k] === mm0(h[k])) return;
     const r = await kjor("settHoyder", { id: e.id, [k]: v / 1000 }); if (r?.id && r.id !== e.id) (window as any).__vaFlate?.settValgt([r.id]); hent();
@@ -2991,6 +3006,21 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
         return <label key={i} className="va-hake"><span></span><input type="checkbox" checked={pa} onChange={() => endre({ gavler: pa ? d.gavler.filter((x) => x !== i) : [...(d.gavler || []), i] })} />
           {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>; })}
     </>}
+  </>;
+}
+
+/** Pipe: mål, røykløp og høyde over taket. Toppen følger taket når den ikke er låst til en kote. */
+function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde: number; dybde: number; lop: number; overTak: number; topp: number | null; toppNaa: number; materiale: string }; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const e = (x: Record<string, unknown>) => kjor("endreSkorstein", { id, ...x });
+  return <>
+    <h4>{t("Pipe")}</h4>
+    <label><span>{t("Form")}</span><select value={d.form} onChange={(x) => e({ form: x.target.value })}><option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></label>
+    <MmFelt tittel={d.form === "rund" ? "Diameter" : "Bredde"} verdi={d.bredde} send={(v) => e({ bredde: v })} />
+    {d.form === "rektangel" && <MmFelt tittel="Dybde" verdi={d.dybde} send={(v) => e({ dybde: v })} />}
+    <MmFelt tittel="Røykløp" verdi={d.lop} send={(v) => e({ lop: v })} />
+    <label><span>{t("Materiale")}</span><select value={d.materiale} onChange={(x) => e({ materiale: x.target.value })}><option value="tegl">{t("Tegl")}</option><option value="puss">{t("Pusset")}</option><option value="stal">{t("Stål")}</option></select></label>
+    <label className="va-hake"><span></span><input type="checkbox" checked={d.topp == null} onChange={(x) => e({ topp: x.target.checked ? null : d.toppNaa })} />{t("Toppen følger taket")}</label>
+    {d.topp == null ? <MmFelt tittel="Over taket" verdi={d.overTak} send={(v) => e({ overTak: v })} /> : <MmFelt tittel="Toppkote" verdi={d.topp} send={(v) => e({ topp: v })} />}
   </>;
 }
 
