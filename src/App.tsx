@@ -84,6 +84,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "vegetasjon", navn: "Trær og busker", tast: "", ikon: "M12 21v-6 M12 15a6 6 0 1 0 0-12 6 6 0 1 0 0 12z M8 21h8", gruppe: 1 },
   { id: "terrengpunkt", navn: "Høydepunkt", tast: "", ikon: "M12 3v18 M5 12h14 M12 3l-3 3 M12 3l3 3", gruppe: 1 },
   { id: "utsparing", navn: "Utsparing", tast: "", ikon: "M4 4h16v16H4z M9 9h6v6H9z", gruppe: 1 },
+  { id: "sjakt", navn: "Sjakt", tast: "", ikon: "M7 3h10v18H7z M7 3l10 18 M17 3L7 21", gruppe: 1 },
   { id: "hull", navn: "Hull i dekke", tast: "", ikon: "M3 15l9-5 9 5-9 5z M9 15l3-1.7 3 1.7-3 1.7z", gruppe: 1 },
   { id: "rom", navn: "Rom", tast: "R", ikon: "M4 4h16v16H4z M8 10h8 M8 14h5", gruppe: 1 },
   { id: "sone", navn: "Tilgjengelighet", tast: "", ikon: "M12 3a9 9 0 1 0 0.01 0 M12 7a1 1 0 1 0 .01 0 M9 11h6 M12 11v6", gruppe: 1 },
@@ -273,7 +274,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -508,6 +509,10 @@ export default function App() {
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
+        else if (v === "sjakt") {
+          const r = await kjor("sjakt", { punkter: pkt, fra: etasje, til: p.sjaktTil || null });
+          if (r?.hull) settMelding(t("Sjakt på {0} m² laget: hull i {1} dekker og tak.", String(r.areal).replace(".", ","), r.hull));
+        }
         else if (v === "balkong") {
           const r = await kjor("balkong", { punkter: pkt, etasje, tykkelse: p.balT / 1000, senk: p.balSenk / 1000, hoyde: p.balH / 1000, fylling: p.balFyll });
           if (r?.id) settMelding(t("Balkong laget med rekkverk på {0} frie kanter.", r.frie));
@@ -965,6 +970,7 @@ export default function App() {
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
+      case "sjakt": return t("Klikk hjørnene i sjakten. Den går fra denne etasjen opp gjennom alle dekker og tak til etasjen du har valgt.");
       case "balkong": return t("Klikk hjørnene i balkongen. Kanter mot vegg får ikke rekkverk. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipe": return t("Klikk der pipa skal stå. Den går fra etasjen opp gjennom dekker og tak.");
       case "himling": return t("Klikk hjørnene i himlingen. Klikk det første punktet eller trykk Enter for å lukke.");
@@ -1429,6 +1435,8 @@ export default function App() {
           <label>{t("Tykkelse")}<Lengde verdi={param.taktykkelse} steg={10} sett={(v) => settParam({ ...param, taktykkelse: v })} /></label>
           <label>{t("Utstikk")}<Lengde verdi={param.utstikk} steg={10} sett={(v) => settParam({ ...param, utstikk: v })} /></label>
         </>}
+        {verktoy === "sjakt" && <Felt tittel={t("Opp til")}><select value={param.sjaktTil} onChange={(e) => settParam({ ...param, sjaktTil: e.target.value })}>
+          <option value="">{t("Øverste etasje (og taket)")}</option>{(status?.etasjer || []).map((x: any) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></Felt>}
         {verktoy === "balkong" && <>
           <Felt tittel={t("Tykkelse")}><Mm verdi={param.balT} sett={(v) => settParam({ ...param, balT: Number(v) || 0 })} /></Felt>
           <Felt tittel={t("Under gulvet")}><Mm verdi={param.balSenk} sett={(v) => settParam({ ...param, balSenk: Number(v) || 0 })} /></Felt>

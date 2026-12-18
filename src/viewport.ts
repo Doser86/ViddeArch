@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -1575,7 +1575,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       pts = buePunkterTre(this.punkter[0], this.punkter[1], this.markor).map((q) => new THREE.Vector3(q.x, q.y, z));
     } else {
       pts = [...this.punkter, this.markor].map((q) => new THREE.Vector3(q.x, q.y, z));
-      if ((["dekke", "balkong", "tak", "sky", "skravur", "hull", "himling", "terreng", "terrengflate", "morph", "grense", "nabobygg"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
+      if ((["dekke", "balkong", "sjakt", "tak", "sky", "skravur", "hull", "himling", "terreng", "terrengflate", "morph", "grense", "nabobygg"].includes(this.verktoy) || (this.verktoy === "rom" && this.romMetode === "polygon")) && this.punkter.length >= 2) pts.push(pts[0].clone());
     }
     const linje = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), strek); linje.renderOrder = 9; gruppe.add(linje);
     if (this.verktoy === "vegg" && this.tegnemaate !== "bue") {
@@ -1853,7 +1853,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     } else if (v === "linje" || v === "skravur") {
       if (this.punkter.length >= (v === "linje" ? 2 : 3) && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "dekke" || v === "balkong" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "terrengflate" || v === "morph" || v === "grense" || v === "nabobygg") {
+    } else if (v === "dekke" || v === "balkong" || v === "sjakt" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "terrengflate" || v === "morph" || v === "grense" || v === "nabobygg") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei" || v === "sonegrense") {
@@ -2240,7 +2240,7 @@ export function splinePunkter(pts: number[][], steg = 12): number[][] {
   return ut;
 }
 
-const TRYLLESTAV: string[] = ["dekke", "balkong", "tak", "morph", "terrengflate", "himling", "hull"];
+const TRYLLESTAV: string[] = ["dekke", "balkong", "sjakt", "tak", "morph", "terrengflate", "himling", "hull"];
 /** Kobler snittlinjer (x1, y1, x2, y2) sammen til lukkede løkker. */
 function snittLokker(seg: number[][]): [number, number][][] {
   const k = (x: number, y: number) => `${Math.round(x * 2000)},${Math.round(y * 2000)}`;
