@@ -36,7 +36,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ☐ Bilde i selve tegningen (plan/snitt), 3D-utsnitt rett på arket.
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ☐ Nøkkelnotater (keynotes)
-- ☐ Nabobygg og eiendomsgrense i fasader; etiketter i fasader (etiketter med sjiktoppbygging finnes i plan og kommer med i detaljer fra plan)
+- ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ☐ Etiketter i fasader (etiketter med sjiktoppbygging finnes i plan og kommer med i detaljer fra plan)
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
@@ -45,6 +45,8 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+
+- ✓ (0.43.0) Tekst ytterst i en tegning ble kuttet på arket og i eksporten (yttergrensen regnet bare tekstens startpunkt). Nå regnes tekstens bredde og høyde med.
 
 - ✓ (0.41.0) En speilet dør (slår til den andre siden) snudde tilbake når bredde, høyde eller slagretning ble endret. Nå beholdes speilingen.
 

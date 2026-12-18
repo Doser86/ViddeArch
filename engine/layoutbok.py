@@ -40,7 +40,7 @@ class Layoutbok:
 
     def _storrelse(self, tdef, skala):
         t = self.tegn({**tdef, "skala": skala})
-        x0, y0, x1, y1 = self._grenser(t["prim"])
+        x0, y0, x1, y1 = self._grenser(t["prim"], skala)
         k = 1000.0 / skala
         return (x1 - x0) * k, (y1 - y0) * k
 
@@ -97,7 +97,7 @@ class Layoutbok:
                 continue
             nr += 1
             t = self.tegn({**tdef, "skala": p["skala"]})
-            x0, y0, x1, y1 = self._grenser(t["prim"])
+            x0, y0, x1, y1 = self._grenser(t["prim"], p["skala"])
             k = 1000.0 / p["skala"]
             ox, oy = p["x"] - x0 * k, p["y"] + y1 * k
             innhold = self.svg_tegning(t["prim"], p["skala"], ox, oy)

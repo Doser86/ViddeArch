@@ -751,7 +751,13 @@ class Tegning:
             under = [pr for pr in alle if min(y for _, y in pr["ytre"]) < tz - 1e-3]
             bx0 = min((min(x for x, _ in pr["ytre"]) for pr in under), default=None)
             bx1 = max((max(x for x, _ in pr["ytre"]) for pr in under), default=None)
-            biter = [(x0 - 3, x1 + 3)] if bx0 is None else [(x0 - 3, bx0), (bx1, x1 + 3)]
+            # i fasader går terrenglinjen ut til eiendomsgrensen og nabobyggene, og høydemerkene legges utenfor dem
+            sit = self._situasjon_i_fasade(o, u, se, tz) if not kutt and not klipp else []
+            sx = [q[0] for pr in sit if pr.get("t") == "linje" for q in (pr["a"], pr["b"])]
+            t0 = min([x0 - 3] + [x - 1.0 for x in sx])
+            t1 = max([x1 + 3] + [x + 1.0 for x in sx])
+            xh = max([x1] + [x + 0.5 for x in sx])  # høydemerkene til høyre
+            biter = [(t0, t1)] if bx0 is None else [(t0, bx0), (bx1, t1)]
             for xa0, xa1 in biter:
                 if xa1 - xa0 < 1e-3:
                     continue
@@ -762,6 +768,7 @@ class Tegning:
                     xa = xa0 + 0.25 + i * 0.4
                     prim.append({"t": "linje", "a": (xa, tz), "b": (xa - 0.25, tz - 0.25), "lag": "skravur"})
             if not kutt and not klipp:
+                prim += sit
                 # gesims og møne: høyeste vegg og høyeste tak, til høyre for fasaden
                 zv = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith("IfcWall")]
                 zt = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and (kl.startswith("IfcRoof") or (kl == "IfcSlab" and uel.get_predefined_type(el) == "ROOF"))]
@@ -778,9 +785,9 @@ class Tegning:
                     if navn_ in ("Gesims", "Møne"):
                         # TEK17 § 6-2: høyden måles fra gjennomsnittlig planert terreng
                         tekst += f"  h={z - gpt:.2f} m".replace(".", ",")
-                    prim.append({"t": "linje", "a": (x1 + 0.6, z), "b": (x1 + 2.5, z), "lag": "maal"})
-                    prim.append({"t": "kotemerke", "p": (x1 + 2.0, z), "lag": "maal"})
-                    prim.append({"t": "tekst", "p": (x1 + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
+                    prim.append({"t": "linje", "a": (xh + 0.6, z), "b": (xh + 2.5, z), "lag": "maal"})
+                    prim.append({"t": "kotemerke", "p": (xh + 2.0, z), "lag": "maal"})
+                    prim.append({"t": "tekst", "p": (xh + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
             for rn in pinfo.get("referansenivaer") or []:
                 y = float(rn["z"])
                 prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x1 + 0.6, y), "lag": "akse", "stiplet": True})
@@ -982,6 +989,38 @@ class Tegning:
             self._pset(a, "ViddeArch_Snitt", {"P1": f"{p1[0]:.4f},{p1[1]:.4f}", "P2": f"{p2[0]:.4f},{p2[1]:.4f}", "Dybde": float(dybde)})
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
+
+    def _situasjon_i_fasade(self, o, u, se, tz, rekkevidde=60.0):
+        """Nabobygg og eiendomsgrense i fasaden, som søknadstegninger viser dem: nabobyggets silhuett (fra terreng til
+        mønehøyden) stiplet med navn og høyde, og eiendomsgrensen som loddrette strek-prikk-linjer ved tomtens ytterkanter."""
+        prim = []
+        try:
+            sit = self.situasjon()
+        except Exception:
+            return prim
+        s_ = lambda q: float((np.array([q[0], q[1], 0.0]) - o) @ u)
+        d_ = lambda q: float((np.array([q[0], q[1], 0.0]) - o) @ se)
+        for nb in sit.get("nabobygg") or []:
+            pts = nb.get("punkter") or []
+            if len(pts) < 3 or nb.get("hoyde") in (None, ""):
+                continue
+            if max(abs(d_(q)) for q in pts) > rekkevidde:
+                continue
+            h = float(nb["hoyde"])
+            a, b = min(s_(q) for q in pts), max(s_(q) for q in pts)
+            for p_, q_ in (((a, tz), (a, h)), ((a, h), (b, h)), ((b, h), (b, tz))):
+                prim.append({"t": "linje", "a": p_, "b": q_, "lag": "projeksjon", "stiplet": True})
+            navn = (nb.get("navn") or "Nabobygg").strip()
+            prim.append({"t": "tekst", "p": ((a + b) / 2, h + 0.4), "tekst": f"{navn}  {self.kotetekst(h, 'møne')}", "h": 2.2, "lag": "tekst"})
+        for g in sit.get("grense") or []:
+            pts = g.get("punkter") or []
+            if len(pts) < 2:
+                continue
+            ss = [s_(q) for q in pts]
+            for x in (min(ss), max(ss)):
+                prim.append({"t": "linje", "a": (x, tz - 0.8), "b": (x, tz + 3.0), "lag": "snittlinje", "strekprikk": True})
+                prim.append({"t": "tekst", "p": (x, tz + 3.4), "tekst": "Eiendomsgrense", "h": 2.0, "lag": "maal"})
+        return prim
 
     MARKORTYPER = ("iso", "kort", "sirkel")
 
@@ -1230,9 +1269,19 @@ class Tegning:
 
     # ---------------------------------------------------------------- SVG
     @staticmethod
-    def _grenser(prim):
+    def _grenser(prim, skala=None):
+        """Yttergrensen til tegningen i modellmål. Med målestokk tas tekstenes bredde og høyde med (anslått ut fra antall tegn),
+        så tekst ytterst ikke blir kuttet på arket."""
         xs, ys = [], []
         for p in prim:
+            if p["t"] == "tekst" and skala:
+                h = float(p.get("h", 2.5)) * float(skala) / 1000.0
+                w = len(str(p.get("tekst", ""))) * h * 0.58
+                x, y = float(p["p"][0]), float(p["p"][1]) - float(p.get("dy", 0)) * float(skala) / 1000.0
+                a = p.get("anker")
+                xa, xb = (x, x + w) if a == "start" else (x - w, x) if a == "end" else (x - w / 2, x + w / 2)
+                xs += [xa, xb]; ys += [y - h * 0.3, y + h]
+                continue
             if p["t"] == "flate":
                 for x, y in p["ytre"]:
                     xs.append(x); ys.append(y)
@@ -1313,7 +1362,7 @@ class Tegning:
         felt = felt or {}
         W, H = ARK.get(format, ARK["A3"])
         prim = tegning["prim"]
-        x0, y0, x1, y1 = self._grenser(prim)
+        x0, y0, x1, y1 = self._grenser(prim, skala)
         k = 1000.0 / skala
         tb_w = 180
         _fylt = any(felt.get(k) for k in ("tiltak", "adresse", "gnrbnr", "tiltakshaver", "ansvarlig", "vedlegg"))

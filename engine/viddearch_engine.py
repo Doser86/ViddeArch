@@ -67,7 +67,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.42.0"
+VERSJON = "0.43.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1175,8 +1175,8 @@ def h_tegn_svg(a):
     t = M.tegn({**a["tegning"], "skala": a.get("skala", 100)})
     if a.get("ark"):
         return {"svg": M.svg_ark(t, a.get("skala", 100), a.get("format", "A3"), M.tittelfelt(a["tegning"], a.get("felt"))), "navn": t["navn"]}
-    x0, y0, x1, y1 = M._grenser(t["prim"])
     skala = a.get("skala", 100)
+    x0, y0, x1, y1 = M._grenser(t["prim"], skala)
     k = 1000.0 / skala
     marg = 10
     W, H = (x1 - x0) * k + 2 * marg, (y1 - y0) * k + 2 * marg
