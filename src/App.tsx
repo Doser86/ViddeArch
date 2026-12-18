@@ -2059,7 +2059,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const [konstruksjon, settKonstruksjon] = useState<"hele" | "kjerne">("hele");
   const [markor, settMarkor] = useState("iso");
   const [dmarkor, settDmarkor] = useState("sirkel");
-  useEffect(() => { motor("markorer").then((r: any) => { settMarkor(r.snitt); settDmarkor(r.detalj || "sirkel"); }).catch(() => {}); }, [motor, status?.sti]);
+  const [hoydemaal, settHoydemaal] = useState(false);
+  useEffect(() => { motor("markorer").then((r: any) => { settMarkor(r.snitt); settDmarkor(r.detalj || "sirkel"); settHoydemaal(!!r.hoydemaal); }).catch(() => {}); }, [motor, status?.sti]);
   const [velgDetalj, settVelgDetalj] = useState(false);
   const detaljStart = useRef<null | { x: number; y: number }>(null);
   const [detaljRamme, settDetaljRamme] = useState<null | { x: number; y: number; w: number; h: number }>(null);
@@ -2174,6 +2175,7 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
           <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer (som ArchiCAD), eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="sirkel">{t("Sirkel")}</option><option value="boble">{t("Boble med arknummer")}</option><option value="merkelapp">{t("Merkelapp")}</option></select></label>
+          <label className="va-hake" title={t("Som ArchiCADs automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.")}><input type="checkbox" checked={hoydemaal} onChange={async (e) => { const v = e.target.checked; settHoydemaal(v); await kjor("settMarkorer", { hoydemaal: v }); settOppfrisk((x: number) => x + 1); }} />{t("Høydemål")}</label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
           <span className="va-skille" />

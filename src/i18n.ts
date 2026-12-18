@@ -1724,6 +1724,8 @@ const O: Record<string, [string, string, string]> = {
   "Fant ingen løp å sette rekkverk på": ["No flights found to put a railing on", "Keine Läufe für ein Geländer gefunden", "Nie znaleziono biegów na balustradę"],
   "Trappen har ikke rekkverk": ["The stair has no railing", "Die Treppe hat kein Geländer", "Schody nie mają balustrady"],
   "Ukjent fylling for rekkverket": ["Unknown railing infill", "Unbekannte Geländerfüllung", "Nieznane wypełnienie balustrady"],
+  "Som ArchiCADs automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.": ["Like ArchiCAD's automatic dimensions: one dimension chain in elevations and sections with terrain, storeys, sill and head of windows and doors, eaves and ridge, and the total height. Applies to the whole project.", "Wie die automatische Bemaßung in ArchiCAD: eine Maßkette in Ansichten und Schnitten mit Gelände, Geschossen, Brüstung und Sturz von Fenstern und Türen, Traufe und First sowie der Gesamthöhe. Gilt für das ganze Projekt.", "Jak automatyczne wymiary w ArchiCAD: jeden łańcuch wymiarów w elewacjach i przekrojach z terenem, kondygnacjami, parapetem i nadprożem okien i drzwi, okapem i kalenicą oraz wysokością całkowitą. Dotyczy całego projektu."],
+  "Høydemål": ["Height dimensions", "Höhenmaße", "Wymiary wysokości"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

@@ -955,6 +955,8 @@ class Tegning:
                     prim.append({"t": "linje", "a": (xh + 0.6, z), "b": (xh + 2.5, z), "lag": "maal"})
                     prim.append({"t": "kotemerke", "p": (xh + 2.0, z), "lag": "maal"})
                     prim.append({"t": "tekst", "p": (xh + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
+            if not klipp and self.markorinnstillinger().get("hoydemaal"):
+                prim += self._hoydemaalkjede(nett, dyp, tilvis, kutt, x0, tz)
             for rn in pinfo.get("referansenivaer") or []:
                 y = float(rn["z"])
                 prim.append({"t": "linje", "a": (x0 - 2.5, y), "b": (x1 + 0.6, y), "lag": "akse", "stiplet": True})
@@ -969,6 +971,45 @@ class Tegning:
             prim = self._klipp_x(prim, 0.0, float(L))
             prim += self._oppriss_ramme(float(L), klipp)
         return {"prim": prim, "navn": navn, "type": "snitt" if kutt else ("oppriss" if klipp else "fasade")}
+
+    def _hoydemaalkjede(self, nett, dyp, tilvis, kutt, x0, tz):
+        """Automatiske høydemål (som ArchiCADs automatiske mål i fasader og snitt): én kjede med terreng, etasjer,
+        brystning og overkant av vinduer og dører, gesims og møne – og totalhøyden utenfor."""
+        z = [tz] + [s["kote"] for s in self.etasjer() if s["kote"] > tz - 3.5]
+        vegg_d = [float(dyp(v).min()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith(("IfcWall", "IfcCurtainWall"))]
+        foran = min(vegg_d) if vegg_d else 0.0
+        for _, (kl, v, f, el) in nett.items():
+            if not len(f) or not kl.startswith(("IfcWindow", "IfcDoor")):
+                continue
+            dd = dyp(v)
+            if kutt and not (dd.min() < 0 < dd.max()):
+                continue
+            if not kutt and dd.min() > foran + 0.8:
+                continue  # bare åpningene i fasaden nærmest (ikke dem i bakveggene)
+            # brystning og overkant fra selve dør-/vindusåpningen (ikke gerikt og sålbenk)
+            try:
+                zb = self.tilm(upl.get_local_placement(el.ObjectPlacement)[2][3])
+                z += [zb, zb + self.tilm(el.OverallHeight)] if el.OverallHeight else [float(v[:, 2].min()), float(v[:, 2].max())]
+            except Exception:
+                z += [float(v[:, 2].min()), float(v[:, 2].max())]
+        topp = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith(("IfcWall", "IfcRoof", "IfcChimney"))]
+        if topp:
+            z.append(max(topp))
+        zv = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith("IfcWall")]
+        if zv:
+            z.append(max(zv))
+        nivaa = []
+        for q in sorted(z):
+            if not nivaa or q - nivaa[-1] > 0.01:
+                nivaa.append(q)
+        if len(nivaa) < 2:
+            return []
+        xk = x0 - 4.8  # utenfor etasjekotene til venstre
+        prim = []
+        for a, b in zip(nivaa, nivaa[1:]):
+            prim += self._maallinje((xk, a), (xk, b), (xk - 0.01, a))
+        prim += self._maallinje((xk, nivaa[0]), (xk, nivaa[-1]), (xk - 0.8, nivaa[0]))
+        return prim
 
     def _fri_hoyde_og_takvinkel(self, kuttfelt, o, u):
         """Det kommunene krever i snitt: fri høyde i hver etasje (OK ferdig gulv til UK himling, ellers UK dekke over)
@@ -1201,9 +1242,10 @@ class Tegning:
         d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer") or {} if self.f is not None else {}
         snitt = d.get("Snitt") if d.get("Snitt") in self.MARKORTYPER else "iso"
         detalj = d.get("Detalj") if d.get("Detalj") in self.DETALJTYPER else "sirkel"
-        return {"snitt": snitt, "typer": list(self.MARKORTYPER), "detalj": detalj, "detaljtyper": list(self.DETALJTYPER)}
+        return {"snitt": snitt, "typer": list(self.MARKORTYPER), "detalj": detalj, "detaljtyper": list(self.DETALJTYPER),
+                "hoydemaal": bool(d.get("Hoydemaal", False))}
 
-    def sett_markorer(self, snitt=None, detalj=None):
+    def sett_markorer(self, snitt=None, detalj=None, hoydemaal=None):
         if snitt is not None and snitt not in self.MARKORTYPER:
             raise ValueError("Ukjent markørtype")
         if detalj is not None and detalj not in self.DETALJTYPER:
@@ -1215,6 +1257,8 @@ class Tegning:
                 ny["Snitt"] = snitt
             if detalj is not None:
                 ny["Detalj"] = detalj
+            if hoydemaal is not None:
+                ny["Hoydemaal"] = bool(hoydemaal)
             self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Markorer", ny)
             return self.markorinnstillinger(), set()
         return self.kjor(fn)[0]

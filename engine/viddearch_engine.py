@@ -107,7 +107,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.105.0"
+VERSJON = "0.106.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1611,7 +1611,7 @@ KOMMANDOER = {
     "endreAnnotasjon": lambda a: {**M.endre_annotasjon(a["id"], a.get("tekst"), a.get("punkter")), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "slettAnnotasjon": lambda a: (M.slett([a["id"]]), {"annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()})[1],
     "markorer": lambda a: M.markorinnstillinger(),
-    "settMarkorer": lambda a: {**M.sett_markorer(a.get("snitt"), a.get("detalj")), "status": M.status()},
+    "settMarkorer": lambda a: {**M.sett_markorer(a.get("snitt"), a.get("detalj"), a.get("hoydemaal")), "status": M.status()},
     "nyttSnitt": lambda a: {**M.lagre_snitt(a["navn"], a["p1"], a["p2"], a.get("dybde", 50.0), a.get("art", "snitt")), "tegninger": M.tegninger(), "status": M.status()},
     "underlag": lambda a: M.underlag(a["sti"]),
     "kanDwg": lambda a: {"dwg": M.dxf2dwg_sti() is not None},
