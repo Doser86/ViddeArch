@@ -339,3 +339,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.176.0) Himlingslekter (lekter eller lydbøyler) på tvers av bjelkene under bjelkelaget, fra sjiktet i dekketypen (f.eks. etasjeskille med lydhimling). Med i kapplista.
 - ✓ (0.176.1) Takstoler: overgurten trekkes inn ved takfoten så hjørnet ikke stikker ut av takkanten.
 - ✓ (0.177.0) Kapplista til Excel (.xlsx) med egne ark for kappliste, bestilling i handelslengder, plater og isolasjon – laget med vår egen Excel-skriver.
+- ✓ (0.178.0) Bjelkelag: «Snu spennretningen» i egenskapene til dekket – bjelkene kan gå den lange veien når de skal ligge på andre opplegg. Valget huskes når dekket endres.

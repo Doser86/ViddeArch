@@ -58,7 +58,7 @@ class Bjelkelag:
         if not a:
             return None
         d = uel.get_pset(a[0], PSET) or {}
-        return {"cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
+        return {"roter": bool((uel.get_pset(dekke, PSET) or {}).get("Roter")), "cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
 
     def _dekkeflate(self, dekke):
         """(omriss i plan med hull, kote for oversiden) fra 3D-formen."""
@@ -101,6 +101,8 @@ class Bjelkelag:
         s1 = np.array(mr[1]) - np.array(mr[0])
         s2 = np.array(mr[2]) - np.array(mr[1])
         kort, lang = (s1, s2) if np.linalg.norm(s1) <= np.linalg.norm(s2) else (s2, s1)
+        if (uel.get_pset(dekke, PSET) or {}).get("Roter"):
+            kort, lang = lang, kort  # brukeren har snudd spennretningen
         opp2 = kort / np.linalg.norm(kort)   # langs bjelkene
         u2 = lang / np.linalg.norm(lang)      # c/c-retningen
         if max(np.linalg.norm(s1), np.linalg.norm(s2)) > 200:
@@ -233,7 +235,7 @@ class Bjelkelag:
         except Exception:
             return ""
 
-    def bjelkelag(self, dekke_id, cc=None):
+    def bjelkelag(self, dekke_id, cc=None, roter=None):
         d = self.f.by_guid(dekke_id)
         if not d.is_a("IfcSlab"):
             raise ValueError("Velg et dekke")
@@ -241,6 +243,8 @@ class Bjelkelag:
             raise ValueError("Bjelkene må stå mellom 300 og 1200 mm fra hverandre")
 
         def fn():
+            if roter is not None:
+                self._pset(d, PSET, {"Roter": bool(roter)})
             b, res = self._bygg_bjelkelag(d, cc)
             self._pset(d, PSET, {"Av": False})
             return res, b

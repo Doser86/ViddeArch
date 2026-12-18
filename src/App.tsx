@@ -3694,7 +3694,8 @@ function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?
       <div className="va-rad"><span>{d.dimensjon} · {d.bjelker} {t("bjelker")} · {d.vekslinger} {t("vekslinger")} · {n(d.lopemeter)} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("bjelkelag", { id, cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
-      <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></>}
+      <div className="va-rad"><button onClick={() => kjor("bjelkelag", { id, roter: !(d as any).roter })}>{t("Snu spennretningen")}</button>
+      <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></div></>}
   </>;
 }
 

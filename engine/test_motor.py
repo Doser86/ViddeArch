@@ -821,3 +821,8 @@ M.kappliste_excel(_kx)
 import zipfile as _zf
 assert "xl/worksheets/sheet1.xml" in _zf.ZipFile(_kx).namelist()
 print("Kappliste Excel ok")
+_rd = M.dekke([(1900, 0), (1908, 0), (1908, 4), (1900, 4)], M.status()["etasjer"][0]["id"], _sty["Trebjelkelag 250"])[0]["id"]
+_b0 = M.bjelkelag_data(M.f.by_guid(_rd))["bjelker"]
+M.bjelkelag(_rd, None, True)
+assert M.bjelkelag_data(M.f.by_guid(_rd))["roter"] and M.bjelkelag_data(M.f.by_guid(_rd))["bjelker"] < _b0, "snudd: færre, lengre bjelker"
+print("Snu bjelkelag ok")
