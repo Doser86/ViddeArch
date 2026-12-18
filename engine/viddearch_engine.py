@@ -83,6 +83,7 @@ from oppriss_markor import OpprissMarkor  # noqa: E402
 from profiler import Profiler  # noqa: E402
 from komplekse_profiler import KompleksProfil  # noqa: E402
 from fall import Fall  # noqa: E402
+from skyggediagram import Skyggediagram  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -93,7 +94,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.80.1"
+VERSJON = "0.81.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -116,7 +117,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1467,6 +1468,8 @@ KOMMANDOER = {
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "maal3d": lambda a: M.maal_3d(),
+    "skyggeinnstillinger": lambda a: M.skyggeinnstillinger(),
+    "settSkyggeinnstillinger": lambda a: M.sett_skyggeinnstillinger(a["dato"], a.get("tider") or [], a.get("aktiv", True)),
     "fallMotSluk": lambda a: med_geometri(M.fall_mot_sluk(a.get("punkt"), a["sluk"], a["etasje"], a.get("dusj"), a.get("fallDusj", 1 / 50), a.get("fallRom", 1 / 100), a.get("tykkelseSluk", 0.01))),
     "endreFall": lambda a: med_geometri(M.endre_fall(a["id"], a.get("fallDusj"), a.get("fallRom"), a.get("tykkelseSluk"))),
     "kompleksProfiler": lambda a: M.komplekse_profiler(a.get("bruk")),

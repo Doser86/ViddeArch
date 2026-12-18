@@ -419,3 +419,22 @@ export function Profilbehandler({ motor, kjor, lukk, ferdig }: { motor: (c: stri
     </Ramme>
   );
 }
+
+// ---------- Skyggediagram sett ovenfra (tegning som kan legges på ark) ----------
+export function Skyggedialog({ motor, kjor, lukk }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+  const [dato, settDato] = useState(`${new Date().getFullYear()}-03-20`);
+  const [tider, settTider] = useState<number[]>([9, 12, 15, 18]);
+  useEffect(() => { motor("skyggeinnstillinger", {}).then((r: any) => { const v = r?.ok ? r.result : r; if (v?.dato) { settDato(v.dato); settTider(v.tider); } }).catch(() => {}); }, []);
+  const aar = dato.slice(0, 4);
+  const snarvei = (md: string) => settDato(`${aar}-${md}`);
+  const lagre = async () => { const r = await kjor("settSkyggeinnstillinger", { dato, tider, aktiv: true }); if (r) lukk(); };
+  return (
+    <Ramme tittel={t("Skyggediagram på ark")} lukk={lukk} bredde={520}>
+      <p className="va-tom">{t("Skyggene bygget kaster på bakken, sett ovenfra, for valgte klokkeslett. Tegningen kommer under Tegninger og kan legges på ark sammen med situasjonsplanen. Posisjon og sann nord hentes fra prosjektinformasjonen.")}</p>
+      <label>{t("Dato")}<input type="date" value={dato} onChange={(e) => settDato(e.target.value)} /></label>
+      <div className="va-rad"><button onClick={() => snarvei("03-20")}>{t("Vårjevndøgn")}</button><button onClick={() => snarvei("06-21")}>{t("Sankthans")}</button><button onClick={() => snarvei("09-22")}>{t("Høstjevndøgn")}</button><button onClick={() => snarvei("12-21")}>{t("Vintersolverv")}</button></div>
+      <div className="va-rad" style={{ flexWrap: "wrap" }}>{[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((h) => <label key={h} className="va-avkryss"><input type="checkbox" checked={tider.includes(h)} onChange={(e) => settTider(e.target.checked ? [...tider, h].sort((a, b) => a - b) : tider.filter((x) => x !== h))} />{String(h).padStart(2, "0")}:00</label>)}</div>
+      <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!tider.length} onClick={lagre}>{t("Lag skyggediagram")}</button></div>
+    </Ramme>
+  );
+}

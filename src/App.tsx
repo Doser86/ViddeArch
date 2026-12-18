@@ -8,7 +8,7 @@ import { solposisjon, solretning } from "./sol";
 import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
 import { Mm } from "./mmfelt";
 const imperialNaa = () => imperialNaaV;
-import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando, Profilbehandler } from "./dialoger2";
+import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando, Profilbehandler, Skyggedialog } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -352,6 +352,7 @@ export default function App() {
   };
   useEffect(() => { if (verktoy === "bilde") { if (tf.current) tf.current.bildeAspekt = param.bildeAspekt || 1; if (!param.bildeData) velgBilde(); } }, [verktoy]);
   useEffect(() => { if (tf.current) tf.current.fallDusj = !!param.fallMedDusj; }, [param.fallMedDusj]);
+  const [skyggeDlg, settSkyggeDlg] = useState(false);
   const [profbeh, settProfbeh] = useState(false);
   const [kompProf, settKompProf] = useState<{ navn: string; bruk: string[] }[]>([]);
   const hentKompProf = async () => { try { const r = await window.vidde.motor("kompleksProfiler", {}); if (r.ok) settKompProf(r.result as any); } catch { /* */ } };
@@ -1116,6 +1117,7 @@ export default function App() {
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
+      { navn: t("Skyggediagram på ark …"), av: !status, gjor: () => settSkyggeDlg(true) },
       { navn: t("Mål fra planen i 3D"), haket: maalI3d, gjor: () => { const v = !maalI3d; settMaalI3d(v); try { localStorage.setItem("va-maal3d", v ? "1" : "0"); } catch { /* */ } } },
       { navn: t("Vis skjulte operatorer"), haket: visOp, gjor: () => { settVisOp(!visOp); tf.current?.settVisOperatorer(!visOp); } },
       { navn: t("Vis etasjen under (konturer)"), haket: spok === "under", gjor: () => settSpok(spok === "under" ? "av" : "under") },
@@ -1645,6 +1647,7 @@ export default function App() {
       )}
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
+      {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
       {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
       {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => settTypebeh(null)} />}
       {multi && (() => {

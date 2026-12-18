@@ -1309,6 +1309,12 @@ class Tegning:
         except Exception:
             pass
         try:
+            if self.skyggeinnstillinger()["aktiv"]:
+                st = self.skyggeinnstillinger()
+                ut.append({"id": "skyggediagram", "type": "skygge", "navn": "Skyggediagram " + "–".join(st["dato"].split("-")[::-1]).replace("–", ".")})
+        except Exception:
+            pass
+        try:
             ut += self.detalj_defs()
         except Exception:
             pass
@@ -1467,6 +1473,8 @@ class Tegning:
             boks = def_["boks"]
             prim = [p for p in self._klipp(t["prim"], boks) if not p.get("detaljmerke")]
             return {**t, "prim": prim, "navn": def_.get("navn", "Detalj")}
+        if def_["type"] == "skygge":
+            return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":
             return self.tegn_plan(def_["etasje"], def_.get("kutt", 1.2), def_.get("automaal", True), def_.get("renovering", ""), sjikt=sjikt)
         ekstra = [] if def_.get("_uten_2d") else self._visning_prim(def_.get("id"))
@@ -1553,9 +1561,12 @@ class Tegning:
                 for h in p.get("hull") or []:
                     d += "M" + "L".join(f"{X(x):.3f},{Y(y):.3f}" for x, y in h) + "Z"
                 fyll = p.get("fyll") or "none"
-                strek = "none" if p.get("strek0") else farge
+                strek = "none" if p.get("strek0") else (p.get("strek") or farge)
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
-                ut.append(f'<path d="{d}" fill="{fyll}" fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"{st}/>')
+                op = f' fill-opacity="{float(p["opasitet"]):.2f}"' if p.get("opasitet") is not None else ""
+                if p.get("opasitet") is not None and not p.get("strek"):
+                    strek = "none"
+                ut.append(f'<path d="{d}" fill="{fyll}"{op} fill-rule="evenodd" stroke="{strek}" stroke-width="{w}" stroke-linejoin="round"{st}/>')
             elif p["t"] == "linje":
                 st = ' stroke-dasharray="1.6 1"' if p.get("stiplet") else ""
                 if p.get("strekprikk"):
@@ -1593,7 +1604,7 @@ class Tegning:
                     ut.append(f'<rect x="{x - bw / 2:.3f}" y="{y - h * 0.75:.3f}" width="{bw:.3f}" height="{h * 1.5:.3f}" rx="0.4" fill="#fff" stroke="{farge}" stroke-width="0.18"/>')
                     ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{h}" text-anchor="middle" dominant-baseline="central" fill="{farge}">{html.escape(str(p["tekst"]))}</text>')
                     return
-                ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
+                ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{p.get("farge") or farge}"{rot}>{html.escape(str(p["tekst"]))}</text>')
 
     def _skalastav(self, skala, x, y):
         """Grafisk målestokk (som ArchiCADs målestokklinjal): fire felt annenhver svart, i meter eller fot."""
@@ -1724,13 +1735,7 @@ class Tegning:
             innhold += (f'<g transform="rotate({-nv:.2f} {nx} {ny})"><circle cx="{nx}" cy="{ny}" r="7" fill="none" stroke="#111" stroke-width="0.3"/>'
                         f'<path d="M{nx},{ny - 6.5} L{nx + 2.6},{ny + 4} L{nx},{ny + 2.4} L{nx - 2.6},{ny + 4} Z" fill="#111"/>'
                         f'<text x="{nx}" y="{ny - 8.2}" font-size="3" text-anchor="middle" fill="#111">N</text></g>')
-        # målestokklinje
-        ml = 5 * k  # 5 meter
-        sk = [f'<g font-size="2" fill="#111"><rect x="{venstre}" y="{H - marg - 6}" width="{ml}" height="1.5" fill="none" stroke="#111" stroke-width="0.25"/>'
-              f'<rect x="{venstre}" y="{H - marg - 6}" width="{ml / 5}" height="1.5" fill="#111"/>'
-              f'<rect x="{venstre + 2 * ml / 5}" y="{H - marg - 6}" width="{ml / 5}" height="1.5" fill="#111"/>'
-              f'<rect x="{venstre + 4 * ml / 5}" y="{H - marg - 6}" width="{ml / 5}" height="1.5" fill="#111"/>'
-              f'<text x="{venstre}" y="{H - marg - 7}">0</text><text x="{venstre + ml}" y="{H - marg - 7}" text-anchor="middle">5 m</text></g>']
+        sk = []  # den grafiske målestokken (meter eller fot) tegnes med tittelfeltet
         return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}" '
                 f'data-ox="{ox:.4f}" data-oy="{oy:.4f}" data-k="{k:.6f}" font-family="Inter, DejaVu Sans, sans-serif">'
                 f'<rect width="{W}" height="{H}" fill="#fff"/>'

@@ -141,7 +141,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Sol og skygge (Vis-menyen): dato (snarveier for jevndøgn, sankthans, vintersolverv), klokkeslett, bredde-/lengdegrad (lagres i prosjektet og som IfcSite RefLatitude/RefLongitude), sann nord fra prosjektinformasjonen
 - [x] Skyggediagram: lagrer bilder av 3D-visningen for valgte klokkeslett
 - [x] Forskyv alle kanter på dekker, rom, himlinger, tak og terreng (hurtigmeny)
-- [ ] Skyggediagram sett ovenfra med situasjonsplan på ark
+- [x] (0.81.0) Skyggediagram sett ovenfra (Vis → Skyggediagram på ark …): skyggene på bakken for valgte klokkeslett, i hver sin farge, med fotavtrykk og nordpil; legges på ark som andre tegninger.
 
 ## Feil funnet underveis (0.63.0)
 - ✓ Utsiden av vegger kunne vises med innvendig materiale (gips) og innsiden med kledning i 3D – fargen ble valgt etter flatens retning, ikke hvor sjiktet ligger. Nå bestemmes materialet av sjiktets plassering.
