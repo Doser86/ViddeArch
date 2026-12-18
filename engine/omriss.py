@@ -269,3 +269,100 @@ class Omriss:
         pts[i] = ni if ni is not None else a0
         pts[j] = nj if nj is not None else a1  # nabokantene beholder retningen sin, som i ArchiCAD
         return self.endre_omriss(gid, [p.tolist() for p in pts])
+
+
+def _sirkel3(a, b, c):
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-12:
+        return None
+    ux = ((a @ a) * (b[1] - c[1]) + (b @ b) * (c[1] - a[1]) + (c @ c) * (a[1] - b[1])) / d
+    uy = ((a @ a) * (c[0] - b[0]) + (b @ b) * (a[0] - c[0]) + (c @ c) * (b[0] - a[0])) / d
+    m = np.array([ux, uy])
+    return m, float(np.linalg.norm(a - m))
+
+
+def finn_buer(om, tol=0.003, min_biter=3):
+    """Buer i et omriss som er delt i rette biter: løp av minst min_biter korte kanter der hjørnene ligger på samme sirkel.
+    Gir (første hjørne, siste hjørne, senter, radius) med indekser i omrisset."""
+    P = [np.array(p, float) for p in om]
+    n = len(P)
+    if n < 5:
+        return []
+    ut = []
+    brukt = set()
+    i = 0
+    while i < n:
+        if i in brukt:
+            i += 1
+            continue
+        best = None
+        for j in range(i + min_biter, i + n - 1):
+            idx = [(i + k) % n for k in range(j - i + 1)]
+            s = _sirkel3(P[idx[0]], P[idx[len(idx) // 2]], P[idx[-1]])
+            if s is None:
+                break
+            m, r = s
+            if r > 1000 or any(abs(float(np.linalg.norm(P[q] - m)) - r) > tol for q in idx):
+                break
+            if max(float(np.linalg.norm(P[idx[k + 1]] - P[idx[k]])) for k in range(len(idx) - 1)) > 0.6:
+                break
+            best = (idx[0], idx[-1], m, r, len(idx))
+        if best:
+            ut.append({"fra": best[0], "til": best[1], "senter": [float(best[2][0]), float(best[2][1])], "radius": best[3]})
+            for k in range(best[4]):
+                brukt.add((best[0] + k) % n)
+            i = i + best[4] - 1
+        else:
+            i += 1
+    return ut
+
+
+class BueKantRadius:
+    def buede_kanter(self, gid):
+        el = self.f.by_guid(gid)
+        om = self.omriss_av(el)
+        return finn_buer(om) if om else []
+
+    def endre_kantradius(self, gid, nr, radius):
+        """Ny radius på bue nr. nr i omrisset; endepunktene står fast og buen bøyer samme vei som før."""
+        el = self.f.by_guid(gid)
+        om = self.omriss_av(el)
+        buer = finn_buer(om) if om else []
+        if not 0 <= int(nr) < len(buer):
+            raise ValueError("Fant ikke buen i omrisset")
+        b = buer[int(nr)]
+        a, e = np.array(om[b["fra"]], float), np.array(om[b["til"]], float)
+        L = float(np.linalg.norm(e - a))
+        R = float(radius)
+        if R < L / 2 - 1e-6:
+            raise ValueError(f"Radien må være minst halve korden ({round(L / 2 * 1000)} mm)")
+        # hvilken side buen bøyer mot, og om den er større enn en halvsirkel
+        n_ = len(om)
+        midt_idx = (b["fra"] + ((b["til"] - b["fra"]) % n_) // 2) % n_
+        q = np.array(om[midt_idx], float)
+        u = (e - a) / L
+        nrm = np.array([-u[1], u[0]])
+        side = 1.0 if float((q - a) @ nrm) > 0 else -1.0
+        m_gml = np.array(b["senter"])
+        stor = float((m_gml - (a + e) / 2) @ nrm) * side > 0  # senteret på samme side som buen: større enn en halvsirkel
+        h = math.sqrt(max(R * R - (L / 2) ** 2, 0.0))
+        m = (a + e) / 2 - nrm * side * h * (-1.0 if stor else 1.0)
+        va = math.atan2(*(a - m)[::-1])
+        vb = math.atan2(*(e - m)[::-1])
+        sweep = (vb - va) % (2 * math.pi)
+        # sjekk at buen går gjennom riktig side
+        mid_v = va + sweep / 2
+        if float((m + R * np.array([math.cos(mid_v), math.sin(mid_v)]) - a) @ nrm) * side < 0:
+            sweep -= 2 * math.pi
+        biter = max(2, int(math.ceil(max(abs(sweep) * R / 0.15, abs(math.degrees(sweep)) / 5))))
+        nye = [[float(m[0] + R * math.cos(va + sweep * k / biter)), float(m[1] + R * math.sin(va + sweep * k / biter))] for k in range(1, biter)]
+        # bygg nytt omriss: behold alt utenfor buen
+        pts = []
+        k = b["til"]
+        while True:
+            pts.append(list(map(float, om[k])))
+            if k == b["fra"]:
+                break
+            k = (k + 1) % n_
+        pts += nye
+        return self.endre_omriss(gid, pts)

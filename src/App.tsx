@@ -2519,6 +2519,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+          {/IfcSlab|IfcSpace|IfcCovering|IfcRoof/.test(e.klasse) && !(e as any).fall && <BuedeKanter id={e.id} kjor={kjor} />}
           {(e as any).fall && <><h4>{t("Fall mot sluk")}</h4><Fallfelt id={e.id} d={(e as any).fall} kjor={kjor} /></>}
           {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
           {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
@@ -2551,6 +2552,15 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function BuedeKanter({ id, kjor }: { id: string; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [buer, settBuer] = useState<{ radius: number }[]>([]);
+  useEffect(() => { let av = false; window.vidde.motor("buedeKanter", { id }).then((r) => { if (!av && r.ok) settBuer(r.result as any); }); return () => { av = true; }; }, [id]);
+  if (!buer.length) return null;
+  return <>
+    <h4>{t("Buede kanter")}</h4>
+    {buer.map((b, i) => <div key={i} title={t("Endepunktene står fast; buen bøyer samme vei")}><span>{t("Radius bue {0}", i + 1)}</span><Lengde vedSlipp verdi={b.radius} sett={async (v) => { const r = await kjor("endreKantradius", { id, nr: i, radius: v }); if (r) { const n = await window.vidde.motor("buedeKanter", { id }); if (n.ok) settBuer(n.result as any); } }} /></div>)}
   </>;
 }
 function Fallfelt({ id, d, kjor }: { id: string; d: { fallDusj: number; fallRom: number; maks: number; dusj: any }; kjor: (c: string, a?: unknown) => Promise<any> }) {
