@@ -282,6 +282,23 @@ export class Tegneflate {
   }
 
   // ---------- modus og etasje ----------
+  /** Kameraet som kan lagres i en visning og settes tilbake. */
+  kameraTilstand() {
+    return this.modus === "3d"
+      ? { modus: "3d", pos: this.perspektiv.position.toArray(), mal: this.kontroll3d.target.toArray(), fov: this.perspektiv.fov }
+      : { modus: "plan", pos: this.orto.position.toArray(), mal: this.kontrollPlan.target.toArray(), zoom: this.orto.zoom };
+  }
+  settKameraTilstand(k: any) {
+    if (!k) return;
+    if (k.modus === "3d") {
+      this.settModus("3d"); this.perspektiv.position.fromArray(k.pos); if (k.fov) this.perspektiv.fov = k.fov; this.perspektiv.updateProjectionMatrix();
+      this.kontroll3d.target.fromArray(k.mal); this.kontroll3d.update();
+    } else {
+      this.settModus("plan"); this.orto.position.fromArray(k.pos); if (k.zoom) this.orto.zoom = k.zoom; this.orto.updateProjectionMatrix();
+      this.kontrollPlan.target.fromArray(k.mal); this.kontrollPlan.update();
+    }
+    this.rendre();
+  }
   settModus(m: "plan" | "3d") {
     this.modus = m;
     this.scene.background = m === "3d" ? this.himmel : null;

@@ -39,10 +39,10 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ☐ Nabobygg og eiendomsgrense i fasader; materialetiketter i fasader
 
 ## 4. Visning
-- ☐ Kamera og lagrede 3D-utsnitt
+- ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
 - ◐ Snittboks i 3D (kutteplan finnes for plan, ikke fri snittboks i 3D)
 - ☐ Delvis visning av konstruksjon (bare kjerne / uten kledning), som ArchiCADs Partial Structure Display
-- ☐ Lagrede visninger (etasje + lagkombinasjon + pennsett + målestokk), som ArchiCADs View Map
+- ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
 - ✓ (0.16.0) «Lagre som favoritt» brukte window.prompt, som ikke virker i Electron – knappen gjorde ingenting. Erstattet med egen dialog.

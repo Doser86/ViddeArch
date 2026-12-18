@@ -183,6 +183,7 @@ export default function App() {
   const [grafDialog, settGrafDialog] = useState(false);
   const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
   const [finnDialog, settFinnDialog] = useState(false);
+  const [visninger, settVisninger] = useState<any[]>([]);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
   const [importDialog, settImportDialog] = useState<null | { sti?: string | null }>(null);
   const [modulDialog, settModulDialog] = useState(false);
@@ -532,6 +533,7 @@ export default function App() {
     try { const r = await motor("annotasjoner", { etasje: etasjeRef.current }); tf.current.settAnnotasjoner(r.annotasjoner); } catch { /* ingen modell ennå */ }
   }, [motor]);
   useEffect(() => { hentAnnotasjoner(); }, [etasjeId, status, geoTeller, hentAnnotasjoner]);
+  useEffect(() => { motor("visninger").then((r) => settVisninger(r.visninger || [])).catch(() => settVisninger([])); }, [motor, status?.sti]);
   // Plantegningen (2D-symboler som på arket) hentes på nytt når modellen, etasjen eller kutthøyden endres
   useEffect(() => {
     if (!tf.current) return;
@@ -760,6 +762,24 @@ export default function App() {
       { navn: t("Render"), tast: "F7", haket: modus === "render", gjor: () => settModus("render") },
       { skille: true, navn: "" },
       { navn: t("Vis alt"), tast: "Ctrl+Shift+H", gjor: () => kommando("tilpass") },
+      { navn: t("Lagre visning …"), av: !status, gjor: () => settSporsmal({ tittel: t("Lagre visning"), tekst: t("Lagrer etasje, kamera, synlige lag og pennsett. Visningen følger prosjektfila."), verdi: "", ok: async (navn) => {
+        if (!navn.trim() || !tf.current) return;
+        const lag = await motor("lagliste").catch(() => null); const pen = await motor("pennsett").catch(() => null);
+        const r = await kjor("lagreVisning", { visning: { navn: navn.trim(), modus: tf.current.modus, etasje: etasjeId, kutt: kuttHoyde, kamera: tf.current.kameraTilstand(),
+          synligeLag: lag ? lag.lag.filter((l: any) => l.synlig).map((l: any) => l.navn) : null, pennsett: pen?.aktiv || null } });
+        if (r?.visninger) settVisninger(r.visninger);
+      } }) },
+      { navn: t("Visninger"), av: !visninger.length, under: [
+        ...visninger.map((v: any) => ({ navn: v.navn, gjor: async () => {
+          if (v.etasje) settEtasjeId(v.etasje);
+          if (typeof v.kutt === "number") settKuttHoyde(v.kutt);
+          if (v.synligeLag) { const lag = await motor("lagliste"); for (const l of lag.lag) { const skal = v.synligeLag.includes(l.navn); if (skal !== l.synlig) await kjor("settLaginnstilling", { navn: l.navn, synlig: skal }); } const ny = await motor("lagliste"); brukLag(ny.lag); }
+          if (v.pennsett) await kjor("settPennsett", { navn: v.pennsett });
+          settModus(v.modus === "3d" ? "3d" : "plan"); setTimeout(() => tf.current?.settKameraTilstand(v.kamera), 150);
+        } })),
+        { skille: true, navn: "" },
+        ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
+      ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
       { navn: t("Sporing"), haket: sporing, gjor: () => settSporing(!sporing) },
       { navn: t("Rutenett"), haket: rutenett, gjor: () => settRutenett(!rutenett) },
