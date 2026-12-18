@@ -74,21 +74,32 @@ class Vegetasjon:
         ut = [None] * len(P)
         if t is None or not len(P):
             return ut
-        mh = self._mesh(t)
-        if not mh:
-            return ut
-        V, F = mh
-        tri = V[F]                                  # (n, 3, 3)
-        a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
-        n = np.cross(b - a, c - a)
-        opp = n[:, 2] > 1e-9                        # bare flater som vender opp (overflaten)
-        a, b, c, n = a[opp], b[opp], c[opp], n[opp]
-        if not len(a):
-            return ut
-        v0, v1 = (c - a)[:, :2], (b - a)[:, :2]
-        d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1)
-        den = d00 * d11 - d01 * d01
-        den[np.abs(den) < 1e-15] = np.nan
+        # trekantene huskes til terrenget får ny form (ny representasjon), så mange oppslag etter hverandre går fort
+        try:
+            nokkel = tuple(r.id() for r in t.Representation.Representations) if t.Representation else ()
+        except Exception:
+            nokkel = None
+        hurtig = getattr(self, "_terreng_hurtig", None)
+        if hurtig is not None and nokkel is not None and hurtig[0] == (t.id(), nokkel):
+            a, b, c, v0, v1, d00, d01, d11, den = hurtig[1]
+        else:
+            mh = self._mesh(t)
+            if not mh:
+                return ut
+            V, F = mh
+            tri = V[F]                                  # (n, 3, 3)
+            a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+            n = np.cross(b - a, c - a)
+            opp = n[:, 2] > 1e-9                        # bare flater som vender opp (overflaten)
+            a, b, c = a[opp], b[opp], c[opp]
+            if not len(a):
+                return ut
+            v0, v1 = (c - a)[:, :2], (b - a)[:, :2]
+            d00 = (v0 * v0).sum(1); d01 = (v0 * v1).sum(1); d11 = (v1 * v1).sum(1)
+            den = d00 * d11 - d01 * d01
+            den[np.abs(den) < 1e-15] = np.nan
+            if nokkel is not None:
+                self._terreng_hurtig = ((t.id(), nokkel), (a, b, c, v0, v1, d00, d01, d11, den))
         for i, (x, y) in enumerate(P):
             v2 = np.array([x, y]) - a[:, :2]
             d02 = (v0 * v2).sum(1); d12 = (v1 * v2).sum(1)
@@ -181,7 +192,8 @@ class Vegetasjon:
             self._plasser_si(el, M)
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, "Vegetasjon", "plant", a["farge"])
-            self._pset(el, "ViddeArch_Vegetasjon", {"Art": art, "Hoyde": H, "Krone": K, **({"Lengde": float(lengde or 3.0)} if f == "hekk" else {})})
+            self._pset(el, "ViddeArch_Vegetasjon", {"Art": art, "Hoyde": H, "Krone": K, "Punkt": f"{x:.3f},{y:.3f}", "Retning": float(retning or 0.0),
+                                                    **({"Lengde": float(lengde or 3.0)} if f == "hekk" else {})})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 
@@ -228,24 +240,11 @@ FLATER = {
 
 
 class Terrengflater:
-    def terrengflate(self, punkter, etasje_id, art="gress", hoyde=None):
-        """Overflate på terrenget (gress, grus, asfalt, heller, fjell, sand, vann): følger terrenget, 20 mm over det.
-        hoyde (m) gir en flat flate i den høyden i stedet (f.eks. en terrasse eller et planert område)."""
+    def _terrengflate_mesh(self, pts, hoyde, kote):
+        """Flaten som mesh: følger terrenget 20 mm over (eller ligger flatt i hoyde), 50 mm tykk."""
         from shapely.geometry import Polygon, Point, MultiPoint
         from shapely import delaunay_triangles
-        if art not in FLATER:
-            raise ValueError("Ukjent type terrengflate")
-        pts = self._sjekk_omriss(punkter, "Flaten", 0.05)
         poly = Polygon(pts)
-        e, kote, eh = self._etasje_info(etasje_id)
-
-        hoyder = {}
-
-        def z(x, y):
-            if hoyde is not None:
-                return float(hoyde)
-            zt = hoyder.get((round(x, 6), round(y, 6)))
-            return (zt if zt is not None else kote) + 0.02
         alle = [(x, y) for x, y in list(poly.exterior.coords)[:-1]]
         x0, y0, x1, y1 = poly.bounds
         steg = max(0.5, max(x1 - x0, y1 - y0) / 24)
@@ -257,12 +256,19 @@ class Terrengflater:
                     alle.append((x, y))
                 y += steg
             x += steg
+        hoyder = {}
         if hoyde is None:
             try:
                 for (a_, b_), zt in zip(alle, self.terrenghoyder(alle)):
                     hoyder[(round(a_, 6), round(b_, 6))] = zt
             except Exception:
                 pass
+
+        def z(x, y):
+            if hoyde is not None:
+                return float(hoyde)
+            zt = hoyder.get((round(x, 6), round(y, 6)))
+            return (zt if zt is not None else kote) + 0.02
         tri = delaunay_triangles(MultiPoint(alle))
         idx = {(round(a, 6), round(b, 6)): i for i, (a, b) in enumerate(alle)}
         V = [[a, b, z(a, b)] for a, b in alle]
@@ -281,13 +287,22 @@ class Terrengflater:
         if not F:
             raise ValueError("Flaten ble for liten")
         n = len(V)
-        tyk = 0.05
-        V += [[a, b, c - tyk] for a, b, c in V]
+        V += [[a, b, c - 0.05] for a, b, c in V]
         F += [[f[0] + n, f[2] + n, f[1] + n] for f in list(F)]
         m_ = len(list(poly.exterior.coords)) - 1
         for i in range(m_):
             j = (i + 1) % m_
             F += [[i, i + n, j + n], [i, j + n, j]]
+        return V, F, poly.area
+
+    def terrengflate(self, punkter, etasje_id, art="gress", hoyde=None):
+        """Overflate på terrenget (gress, grus, asfalt, heller, fjell, sand, vann): følger terrenget, 20 mm over det.
+        hoyde (m) gir en flat flate i den høyden i stedet (f.eks. en terrasse eller et planert område)."""
+        if art not in FLATER:
+            raise ValueError("Ukjent type terrengflate")
+        pts = self._sjekk_omriss(punkter, "Flaten", 0.05)
+        e, kote, eh = self._etasje_info(etasje_id)
+        V, F, areal = self._terrengflate_mesh(pts, hoyde, kote)
         navn, kat, farge = FLATER[art]
 
         def fn():
@@ -295,7 +310,7 @@ class Terrengflater:
             if hasattr(el, "PredefinedType"):
                 el.PredefinedType = "USERDEFINED"
                 el.ObjectType = "TERRENGFLATE"
-            rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V], faces=[F])
+            rep = self._trimesh_rep(V, F)
             try:
                 API("style.assign_item_style", self.f, item=rep.Items[0], style=self._overflatestil(navn, farge, 0.15 if art == "vann" else 0.0))
             except Exception:
@@ -304,8 +319,148 @@ class Terrengflater:
             self._plasser_si(el, np.eye(4))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, navn, kat, farge)
-            self._pset(el, "ViddeArch_Terrengflate", {"Art": art, "Punkter": ";".join(f"{p[0]:.3f},{p[1]:.3f}" for p in pts), "Areal": float(poly.area)})
-            return {"id": el.GlobalId, "areal": round(poly.area, 2)}, {el.GlobalId}
+            self._pset(el, "ViddeArch_Terrengflate", {"Art": art, "Punkter": ";".join(f"{p[0]:.3f},{p[1]:.3f}" for p in pts), "Areal": float(areal),
+                                                      "Planert": "" if hoyde is None else f"{float(hoyde):.3f}"})
+            return {"id": el.GlobalId, "areal": round(areal, 2)}, {el.GlobalId}
+        return self.kjor(fn)
+
+    def _trimesh_rep(self, V, F):
+        """Trekantnett som IfcTriangulatedFaceSet: hele nettet i to lister i stedet for én IFC-enhet per flate.
+        Mye raskere å lage, lagre og angre for store nett som terreng (V i meter)."""
+        k = 1.0 / self.skala
+        pl = self.f.createIfcCartesianPointList3D([tuple(float(c) * k for c in v) for v in V])
+        fs = self.f.createIfcTriangulatedFaceSet(pl, None, True, [tuple(int(i) + 1 for i in f) for f in F], None)
+        return self.f.createIfcShapeRepresentation(self.body, "Body", "Tessellation", [fs])
+
+    def _bytt_mesh(self, el, V, F, stil=None):
+        rep = self._trimesh_rep(V, F)
+        for r in list(el.Representation.Representations if el.Representation else []):
+            if r.RepresentationIdentifier == "Body":
+                API("geometry.unassign_representation", self.f, product=el, representation=r)
+                API("geometry.remove_representation", self.f, representation=r)
+        if stil is not None:
+            try:
+                API("style.assign_item_style", self.f, item=rep.Items[0], style=stil)
+            except Exception:
+                pass
+        API("geometry.assign_representation", self.f, product=el, representation=rep)
+
+    def legg_paa_terrenget(self):
+        """Etter at terrenget er endret: flater som følger terrenget bygges på nytt, og trær og busker flyttes opp
+        eller ned så de står på bakken. Planerte flater ligger i ro."""
+        import ifcopenshell.util.placement as upl
+        berort = set()
+        for el in self.f.by_type("IfcGeographicElement"):
+            d = uel.get_pset(el, "ViddeArch_Terrengflate")
+            if d and not d.get("Planert"):
+                try:
+                    pts = [tuple(map(float, q.split(","))) for q in (d.get("Punkter") or "").split(";") if q]
+                    beh = self._beholder(el)
+                    kote = self._etasje_info(beh.GlobalId)[1] if beh is not None and beh.is_a("IfcBuildingStorey") else 0.0
+                    V, F, _ = self._terrengflate_mesh(pts, None, kote)
+                    navn, kat, farge = FLATER.get(d.get("Art"), FLATER["gress"])
+                    self._bytt_mesh(el, V, F, self._overflatestil(navn, farge, 0.15 if d.get("Art") == "vann" else 0.0))
+                    berort.add(el.GlobalId)
+                except Exception:
+                    pass
+            v = uel.get_pset(el, "ViddeArch_Vegetasjon")
+            if v:
+                mh = self._mesh(el)
+                if not mh:
+                    continue
+                vv = mh[0]
+                c = vv[:, :2].mean(axis=0)
+                zt = self.terrenghoyde(float(c[0]), float(c[1]))
+                if zt is None:
+                    continue
+                dz = zt - float(vv[:, 2].min())
+                if abs(dz) > 0.005:
+                    m = upl.get_local_placement(el.ObjectPlacement).copy()
+                    m[2][3] += dz / self.skala
+                    API("geometry.edit_object_placement", self.f, product=el, matrix=m, is_si=False)
+                    berort.add(el.GlobalId)
+        return berort
+
+    def endre_terrengflate(self, gid, art=None, planert=None, hoyde=None):
+        """Bytter type (gress, grus …) og/eller høyde på en terrengflate. planert=False: følger terrenget igjen."""
+        el = self.f.by_guid(gid)
+        d = uel.get_pset(el, "ViddeArch_Terrengflate")
+        if not d:
+            raise ValueError("Delen er ikke en terrengflate")
+        art = art or d.get("Art") or "gress"
+        if art not in FLATER:
+            raise ValueError("Ukjent type terrengflate")
+        if planert is None:
+            planert = bool(d.get("Planert"))
+        h = None
+        if planert:
+            h = float(hoyde) if hoyde is not None else (float(d.get("Planert")) if d.get("Planert") else 0.0)
+        pts = [tuple(map(float, q.split(","))) for q in (d.get("Punkter") or "").split(";") if q]
+        beh = self._beholder(el)
+        kote = self._etasje_info(beh.GlobalId)[1] if beh is not None and beh.is_a("IfcBuildingStorey") else 0.0
+        V, F, areal = self._terrengflate_mesh(pts, h, kote)
+        navn, kat, farge = FLATER[art]
+
+        def fn():
+            self._bytt_mesh(el, V, F, self._overflatestil(navn, farge, 0.15 if art == "vann" else 0.0))
+            el.Name = navn
+            try:
+                API("material.unassign_material", self.f, products=[el])
+            except Exception:
+                pass
+            self._sett_materiale(el, navn, kat, farge)
+            self._pset(el, "ViddeArch_Terrengflate", {"Art": art, "Planert": "" if h is None else f"{h:.3f}", "Areal": float(areal)})
+            return {"id": gid}, {gid}
+        return self.kjor(fn)
+
+    def endre_vegetasjon(self, gid, art=None, hoyde=None, krone=None):
+        """Bytter art, høyde eller kronediameter på et tre, en busk eller en hekk (lages på nytt på samme sted)."""
+        el = self.f.by_guid(gid)
+        d = uel.get_pset(el, "ViddeArch_Vegetasjon")
+        if not d:
+            raise ValueError("Delen er ikke et tre, en busk eller en hekk")
+        art = art or d.get("Art") or "lovtre"
+        punkt = d.get("Punkt")
+        if punkt:
+            p = [float(x) for x in str(punkt).split(",")[:2]]
+        else:
+            mh = self._mesh(el)
+            p = mh[0][:, :2].mean(axis=0).tolist() if mh else [0.0, 0.0]
+        beh = self._beholder(el)
+
+        def fn():
+            _r, b1 = self.slett([gid])
+            res, b2 = self.vegetasjon(p, beh.GlobalId, art, hoyde if hoyde else (None if art != d.get("Art") else d.get("Hoyde")),
+                                      krone if krone else (None if art != d.get("Art") else d.get("Krone")),
+                                      d.get("Lengde"), float(d.get("Retning") or 0.0))
+            return res, set(b1) | set(b2)
+        return self.kjor(fn)
+
+    def terrengdata(self):
+        el = self._terreng() if hasattr(self, "_terreng") else None
+        if el is None:
+            return {"finnes": False}
+        d = uel.get_pset(el, "ViddeArch_Terreng") or {}
+        pts = [list(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
+        om = [list(map(float, p.split(","))) for p in (d.get("Omriss") or "").split(";") if p]
+        return {"finnes": True, "id": el.GlobalId, "punkter": pts, "omriss": om, "tykkelse": float(d.get("Tykkelse") or 1.0)}
+
+    def sett_terrengpunkter(self, punkter, tykkelse=None):
+        """Bytter alle høydepunktene (x, y, z i m) og bygger terrenget på nytt; flater, trær og busker følger med."""
+        td = self.terrengdata()
+        if not td["finnes"]:
+            raise ValueError("Lag terrenget først (tegn omrisset med Terreng-verktøyet)")
+        pts = []
+        for p in punkter or []:
+            x, y, zz = (float(p[0]), float(p[1]), float(p[2]))
+            if not all(math.isfinite(q) for q in (x, y, zz)) or abs(zz) > 2000:
+                raise ValueError("Et høydepunkt har en ugyldig verdi")
+            pts.append((x, y, zz))
+
+        def fn():
+            res, b = self.terreng([tuple(q) for q in td["omriss"]], pts, float(tykkelse) if tykkelse else td["tykkelse"])
+            b = set(b) | self.legg_paa_terrenget()
+            return {**res, "antall": len(pts)}, b
         return self.kjor(fn)
 
     def _terrengflater_plan(self):

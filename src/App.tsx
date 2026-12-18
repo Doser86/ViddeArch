@@ -742,6 +742,13 @@ export default function App() {
   }, [underlag, motor]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
   const [snudd, settSnudd] = useState(false);
+  const [spok, settSpok] = useState<"av" | "under" | "over">(() => { try { return (localStorage.getItem("va.spok") as any) || "av"; } catch { return "av"; } });
+  useEffect(() => {
+    try { localStorage.setItem("va.spok", spok); } catch { /* */ }
+    const l = [...(status?.etasjer || [])].sort((a, b) => a.kote - b.kote); const i = l.findIndex((e) => e.id === etasjeId);
+    const n = spok === "av" || i < 0 ? null : l[spok === "under" ? i - 1 : i + 1];
+    tf.current?.settSpokelse(n ? { id: n.id, kote: n.kote } : null);
+  }, [spok, etasjeId, status?.etasjer?.map((e) => e.id + e.kote).join()]);
   const snuDeler = async (ids: string[], side: boolean) => {
     const kl = (i: string) => tf.current?.klasseAv(i) || "";
     const vegger = ids.filter((i) => /Wall/.test(kl(i))), aapn = ids.filter((i) => /Door|Window/.test(kl(i)));
@@ -995,6 +1002,8 @@ export default function App() {
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
+      { navn: t("Vis etasjen under (konturer)"), haket: spok === "under", gjor: () => settSpok(spok === "under" ? "av" : "under") },
+      { navn: t("Vis etasjen over (konturer)"), haket: spok === "over", gjor: () => settSpok(spok === "over" ? "av" : "over") },
       { navn: t("Bare kjerne (delvis konstruksjon)"), haket: bareKjerne, gjor: () => { settBareKjerne(!bareKjerne); if (!plan2d) settPlan2d(true); } },
       { navn: t("Sporing"), haket: sporing, gjor: () => settSporing(!sporing) },
       { navn: t("Rutenett"), haket: rutenett, gjor: () => settRutenett(!rutenett) },
@@ -1407,6 +1416,7 @@ export default function App() {
           <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select>
           <button className="va-ikonknapp" title={t("Laginnstillinger …")} onClick={() => settLagDialog(true)}>☰</button></label>
         <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<input type="number" step="50" value={Math.round(kuttHoyde * 1000)} onChange={(e) => settKuttHoyde(Math.max(0.1, (parseFloat(e.target.value) || 1200) / 1000))} /><i>mm</i></label>
+        <label className="va-hake" title={t("Konturene av en annen etasje i planen, med festepunkter (som spøkelsesetasje i ArchiCAD)")}>{t("Spøkelse")}<select value={spok} onChange={(e) => settSpok(e.target.value as any)}><option value="av">{t("Av")}</option><option value="under">{t("Etasjen under")}</option><option value="over">{t("Etasjen over")}</option></select></label>
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
@@ -2273,7 +2283,7 @@ function Hoydefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
   const mm0 = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 1000)));
   const hent = () => window.vidde.motor("hoydeinfo", { id: e.id }).then((r: any) => { if (r.ok) { settH(r.result); settF({ underkant: mm0(r.result.underkant), overkant: mm0(r.result.overkant), hoyde: mm0(r.result.hoyde) }); } });
   useEffect(() => { hent(); }, [e.id, e.hoyde, (e as any).brystning]);
-  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
+  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcGeographicElement|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
   const sett = async (k: "underkant" | "overkant" | "hoyde") => {
     const v = parseFloat(f[k]); if (isNaN(v) || f[k] === mm0(h[k])) return;
     const r = await kjor("settHoyder", { id: e.id, [k]: v / 1000 }); if (r?.id && r.id !== e.id) (window as any).__vaFlate?.settValgt([r.id]); hent();
@@ -2299,7 +2309,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
         <button className="va-lenke" onClick={lukk}>×</button></div>
       <div className="va-elinnst-kropp va-felt">
         {fane === "geo" && <>
-          <h4>{t("Høyder")}</h4><Hoydefelt e={e} kjor={kjor} />
+          {!/IfcGeographicElement|IfcSpace|IfcAnnotation/.test(e.klasse) && <><h4>{t("Høyder")}</h4><Hoydefelt e={e} kjor={kjor} /></>}
           {e.klasse === "IfcRoof" && (e as any).tak && <><h4>{t("Tak")}</h4><Takfelt e={e} kjor={kjor} /></>}
           {e.klasse === "IfcStair" && (e as any).trapp && <><h4>{t("Trapp")}</h4><Trappfelt e={e} kjor={kjor} /></>}
           {e.klasse === "IfcRailing" && (e as any).rekkverk && <><h4>{t("Rekkverk")}</h4><Rekkverkfelt e={e} kjor={kjor} /></>}
@@ -2308,6 +2318,9 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+          {(e as any).terreng && <><h4>{t("Høydepunkter")}</h4><Terrengpunktfelt data={(e as any).terreng} kjor={kjor} /></>}
+          {(e as any).terrengflate && <><h4>{t("Terrengflate")}</h4><Terrengflatefelt id={e.id} d={(e as any).terrengflate} kjor={kjor} /></>}
+          {(e as any).vegetasjon && <><h4>{t("Tre, busk eller hekk")}</h4><Vegetasjonfelt id={e.id} d={(e as any).vegetasjon} kjor={kjor} /></>}
         </>}
         {fane === "modell" && <>
           <Typebytte e={e} kjor={kjor} />
@@ -2323,9 +2336,115 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
   </div>;
 }
 
+/** Høydepunktene i terrenget: endre x, y og kote, legg til og fjern. Flater, trær og busker følger terrenget. */
+function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkelse: number }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [pk, settPk] = useState(() => data.punkter.map((p) => p.map((v) => String(Math.round(v * 1000)))));
+  const lagre = async (l: string[][]) => { await kjor("settTerrengpunkter", { punkter: l.map((p) => p.map((v) => (parseFloat(v) || 0) / 1000)) }); };
+  return <>
+    <table className="va-etasjetabell"><thead><tr><th>#</th><th>X (mm)</th><th>Y (mm)</th><th>{t("Kote")} (mm)</th><th></th></tr></thead><tbody>
+      {pk.map((p, i) => <tr key={i}><td>{i + 1}</td>{p.map((v, j) => <td key={j}><input type="number" step="10" value={v} onChange={(e) => { const l = pk.map((q) => [...q]); l[i][j] = e.target.value; settPk(l); }} onBlur={() => lagre(pk)} /></td>)}
+        <td><button className="va-lenke" onClick={() => { const l = pk.filter((_, j) => j !== i); settPk(l); void lagre(l); }}>×</button></td></tr>)}
+    </tbody></table>
+    <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
+    <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Terrengflatefelt({ id, d, kjor }: { id: string; d: { art: string; planert: string; areal: number }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [h, settH] = useState(d.planert ? String(Math.round(parseFloat(d.planert) * 1000)) : "");
+  return <>
+    <div><span>{t("Type")}</span><select value={d.art} onChange={(e) => kjor("endreTerrengflate", { id, art: e.target.value })}>{FLATETYPER.map((x) => <option key={x.p.art} value={x.p.art}>{t(x.navn)}</option>)}</select></div>
+    <div><span>{t("Planert (flat)")}</span><input type="checkbox" checked={!!d.planert} onChange={(e) => kjor("endreTerrengflate", { id, planert: e.target.checked, hoyde: (parseFloat(h) || 0) / 1000 })} /></div>
+    {!!d.planert && <div><span>{t("Kote")}</span><input type="number" step="10" value={h} onChange={(e) => settH(e.target.value)} onBlur={() => kjor("endreTerrengflate", { id, planert: true, hoyde: (parseFloat(h) || 0) / 1000 })} /><i>mm</i></div>}
+    <div><span>{t("Areal")}</span><b>{(d.areal || 0).toFixed(1).replace(".", ",")} m²</b></div>
+  </>;
+}
+function Vegetasjonfelt({ id, d, kjor }: { id: string; d: { art: string; hoyde: number; krone: number }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const [h, settH] = useState(String(d.hoyde ?? "")); const [k, settK] = useState(String(d.krone ?? ""));
+  return <>
+    <div><span>{t("Type")}</span><select value={d.art} onChange={(e) => kjor("endreVegetasjon", { id, art: e.target.value })}>{VEGTYPER.map((x) => <option key={x.p.art} value={x.p.art}>{t(x.navn)}</option>)}</select></div>
+    <div><span>{t("Høyde")}</span><input type="number" step="0.5" value={h} onChange={(e) => settH(e.target.value)} onBlur={() => kjor("endreVegetasjon", { id, hoyde: parseFloat(h) || null })} /><i>m</i></div>
+    <div><span>{d.art === "hekk" ? t("Bredde") : t("Kronediameter")}</span><input type="number" step="0.5" value={k} onChange={(e) => settK(e.target.value)} onBlur={() => kjor("endreVegetasjon", { id, krone: parseFloat(k) || null })} /><i>m</i></div>
+  </>;
+}
+
 /** Typer og sjikt: lag, endre, dupliser og slett egne typer for vegger, dekker og tak. Endringer slår gjennom på alle
  * deler av typen. Materialene velges fra materialbiblioteket (med farge og egenskaper til mengder og energi). */
-function Typebehandler({ klasse, settKlasse, typer, motor, kjor, lukk }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+const TB_KLASSER: [string, string][] = [["IfcWallType", "Vegger"], ["IfcSlabType", "Dekker"], ["IfcRoofType", "Tak"], ["IfcDoorType", "Dører"], ["IfcWindowType", "Vinduer"], ["IfcColumnType", "Søyler"]];
+function Typebehandler(props: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+  if (["IfcDoorType", "IfcWindowType", "IfcColumnType"].includes(props.klasse)) return <ParamTypebehandler {...props} />;
+  return <SjiktTypebehandler {...props} />;
+}
+/** Egne typer for dører, vinduer og søyler: mål, slagretning, ute/inne, tverrsnitt og materiale. Endringer oppdaterer alle delene av typen. */
+function ParamTypebehandler({ klasse, settKlasse, motor, kjor, lukk }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
+  type P = { id?: string; navn: string; gruppe: string; bredde: string; hoyde: string; brystning: string; slag: string; ute: boolean; form: string; dybde: string; materiale: string; brukt?: number };
+  const [liste, settListe] = useState<any[]>([]);
+  const [valgtId, settValgtId] = useState<string | null>(null);
+  const [u, settU] = useState<P | null>(null);
+  const [ny, settNy] = useState(false);
+  const last = async (velg?: string | null) => { const r = await motor("paramtyper", { klasse }); settListe(r.typer || []); const v = velg !== undefined ? velg : (r.typer?.[0]?.id ?? null); settValgtId(v); };
+  useEffect(() => { void last(); settNy(false); }, [klasse]);
+  const mmS = (v: any) => (v == null || v === "" ? "" : String(Math.round(Number(v) * 1000)));
+  useEffect(() => {
+    if (ny) return; const x = liste.find((y) => y.id === valgtId);
+    settU(x ? { id: x.id, navn: x.navn, gruppe: x.gruppe, bredde: mmS(x.bredde), hoyde: mmS(x.hoyde), brystning: mmS(x.brystning), slag: x.slag || "SINGLE_SWING_LEFT", ute: x.ute !== false, form: x.form || "rektangel", dybde: mmS(x.dybde), materiale: x.materiale || "betong", brukt: x.brukt } : null);
+  }, [valgtId, liste, ny]);
+  const verdier = (x: P) => ({ bredde: (parseFloat(x.bredde) || 0) / 1000, hoyde: (parseFloat(x.hoyde) || 0) / 1000, brystning: x.brystning === "" ? null : (parseFloat(x.brystning) || 0) / 1000, slag: x.slag, ute: x.ute, form: x.form, dybde: (parseFloat(x.dybde) || 0) / 1000, materiale: x.materiale });
+  const lagre = async () => {
+    if (!u) return;
+    if (ny) { const r = await kjor("nyParamtype", { klasse, navn: u.navn, gruppe: u.gruppe || "Egne typer", verdier: verdier(u) }); if (r?.id) { settNy(false); await last(r.id); } }
+    else if (u.id) { const r = await kjor("endreParamtype", { id: u.id, navn: u.navn, gruppe: u.gruppe, verdier: verdier(u) }); if (r) await last(u.id); }
+  };
+  const dorvindu = klasse !== "IfcColumnType";
+  const forhand = u && (dorvindu
+    ? { id: "f", klasse, navn: u.navn, tykkelse: null, bilde: klasse === "IfcDoorType" ? { art: "dor", slag: u.slag } : { art: "vindu" }, bredde: (parseFloat(u.bredde) || 0) / 1000, hoyde: (parseFloat(u.hoyde) || 0) / 1000, slag: u.slag } as any
+    : { id: "f", klasse, navn: u.navn, tykkelse: null, bilde: { art: "soyle", form: u.form, mat: u.materiale } } as any);
+  return <div className="va-dialog-bak" onClick={lukk}>
+    <div className="va-dialog va-typebeh" onClick={(e) => e.stopPropagation()}>
+      <div className="va-typebeh-topp"><h3>{t("Typer og sjikt")}</h3>
+        <div className="va-tbseg">{TB_KLASSER.map(([k, n]) => <button key={k} className={k === klasse ? "aktiv" : ""} onClick={() => settKlasse(k)}>{t(n)}</button>)}</div>
+        <button className="va-lenke" onClick={lukk}>×</button></div>
+      <div className="va-typebeh-kropp">
+        <div className="va-typebeh-liste">
+          {liste.map((x) => <button key={x.id} className={x.id === valgtId && !ny ? "på" : ""} onClick={() => { settNy(false); settValgtId(x.id); }}>
+            <TypeBilde ti={{ id: x.id, klasse, navn: x.navn, tykkelse: null, bilde: dorvindu ? (klasse === "IfcDoorType" ? { art: "dor", slag: x.slag } : { art: "vindu" }) : { art: "soyle", form: x.form, mat: x.materiale }, bredde: x.bredde, hoyde: x.hoyde, slag: x.slag } as any} bredde={40} hoyde={30} />
+            <span>{x.navn}<small>{x.bredde ? `${mmS(x.bredde)}${x.hoyde ? " × " + mmS(x.hoyde) : x.dybde ? " × " + mmS(x.dybde) : ""}` : ""}{x.brukt ? ` · ${t("brukt {0}", x.brukt)}` : ""}</small></span></button>)}
+          {!liste.length && <p className="va-tom">{t("Ingen typer ennå")}</p>}
+        </div>
+        <div className="va-typebeh-redig">
+          {u ? <>
+            <label>{t("Navn")}<input value={u.navn} onChange={(e) => settU({ ...u, navn: e.target.value })} /></label>
+            <label>{t("Gruppe")}<input value={u.gruppe} placeholder={t("Egne typer")} onChange={(e) => settU({ ...u, gruppe: e.target.value })} /></label>
+            {forhand && <div className="va-typebeh-forh"><TypeBilde ti={forhand} bredde={120} hoyde={90} /></div>}
+            {dorvindu ? <>
+              <label>{t("Bredde")} (mm)<input type="number" step="10" value={u.bredde} onChange={(e) => settU({ ...u, bredde: e.target.value })} /></label>
+              <label>{t("Høyde")} (mm)<input type="number" step="10" value={u.hoyde} onChange={(e) => settU({ ...u, hoyde: e.target.value })} /></label>
+              {klasse === "IfcWindowType" && <label>{t("Brystning")} (mm)<input type="number" step="10" value={u.brystning} onChange={(e) => settU({ ...u, brystning: e.target.value })} /></label>}
+              {klasse === "IfcDoorType" && <label>{t("Slagretning")}<select value={u.slag} onChange={(e) => settU({ ...u, slag: e.target.value })}>
+                {[["SINGLE_SWING_LEFT", "Venstre"], ["SINGLE_SWING_RIGHT", "Høyre"], ["DOUBLE_DOOR_SINGLE_SWING", "Dobbel"], ["SLIDING_TO_LEFT", "Skyvedør mot venstre"], ["SLIDING_TO_RIGHT", "Skyvedør mot høyre"], ["DOUBLE_DOOR_SLIDING", "Dobbel skyvedør"]].map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></label>}
+              <label className="va-avkryss"><input type="checkbox" checked={u.ute} onChange={(e) => settU({ ...u, ute: e.target.checked })} />{klasse === "IfcDoorType" ? t("Ytterdør") : t("I yttervegg")}</label>
+            </> : <>
+              <label>{t("Form")}<select value={u.form} onChange={(e) => settU({ ...u, form: e.target.value })}><option value="rektangel">{t("Rektangulær")}</option><option value="rund">{t("Rund")}</option></select></label>
+              <label>{u.form === "rund" ? t("Diameter") : t("Bredde")} (mm)<input type="number" step="10" value={u.bredde} onChange={(e) => settU({ ...u, bredde: e.target.value })} /></label>
+              {u.form !== "rund" && <label>{t("Dybde")} (mm)<input type="number" step="10" value={u.dybde} onChange={(e) => settU({ ...u, dybde: e.target.value })} /></label>}
+              <label>{t("Materiale")}<select value={u.materiale} onChange={(e) => settU({ ...u, materiale: e.target.value })}><option value="betong">{t("Betong")}</option><option value="stål">{t("Stål")}</option><option value="tre">{t("Tre")}</option></select></label>
+            </>}
+            {!ny && (u.brukt || 0) > 0 && <p className="va-dempet"><small>{t("Endringer gjelder alle {0} deler av typen.", u.brukt || 0)}</small></p>}
+            {!dorvindu && <p className="va-dempet"><small>{t("Egne søyletyper ligger øverst i typevelgeren i Søyle-verktøyet.")}</small></p>}
+          </> : <p className="va-tom">{t("Velg en type til venstre, eller lag en ny.")}</p>}
+        </div>
+      </div>
+      <div className="va-dialog-knapper">
+        <button onClick={() => { settNy(true); settU({ navn: "", gruppe: "Egne typer", bredde: dorvindu ? (klasse === "IfcDoorType" ? "1000" : "1200") : "200", hoyde: klasse === "IfcDoorType" ? "2100" : "1200", brystning: "900", slag: "SINGLE_SWING_LEFT", ute: true, form: "rektangel", dybde: "200", materiale: "betong" }); }}>+ {t("Ny type")}</button>
+        {u?.id && !ny && <button onClick={async () => { const r = await kjor("dupliserParamtype", { id: u.id }); if (r?.id) await last(r.id); }}>{t("Dupliser")}</button>}
+        {u?.id && !ny && <button disabled={(u.brukt || 0) > 0} title={(u.brukt || 0) > 0 ? t("Typen er i bruk") : ""} onClick={async () => { const r = await kjor("slettParamtype", { id: u.id }); if (r) await last(); }}>{t("Slett")}</button>}
+        <span className="va-fyll" />
+        <button onClick={lukk}>{t("Lukk")}</button>
+        <button className="hoved" disabled={!u || !u.navn.trim()} onClick={lagre}>{ny ? t("Opprett") : t("Lagre")}</button>
+      </div>
+    </div>
+  </div>;
+}
+function SjiktTypebehandler({ klasse, settKlasse, typer, motor, kjor, lukk }: { klasse: string; settKlasse: (k: string) => void; typer: TypeInfo[]; motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void }) {
   const liste = typer.filter((x) => x.klasse === klasse);
   const [valgtId, settValgtId] = useState<string | null>(liste[0]?.id || null);
   const [utkast, settUtkast] = useState<{ navn: string; gruppe: string; lag: { materiale: string; tykkelse: string; farge?: number[] | null }[] } | null>(null);
@@ -2353,7 +2472,7 @@ function Typebehandler({ klasse, settKlasse, typer, motor, kjor, lukk }: { klass
   return <div className="va-dialog-bak" onClick={lukk}>
     <div className="va-dialog va-typebeh" onClick={(e) => e.stopPropagation()}>
       <div className="va-typebeh-topp"><h3>{t("Typer og sjikt")}</h3>
-        <div className="va-tbseg">{Object.entries(navnKl).map(([k, n]) => <button key={k} className={k === klasse ? "aktiv" : ""} onClick={() => { settNy(false); settKlasse(k); settValgtId(typer.find((x) => x.klasse === k)?.id || null); }}>{n}</button>)}</div>
+        <div className="va-tbseg">{TB_KLASSER.map(([k, n]) => <button key={k} className={k === klasse ? "aktiv" : ""} onClick={() => { settNy(false); settKlasse(k); settValgtId(typer.find((x) => x.klasse === k)?.id || null); }}>{navnKl[k] || t(n)}</button>)}</div>
         <button className="va-lenke" onClick={lukk}>×</button></div>
       <div className="va-typebeh-kropp">
         <div className="va-typebeh-liste">

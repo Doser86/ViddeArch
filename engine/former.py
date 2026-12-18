@@ -277,7 +277,7 @@ class Former:
             gml = self._terreng()
             if gml is not None:
                 # samme terreng beholdes (samme GlobalId), bare formen byttes – valg, lag og egenskaper blir stående
-                rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V], faces=[F])
+                rep = self._trimesh_rep(V, F)
                 for r in list(gml.Representation.Representations if gml.Representation else []):
                     if r.RepresentationIdentifier == "Body":
                         API("geometry.unassign_representation", self.f, product=gml, representation=r)
@@ -289,7 +289,7 @@ class Former:
             el = API("root.create_entity", self.f, ifc_class="IfcGeographicElement", name="Terreng")
             if hasattr(el, "PredefinedType"):
                 el.PredefinedType = "TERRAIN"
-            rep = API("geometry.add_mesh_representation", self.f, context=self.body, vertices=[V], faces=[F])
+            rep = self._trimesh_rep(V, F)
             API("geometry.assign_representation", self.f, product=el, representation=rep)
             site = self.f.by_type("IfcSite")
             if not site:
@@ -314,4 +314,10 @@ class Former:
         omriss = [tuple(map(float, p.split(","))) for p in (d.get("Omriss") or "").split(";") if p]
         pts = [tuple(map(float, p.split(","))) for p in (d.get("Punkter") or "").split(";") if p]
         pts = [p for p in pts if math.hypot(p[0] - x, p[1] - y) > 0.3] + [(float(x), float(y), float(z))]
-        return self.terreng(omriss, pts)
+
+        def fn():
+            res, b = self.terreng(omriss, pts, float(d.get("Tykkelse") or 1.0))
+            if hasattr(self, "legg_paa_terrenget"):
+                b = set(b) | self.legg_paa_terrenget()   # flater, trær og busker følger terrenget
+            return res, b
+        return self.kjor(fn)

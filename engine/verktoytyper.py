@@ -71,6 +71,12 @@ class Verktoytyper:
                     r["tykkelse"] = round(sum(t for _, t in x["lag"]), 4)
                 rader.append(r)
             ut[v] = rader
+        # egne søyletyper fra typebehandleren
+        for t in self.alle("IfcColumnType"):
+            d = uel.get_pset(t, "ViddeArch_Type") or {}
+            if d.get("Gruppe") == "Egne typer" and d.get("Form"):
+                ut["soyle"].insert(0, {"navn": t.Name, "gruppe": "Egne typer", "p": {"form": d["Form"], "bredde": d.get("Bredde"), "dybde": d.get("Dybde"), "materiale": d.get("Materiale") or "betong"},
+                                       "bilde": {"art": "soyle", "form": d["Form"], "mat": d.get("Materiale") or "betong"}})
         return {"typer": ut}
 
     def _farge_for(self, navn):
@@ -94,6 +100,13 @@ class Verktoytyper:
             return
         x = next((t for t in TYPER[verktoy] if t["navn"] == navn), None)
         if x is None:
+            # egen type fra prosjektet med samme navn
+            egen = next((t for t in self.alle(IFCTYPE[verktoy]) if t.Name == navn), None)
+            if egen is not None:
+                try:
+                    API("type.assign_type", self.f, related_objects=[self.f.by_guid(gid)], relating_type=egen)
+                except Exception:
+                    pass
             return
         try:
             el = self.f.by_guid(gid)

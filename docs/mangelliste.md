@@ -171,3 +171,15 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Elektro med symbolbilder, ferdige kanal-, rør- og ventiltyper for VVS
 - [ ] Hjørnekasser og terrengflater i lister og mengder (lengde, areal)
 - [ ] Høydepunkter i terrenget redigeres i innstillingsboksen
+
+## Etasjer, terreng og snitt (0.65.0)
+- [x] Spøkelsesetasje: etasjen under eller over vises som stiplede konturer i planen, med festepunkter (hjørner, midtpunkter, kanter)
+- [x] Lukkede snittflater i 3D: snittboksen fyller snittet i delenes farger (også hvert sjikt i vegger og dekker)
+- [x] Høydepunktene i terrenget redigeres i innstillingsboksen; terrengflater, trær og busker følger terrenget når det endres
+- [x] Terrengflater og vegetasjon kan endres etterpå (type, planert høyde, art, høyde, krone)
+- [x] Egne typer for dører, vinduer og søyler i typebehandleren; endringer oppdaterer alle deler av typen
+- [x] Hjørnekasser (løpemeter, NS 3451 235/245) og terrengflater (areal i plan og langs terrenget, 71/76/77) i mengdelistene
+- [x] Raskere terreng: trekantnett lagres kompakt (IfcTriangulatedFaceSet), høydeoppslag gjenbrukes – fra 30 s til 1 s ved endring
+- [ ] Egne typer for bjelker
+- [ ] Egne objekter (bibliotekdeler) laget fra modellen
+- [ ] Morph / fri modellering

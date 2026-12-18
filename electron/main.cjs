@@ -57,7 +57,7 @@ function startMotor() {
 }
 // De siste kommandoene (bare navn, tid og om de gikk bra) – tas med i en feilrapport så feilen kan gjenskapes
 const sisteKommandoer = [];
-function loggKommando(cmd, ok, ms) { sisteKommandoer.push({ cmd, ok, ms, t: new Date().toISOString() }); if (sisteKommandoer.length > 40) sisteKommandoer.shift(); }
+function loggKommando(cmd, ok, ms) { if (process.env.VIDDEARCH_TID) console.log(`[motor] ${cmd} ${ms} ms`); sisteKommandoer.push({ cmd, ok, ms, t: new Date().toISOString() }); if (sisteKommandoer.length > 40) sisteKommandoer.shift(); }
 function tilMotor(cmd, args) {
   return new Promise((res, rej) => {
     if (!motor || motor.exitCode !== null) { rej(new Error("Tegnemotoren kjører ikke")); return; }

@@ -563,3 +563,9 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-revinfo { font-size: 11.5px; color: var(--muted); padding: 2px 2px 0; }
 .va-revomfang { display: flex; flex-direction: column; gap: 6px; padding: 6px 2px; }
 .va-revark { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 120px; overflow-y: auto; }
+
+.va-elinnst-kropp label { display: grid !important; grid-template-columns: 150px 140px auto; align-items: center; gap: 8px; flex-direction: row; margin: 3px 0; }
+.va-elinnst-kropp label > span { text-align: left; }
+.va-elinnst-kropp label input { width: 100%; }
+.va-elinnst-kropp label.va-avkryss { display: flex !important; }
+.va-elinnst-kropp table label, .va-elinnst-kropp td input { width: 100%; }

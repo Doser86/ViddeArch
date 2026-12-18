@@ -120,6 +120,15 @@ class Lister:
             return "252" if pt == "BASESLAB" else ("251" if pt in ("FLOOR", None, "NOTDEFINED") else None)
         if k in ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRailing"):
             return "28"
+        if k == "IfcCovering" and (getattr(el, "ObjectType", None) or "") in ("HJORNEKASSE", "HJORNELIST"):
+            return "235" if el.ObjectType == "HJORNEKASSE" else "245"   # utvendig / innvendig kledning og overflate
+        if k == "IfcGeographicElement":
+            tf = uel.get_pset(el, "ViddeArch_Terrengflate") or {}
+            if tf:
+                return {"asfalt": "76", "grus": "76", "heller": "76", "fjell": "71"}.get(tf.get("Art"), "77")
+            if uel.get_pset(el, "ViddeArch_Vegetasjon"):
+                return "77"   # park og hage
+            return "71"
         if k == "IfcSanitaryTerminal":
             return "31"
         if self.er_elektro(el):
@@ -190,6 +199,32 @@ class Lister:
                         sett("arealBrutto", ut["arealNetto"] + aapn, "beregnet")
             if not fra_ifc("volum", "NetVolume", "GrossVolume") and m():
                 sett("volum", self._mesh_tall(*m())[2], "beregnet")
+        elif k == "IfcCovering" and (getattr(el, "ObjectType", None) or "") in ("HJORNEKASSE", "HJORNELIST"):
+            d = uel.get_pset(el, "ViddeArch_Hjornekasse") or {}
+            h = d.get("Hoyde")
+            bord = 2 if el.ObjectType == "HJORNEKASSE" else 1
+            if h:
+                sett("hoyde", h, "beregnet")
+                sett("lengde", float(h) * bord, "beregnet")   # løpemeter bord
+            sett("bredde", d.get("Bredde"), "beregnet")
+            sett("tykkelse", d.get("Tykkelse"), "beregnet")
+            if m():
+                sett("volum", self._mesh_tall(*m())[2], "beregnet")
+        elif k == "IfcGeographicElement":
+            tf = uel.get_pset(el, "ViddeArch_Terrengflate")
+            vg = uel.get_pset(el, "ViddeArch_Vegetasjon")
+            if tf:
+                sett("arealBrutto", tf.get("Areal"), "beregnet")   # areal i plan
+                if m():
+                    A, n, _ = self._mesh_tall(*m())
+                    sett("arealNetto", float(A[n[:, 2] > 0.2].sum()), "beregnet")  # areal langs terrenget
+            elif vg:
+                sett("hoyde", vg.get("Hoyde"), "beregnet")
+                if vg.get("Lengde"):
+                    sett("lengde", vg.get("Lengde"), "beregnet")
+            elif m():
+                A, n, _ = self._mesh_tall(*m())
+                sett("arealNetto", float(A[n[:, 2] > 0.2].sum()), "beregnet")
         elif k == "IfcSlab" or k == "IfcCovering":
             if not fra_ifc("arealNetto", "NetArea") and m():
                 A, n, _ = self._mesh_tall(*m())

@@ -295,6 +295,7 @@ export class Tegneflate {
   settSnittboks(b: THREE.Box3 | null | "modell") {
     if (b === "modell") { b = new THREE.Box3(); for (const el of this.elementer.values()) if (el.gruppe.visible && !/IfcSite|IfcAnnotation/.test(el.pakke.klasse)) b.union(new THREE.Box3().setFromObject(el.gruppe)); if (b.isEmpty()) b.set(new THREE.Vector3(-5, -5, 0), new THREE.Vector3(5, 5, 3)); b.expandByScalar(0.3); }
     this.snittboks = b ? b.clone() : null;
+    if (!this.snittboks) this.planleggSnittLokk(true);
     if (!this.snittboksLinjer) { this.snittboksLinjer = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8); (this.snittboksLinjer.material as THREE.LineBasicMaterial).depthTest = false; this.snittboksLinjer.renderOrder = 9; this.hjelp.add(this.snittboksLinjer); }
     this.oppdaterSnittPlan();
     if (!this.snittGrep.length) for (let i = 0; i < 6; i++) {
@@ -303,6 +304,66 @@ export class Tegneflate {
     }
     this.h.snittboks?.(!!this.snittboks);
     this.rendre();
+  }
+  // ---------- lukkede snittflater: der snittboksen skjærer gjennom en del, tegnes snittet som en fylt flate i delens farge ----------
+  private snittLokk = new THREE.Group();
+  private lokkMat = new Map<string, THREE.MeshBasicMaterial>();
+  private lokkTimer: number | null = null;
+  /** Bygger snittflatene på nytt (litt etter at boksen sist ble endret, så det ikke hakker mens en drar). */
+  planleggSnittLokk(straks = false) {
+    if (this.lokkTimer) window.clearTimeout(this.lokkTimer);
+    if (straks) { this.byggSnittLokk(); return; }
+    this.lokkTimer = window.setTimeout(() => { this.lokkTimer = null; this.byggSnittLokk(); this.rendre(); }, 120);
+  }
+  private byggSnittLokk() {
+    for (const c of [...this.snittLokk.children]) { (c as THREE.Mesh).geometry?.dispose(); this.snittLokk.remove(c); }
+    if (!this.snittLokk.parent) this.scene.add(this.snittLokk);
+    const b = this.snittboks; if (!b) return;
+    const ekspandert = b.clone().expandByScalar(1e-4);
+    for (let pi = 0; pi < 6; pi++) {
+      const plan = this.snittPlan[pi]; const n = plan.normal;
+      // koordinatsystem i planet
+      const u = Math.abs(n.z) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1).cross(n).normalize();
+      const v = n.clone().cross(u).normalize();
+      const o = n.clone().multiplyScalar(-plan.constant);
+      for (const el of this.elementer.values()) {
+        const p = el.pakke;
+        if (p.ref || !el.gruppe.visible || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite|IfcVirtualElement/.test(p.klasse) || (p as any).utsparing) continue;
+        const m = el.masker[0]; const geo = m.geometry as THREE.BufferGeometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        const bb = geo.boundingBox!.clone().applyMatrix4(m.matrixWorld);
+        if (!bb.intersectsPlane(plan) || !bb.intersectsBox(ekspandert)) continue;
+        const pos = geo.getAttribute("position") as THREE.BufferAttribute; const idx = geo.getIndex();
+        const grupper = geo.groups.length ? geo.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+        for (const g of grupper) {
+          const seg: number[][] = [];
+          for (let t0 = g.start; t0 < g.start + g.count; t0 += 3) {
+            const ia = idx ? idx.getX(t0) : t0, ib = idx ? idx.getX(t0 + 1) : t0 + 1, ic = idx ? idx.getX(t0 + 2) : t0 + 2;
+            A.fromBufferAttribute(pos, ia).applyMatrix4(m.matrixWorld); B.fromBufferAttribute(pos, ib).applyMatrix4(m.matrixWorld); C.fromBufferAttribute(pos, ic).applyMatrix4(m.matrixWorld);
+            const da = plan.distanceToPoint(A), db = plan.distanceToPoint(B), dc = plan.distanceToPoint(C);
+            const pk: THREE.Vector3[] = [];
+            const kant = (P: THREE.Vector3, Q: THREE.Vector3, dp: number, dq: number) => { if ((dp > 0) !== (dq > 0)) pk.push(P.clone().lerp(Q, dp / (dp - dq))); };
+            kant(A, B, da, db); kant(B, C, db, dc); kant(C, A, dc, da);
+            if (pk.length === 2) seg.push([pk[0].clone().sub(o).dot(u), pk[0].clone().sub(o).dot(v), pk[1].clone().sub(o).dot(u), pk[1].clone().sub(o).dot(v)]);
+          }
+          if (seg.length < 3) continue;
+          const loops = snittLokker(seg);
+          if (!loops.length) continue;
+          const mat0 = mats[g.materialIndex ?? 0] as any; const farge: THREE.Color = mat0?.color ? mat0.color.clone() : new THREE.Color(0.6, 0.6, 0.6);
+          const nokkel = farge.getHexString();
+          let lm = this.lokkMat.get(nokkel);
+          if (!lm) { lm = new THREE.MeshBasicMaterial({ color: farge.clone().multiplyScalar(0.8), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); this.lokkMat.set(nokkel, lm); }
+          const trekant = lokkTrekanter(loops);
+          if (!trekant.length) continue;
+          const arr = new Float32Array(trekant.length * 3); const inn = 0.0005; // et halvt millimeter innenfor planet, så det ikke kuttes bort selv
+          trekant.forEach(([x, y], k) => { const q = o.clone().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(n, inn); arr[k * 3] = q.x; arr[k * 3 + 1] = q.y; arr[k * 3 + 2] = q.z; });
+          const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+          const lokk = new THREE.Mesh(lg, lm); lokk.userData.id = p.id; lokk.renderOrder = 1; this.snittLokk.add(lokk);
+        }
+      }
+    }
   }
   /** Snittboksen rundt de valgte delene (eller hele modellen når ingenting er valgt). */
   snittboksRundtValgte() {
@@ -315,6 +376,7 @@ export class Tegneflate {
     // planet beholder det som ligger på innsiden av boksen
     N.forEach((n, i) => { const v = new THREE.Vector3(...n); const kant = i % 2 === 0 ? b.min : b.max; this.snittPlan[i].set(v, -v.dot(kant)); });
     if (this.snittboksLinjer) { this.snittboksLinjer.box.copy(b); this.snittboksLinjer.updateMatrixWorld(true); }
+    this.planleggSnittLokk();
   }
   private snittFlateMidt(i: number) {
     const b = this.snittboks!; const c = b.getCenter(new THREE.Vector3()); const ax = (["x", "y", "z"] as const)[Math.floor(i / 2)];
@@ -377,6 +439,7 @@ export class Tegneflate {
     } else if (this.modus === "3d" && this.snittboks) this.renderer.clippingPlanes = this.snittPlan;
     else this.renderer.clippingPlanes = [];
     if (this.snittboksLinjer) this.snittboksLinjer.visible = this.modus === "3d" && !!this.snittboks;
+    this.snittLokk.visible = this.modus === "3d" && !!this.snittboks;
     // dis mot horisonten i 3D, så bakken ikke slutter med en hard kant
     this.scene.fog = this.modus === "3d" ? this.taake : null;
     if (this.modus === "3d" && this.pen3d) {
@@ -429,10 +492,12 @@ export class Tegneflate {
     this.kontroll3d.enabled = m === "3d";
     this.kontrollPlan.enabled = m === "plan";
     this.oppdaterSynlighet();
+    if (this.spokEtasje) this.byggSpokelse();
     this.rendre();
   }
   settEtasje(e: { id: string; kote: number; hoyde: number } | null) {
     this.etasje = e; this.fangCache = null; this.spor = [];
+    if (this.spokEtasje) this.byggSpokelse();
     this.rutenett.position.z = e ? e.kote : 0;
     this.origo.position.z = e ? e.kote + 0.01 : 0;
     this.avsluttTegning();
@@ -564,6 +629,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     }
     this.oppdaterSynlighet();
     this.tilpassSkygge();
+    if (this.snittboks) this.planleggSnittLokk();
+    if (this.spokEtasje) this.byggSpokelse();
     this.rendre();
   }
 
@@ -1093,6 +1160,50 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private sisteFang: { art: string; linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] } = { art: "", linjer: [] };
   ugyldigFang() { this.fangCache = null; }
 
+  // ---------- spøkelsesetasje: en annen etasje vist som svake konturer i planen, med festepunkter ----------
+  private spokEtasje: { id: string; kote: number } | null = null;
+  private spokelseGruppe: THREE.Group | null = null;
+  /** Viser etasjen (konturene) under tegningen i planen, og lar en feste til hjørnene og kantene der. null = av. */
+  settSpokelse(e: { id: string; kote: number } | null) { this.spokEtasje = e; this.fangCache = null; this.byggSpokelse(); this.rendre(); }
+  private spokelseLinjer(): { a: THREE.Vector2; b: THREE.Vector2 }[] {
+    const sp = this.spokEtasje; if (!sp) return [];
+    const ut: { a: THREE.Vector2; b: THREE.Vector2 }[] = []; const zc = sp.kote + this.kuttHoyde + 1e-3;
+    for (const el of this.elementer.values()) {
+      if (el.pakke.etasje !== sp.id || el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite|IfcGeographic/.test(el.pakke.klasse)) continue;
+      const a = el.pakke.akse;
+      if (a) {
+        const dx = a[2] - a[0], dy = a[3] - a[1]; const L = Math.hypot(dx, dy); if (L < 1e-6) continue;
+        const nx = -dy / L, ny = dx / L; const T = el.pakke.tykkelse ?? 0.2; const y0 = el.pakke.y0 ?? 0;
+        for (const off of [y0, y0 + T]) ut.push({ a: new THREE.Vector2(a[0] + nx * off, a[1] + ny * off), b: new THREE.Vector2(a[2] + nx * off, a[3] + ny * off) });
+        ut.push({ a: new THREE.Vector2(a[0] + nx * y0, a[1] + ny * y0), b: new THREE.Vector2(a[0] + nx * (y0 + T), a[1] + ny * (y0 + T)) });
+        ut.push({ a: new THREE.Vector2(a[2] + nx * y0, a[3] + ny * y0), b: new THREE.Vector2(a[2] + nx * (y0 + T), a[3] + ny * (y0 + T)) });
+        continue;
+      }
+      const k = el.kanter; if (!k) continue;
+      const pos = k.geometry.getAttribute("position") as THREE.BufferAttribute; if (!pos || pos.count > 8000) continue;
+      // nederste vannrette kanter (fotavtrykket) for søyler, dekker, trapper, utstyr …
+      let zmin = Infinity; for (let i = 0; i < pos.count; i++) zmin = Math.min(zmin, pos.getZ(i));
+      for (let i = 0; i < pos.count; i += 2) {
+        const az = pos.getZ(i), bz = pos.getZ(i + 1);
+        if (Math.abs(az - bz) > 1e-3 || az > zc || az > zmin + 0.6) continue;
+        const p1 = new THREE.Vector2(pos.getX(i), pos.getY(i)), p2 = new THREE.Vector2(pos.getX(i + 1), pos.getY(i + 1));
+        if (p1.distanceTo(p2) > 1e-3) ut.push({ a: p1, b: p2 });
+      }
+    }
+    return ut;
+  }
+  private byggSpokelse() {
+    if (this.spokelseGruppe) { this.hjelp.remove(this.spokelseGruppe); this.spokelseGruppe.traverse((o) => (o as THREE.LineSegments).geometry?.dispose()); this.spokelseGruppe = null; }
+    if (!this.spokEtasje || this.modus !== "plan") return;
+    const l = this.spokelseLinjer(); if (!l.length) return;
+    const z = (this.etasje?.kote ?? 0) + 0.004; const arr = new Float32Array(l.length * 6);
+    l.forEach((s2, i) => { arr.set([s2.a.x, s2.a.y, z, s2.b.x, s2.b.y, z], i * 6); });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    const mat = new THREE.LineDashedMaterial({ color: 0x8aa0c8, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.75, depthTest: false });
+    const ls = new THREE.LineSegments(g, mat); ls.computeLineDistances(); ls.renderOrder = 5;
+    this.spokelseGruppe = new THREE.Group(); this.spokelseGruppe.add(ls); this.hjelp.add(this.spokelseGruppe);
+  }
+
   private byggFang() {
     const z0 = this.etasje ? this.etasje.kote : 0; const zc = z0 + this.kuttHoyde + 1e-3;
     const punkter: { p: THREE.Vector2; art: string }[] = []; const kanter: { a: THREE.Vector2; b: THREE.Vector2 }[] = [];
@@ -1123,6 +1234,11 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         kanter.push({ a: p1, b: p2 }); leggP(p1.x, p1.y, "Hjørne"); leggP(p2.x, p2.y, "Hjørne");
       }
     }
+    // spøkelsesetasjen: hjørner, midtpunkter og kanter kan festes til (art «Etasjen under/over»)
+    if (this.spokEtasje) {
+      const art = this.etasje && this.spokEtasje.kote < this.etasje.kote ? "Etasjen under" : "Etasjen over";
+      for (const sg of this.spokelseLinjer()) { kanter.push(sg); leggP(sg.a.x, sg.a.y, art); leggP(sg.b.x, sg.b.y, art); leggP((sg.a.x + sg.b.x) / 2, (sg.a.y + sg.b.y) / 2, "Midtpunkt"); }
+    }
     // kryss mellom kantlinjer (bare når det ikke er altfor mange)
     if (kanter.length < 1500) {
       for (let i = 0; i < kanter.length; i++) for (let j = i + 1; j < kanter.length; j++) {
@@ -1138,7 +1254,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const z = p.z; const P = new THREE.Vector2(p.x, p.y);
     const c = this.fangCache || this.byggFang();
     const sist = this.grep ? new THREE.Vector2(this.grep.fast.x, this.grep.fast.y) : this.punkter.length ? new THREE.Vector2(this.punkter[this.punkter.length - 1].x, this.punkter[this.punkter.length - 1].y) : null;
-    const ut = (q: THREE.Vector2, art: string, linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] = []) => { this.sisteFang = { art, linjer }; return { p: new THREE.Vector3(q.x, q.y, z), festet: art !== "" }; };
+    const ut = (q: THREE.Vector2, art: string, linjer: { o: THREE.Vector2; d: THREE.Vector2 }[] = []) => { this.sisteFang = { art: art ? t(art) : "", linjer }; return { p: new THREE.Vector3(q.x, q.y, z), festet: art !== "" }; };
     // Shift: bare 45°-retninger fra forrige punkt
     if (sist && this.shift) {
       const d = P.clone().sub(sist); const v = Math.round(Math.atan2(d.y, d.x) / (Math.PI / 4)) * (Math.PI / 4);
@@ -1905,6 +2021,54 @@ export function splinePunkter(pts: number[][], steg = 12): number[][] {
       const B1 = mix(A1, A2, t0, t2, t), B2 = mix(A2, A3, t1, t3, t);
       ut.push(mix(B1, B2, t1, t2, t));
     }
+  }
+  return ut;
+}
+
+/** Kobler snittlinjer (x1, y1, x2, y2) sammen til lukkede løkker. */
+function snittLokker(seg: number[][]): [number, number][][] {
+  const k = (x: number, y: number) => `${Math.round(x * 2000)},${Math.round(y * 2000)}`;
+  const naboer = new Map<string, { p: [number, number]; s: number }[]>();
+  seg.forEach((g, i) => {
+    for (const [x, y] of [[g[0], g[1]], [g[2], g[3]]]) { const kk = k(x, y); if (!naboer.has(kk)) naboer.set(kk, []); naboer.get(kk)!.push({ p: [x, y], s: i }); }
+  });
+  const brukt = new Uint8Array(seg.length); const ut: [number, number][][] = [];
+  for (let i = 0; i < seg.length; i++) {
+    if (brukt[i]) continue; brukt[i] = 1;
+    // følg kjeden begge veier: delte sjikt mangler flaten mellom seg, så kjeden kan være åpen – den lukkes med en rett linje
+    const folg = (start: [number, number]) => {
+      const del: [number, number][] = []; let cur = start;
+      for (let n = 0; n < seg.length; n++) {
+        const kand = (naboer.get(k(cur[0], cur[1])) || []).find((x) => !brukt[x.s]); if (!kand) break;
+        brukt[kand.s] = 1; const g = seg[kand.s];
+        const lik = Math.abs(g[0] - cur[0]) < 1e-3 && Math.abs(g[1] - cur[1]) < 1e-3;
+        cur = lik ? [g[2], g[3]] : [g[0], g[1]]; del.push(cur);
+      }
+      return del;
+    };
+    const a: [number, number] = [seg[i][0], seg[i][1]], b: [number, number] = [seg[i][2], seg[i][3]];
+    const frem = folg(b), bak = folg(a);
+    const loop: [number, number][] = [...bak.reverse(), a, b, ...frem];
+    if (loop.length >= 3) ut.push(loop);
+  }
+  return ut;
+}
+/** Trekanter for løkkene: de største er yttergrenser, løkker inni dem er hull (f.eks. hulprofiler). */
+function lokkTrekanter(loops: [number, number][][]): [number, number][] {
+  const areal = (l: [number, number][]) => { let a = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const inni = (pt: [number, number], l: [number, number][]) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  const sortert = loops.filter((l) => Math.abs(areal(l)) > 1e-7).sort((a, b) => Math.abs(areal(b)) - Math.abs(areal(a)));
+  const ytre: { l: [number, number][]; hull: [number, number][][] }[] = [];
+  for (const l of sortert) {
+    const eier = ytre.filter((y) => inni(l[0], y.l));
+    if (eier.length % 2 === 1) eier[eier.length - 1].hull.push(l); else ytre.push({ l, hull: [] });
+  }
+  const ut: [number, number][] = [];
+  for (const y of ytre) {
+    const kontur = y.l.map(([a, b]) => new THREE.Vector2(a, b)); if (THREE.ShapeUtils.isClockWise(kontur)) kontur.reverse();
+    const hull = y.hull.map((h) => { const v = h.map(([a, b]) => new THREE.Vector2(a, b)); if (!THREE.ShapeUtils.isClockWise(v)) v.reverse(); return v; });
+    const alle = [...kontur, ...hull.flat()];
+    for (const f of THREE.ShapeUtils.triangulateShape(kontur, hull)) for (const i of f) ut.push([alle[i].x, alle[i].y]);
   }
   return ut;
 }
