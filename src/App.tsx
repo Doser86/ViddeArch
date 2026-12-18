@@ -8,7 +8,7 @@ import { solposisjon, solretning } from "./sol";
 import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
 import { Mm } from "./mmfelt";
 const imperialNaa = () => imperialNaaV;
-import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando } from "./dialoger2";
+import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando, Profilbehandler } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -257,6 +257,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    veggProfil: "", bjKompleks: "", soKompleks: "",
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
     arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
@@ -323,6 +324,10 @@ export default function App() {
   const [kommandoSok, settKommandoSok] = useState(false);
   const [bolsk, settBolsk] = useState(false);
   const [aksDialog, settAksDialog] = useState(false);
+  const [profbeh, settProfbeh] = useState(false);
+  const [kompProf, settKompProf] = useState<{ navn: string; bruk: string[] }[]>([]);
+  const hentKompProf = async () => { try { const r = await window.vidde.motor("kompleksProfiler", {}); if (r.ok) settKompProf(r.result as any); } catch { /* */ } };
+  useEffect(() => { if (verktoy === "vegg" || verktoy === "bjelke" || verktoy === "soyle") hentKompProf(); }, [verktoy, status?.sti]);
   const [maalI3d, settMaalI3d] = useState(() => { try { return localStorage.getItem("va-maal3d") === "1"; } catch { return false; } });
   useEffect(() => {
     if (!maalI3d) { tf.current?.settPlanMaal(null); return; }
@@ -462,7 +467,9 @@ export default function App() {
       hint: () => settOmtegn((x) => x + 1),
       koordinat: (x, y) => settKoord([x, y]),
       lengdeBuffer: (s) => settBuffer(s),
-      vegg: async (p1, p2) => { const p = paramRef.current; if (tf.current?.snudd) [p1, p2] = [p2, p1]; await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); },
+      vegg: async (p1, p2) => { const p = paramRef.current; if (tf.current?.snudd) [p1, p2] = [p2, p1];
+        if (p.veggProfil) { await kjor("kompleksElement", { art: "vegg", p1, p2, etasje: etasjeRef.current, profil: p.veggProfil, hoyde: p.hoyde > 0 ? p.hoyde : null }); return; }
+        await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); },
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
@@ -471,6 +478,8 @@ export default function App() {
           // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
           if (r?.id && p.taktype !== "flatt") { try { await kjor("tilpassTilTak", { vegger: [], tak: r.id }); settMelding(t("Veggene er ført opp til taket. Angre for å oppheve.")); } catch { /* */ } }
         }
+        else if (v === "soyle" && p.soKompleks) await kjor("kompleksElement", { art: "soyle", p1: pkt[0], etasje, profil: p.soKompleks, hoyde: p.soH === "" ? null : Number(p.soH) / 1000 });
+        else if (v === "bjelke" && p.bjKompleks) await kjor("kompleksElement", { art: "bjelke", p1: pkt[0], p2: pkt[1], etasje, profil: p.bjKompleks, overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000 });
         else if (v === "soyle") await kjor("profilsoyle", { punkt: pkt[0], etasje, system: p.soSystem, dim: p.soDim, hoyde: p.soH === "" ? null : Number(p.soH) / 1000, vinkel: Number(p.soVinkel) || 0, baerende: p.soBaer, utvendig: p.soUte });
         else if (v === "bjelke") await kjor("profilbjelke", { p1: pkt[0], p2: pkt[1], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
           overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, sluttkant: p.bjSk === "" ? null : Number(p.bjSk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte });
@@ -979,6 +988,7 @@ export default function App() {
         { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
       ] },
       { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
+      { navn: t("Komplekse profiler …"), gjor: () => settProfbeh(true) },
       { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Bruksenheter …"), gjor: () => settBeDialog(true) },
       { navn: t("Pennsett og overstyringer …"), gjor: () => settGrafDialog(true) },
@@ -1195,7 +1205,8 @@ export default function App() {
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["bue", t("Buet vegg (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <Felt tittel={t("Referanselinje")}><Valg verdi={param.veggRef} sett={(v) => settParam({ ...param, veggRef: v })} valg={[["ute", t("Ytterkant"), "M4 8h16 M4 14h16 M4 8v6 M20 8v6 M4 8l16 0"], ["senter", t("Senter"), "M4 8h16v8H4z M4 12h16"], ["inne", t("Innerkant"), "M4 8h16v8H4z M4 16h16"]]} /></Felt>
           <Felt tittel={t("Snu")}><button className={"va-snuknapp" + (snudd ? " paa" : "")} title={t("Snu til motsatt side (F). Shift+F bytter hengselside på dører og vinduer.")} onClick={() => { const n = !snudd; settSnudd(n); if (tf.current) tf.current.snudd = n; }}><Ikon d="M7 4v16 M17 4v16 M3 8l4-4 4 4 M13 16l4 4 4-4" /> F</button></Felt>
-          <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onBehandle={() => settTypebeh("IfcWallType")} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>
+          <Felt tittel={t("Kompleks profil")}><select value={param.veggProfil} onChange={(e) => settParam({ ...param, veggProfil: e.target.value })}><option value="">{t("Ingen (lagoppbygging)")}</option>{kompProf.filter((x) => x.bruk.includes("vegg")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
+          {!param.veggProfil && <Felt tittel={t("Struktur")}><Typevelger typer={typerAv("IfcWallType") as TypeInfo[]} verdi={param.veggType} sett={(id, ti) => velgType("IfcWallType", id, ti)} onBehandle={() => settTypebeh("IfcWallType")} onNy={() => settNyType({ klasse: "IfcWallType", navn: "", lag: [{ materiale: "", tykkelse: "" }] })} /></Felt>}
           <Felt tittel={t("Høyde")}><Lengde steg={10} verdi={param.hoyde > 0 ? param.hoyde : null} plassholder={mm(etasje?.hoyde)} sett={(v) => settParam({ ...param, hoyde: v })} /></Felt>
         </>}
         {verktoy === "dekke" && <>
@@ -1316,6 +1327,7 @@ export default function App() {
           <label>{t("Utstikk")}<Lengde verdi={param.utstikk} steg={10} sett={(v) => settParam({ ...param, utstikk: v })} /></label>
         </>}
         {verktoy === "soyle" && <>
+          <Felt tittel={t("Kompleks profil")}><select value={param.soKompleks} onChange={(e) => settParam({ ...param, soKompleks: e.target.value })}><option value="">{t("Ingen (standardprofil)")}</option>{kompProf.filter((x) => x.bruk.includes("soyle")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
           <Profilvalg motor={motor} system={param.soSystem} dim={param.soDim} sett={(sy, d) => settParam({ ...param, soSystem: sy, soDim: d })} />
           <label>{t("Høyde")}<Mm steg={10} plassholder={t("Etasje")} verdi={param.soH} sett={(v) => settParam({ ...param, soH: String(v) })} /></label>
           <label>{t("Vinkel")}<input type="number" step="5" value={param.soVinkel} onChange={(e) => settParam({ ...param, soVinkel: e.target.value })} /><i>°</i></label>
@@ -1323,6 +1335,7 @@ export default function App() {
           <label className="va-hake"><input type="checkbox" checked={param.soUte} onChange={(e) => settParam({ ...param, soUte: e.target.checked })} />{t("Utvendig")}</label>
         </>}
         {verktoy === "bjelke" && <>
+          <Felt tittel={t("Kompleks profil")}><select value={param.bjKompleks} onChange={(e) => settParam({ ...param, bjKompleks: e.target.value })}><option value="">{t("Ingen (standardprofil)")}</option>{kompProf.filter((x) => x.bruk.includes("bjelke")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
           <Profilvalg motor={motor} system={param.bjSystem} dim={param.bjDim} sett={(sy, d) => settParam({ ...param, bjSystem: sy, bjDim: d })} />
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.bjForm} sett={(v) => settParam({ ...param, bjForm: v })} valg={[["rett", t("Rett bjelke"), "M4 12h16"], ["bue", t("Buet bjelke (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
           <label>{t("Ankerpunkt")}<select value={param.bjPos} onChange={(e) => settParam({ ...param, bjPos: e.target.value })}>
@@ -1579,6 +1592,7 @@ export default function App() {
       )}
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
+      {profbeh && <Profilbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => { settProfbeh(false); hentKompProf(); }} ferdig={hentKompProf} />}
       {typebeh && <Typebehandler klasse={typebeh} settKlasse={settTypebeh} typer={(status?.typer || []) as TypeInfo[]} motor={motor} kjor={kjor} lukk={() => settTypebeh(null)} />}
       {multi && (() => {
         const kjorMulti = async () => { const m = multi; settMulti(null); const r = await kjor("multipliser", { ids: m.ids, art: m.art, antall: parseInt(m.antall) || 0, dx: (parseFloat(m.dx) || 0) / 1000, dy: (parseFloat(m.dy) || 0) / 1000, vinkel: parseFloat(m.vinkel) || 0, senter: [(parseFloat(m.cx) || 0) / 1000, (parseFloat(m.cy) || 0) / 1000], fordel: m.fordel }); if (r?.nye) settMelding(t("{0} kopier laget", r.nye.length)); };

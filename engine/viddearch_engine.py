@@ -50,7 +50,6 @@ from importer import Import, EgneObjekter  # noqa: E402
 from former import Former  # noqa: E402
 from layoutbok import Layoutbok
 from materialer import Materialer  # noqa: E402
-from profiler import Profiler  # noqa: E402
 from soner import Soner  # noqa: E402
 from veileder import Veileder  # noqa: E402
 from tittelfelt import Tittelfelt  # noqa: E402
@@ -81,6 +80,8 @@ from seo import Bolsk, BolskForm  # noqa: E402
 from skall import Skall, SkallTilpasning  # noqa: E402
 from veggende import Veggende  # noqa: E402
 from oppriss_markor import OpprissMarkor  # noqa: E402
+from profiler import Profiler  # noqa: E402
+from komplekse_profiler import KompleksProfil  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -91,7 +92,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.76.0"
+VERSJON = "0.77.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -114,7 +115,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1160,7 +1161,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         _bue = uel.get_pset(el, "ViddeArch_Bue") if el.is_a("IfcWall") else None
         if _bue and _bue.get("Radius"):
             ut["bueradius"] = float(_bue["Radius"])
-        if el.is_a("IfcWall"):
+        _pr = self.kompleks_profil_data(el) if el.is_a("IfcWall") or el.is_a("IfcBeam") or el.is_a("IfcColumn") else None
+        if _pr:
+            ut["kompleksProfil"] = _pr
+        if el.is_a("IfcWall") and not _pr:
             try:
                 ut["veggende"] = self.veggende_data(el)
             except Exception:
@@ -1458,6 +1462,11 @@ KOMMANDOER = {
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
     "maal3d": lambda a: M.maal_3d(),
+    "kompleksProfiler": lambda a: M.komplekse_profiler(a.get("bruk")),
+    "lagreKompleksProfil": lambda a: med_geometri(M.lagre_kompleks_profil(a["profil"], a.get("gammelt"))),
+    "slettKompleksProfil": lambda a: M.slett_kompleks_profil(a["navn"])[0],
+    "kompleksElement": lambda a: med_geometri(M.kompleks_element(a["art"], a["p1"], a.get("p2") or a["p1"], a["etasje"], a["profil"], a.get("hoyde"), a.get("overkant"))),
+    "byttKompleksProfil": lambda a: med_geometri(M.bytt_kompleks_profil(a["id"], a["profil"], a.get("hoyde"))),
     "innvendigOppriss": lambda a: med_geometri(M.innvendig_oppriss(a["punkt"], a["etasje"], a.get("navn"))),
     "veggende": lambda a: med_geometri(M.sett_veggende(a.get("ids") or [], a.get("ende", "slutt"), a.get("form", "rund"), a.get("vinkel", 45))),
     "skall": lambda a: med_geometri(M.skall(a.get("art", "tonne"), a.get("punkter") or [], a["etasje"], a.get("pil", 1.5), a.get("tykkelse", 0.25), a.get("fot"), a.get("materiale", "betong"))),
@@ -1689,7 +1698,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

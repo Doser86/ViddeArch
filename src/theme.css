@@ -588,3 +588,17 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-aksebilde { width: 100%; height: 150px; display: block; margin-bottom: 8px; color: var(--muted); }
 .va-aksebilde text { fill: var(--text); }
 .va-etasjetabell td > i { display: none; }
+.va-profilbeh { display: grid; grid-template-columns: 200px 340px 1fr; gap: 14px; align-items: start; }
+.va-profilliste { display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow: auto; }
+.va-profilliste > button { text-align: left; padding: 6px 8px; display: flex; flex-direction: column; align-items: flex-start; height: auto; min-height: 42px; line-height: 1.25; gap: 2px; flex: none; }
+.va-profilliste > button small { opacity: .6; font-size: 11px; }
+.va-profilliste > button.valgt, .va-profilfelt .va-rad button.valgt { outline: 2px solid var(--accent); }
+.va-profilflate { background: #11141b; border: 1px solid var(--border); border-radius: 6px; cursor: crosshair; }
+.va-profilfelt { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+.va-profilfelt > label { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 6px; text-align: left; }
+.va-profilfelt .va-rad label { display: flex; align-items: center; gap: 4px; }
+.va-profilfelt h4 { margin: 6px 0 0; text-align: left; }
+.va-punkttabell { width: 100%; border-collapse: collapse; }
+.va-punkttabell td { padding: 2px 4px; }
+.va-punkttabell input { width: 80px; }
+.va-punkttabell td > i { display: none; }

@@ -330,3 +330,92 @@ export function Aksedialog({ kjor, etasje, lukk }: { kjor: Motor; etasje: string
     </Ramme>
   );
 }
+
+// ---------- Komplekse profiler (som Profilbehandleren i ArchiCAD) ----------
+type ProfDel = { materiale: string; pkt: number[][] };
+type Prof = { navn: string; bruk: string[]; strekk?: number; deler: ProfDel[] };
+const PROFMAT: Record<string, string> = { Betong: "#b8b8b8", Puss: "#e6e0d6", Tre: "#d9b37a", "Stål": "#8c949e", Isolasjon: "#f2e699", Tegl: "#b25c47", Stein: "#999994", Gips: "#ededE8", Aluminium: "#c7ccd4" };
+
+export function Profilbehandler({ motor, kjor, lukk, ferdig }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; ferdig?: () => void }) {
+  const [liste, settListe] = useState<Prof[]>([]);
+  const [valgt, settValgt] = useState<number>(0);
+  const [utkast, settUtkast] = useState<Prof | null>(null);
+  const [gammelt, settGammelt] = useState<string | null>(null);
+  const [del, settDel] = useState(0);
+  const [feil, settFeil] = useState("");
+  const hent = async (navn?: string) => {
+    const r = await motor("kompleksProfiler", {}); const l = (r?.ok ? r.result : r) as Prof[]; if (!Array.isArray(l)) return;
+    settListe(l); const i = Math.max(0, navn ? l.findIndex((x) => x.navn === navn) : 0); settValgt(i);
+    settUtkast(l[i] ? JSON.parse(JSON.stringify(l[i])) : null); settGammelt(l[i]?.navn ?? null); settDel(0);
+  };
+  useEffect(() => { hent(); }, []);
+  const velg = (i: number) => { settValgt(i); settUtkast(JSON.parse(JSON.stringify(liste[i]))); settGammelt(liste[i].navn); settDel(0); settFeil(""); };
+  const endre = (f: (p: Prof) => void) => { if (!utkast) return; const n = JSON.parse(JSON.stringify(utkast)) as Prof; f(n); settUtkast(n); };
+  const lagre = async () => {
+    if (!utkast) return; settFeil("");
+    try { await kjor("lagreKompleksProfil", { profil: utkast, gammelt }); await hent(utkast.navn); ferdig?.(); } catch (e) { settFeil(String((e as Error).message)); }
+  };
+  const ny = () => { const p: Prof = { navn: t("Ny profil"), bruk: ["vegg"], strekk: 1.5, deler: [{ materiale: "Betong", pkt: [[0, 0], [0.2, 0], [0.2, 3], [0, 3]] }] }; settUtkast(p); settGammelt(null); settDel(0); };
+  const dupliser = () => { if (!utkast) return; settUtkast({ ...JSON.parse(JSON.stringify(utkast)), navn: utkast.navn + " " + t("(kopi)") }); settGammelt(null); };
+  const slett = async () => { if (!gammelt) return; try { await kjor("slettKompleksProfil", { navn: gammelt }); await hent(); } catch (e) { settFeil(String((e as Error).message)); } };
+  // tegneflaten: profilen skalert inn i en rute med rutenett per 100 mm
+  const W = 340, H = 340;
+  const alle = (utkast?.deler || []).flatMap((d) => d.pkt);
+  const xs = alle.map((p) => p[0]), ys = alle.map((p) => p[1]);
+  const x0 = Math.min(0, ...xs) - 0.1, x1 = Math.max(0.1, ...xs) + 0.1, y0 = Math.min(0, ...ys) - 0.1, y1 = Math.max(0.1, ...ys) + 0.1;
+  const k = Math.min(W / (x1 - x0), H / (y1 - y0));
+  const sx = (x: number) => (x - x0) * k + (W - (x1 - x0) * k) / 2, sy = (y: number) => H - ((y - y0) * k + (H - (y1 - y0) * k) / 2);
+  const klikk = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W, py = ((e.clientY - r.top) / r.height) * H;
+    const x = Math.round(((px - (W - (x1 - x0) * k) / 2) / k + x0) * 200) / 200, y = Math.round(((H - py - (H - (y1 - y0) * k) / 2) / k + y0) * 200) / 200;
+    endre((p) => { p.deler[del].pkt.push([x, y]); });
+  };
+  const rutenett: React.ReactNode[] = [];
+  for (let g = Math.ceil(x0 * 10); g <= x1 * 10; g++) rutenett.push(<line key={"x" + g} x1={sx(g / 10)} x2={sx(g / 10)} y1={0} y2={H} stroke={g === 0 ? "#6b7280" : "#2a2f3a"} strokeWidth={g === 0 ? 1 : 0.5} />);
+  for (let g = Math.ceil(y0 * 10); g <= y1 * 10; g++) rutenett.push(<line key={"y" + g} y1={sy(g / 10)} y2={sy(g / 10)} x1={0} x2={W} stroke={g === 0 ? "#6b7280" : "#2a2f3a"} strokeWidth={g === 0 ? 1 : 0.5} />);
+  const d = utkast?.deler[del];
+  return (
+    <Ramme tittel={t("Komplekse profiler")} lukk={lukk} bredde={900}>
+      <div className="va-profilbeh">
+        <div className="va-profilliste">
+          {liste.map((p, i) => <button key={p.navn} className={i === valgt && gammelt === p.navn ? "valgt" : ""} onClick={() => velg(i)}>{p.navn}<small>{p.bruk.map((b) => t({ vegg: "Vegg", bjelke: "Bjelke", soyle: "Søyle" }[b] || b)).join(", ")}</small></button>)}
+          <div className="va-rad"><button onClick={ny}>{t("Ny")}</button><button onClick={dupliser} disabled={!utkast}>{t("Dupliser")}</button><button onClick={slett} disabled={!gammelt}>{t("Slett")}</button></div>
+        </div>
+        {utkast && <>
+          <div>
+            <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="va-profilflate" onClick={klikk}>
+              {rutenett}
+              {utkast.deler.map((dl, i) => dl.pkt.length >= 2 && <polygon key={i} points={dl.pkt.map((p) => `${sx(p[0])},${sy(p[1])}`).join(" ")} fill={PROFMAT[dl.materiale] || "#aaa"} fillOpacity={i === del ? 0.95 : 0.6} stroke={i === del ? "#8b7cf6" : "#111"} strokeWidth={i === del ? 2 : 1} onClick={(e) => { e.stopPropagation(); settDel(i); }} />)}
+              {d?.pkt.map((p, j) => <circle key={j} cx={sx(p[0])} cy={sy(p[1])} r={3.5} fill="#8b7cf6" />)}
+              {utkast.strekk != null && utkast.bruk.includes("vegg") && <line x1={0} x2={W} y1={sy(utkast.strekk)} y2={sy(utkast.strekk)} stroke="#f59e0b" strokeDasharray="6 4" />}
+            </svg>
+            <p className="va-tom">{t("Klikk i ruten for å legge til punkter i valgt del (rutenett 100 mm, fester til 5 mm). Klikk en del for å velge den.")}</p>
+          </div>
+          <div className="va-profilfelt">
+            <label>{t("Navn")}<input value={utkast.navn} onChange={(e) => endre((p) => { p.navn = e.target.value; })} /></label>
+            <div className="va-rad">{(["vegg", "bjelke", "soyle"] as const).map((b) => <label key={b} className="va-avkryss"><input type="checkbox" checked={utkast.bruk.includes(b)} onChange={(e) => endre((p) => { p.bruk = e.target.checked ? [...p.bruk, b] : p.bruk.filter((x) => x !== b); })} />{t({ vegg: "Vegg", bjelke: "Bjelke", soyle: "Søyle" }[b])}</label>)}</div>
+            {utkast.bruk.includes("vegg") && <label title={t("Delen over denne høyden flyttes opp når veggen er høyere enn profilen")}>{t("Strekkhøyde")}<Mm verdi={utkast.strekk != null ? Math.round(utkast.strekk * 1000) : ""} sett={(v) => endre((p) => { p.strekk = v === "" ? undefined : Number(v) / 1000; })} /></label>}
+            <h4>{t("Deler")}</h4>
+            <div className="va-rad">{utkast.deler.map((dl, i) => <button key={i} className={i === del ? "valgt" : ""} onClick={() => settDel(i)}>{i + 1}. {t(dl.materiale)}</button>)}
+              <button onClick={() => endre((p) => { p.deler.push({ materiale: "Betong", pkt: [] }); settDel(p.deler.length - 1); })}>+ {t("Del")}</button></div>
+            {d && <>
+              <label>{t("Materiale")}<select value={d.materiale} onChange={(e) => endre((p) => { p.deler[del].materiale = e.target.value; })}>{Object.keys(PROFMAT).map((m) => <option key={m} value={m}>{t(m)}</option>)}</select></label>
+              <table className="va-punkttabell"><thead><tr><th>#</th><th>x</th><th>y</th><th></th></tr></thead><tbody>
+                {d.pkt.map((p, j) => <tr key={j}><td>{j + 1}</td>
+                  <td><Mm verdi={Math.round(p[0] * 1000)} sett={(v) => endre((q) => { q.deler[del].pkt[j][0] = Number(v) / 1000; })} /></td>
+                  <td><Mm verdi={Math.round(p[1] * 1000)} sett={(v) => endre((q) => { q.deler[del].pkt[j][1] = Number(v) / 1000; })} /></td>
+                  <td><button title={t("Slett punktet")} onClick={() => endre((q) => { q.deler[del].pkt.splice(j, 1); })}>×</button></td></tr>)}
+              </tbody></table>
+              <div className="va-rad"><button disabled={utkast.deler.length < 2} onClick={() => endre((p) => { p.deler.splice(del, 1); settDel(0); })}>{t("Slett delen")}</button>
+                <button onClick={() => endre((p) => { p.deler[del].pkt = []; })}>{t("Tøm punktene")}</button></div>
+            </>}
+            {feil && <p className="va-feil-tekst">{feil}</p>}
+          </div>
+        </>}
+      </div>
+      <p className="va-tom">{t("Vegg: x på tvers (0 = referanselinjen), y = høyde. Bjelke: toppen av profilen er overkanten. Søyle: x og y i planet. Endrer du en profil, oppdateres alle delene som bruker den.")}</p>
+      <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button><button className="hoved" onClick={lagre} disabled={!utkast}>{t("Lagre profil")}</button></div>
+    </Ramme>
+  );
+}
