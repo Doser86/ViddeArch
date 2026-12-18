@@ -109,7 +109,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.108.0"
+VERSJON = "0.108.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -911,7 +911,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             if lo is None:
                 continue
             tynn = (hi[1] - lo[1]) < 0.015 and (hi[0] - lo[0]) > 0.05 and (hi[2] - lo[2]) > 0.05
-            if tynn and not dor:
+            if not dor and (hi[2] - lo[2]) < 0.02 and lo[1] < -0.02 - 1e-6 and (hi[0] - lo[0]) > 0.2:
+                s_ = self._overflatestil("Beslag aluminium", (0.55, 0.57, 0.6))  # utvendig vannbrett
+            elif tynn and not dor:
                 s_ = glass
             elif dor and hi[2] - Z0 <= 0.045 and lo[2] - Z0 >= -0.001 and (hi[0] - lo[0]) > 0.3:
                 s_ = eik  # terskel: lav og bred helt nederst
@@ -970,6 +972,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                     boks(-g, bredde + g, ya, yb, -g, 0)              # gerikt under sålbenken
         if dor and terskel > 0:
             boks(0, bredde, min(inne, ute_flate), max(inne, ute_flate), 0, terskel)
+        if not dor and ute and not speil and ute_flate < -0.005:
+            # utvendig vannbrett (beslag) i smygen under vinduet, med 40 mm drypp utenfor veggliv
+            boks(0, bredde, ute_flate - 0.04, 0.0, 0.0, 0.015)
         if nye:
             rep.Items = tuple(rep.Items) + tuple(nye)
 
