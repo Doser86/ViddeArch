@@ -4,6 +4,7 @@
 import datetime
 import math
 import numpy as np
+import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 from xml.sax.saxutils import escape
 
@@ -21,6 +22,25 @@ class Elementtegning:
                 vegger.append((round(float(a[0][2]), 2) if a else 0, round(float(a[0][1]), 2) if a else 0, round(float(a[0][0]), 2) if a else 0, w.GlobalId))
         vegger.sort()
         return {g: f"V{i}" for i, (_a, _b, _c, g) in enumerate(vegger, 1)}
+
+    def elementliste(self):
+        """Oversikt over veggelementene: nummer, type, etasje, lengde, høyde og anslått vekt (til montasjeplan og kranløft)."""
+        ut = []
+        for g, n in sorted(self.elementnummer().items(), key=lambda x: int(x[1][1:])):
+            w = self.f.by_guid(g)
+            try:
+                m, _ = self.mengde(w)
+            except Exception:
+                m = {}
+            try:
+                vekt = round(sum(r.get("vekt") or 0 for r in self.materialmengder(w)))
+            except Exception:
+                vekt = 0
+            ty = uel.get_type(w)
+            beh = self._beholder(w) if hasattr(self, "_beholder") else None
+            ut.append({"nr": n, "id": g, "type": (ty.Name if ty else w.Name) or "", "etasje": (beh.Name if beh else "") or "",
+                       "lengde": round(float(m.get("lengde") or 0), 3), "hoyde": round(float(m.get("hoyde") or 0), 3), "vekt": vekt})
+        return ut
 
     def elementtegninger(self):
         """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""

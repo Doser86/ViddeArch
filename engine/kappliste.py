@@ -194,7 +194,8 @@ class Kappliste:
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
         return {"rader": rader, "bestilling": bestilling, "stykker": len(deler),
-                "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)), "plater": self.plater(), "isolasjon": self.isolasjon()}
+                "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)), "plater": self.plater(), "isolasjon": self.isolasjon(),
+                "elementer": self.elementliste() if hasattr(self, "elementliste") else []}
 
     def kappliste_excel(self, sti):
         from egen_xlsx import skriv_xlsx
@@ -240,4 +241,8 @@ def kappliste_ark(d):
             "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
            {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],
             "rader": [[x["tykkelse"], x["netto"], x["plater"]] for x in d["isolasjon"]], "tall": [0, 1, 2]}]
+    if d.get("elementer"):
+        ark.append({"navn": "Elementer", "kolonner": ["Element", "Type", "Etasje", "Lengde (mm)", "Høyde (mm)", "Vekt ca. kg"],
+                    "rader": [[e["nr"], e["type"], e["etasje"], round(e["lengde"] * 1000), round(e["hoyde"] * 1000), e["vekt"]] for e in d["elementer"]],
+                    "tall": [3, 4, 5]})
     return ark

@@ -2515,6 +2515,8 @@ const O: Record<string, [string, string, string]> = {
   "{0} vegger har høyere stendere enn vanlig for dimensjonen (ca. 30 × stenderdybden) – kontroller knekking med statiker eller velg større dimensjon": ["{0} walls have taller studs than usual for the size (about 30 × stud depth) – check buckling with a structural engineer or choose a larger size", "{0} Wände haben höhere Ständer als üblich für den Querschnitt (ca. 30 × Ständertiefe) – Knicken mit Statiker prüfen oder größeren Querschnitt wählen", "{0} ścian ma słupki wyższe niż zwykle dla przekroju (ok. 30 × głębokość słupka) – sprawdź wyboczenie u konstruktora lub wybierz większy przekrój"],
   "Vekt": ["Weight", "Gewicht", "Waga"],
   "Sum trevirke": ["Total timber", "Holz gesamt", "Razem drewno"],
+  "Veggelementer": ["Wall elements", "Wandelemente", "Elementy ścienne"],
+  "Element": ["Element", "Element", "Element"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

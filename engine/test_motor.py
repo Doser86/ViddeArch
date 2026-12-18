@@ -850,3 +850,7 @@ assert _kv["volum"] > 0 and abs(_kv["vekt"] - sum(b["vekt"] for b in _kv["bestil
 _b = next(b for b in _kv["bestilling"] if b["dimensjon"] == "48×198")
 assert abs(_b["volum"] - 0.048 * 0.198 * _b["brutto"]) < 0.002
 print("Kappliste volum ok")
+_el = M.elementliste()
+assert _el and _el[0]["nr"] == "V1" and all(e["lengde"] > 0 and e["hoyde"] > 0 for e in _el), _el[:2]
+assert any(a["navn"] == "Elementer" for a in __import__("kappliste").kappliste_ark(M.kappliste()))
+print("Elementliste ok")

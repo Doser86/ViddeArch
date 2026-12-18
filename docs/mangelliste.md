@@ -346,3 +346,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.182.0) Regelkontrollen varsler høye stendere i bærevegger og yttervegger (tommelfingerregel ca. 30 × stenderdybden). Vanlige innervegger varsles ikke.
 - ✓ (0.183.0) Kapplista viser volum (m³) og vekt (kg, anslag 450 kg/m³) per dimensjon og summert, også i CSV og Excel.
 - ✓ (0.184.0) Elementtegningen viser anslått vekt på veggelementet (alle sjikt med stendere og isolasjon), til kranløft og transport.
+- ✓ (0.185.0) Elementliste: alle veggelementer (V1, V2 …) med type, etasje, lengde, høyde og anslått vekt i kapplista og som eget ark i Excel – til montasjeplan og kranløft.
