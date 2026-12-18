@@ -327,6 +327,9 @@ export default function App() {
   const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
   const [tstDlg, settTstDlg] = useState(false);
   const [ltDlg, settLtDlg] = useState(false);
+  const [ftDlg, settFtDlg] = useState(false);
+  const [fylltypeNavn, settFylltypeNavn] = useState<string[]>(["Betong", "Tre", "Mur", "Terreng", "Fliser", "Kryss"]);
+  useEffect(() => { motor("fylltyper").then((r: any) => r?.typer && settFylltypeNavn(r.typer.map((x: any) => x.navn))).catch(() => {}); }, [status?.sti, ftDlg]); // eslint-disable-line react-hooks/exhaustive-deps
   const [attrDlg, settAttrDlg] = useState<string | null>(null);
   const [altDlg, settAltDlg] = useState(false);
   const [finnDialog, settFinnDialog] = useState(false);
@@ -1229,6 +1232,7 @@ export default function App() {
     { navn: t("Dokument"), punkter: [
       { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
       { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
+      { navn: t("Fylltyper …"), gjor: () => settFtDlg(true) },
       { navn: t("Hent attributter fra prosjekt …"), gjor: async () => { const sti = await window.vidde.velgFil([{ name: "ViddeArch / IFC", extensions: ["vidarch", "ifc"] }]); if (sti) settAttrDlg(sti); } },
       { navn: t("Bruk linjetype på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("linjetyper"); settSporsmal({ tittel: t("Linjetype"), tekst: t("Navnet på linjetypen: {0}", r.typer.map((x: any) => t(x.navn)).join(", ")), verdi: "Stiplet", ok: (v) => kjor("settLinjetype", { ids: valgt, linjetype: v.trim() }) }); } },
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
@@ -1402,7 +1406,7 @@ export default function App() {
         {verktoy === "maal" && <MaalStandard motor={motor} kjor={kjor} />}
         {verktoy === "tekst" && <Felt tittel={t("Tekststil")}><TekststilVelger verdi={param.tekstStil} sett={(v) => settParam({ ...param, tekstStil: v })} /></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
-          {["Betong", "Isolasjon", "Tre", "Mur", "Terreng", "Fliser", "Kryss"].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+          {["Isolasjon", ...fylltypeNavn].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Areal")}><label className="va-hake" title={t("Viser arealet midt i skravuren (som ArchiCADs fyll med areal). Følger formen når den endres.")}><input type="checkbox" checked={!!param.skravurAreal} onChange={(e) => settParam({ ...param, skravurAreal: e.target.checked })} />{t("Vis areal")}</label></Felt>}
         {verktoy === "detalj" && <>
           <Felt tittel={t("Nummer")}><input value={param.detaljNr} onChange={(e) => settParam({ ...param, detaljNr: e.target.value })} style={{ width: 60 }} /></Felt>
@@ -1798,6 +1802,7 @@ export default function App() {
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
       {altDlg && <Designalternativdialog kjor={kjor} valgt={valgt} lukk={() => settAltDlg(false)} />}
       {attrDlg && <Attributtdialog sti={attrDlg} kjor={kjor} lukk={() => settAttrDlg(null)} />}
+      {ftDlg && <Fylltypedialog kjor={kjor} lukk={() => settFtDlg(false)} />}
       {ltDlg && <Linjetypedialog kjor={kjor} lukk={() => settLtDlg(false)} />}
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
@@ -3515,5 +3520,44 @@ function Designalternativdialog({ kjor, valgt, lukk }: { kjor: (c: string, a?: a
       <button disabled={!valgt.length} title={t("Tar de valgte delene ut av alternativet sitt, så de vises alltid")} onClick={async () => { await kjor("leggIDesignalternativ", { ids: valgt }); last(); }}>{t("Valgte til hovedmodellen")}</button>
     </div>
     <div className="va-rad va-slutt"><button onClick={lukk}>{t("Lukk")}</button>{endret && <button className="hoved" onClick={lagre}>{t("Lagre")}</button>}</div>
+  </div></div>;
+}
+
+/** Fylltyper: egne skraveringsmønstre med én eller flere linjefamilier (vinkel, avstand, forskyvning, strek) i mm. */
+function Fylltypedialog({ kjor, lukk }: { kjor: (c: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [alle, settAlle] = useState<any[]>([]);
+  const [egne, settEgne] = useState<any[]>([]);
+  const [i, settI] = useState(0);
+  useEffect(() => { window.vidde.motor("fylltyper", {}).then((r: any) => { if (r?.ok) { settAlle(r.result.typer); settEgne(r.result.typer.filter((x: any) => !x.fast).map((x: any) => ({ ...x, linjer: x.linjer.map((l: any) => ({ ...l, strek: (l.strek || []).join(" ") })) }))); } }); }, []);
+  const f = egne[i];
+  const endre = (x: any) => settEgne(egne.map((y, j) => (j === i ? { ...y, ...x } : y)));
+  const forhand = (ft: any) => { const W = 120, H = 60; const k = ft.ark ? 4 : 0.06; const ls: React.ReactElement[] = [];
+    (ft.linjer || []).forEach((l: any, fi: number) => { const a = (l.vinkel || 0) * Math.PI / 180, d = Math.max(1, (parseFloat(l.avstand) || 10) * k); const ux = Math.cos(a), uy = Math.sin(a);
+      const st = String(l.strek || "").split(/\s+/).filter(Boolean).map((x: string) => parseFloat(x.replace(",", ".")) * k);
+      for (let j = -40; j <= 40; j++) { const ox = W / 2 - uy * d * j + ux * (parseFloat(l.forskyvning) || 0) * k * j, oy = H / 2 + ux * d * j + uy * (parseFloat(l.forskyvning) || 0) * k * j;
+        ls.push(<line key={fi + "-" + j} x1={ox - ux * 300} y1={oy - uy * 300} x2={ox + ux * 300} y2={oy + uy * 300} stroke="currentColor" strokeWidth="0.6" strokeDasharray={st.length ? st.join(" ") : undefined} />); } });
+    return <svg width={W} height={H} style={{ border: "1px solid var(--border)" }}><defs><clipPath id="ftk"><rect width={W} height={H} /></clipPath></defs><g clipPath="url(#ftk)">{ls}</g></svg>; };
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 700 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Fylltyper")}</h3>
+    <div className="va-rad" style={{ flexWrap: "wrap", gap: 8 }}>{alle.filter((x) => x.fast).map((x) => <span key={x.navn} title={t(x.navn)}>{forhand(x)}<br /><small>{t(x.navn)}</small></span>)}</div>
+    <h4>{t("Egne fylltyper")}</h4>
+    <div className="va-rad">
+      <select value={i} disabled={!egne.length} onChange={(e) => settI(+e.target.value)}>{egne.map((x, j) => <option key={j} value={j}>{x.navn}</option>)}</select>
+      <button onClick={() => { settEgne([...egne, { navn: `${t("Fylltype")} ${egne.length + 1}`, ark: false, linjer: [{ vinkel: 45, avstand: 100, forskyvning: 0, strek: "" }] }]); settI(egne.length); }}>{t("Ny fylltype")}</button>
+      {f && <button onClick={() => { settEgne(egne.filter((_, j) => j !== i)); settI(0); }}>{t("Slett")}</button>}
+    </div>
+    {f && <>
+      <div className="va-rad"><label>{t("Navn")}<input value={f.navn} onChange={(e) => endre({ navn: e.target.value })} /></label>
+        <label className="va-hake" title={t("Mål i mm på arket: mønsteret ser likt ut i alle målestokker. Ellers mm i virkeligheten.")}><input type="checkbox" checked={!!f.ark} onChange={(e) => endre({ ark: e.target.checked })} />{t("Mål på arket")}</label>{forhand(f)}</div>
+      <table className="va-tabell"><thead><tr><th>{t("Vinkel")} °</th><th>{t("Avstand")} mm</th><th>{t("Forskyvning")} mm</th><th>{t("Strek og mellomrom")} mm</th><th /></tr></thead><tbody>
+        {f.linjer.map((l: any, j: number) => { const s_ = (x: any) => endre({ linjer: f.linjer.map((y: any, k: number) => (k === j ? { ...y, ...x } : y)) });
+          return <tr key={j}>{(["vinkel", "avstand", "forskyvning"] as const).map((k) => <td key={k}><input style={{ width: 70 }} value={l[k] ?? ""} onChange={(e) => s_({ [k]: e.target.value })} /></td>)}
+            <td><input style={{ width: 140 }} value={l.strek || ""} onChange={(e) => s_({ strek: e.target.value })} /></td>
+            <td><button disabled={f.linjer.length < 2} onClick={() => endre({ linjer: f.linjer.filter((_: any, k: number) => k !== j) })}>✕</button></td></tr>; })}
+      </tbody></table>
+      <button className="va-lenke" onClick={() => endre({ linjer: [...f.linjer, { vinkel: 0, avstand: 100, forskyvning: 0, strek: "" }] })}>+ {t("Ny linjefamilie")}</button>
+    </>}
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => {
+      const r = await kjor("settFylltyper", { egne: egne.map((x) => ({ ...x, linjer: x.linjer.map((l: any) => ({ ...l, strek: String(l.strek || "").split(/\s+/).filter(Boolean) })) })) }); if (r) lukk(); }}>{t("Lagre")}</button></div>
   </div></div>;
 }

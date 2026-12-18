@@ -171,7 +171,10 @@ class Sjikt:
                 prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors],
                              "fyll": fyll, "lag": "sjikt", "strek0": True, "el": gid, "kat": kat})
                 flater.append(gp)
-                if sk:
+                eget = self.materialets_fylltype(mat) if hasattr(self, "materialets_fylltype") else None
+                if eget:
+                    prim += self.fyll_linjer(gp, eget, el=gid)
+                elif sk:
                     prim += self._skravur_i(gp, sk, a, b, perp, gid)
             # skillelinje mellom sjiktene
             if i > 0:
@@ -241,7 +244,10 @@ class Sjikt:
                     continue
                 prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors],
                              "fyll": fyll, "lag": "sjikt", "strek0": True, "el": gid, "kat": kat})
-                if sk:
+                eget = self.materialets_fylltype(mat) if hasattr(self, "materialets_fylltype") else None
+                if eget:
+                    prim += self.fyll_linjer(gp, eget, el=gid)
+                elif sk:
                     # skravur bit for bit: hver bit behandles som et rett stykke med lokal retning
                     bit = max(0.15, 2.5 * t)
                     m = max(1, int((a1 - a0) * ry / bit))

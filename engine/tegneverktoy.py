@@ -354,7 +354,14 @@ class Tilleggsverktoy:
             if not poly.is_valid:
                 poly = poly.buffer(0)
             prim.append({"t": "flate", "ytre": list(poly.exterior.coords), "hull": [], "fyll": "none", "lag": "symbol"})
-            vinkel, avst, sikksakk = SKRAVUR.get(d.get("Tekst") or "Betong", SKRAVUR["Betong"])
+            navn_ = d.get("Tekst") or "Betong"
+            if navn_ not in ("Isolasjon",) and hasattr(self, "fylltype") and self.fylltype(navn_):
+                prim += self.fyll_linjer(poly, navn_)
+                if str(d.get("VisAreal") or "") in ("1", "True", "true"):
+                    c = poly.representative_point()
+                    prim.append({"t": "tekst", "p": (c.x, c.y), "tekst": f"{poly.area:.2f} m²".replace(".", ","), "h": 2.5, "lag": "tekst", "ramme": True})
+                return prim
+            vinkel, avst, sikksakk = SKRAVUR.get(navn_, SKRAVUR["Betong"])
             x0, y0, x1, y1 = poly.bounds
             R = math.hypot(x1 - x0, y1 - y0)
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2

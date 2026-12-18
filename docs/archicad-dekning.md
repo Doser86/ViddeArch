@@ -54,7 +54,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Pennsett, grafiske overstyringer | ✓ | ✓ |
 | Bygningsmaterialer, sjikt, profiler, overflater | ✓ | ✓ |
 | Linjetyper (egne) | Linjetyper og strektykkelse (0.131) | ✓ |
-| Fylltyper (egne skraveringsmønstre) | Faste mønstre | ◐ |
+| Fylltyper (egne skraveringsmønstre) | Fylltyper med linjefamilier og strek (0.141) | ✓ |
 | Tekststiler | Tekststiler (0.130) | ✓ |
 | Overfør attributter mellom prosjekter (Attribute Manager) | Hent attributter fra prosjekt (0.132) | ✓ |
 | Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon | ◐ |

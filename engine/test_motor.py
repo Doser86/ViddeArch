@@ -411,3 +411,17 @@ M.sett_markorer(farger=True)
 _fs = [t for t in M.tegninger() if t["type"] == "fasade"][0]
 assert any(q.get("fyll") == "#9b2d20" for q in M.tegn({**_fs, "skala": 100})["prim"])
 print("Fargede fasader ok")
+
+# egne fylltyper i skravur og på materialer
+M.ny()
+_e = M.etasjer()[0]["id"]
+M.sett_fylltyper([{"navn": "Testmur", "linjer": [{"vinkel": 0, "avstand": 50}, {"vinkel": 90, "avstand": 100, "strek": [50, 50]}]}])
+from shapely.geometry import Polygon as _Pg
+assert len(M.fyll_linjer(_Pg([(0, 0), (1, 0), (1, 1), (0, 1)]), "Testmur")) > 20
+_T = {t["navn"]: t["id"] for t in M.typer()}
+M.vegg([0, 0], [4, 0], _e, _T["Betongvegg 200"])
+_n0 = sum(1 for q in M.tegn({"id": "p", "type": "plan", "etasje": _e, "skala": 20, "sjikt": "alltid"})["prim"] if q.get("lag") == "skravur")
+M.sett_materialegenskaper("Betong B35 armert", {"fylltype": "Testmur"})
+_n1 = sum(1 for q in M.tegn({"id": "p", "type": "plan", "etasje": _e, "skala": 20, "sjikt": "alltid"})["prim"] if q.get("lag") == "skravur")
+assert _n1 > _n0
+print("Fylltyper ok")

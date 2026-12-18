@@ -47,6 +47,7 @@ const DYN: [RegExp, string][] = [
   [/^Formelen for «(.+?)»: (.+)$/, "Formelen for «{0}»: {1}"],
   [/^Tekststilen «(.+)» finnes to ganger$/, "Tekststilen «{0}» finnes to ganger"],
   [/^Linjetypen «(.+)» finnes allerede$/, "Linjetypen «{0}» finnes allerede"],
+  [/^Fylltypen «(.+)» finnes allerede$/, "Fylltypen «{0}» finnes allerede"],
   [/^Masterarket «(.+)» finnes to ganger$/, "Masterarket «{0}» finnes to ganger"],
   [/^Settet «(.+)» finnes to ganger$/, "Settet «{0}» finnes to ganger"],
   [/^Alternativet «(.+)» finnes to ganger i settet$/, "Alternativet «{0}» finnes to ganger i settet"],

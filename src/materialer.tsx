@@ -22,6 +22,8 @@ export function Bygningsmaterialer({ motor, kjor, lukk }: { motor: Motor; kjor: 
   const [bareBrukt, settBareBrukt] = useState(false);
   const [v, settV] = useState<any>(null);
   const [melding, settMelding] = useState("");
+  const [fylltyper, settFylltyper] = useState<string[]>([]);
+  useEffect(() => { motor("fylltyper").then((r: any) => settFylltyper((r?.typer || []).map((x: any) => x.navn))).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hent = () => motor("materialer").then((r) => { settListe(r.materialer); if (!valgt && r.materialer.length) velg(r.materialer[0]); });
   useEffect(() => { hent(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const velg = (m: any) => { settValgt(m.navn); settV({ ...m, ramme: m.ramme ? { ...m.ramme } : null }); settMelding(""); };
@@ -36,6 +38,7 @@ export function Bygningsmaterialer({ motor, kjor, lukk }: { motor: Motor; kjor: 
     const felt: any = {
       id: v.id, kategori: v.kategori, beskrivelse: v.beskrivelse, produsent: v.produsent, prioritet: Math.max(0, Math.min(999, Number(v.prioritet) || 0)),
       kollisjon: !!v.kollisjon, lambda: tall(v.lambda), tetthet: tall(v.tetthet), varmekapasitet: tall(v.varmekapasitet), enhet: v.enhet,
+      fylltype: v.fylltype || "", ...(v.nyFarge ? { farge: v.nyFarge } : {}),
     };
     if (v.ramme) felt.ramme = { ...v.ramme, b: tall(v.ramme.b), h: tall(v.ramme.h), cc: tall(v.ramme.cc), svill: Number(v.ramme.svill) || 0 };
     const r = await kjor("settMaterialegenskaper", { navn: v.navn, felt });
@@ -73,6 +76,9 @@ export function Bygningsmaterialer({ motor, kjor, lukk }: { motor: Motor; kjor: 
                 {KATEGORIER.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></label>
               <label>{t("Produsent")}<input value={v.produsent || ""} onChange={(e) => sett("produsent", e.target.value)} /></label>
               <label>{t("Beskrivelse")}<input value={v.beskrivelse || ""} onChange={(e) => sett("beskrivelse", e.target.value)} /></label>
+              <label title={t("Mønsteret sjiktet får i snitt og plan. «Etter kategori» bruker standardmønsteret for materialtypen.")}>{t("Fylltype")}<select value={v.fylltype || ""} onChange={(e) => sett("fylltype", e.target.value)}>
+                <option value="">{t("Etter kategori")}</option>{fylltyper.map((n) => <option key={n} value={n}>{t(n)}</option>)}</select></label>
+              <label>{t("Farge")}<input type="color" value={v.nyFarge || (v.farge ? "#" + v.farge.map((x: number) => Math.round(x * 255).toString(16).padStart(2, "0")).join("") : "#cccccc")} onChange={(e) => sett("nyFarge", e.target.value)} /></label>
             </div>
             <h4>{t("Struktur og skjæring")}</h4>
             <div className="va-to-kol">

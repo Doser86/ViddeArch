@@ -150,7 +150,7 @@ class Materialer:
             "lambda": (ps.get("Pset_MaterialThermal") or {}).get("ThermalConductivity", base.get("lam")),
             "tetthet": (ps.get("Pset_MaterialCommon") or {}).get("MassDensity", base.get("rho")),
             "varmekapasitet": (ps.get("Pset_MaterialThermal") or {}).get("SpecificHeatCapacity", base.get("c")),
-            "enhet": v.get("Enhet") or base.get("e") or "m2", "ramme": ramme, "kilde": v.get("Kilde") or "",
+            "enhet": v.get("Enhet") or base.get("e") or "m2", "ramme": ramme, "kilde": v.get("Kilde") or "", "fylltype": v.get("Fylltype") or "",
             "farge": self._mat_farge(m) if hasattr(self, "_mat_farge") else None,
         }
 
@@ -221,6 +221,8 @@ class Materialer:
             self._mat_egenskaper(m, d)
             if felt.get("farge"):
                 self._sett_matfarge(m, felt["farge"])
+            if "fylltype" in felt:
+                self._pset(m, "ViddeArch_Materiale", {"Fylltype": str(felt.get("fylltype") or "")})
             berort = set()
             for el in self.f.by_type("IfcElement"):
                 if any(l["materiale"] == m.Name for l in self._sjikt_av(el)):
