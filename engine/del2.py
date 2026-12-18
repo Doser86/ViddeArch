@@ -390,9 +390,31 @@ class Del2:
             if b.contains(p):
                 if b.bounds[0] <= minx - 9:  # utenfor bygget
                     raise ValueError("Punktet ligger ikke inne i et lukket rom")
-                ring = list(b.buffer(-0.002, join_style=2).simplify(0.005).exterior.coords)[:-1]
-                return [[float(x), float(y)] for x, y in ring]
+                # veggomrisset er blåst opp 2 mm for å lukke skjøtene – gi rommet de 2 mm tilbake
+                ring = list(b.buffer(0.002, join_style=2).simplify(0.005).exterior.coords)[:-1]
+                return [[round(float(x), 3), round(float(y), 3)] for x, y in ring]
         raise ValueError("Punktet ligger ikke inne i et lukket rom")
+
+    def tryllestav(self, punkt, etasje_id):
+        """Tryllestaven (mellomrom + klikk): inne i et rom gir den rommets innerkant; på en vegg (eller rett utenfor)
+        gir den ytterkanten av bygget veggen hører til – til dekker og tak over hele bygget."""
+        from shapely.geometry import Point
+        try:
+            return {"punkter": self.finn_rom(punkt, etasje_id), "art": "rom"}
+        except ValueError:
+            pass
+        e = self.etasje(etasje_id)
+        vegger = self._veggomriss(e)
+        if vegger is None or vegger.is_empty:
+            raise ValueError("Fant ingen vegger rundt punktet. Tegn veggene først, eller klikk hjørnene selv.")
+        p = Point(punkt)
+        biter = list(getattr(vegger, "geoms", [vegger]))
+        nest = min(biter, key=lambda b: b.distance(p))
+        if nest.distance(p) > 0.6:
+            raise ValueError("Klikk inne i et rom eller på en yttervegg for å bruke tryllestaven")
+        # veggomrisset er litt oppblåst for å lukke skjøtene; trekk det inn igjen og rund av til hele millimeter
+        ring = list(nest.buffer(-0.002, join_style=2).simplify(0.005).exterior.coords)[:-1]
+        return {"punkter": [[round(float(x), 3), round(float(y), 3)] for x, y in ring], "art": "ytterkant"}
 
     def rom(self, punkter, etasje_id, navn="Rom", nummer=None, hoyde=None):
         from shapely.geometry import Polygon

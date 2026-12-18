@@ -56,6 +56,8 @@ export type Hendelser = {
   snuUnderTegning?: (hva: "snudd" | "normal" | "side") => void;
   /** F med noe valgt: snu vegger (sjiktene bytter side) og dører/vinduer (inn/ut); Shift+F bytter hengselside. */
   snuValgte?: (ids: string[], side: boolean) => Promise<void>;
+  /** Mellomrom + klikk med et flate-verktøy: lag delen etter veggene rundt punktet. true når den ble laget. */
+  tryllestav?: (verktoy: Verktoy, punkt: [number, number]) => Promise<boolean>;
   /** Høydehåndtaket i 3D er sluppet: ny høyde (m) for delen. */
   endreHoyde?: (id: string, hoyde: number) => Promise<void>;
   /** Målet er dratt: ny plassering av linjen, tekstens forskyvning eller et nytt målepunkt. */
@@ -553,6 +555,8 @@ export class Tegneflate {
     this.oppdaterSynlighet();
     this.rendre();
   }
+  visOperatorer = false;
+  settVisOperatorer(v: boolean) { this.visOperatorer = v; this.oppdaterSynlighet(); this.rendre(); }
   private oppdaterSynlighet() {
     for (const el of this.elementer.values()) {
       const rom = el.pakke.klasse === "IfcSpace";
@@ -561,6 +565,7 @@ export class Tegneflate {
       if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
       if (el.pakke.ifcLag && this.skjulteLag.has(el.pakke.ifcLag)) el.gruppe.visible = false;
       if (el.pakke.klasse === "IfcVirtualElement" && this.modus !== "plan") el.gruppe.visible = false; // sonegrenser vises bare i plan
+      if ((el.pakke as any).operator && !this.visOperatorer) el.gruppe.visible = false; // skjulte operatorer fra bolske operasjoner
       // Plan med 2D-tegning: modellen tegnes som plansymboler; 3D-formene blir usynlige, men kan fortsatt velges
       const skjul2d = this.modus === "plan" && !!this.planGruppe && !rom && !el.pakke.ref && !this.valgt.has(el.pakke.id) && !this.farger?.has(el.pakke.id);
       el.masker.forEach((m) => { m.visible = !skjul2d; });
@@ -1631,10 +1636,15 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private kjedeKlikk = false;
   /** Hekk tegnes som en linje (to punkter); trær og busker settes med ett klikk. */
   vegetasjonLinje = false;
+  private mellomrom = false;
   private async settPunkt(p: THREE.Vector3) {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
     const v = this.verktoy;
     const xy = (q: THREE.Vector3) => [q.x, q.y] as [number, number];
+    // tryllestav (mellomrom + klikk): formen hentes fra veggene rundt punktet, som i ArchiCAD
+    if (this.mellomrom && !this.punkter.length && TRYLLESTAV.includes(v) && this.h.tryllestav) {
+      const ok = await this.h.tryllestav(v, xy(p)); if (ok) { this.avsluttTegning(); return; }
+    }
     if ((v === "vegg" && this.tegnemaate === "bue") || (v === "bjelke" && this.bjelkeBue)) {
       // buet vegg eller bjelke: start, slutt, og et punkt på buen
       if (this.punkter.length && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 0.01) return;
@@ -1740,6 +1750,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   kjorPipette(id: string) { this.h.pipette?.(id); }
   holderHjorne() { return !!this.grep?.node; }
   klasseAv(id: string) { return this.elementer.get(id)?.pakke.klasse || ""; }
+  navnAv(id: string) { const p = this.elementer.get(id)?.pakke; return p ? (p.navn || p.klasse.replace(/^Ifc/, "")) : id.slice(0, 6); }
   /** Ctrl+A: alt synlig i etasjen (plan) eller hele modellen (3D), uten referansemodeller. */
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
@@ -1954,6 +1965,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private tast = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.closest?.("input, textarea, select")) return;
     this.shift = e.shiftKey;
+    if (e.key === " " && TRYLLESTAV.includes(this.verktoy) && !(imperial && this.lengdeTekst)) { e.preventDefault(); if (!this.mellomrom) { this.mellomrom = true; this.vert.classList.add("va-tryllestav"); } return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.grep?.node && !this.grep.node.midt) {
       e.preventDefault(); e.stopImmediatePropagation();
       const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
@@ -1993,7 +2005,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       else this.avsluttTegning();
     }
   };
-  private tastOpp = (e: KeyboardEvent) => { this.shift = e.shiftKey; };
+  private tastOpp = (e: KeyboardEvent) => { this.shift = e.shiftKey; if (e.key === " ") { this.mellomrom = false; this.vert.classList.remove("va-tryllestav"); } };
 }
 
 // ---------- geometri for tegnehjelpen ----------
@@ -2076,6 +2088,7 @@ export function splinePunkter(pts: number[][], steg = 12): number[][] {
   return ut;
 }
 
+const TRYLLESTAV: string[] = ["dekke", "tak", "morph", "terrengflate", "himling", "hull"];
 /** Kobler snittlinjer (x1, y1, x2, y2) sammen til lukkede løkker. */
 function snittLokker(seg: number[][]): [number, number][][] {
   const k = (x: number, y: number) => `${Math.round(x * 2000)},${Math.round(y * 2000)}`;

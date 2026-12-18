@@ -77,6 +77,7 @@ from vegg_snu import VeggSnu  # noqa: E402
 from typebehandler2 import TypebehandlerParam  # noqa: E402
 from morph import Morph  # noqa: E402
 from enheter import Enheter, tolk_lengde  # noqa: E402
+from seo import Bolsk  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
 from utsparing import Utsparing  # noqa: E402
@@ -87,7 +88,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.68.1"
+VERSJON = "0.69.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -110,7 +111,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -219,6 +220,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         self.f.begin_transaction()
         try:
             res, berort = fn()
+            try:
+                berort = set(berort) | self.oppdater_bolske(berort)   # hull fra flyttede/endrede operatorer følger med
+            except Exception:
+                pass
             if getattr(self, "sam", None):
                 self.samarbeid_sjekk(berort)
         except Exception:
@@ -1256,7 +1261,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el),
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el), "operator": (getattr(el, "ObjectType", None) or "") == "OPERATOR",
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1434,6 +1439,9 @@ KOMMANDOER = {
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre")), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
+    "trekkFra": lambda a: med_geometri(M.trekk_fra(a.get("mal"), a.get("operatorer"), a.get("operator", "skjul"))),
+    "fjernOperasjoner": lambda a: med_geometri(M.fjern_operasjoner(a.get("ids"))),
+    "tryllestav": lambda a: M.tryllestav(a["punkt"], a["etasje"]),
     "finnRom": lambda a: {"punkter": M.finn_rom(a["punkt"], a["etasje"])},
     "rom": lambda a: med_geometri(M.rom(a["punkter"], a["etasje"], a.get("navn", "Rom"), a.get("nummer"), a.get("hoyde"))),
     "endreRom": lambda a: med_geometri(M.endre_rom(a["id"], a.get("navn"), a.get("nummer"))),
@@ -1502,6 +1510,7 @@ KOMMANDOER = {
     "revisjoner": lambda a: {"revisjoner": M.revisjoner(), "skyer": M.revisjonsskyer()},
     "settRevisjoner": lambda a: {**M.sett_revisjoner(a["liste"]), "status": M.status()},
     "akse": lambda a: {**M.lagre_akse(a["p1"], a["p2"], a["tekst"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
+    "aksesystem": lambda a: {**M.aksesystem(a.get("origo") or [0, 0], a.get("x"), a.get("y"), a.get("startTall", "1"), a.get("startBokstav", "A"), a.get("utstikk", 1.5), a.get("vinkel", 0.0), a.get("erstatt", False)), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "nesteAkse": lambda a: {"tekst": M.neste_akse(a.get("retning", "tall"))},
     "speil": lambda a: med_geometri(M.speil(a["ids"], a["p1"], a["p2"], a.get("kopi", False))),
     "flerkopi": lambda a: med_geometri(M.flerkopi(a["ids"], a["dx"], a["dy"], a.get("antall", 1))),
@@ -1655,7 +1664,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settHoyder", "settEnhetssystem", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

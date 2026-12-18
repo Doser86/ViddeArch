@@ -161,7 +161,7 @@ M.aapning(vv[1], 1.5, 1.2, 1.2, 0.9, "vindu", ty["Vindu 12×12"])
 rid = M.rom(M.finn_rom((2, 2), e), e, "Kjøkken", "101")[0]["id"]
 M.sett_overflater([rid], {"gulv": "Parkett eik 14", "vegg": "Malt hvit", "himling": "Gips malt hvit", "list": "Gulvlist hvit 12 × 58"})
 q = M.overflateliste()["rader"][0]["mengde"]
-assert abs(q["gulv"] - 15.5) < 0.05 and abs(q["lister"] - (q["omkrets"] - 0.9)) < 0.01
+assert abs(q["gulv"] - 15.56) < 0.02 and abs(q["lister"] - (q["omkrets"] - 0.9)) < 0.01
 assert abs(q["veggNetto"] - (q["veggBrutto"] - 0.9 * 2.1 - 1.2 * 1.2)) < 0.01
 assert len(M.lag_belegg([rid])[0]["nye"]) == 2
 opp = [d for d in M.tegninger() if d["type"] == "oppriss"]

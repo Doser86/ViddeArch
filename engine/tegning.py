@@ -157,7 +157,17 @@ class Tegning:
             t["prim"] = self._renover_prim(t["prim"], renovering)
         return t
 
+    def _uten_operatorer(self, t):
+        """Skjulte operatorer fra bolske operasjoner tegnes ikke (som et skjult lag i ArchiCAD)."""
+        ops = {x.GlobalId for x in self.f.by_type("IfcBuildingElementProxy") if (getattr(x, "ObjectType", None) or "") == "OPERATOR"}
+        if not ops or not isinstance(t, dict) or "prim" not in t:
+            return t
+        return {**t, "prim": [q for q in t["prim"] if q.get("el") not in ops]}
+
     def _tegn_plan(self, etasje_id, kutt=1.2, automaal=True, uten_anno=False, sjikt=False):
+        return self._uten_operatorer(self._tegn_plan_alle(etasje_id, kutt, automaal, uten_anno, sjikt))
+
+    def _tegn_plan_alle(self, etasje_id, kutt=1.2, automaal=True, uten_anno=False, sjikt=False):
         from shapely.geometry import LineString, Polygon
         from shapely.ops import unary_union
         e = self.etasje(etasje_id)
@@ -691,6 +701,9 @@ class Tegning:
 
     # ---------------------------------------------------------------- snitt og fasade
     def tegn_vertikal(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt", klipp=False, sjikt=False):
+        return self._uten_operatorer(self._tegn_vertikal_alle(p1, p2, dybde, kutt, navn, klipp, sjikt))
+
+    def _tegn_vertikal_alle(self, p1, p2, dybde=50.0, kutt=True, navn="Snitt", klipp=False, sjikt=False):
         """Snitt (kutt=True) eller fasade langs linjen p1–p2, sett mot venstre side av linjen."""
         from shapely.geometry import Polygon
         from shapely.ops import unary_union

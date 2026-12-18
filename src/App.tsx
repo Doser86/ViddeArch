@@ -7,7 +7,7 @@ import Render from "./Render";
 import { solposisjon, solretning } from "./sol";
 import { settImperial, visLengde, tolkLengde, imperial as imperialNaaV } from "./enheter";
 const imperialNaa = () => imperialNaaV;
-import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, type Kommando } from "./dialoger2";
+import { Eksportdialog, Etasjedialog, NyttProsjekt, Automaaldialog, Hjornekassedialog, Kommandosok, Bolskdialog, Aksedialog, type Kommando } from "./dialoger2";
 import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForhand, Navigator, Faner, LagSnitt, Objektvelger, Menylinje, Kontekstmeny, type MenyPunkt, type BiblObjekt, type Fane, type Favoritt, type TypeInfo } from "./ui";
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -315,6 +315,9 @@ export default function App() {
   const [automaalDialog, settAutomaalDialog] = useState(false);
   const [hjkDialog, settHjkDialog] = useState(false);
   const [kommandoSok, settKommandoSok] = useState(false);
+  const [bolsk, settBolsk] = useState(false);
+  const [aksDialog, settAksDialog] = useState(false);
+  const [visOp, settVisOp] = useState(false);
   const [kuttHoyde, settKuttHoyde] = useState(1.2);
   const [sporing, settSporing] = useState(true);
   const [sam, settSam] = useState<any>({ aktiv: false });
@@ -530,6 +533,13 @@ export default function App() {
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
       tilVelg: () => settVerktoy("velg"),
       snuValgte: async (ids, side) => { await snuDeler(ids, side); },
+      tryllestav: async (v, punkt) => {
+        try {
+          const r = await motor("tryllestav", { punkt, etasje: etasjeRef.current });
+          settMelding(r.art === "rom" ? t("Tryllestav: innerkanten av rommet") : t("Tryllestav: ytterkanten av bygget")); setTimeout(() => settMelding(""), 2000);
+          await (flate as any).h.ferdig(v, r.punkter); return true;
+        } catch (e) { settFeil(String((e as Error).message)); return false; }
+      },
       endreHoyde: async (id, hoyde) => { const r = await kjor("settHoyder", { id, hoyde }); if (r?.id && r.id !== id) tf.current?.settValgt([r.id]); },
       snuUnderTegning: (hva) => {
         if (hva === "side") {
@@ -863,7 +873,7 @@ export default function App() {
     switch (verktoy) {
       case "velg": return t("Klikk på et element for å velge det. Shift legger til.");
       case "vegg": return buffer || np ? t("Klikk neste punkt, eller skriv lengden i mm og trykk Enter. Esc avslutter.") : t("Klikk startpunktet for veggen.");
-      case "dekke": return t("Klikk hjørnene i dekket. Klikk det første punktet eller trykk Enter for å lukke.");
+      case "dekke": return t("Klikk hjørnene i dekket. Klikk det første punktet eller trykk Enter for å lukke.") + " " + t("Mellomrom + klikk: tryllestav (etter veggene).");
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
@@ -1036,6 +1046,7 @@ export default function App() {
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
+      { navn: t("Vis skjulte operatorer"), haket: visOp, gjor: () => { settVisOp(!visOp); tf.current?.settVisOperatorer(!visOp); } },
       { navn: t("Vis etasjen under (konturer)"), haket: spok === "under", gjor: () => settSpok(spok === "under" ? "av" : "under") },
       { navn: t("Vis etasjen over (konturer)"), haket: spok === "over", gjor: () => settSpok(spok === "over" ? "av" : "over") },
       { navn: t("Bare kjerne (delvis konstruksjon)"), haket: bareKjerne, gjor: () => { settBareKjerne(!bareKjerne); if (!plan2d) settPlan2d(true); } },
@@ -1048,11 +1059,13 @@ export default function App() {
       { navn: t("Etasjeinnstillinger …"), tast: "Ctrl+7", gjor: () => settEtasjeDialog2(true) },
       { navn: t("Hjørnekasser …"), gjor: () => settHjkDialog(true) },
       { navn: t("Lagre utvalg som objekt …"), av: !valgt.length, gjor: () => lagreObjekt(valgt) },
+      { navn: t("Bolske operasjoner …"), gjor: () => settBolsk(true) },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: verktoyPunkter(2) },
     { navn: t("Dokument"), punkter: [
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
+      { navn: t("Aksesystem …"), gjor: () => settAksDialog(true) },
       { navn: t("Innvendig målkjede"), gjor: () => { settModus("plan"); settVerktoy("innmaal" as any); } },
       ...verktoyPunkter(3),
       { skille: true, navn: "" },
@@ -1629,6 +1642,8 @@ export default function App() {
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
       {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}
+      {aksDialog && etasjeId && <Aksedialog kjor={kjor} etasje={etasjeId} lukk={() => settAksDialog(false)} />}
+      {bolsk && <Bolskdialog kjor={kjor} valgte={() => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : [])} navnAv={(id) => tf.current?.navnAv?.(id) || id.slice(0, 6)} lukk={() => settBolsk(false)} />}
       {kommandoSok && <Kommandosok kommandoer={alleKommandoer()} lukk={() => settKommandoSok(false)} />}
       {kontekst && <Kontekstmeny x={kontekst.x} y={kontekst.y} punkter={kontekstPunkter()} lukk={() => settKontekst(null)} />}
       {taster && (

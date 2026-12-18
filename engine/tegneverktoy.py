@@ -146,6 +146,54 @@ class Tegneverktoy:
             return {"id": a.GlobalId}, set()
         return self.kjor(fn)[0]
 
+    def aksesystem(self, origo, avstand_x, avstand_y, start_tall="1", start_bokstav="A", utstikk=1.5, vinkel=0.0, erstatt=False):
+        """Aksesystem (som «Grid System» i ArchiCAD): loddrette akser med tall (avstand_x mellom dem) og vannrette
+        med bokstaver (avstand_y), alle på én gang. Avstander i meter, f.eks. [4.8, 4.8, 6.0]. vinkel i grader."""
+        import math
+        ax = [float(a) for a in (avstand_x or []) if float(a) > 0]
+        ay = [float(a) for a in (avstand_y or []) if float(a) > 0]
+        if not ax and not ay:
+            raise ValueError("Skriv minst én avstand mellom aksene")
+        if any(a > 200 for a in ax + ay) or len(ax) + len(ay) > 120:
+            raise ValueError("For mange eller for store aksefelt")
+        xs = [0.0]
+        for a in ax:
+            xs.append(xs[-1] + a)
+        ys = [0.0]
+        for a in ay:
+            ys.append(ys[-1] + a)
+        o = np.array(origo[:2], float)
+        v = math.radians(float(vinkel or 0.0))
+        u = np.array([math.cos(v), math.sin(v)])
+        n = np.array([-u[1], u[0]])
+        L = float(utstikk)
+        P = lambda x, y: (o + u * x + n * y).tolist()
+        def tall(i):
+            try:
+                return str(int(start_tall) + i)
+            except ValueError:
+                return f"{start_tall}{i + 1}"
+        def bokstav(i):
+            b = (start_bokstav or "A").upper()
+            # hopper over I og O (lett å forveksle med 1 og 0), vanlig på norske tegninger
+            alfabet = [c for c in "ABCDEFGHJKLMNPQRSTUVWXYZ"]
+            k = alfabet.index(b) if b in alfabet else 0
+            j = k + i
+            return alfabet[j] if j < len(alfabet) else alfabet[j // len(alfabet) - 1] + alfabet[j % len(alfabet)]
+
+        def fn():
+            if erstatt:
+                gamle = [a["id"] for a in self.akser()]
+                if gamle:
+                    self.slett(gamle)
+            nye = []
+            for i, x in enumerate(xs if ax else []):
+                nye.append(self.lagre_akse(P(x, -L), P(x, ys[-1] + L), tall(i))["id"])
+            for j, y in enumerate(ys if ay else []):
+                nye.append(self.lagre_akse(P(-L, y), P(xs[-1] + L, y), bokstav(j))["id"])
+            return {"ids": nye, "antall": len(nye)}, set()
+        return self.kjor(fn)[0]
+
     def neste_akse(self, retning):
         """Neste aksenavn: tall for akser langs y (loddrette i plan), bokstaver for akser langs x."""
         navn = [a["tekst"] for a in self.akser()]

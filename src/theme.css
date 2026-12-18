@@ -576,3 +576,14 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-hoydegrep { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 4px; background: #f59e0b; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: ns-resize; z-index: 5; display: none; }
 .va-hoydegrep::after { content: "↕"; position: absolute; inset: -2px 0 0 0; text-align: center; font-size: 11px; color: #fff; line-height: 14px; }
 .va-hoydegrep:hover { transform: scale(1.2); }
+
+.va-tryllestav canvas { cursor: crosshair; }
+
+.va-ikkemodal { background: transparent !important; pointer-events: none; place-items: start end !important; padding: 70px 340px 0 0; }
+.va-ikkemodal .va-dialog { pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.va-bolsk { width: 420px; }
+.va-bolsk-rad { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; }
+.va-bolsk-rad span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.va-aksebilde { width: 100%; height: 150px; display: block; margin-bottom: 8px; color: var(--muted); }
+.va-aksebilde text { fill: var(--text); }

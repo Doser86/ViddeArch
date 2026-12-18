@@ -121,7 +121,7 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Eldre filer med gjærede hjørner rettes ved åpning
 - [x] Statuslinjen: koordinater og tall med fast bredde
 - [x] (0.63.0) Sjikt i 3D: vegger, dekker, tak og himlinger med lagoppbygging deles i ekte sjikt med hvert sitt materiale; kledningen går rundt hjørnet og rundt frie veggender
-- [ ] Hjørnebord/utvendig hjørnelist som eget valg
+- [x] Hjørnebord/utvendig hjørnelist som eget valg
 
 ## Redigering og åpninger (0.55.0)
 - [x] Multipliser (Ctrl+U, Rediger og hurtigmeny): i rekke med fast avstand, fordelt over en strekning, eller rundt et punkt (polar, hel sirkel fordeles riktig)
@@ -154,8 +154,8 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Rekkverk: spiler, glassfelt eller håndløper alene; stål eller tre. Trapp: tre, betong eller stål
 - [x] Verktøylinjen i kategorier som kan foldes sammen, to kolonner når den er bred
 - [x] Høyre panel: fanene får plass (tallet på Veileder kuttes ikke), tomme grupper viser hva som mangler
-- [ ] Egne typer for søyler, bjelker, dører og vinduer i typebehandleren
-- [ ] Egne objekter (bibliotekdeler) laget fra modellen
+- [x] Egne typer for søyler, bjelker, dører og vinduer i typebehandleren
+- [x] Egne objekter (bibliotekdeler) laget fra modellen
 - [x] Innstillinger for delen (Ctrl+T, dobbeltklikk, høyreklikk): høyder (underkant/overkant/høyde), type, sjikt og egenskaper samlet i én boks
 - [x] Trær, busker og hekker (løvtre, bjørk, gran, furu, frukttre, busk, hekk) som står på terrenget, med symbol i plan og situasjonsplan
 - [x] Terrengflater: gress, kunstgress, grus, sand, asfalt, belegningsstein, fjell i dagen og vann – følger terrenget eller planeres i valgt høyde
@@ -169,8 +169,8 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Revisjoner per ark: alle ark, ark med revisjonssky eller valgte ark; tittelfeltet får arkets siste revisjon
 - [x] Søk etter funksjon (Ctrl+K), også med vanlige ord som «flippe», «etg», «dimensjon»
 - [x] Elektro med symbolbilder, ferdige kanal-, rør- og ventiltyper for VVS
-- [ ] Hjørnekasser og terrengflater i lister og mengder (lengde, areal)
-- [ ] Høydepunkter i terrenget redigeres i innstillingsboksen
+- [x] Hjørnekasser og terrengflater i lister og mengder (lengde, areal)
+- [x] Høydepunkter i terrenget redigeres i innstillingsboksen
 
 ## Etasjer, terreng og snitt (0.65.0)
 - [x] Spøkelsesetasje: etasjen under eller over vises som stiplede konturer i planen, med festepunkter (hjørner, midtpunkter, kanter)
@@ -180,9 +180,9 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Egne typer for dører, vinduer og søyler i typebehandleren; endringer oppdaterer alle deler av typen
 - [x] Hjørnekasser (løpemeter, NS 3451 235/245) og terrengflater (areal i plan og langs terrenget, 71/76/77) i mengdelistene
 - [x] Raskere terreng: trekantnett lagres kompakt (IfcTriangulatedFaceSet), høydeoppslag gjenbrukes – fra 30 s til 1 s ved endring
-- [ ] Egne typer for bjelker
-- [ ] Egne objekter (bibliotekdeler) laget fra modellen
-- [ ] Morph / fri modellering
+- [x] Egne typer for bjelker
+- [x] Egne objekter (bibliotekdeler) laget fra modellen
+- [x] Morph / fri modellering
 
 ## Morph og egne objekter (0.66.0)
 - [x] Morph (fri form): tegn et omriss, velg høyde, underkant og materiale; høyden endres etterpå i innstillingene (Ctrl+T)
@@ -203,3 +203,10 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Lengdefeltene i verktøylinjen (bredde, høyde, brystning …) og høydene i innstillingsboksen tar fot og tommer i imperiale prosjekter (0.68.1)
 - [ ] Resten av dialogene (typebehandler, etasjeinnstillinger) i fot og tommer
 - [ ] Amerikanske målestokker (1/4" = 1'-0") i tittelfeltet og amerikanske regler (IBC) i kontrollen
+
+## Tryllestav, bolske operasjoner og aksesystem (0.69.0)
+- [x] Tryllestav: hold mellomrom og klikk – dekke, tak, morph, terrengflate, himling og hull får form etter veggene (inne i rom: innerkant; på yttervegg: ytterkant av bygget)
+- [x] Bolske operasjoner (Design-menyen): trekk en operator fra én eller flere deler; hullet følger operatoren når den flyttes; operatoren kan skjules, vises eller slettes; Vis → Vis skjulte operatorer
+- [x] Aksesystem (Dokument-menyen): rutenett med tall- og bokstavakser på én gang (I og O hoppes over), med vinkel og utstikk, 3*4800 for like felt
+- [x] Romomriss fra innerkant er nå nøyaktig (var 2 mm for lite på hver side)
+- [ ] Bolske operasjoner: snitt (behold bare overlappet) og legg sammen

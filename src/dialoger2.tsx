@@ -1,6 +1,7 @@
 // Dialoger: eksport, etasjeinnstillinger, nytt prosjekt, automatisk målsetting, hjørnekasser og kommandosøk.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n";
+import { tolkLengde } from "./enheter";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
@@ -261,5 +262,65 @@ export function Kommandosok({ kommandoer, lukk }: { kommandoer: Kommando[]; lukk
         </div>
       </div>
     </div>
+  );
+}
+
+// ---------- bolske operasjoner ----------
+export function Bolskdialog({ kjor, valgte, navnAv, lukk }: { kjor: Motor; valgte: () => string[]; navnAv: (id: string) => string; lukk: () => void }) {
+  const [mal, settMal] = useState<string[]>([]);
+  const [ops, settOps] = useState<string[]>([]);
+  const [handling, settHandling] = useState("skjul");
+  const liste = (ids: string[]) => ids.length ? ids.slice(0, 6).map(navnAv).join(", ") + (ids.length > 6 ? ` … (+${ids.length - 6})` : "") : t("ingen ennå");
+  return (
+    <div className="va-dialog-bak va-ikkemodal" onClick={(e) => e.stopPropagation()}>
+      <div className="va-dialog va-bolsk" onClick={(e) => e.stopPropagation()}>
+        <h3>{t("Bolske operasjoner")}</h3>
+        <p className="va-tom">{t("Velg delene i modellen, og trykk knappene under. Dialogen kan stå åpen mens du velger.")}</p>
+        <div className="va-bolsk-rad"><b>{t("Mål")}</b><span>{liste(mal)}</span><button onClick={() => settMal(valgte())}>{t("Bruk valgte")}</button></div>
+        <div className="va-bolsk-rad"><b>{t("Operator")}</b><span>{liste(ops)}</span><button onClick={() => settOps(valgte())}>{t("Bruk valgte")}</button></div>
+        <label>{t("Operatoren etterpå")}<select value={handling} onChange={(e) => settHandling(e.target.value)}>
+          <option value="skjul">{t("Skjules (kan vises i Vis-menyen), hullet følger den")}</option>
+          <option value="behold">{t("Synlig, hullet følger den")}</option>
+          <option value="slett">{t("Slettes (hullet blir stående)")}</option></select></label>
+        <div className="va-dialog-knapper">
+          <button onClick={async () => { const ids = mal.length ? mal : valgte(); if (await kjor("fjernOperasjoner", { ids: [...ids, ...ops] })) lukk(); }}>{t("Fjern operasjoner")}</button>
+          <button onClick={lukk}>{t("Lukk")}</button>
+          <button className="hoved" disabled={!mal.length || !ops.length} onClick={async () => { if (await kjor("trekkFra", { mal, operatorer: ops, operator: handling })) lukk(); }}>{t("Trekk fra")}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- aksesystem ----------
+export function Aksedialog({ kjor, etasje, lukk }: { kjor: Motor; etasje: string; lukk: () => void }) {
+  const [x, settX] = useState("4800 4800 4800");
+  const [y, settY] = useState("5400 5400");
+  const [st, settSt] = useState("1"); const [sb, settSb] = useState("A");
+  const [vinkel, settVinkel] = useState("0"); const [utstikk, settUtstikk] = useState("1500");
+  const [erstatt, settErstatt] = useState(false);
+  const les = (s: string) => s.split(/[\s;]+/).filter(Boolean).flatMap((d) => { const m = d.match(/^(\d+)\*(.+)$/); return m ? Array(parseInt(m[1])).fill(m[2]) : [d]; }).map((d) => tolkLengde(d)).filter((v) => Number.isFinite(v) && v > 0);
+  const ax = les(x), ay = les(y);
+  const W = 260, H = 150; const sx = ax.reduce((a, b) => a + b, 0) || 1, sy = ay.reduce((a, b) => a + b, 0) || 1; const k = Math.min((W - 40) / sx, (H - 40) / sy);
+  let cx = 20; const xs = [20, ...ax.map((a) => (cx += a * k))]; let cy = H - 20; const ys = [H - 20, ...ay.map((a) => (cy -= a * k))];
+  return (
+    <Ramme tittel={t("Aksesystem")} lukk={lukk} bredde={460}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="va-aksebilde">
+        {xs.map((v, i) => <g key={"x" + i}><line x1={v} y1={8} x2={v} y2={H - 8} stroke="currentColor" strokeDasharray="6 2 1 2" /><text x={v} y={7} fontSize="7" textAnchor="middle">{(parseInt(st) || 1) + i}</text></g>)}
+        {ys.map((v, i) => <g key={"y" + i}><line x1={8} y1={v} x2={W - 8} y2={v} stroke="currentColor" strokeDasharray="6 2 1 2" /><text x={4} y={v + 2} fontSize="7">{String.fromCharCode((sb || "A").charCodeAt(0) + i)}</text></g>)}
+      </svg>
+      <label>{t("Avstander mellom tallaksene (1, 2, 3 …)")}<input value={x} onChange={(e) => settX(e.target.value)} placeholder="4800 4800 6000 / 3*4800" /></label>
+      <label>{t("Avstander mellom bokstavaksene (A, B, C …)")}<input value={y} onChange={(e) => settY(e.target.value)} placeholder="5400 5400" /></label>
+      <div className="va-rad">
+        <label>{t("Første tall")}<input value={st} onChange={(e) => settSt(e.target.value)} /></label>
+        <label>{t("Første bokstav")}<input value={sb} maxLength={2} onChange={(e) => settSb(e.target.value.toUpperCase())} /></label>
+        <label>{t("Vinkel")} (°)<input type="number" value={vinkel} onChange={(e) => settVinkel(e.target.value)} /></label>
+        <label>{t("Utstikk")}<input value={utstikk} onChange={(e) => settUtstikk(e.target.value)} /></label>
+      </div>
+      <label className="va-avkryss"><input type="checkbox" checked={erstatt} onChange={(e) => settErstatt(e.target.checked)} />{t("Erstatt aksene som finnes")}</label>
+      <p className="va-tom">{t("Skriv avstandene med mellomrom. 3*4800 gir tre like felt. Origo er prosjektets nullpunkt; flytt aksene etterpå om du vil.")}</p>
+      <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button>
+        <button className="hoved" disabled={!ax.length && !ay.length} onClick={async () => { if (await kjor("aksesystem", { x: ax, y: ay, startTall: st, startBokstav: sb, vinkel: parseFloat(vinkel) || 0, utstikk: tolkLengde(utstikk) || 1.5, erstatt, etasje })) lukk(); }}>{t("Lag akser")}</button></div>
+    </Ramme>
   );
 }
