@@ -8,6 +8,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { t } from "./i18n";
+const inntilTekst = () => t("inntil");
 import { imperial, visLengde, enhetNavn, tolkLengde } from "./enheter";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -1647,6 +1648,34 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.merkelapp.style.top = ((1 - v.y) / 2) * this.vert.clientHeight + 10 + "px";
   }
 
+  private pikselTilMeter(px: number) {
+    const h = this.renderer.domElement.clientHeight || 1;
+    return px * (this.orto.top - this.orto.bottom) / this.orto.zoom / h;
+  }
+
+  /** Intervallene (langs veggen) som dører, vinduer og glassfasader allerede dekker i veggen. */
+  private aapningerIVegg(vegg: Element, a: number[], ux: number, uy: number, y0: number, T: number): [number, number][] {
+    const ut: [number, number][] = []; const L = Math.hypot(a[2] - a[0], a[3] - a[1]);
+    const boks = new THREE.Box3();
+    for (const el of this.elementer.values()) {
+      if (el === vegg || !/IfcDoor|IfcWindow|IfcCurtainWall/.test(el.pakke.klasse) || (this.etasje && el.pakke.etasje !== this.etasje.id)) continue;
+      boks.setFromObject(el.gruppe); if (boks.isEmpty()) continue;
+      let s0 = Infinity, s1 = -Infinity, n0 = Infinity, n1 = -Infinity;
+      for (const x of [boks.min.x, boks.max.x]) for (const y of [boks.min.y, boks.max.y]) {
+        const s = (x - a[0]) * ux + (y - a[1]) * uy, n = -(x - a[0]) * uy + (y - a[1]) * ux;
+        s0 = Math.min(s0, s); s1 = Math.max(s1, s); n0 = Math.min(n0, n); n1 = Math.max(n1, n);
+      }
+      // må ligge i veggen (overlappe veggkroppen på tvers) og langs veggen
+      if (n1 < y0 - 0.15 || n0 > y0 + T + 0.15 || s1 < 0 || s0 > L) continue;
+      // boksen til skrå vegger blir for stor: bruk bare deler som er omtrent parallelle
+      if (s1 - s0 > L + 0.5) continue;
+      const bw = (el.pakke as any).aapningsbredde as number | null | undefined;
+      if (bw && bw > 0 && bw < s1 - s0 + 0.01) { const c = (s0 + s1) / 2; s0 = c - bw / 2; s1 = c + bw / 2; }  // selve åpningen, ikke gerikten
+      ut.push([s0, s1]);
+    }
+    return ut;
+  }
+
   private forhandAapning(p: THREE.Vector3) {
     this.aapningForslag = null; this.settForhand(null);
     let best: { el: Element; t: number; d: number; side: number } | null = null;
@@ -1665,7 +1694,19 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (!best) { this.merkelapp.style.display = "none"; return; }
     const a = best.el.pakke.akse!; const T = best.el.pakke.tykkelse ?? 0.2; const y0 = best.el.pakke.y0 ?? 0;
     const L = Math.hypot(a[2] - a[0], a[3] - a[1]); const ux = (a[2] - a[0]) / L, uy = (a[3] - a[1]) / L;
-    const B = this.aapningBredde; const t = Math.max(B / 2, Math.min(L - B / 2, best.t));
+    const B = this.aapningBredde; let t = Math.max(B / 2, Math.min(L - B / 2, best.t));
+    // Fest inntil andre dører, vinduer og glassfasader i samme vegg (kant mot kant), og hold dem fra å overlappe
+    const nabo = this.aapningerIVegg(best.el, a, ux, uy, y0, T);
+    const tol = Math.max(0.12, this.pikselTilMeter(14));
+    let fest: string | null = null;
+    for (const [e0, e1] of nabo) {
+      if (Math.abs((t - B / 2) - e1) < tol) { t = e1 + B / 2; fest = "kant"; }
+      else if (Math.abs((t + B / 2) - e0) < tol) { t = e0 - B / 2; fest = "kant"; }
+    }
+    for (const [e0, e1] of nabo) {
+      if (t + B / 2 > e0 + 1e-4 && t - B / 2 < e1 - 1e-4) { t = best.t < (e0 + e1) / 2 ? e0 - B / 2 : e1 + B / 2; fest = "kant"; }
+    }
+    if (t < B / 2 - 1e-6 || t > L - B / 2 + 1e-6) { this.merkelapp.style.display = "none"; return; }
     const z = (this.etasje?.kote ?? 0) + 0.03;
     const s0 = t - B / 2, s1 = t + B / 2;
     const P = (s: number, n: number) => new THREE.Vector3(a[0] + ux * s - uy * n, a[1] + uy * s + ux * n, z);
@@ -1674,7 +1715,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     linje.renderOrder = 9; this.settForhand(linje);
     this.aapningForslag = { vegg: best.el.pakke.id, avstand: t, speil: (best.side < 0) !== this.snudd };
     this.markor.copy(P(t, y0 + T / 2));
-    this.merkelapp.textContent = `${visLengde(s0)} | ${visLengde(L - s1)} ${enhetNavn()}`;
+    this.merkelapp.textContent = `${visLengde(s0)} | ${visLengde(L - s1)} ${enhetNavn()}${fest ? " · " + inntilTekst() : ""}`;
     this.merkelapp.style.display = "block";
   }
 

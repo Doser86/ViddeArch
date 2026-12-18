@@ -632,3 +632,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-redigerlinje button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
 .va-redigerlinje button:hover:not(:disabled) { background: var(--hover, rgba(127,127,127,.12)); }
 .va-redigerlinje button:disabled { opacity: .45; }
+
+/* dialog som står til høyre uten å dekke planen, så endringene kan ses mens man blar */
+.va-dialog-bak.va-dialog-side { background: transparent; pointer-events: none; display: flex; justify-content: flex-end; align-items: flex-start; padding: 120px 16px 0 0; }
+.va-dialog-bak.va-dialog-side .va-dialog { pointer-events: auto; box-shadow: 0 10px 40px rgba(0,0,0,.45); }

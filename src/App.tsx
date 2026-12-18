@@ -1924,7 +1924,7 @@ export default function App() {
         melding={(m, feil) => (feil ? settFeil(m) : settMelding(m))} />}
       {etasjeDialog2 && status && <Etasjedialog etasjer={status.etasjer as any} kjor={kjor} lukk={() => settEtasjeDialog2(false)} ferdig={() => { void lastHele(); }} />}
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
-      {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
+      {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} angre={async (n) => { for (let i = 0; i < n; i++) await kjor("angre"); const r = await motor("annotasjoner", { etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}
       {aksDialog && etasjeId && <Aksedialog kjor={kjor} etasje={etasjeId} lukk={() => settAksDialog(false)} />}
       {bolsk && <Bolskdialog kjor={kjor} valgte={() => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : [])} navnAv={(id) => tf.current?.navnAv?.(id) || id.slice(0, 6)} lukk={() => settBolsk(false)} />}
@@ -2104,6 +2104,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcWall" && <Paneltypefelt e={e} kjor={kjor} />}
       {!/IfcSpace|IfcAnnotation|IfcOpeningElement|IfcVirtualElement|IfcGrid/.test(e.klasse) && <Fargefelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
@@ -2704,6 +2705,19 @@ function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
  *  eller for materialet i hele prosjektet. */
+/** Paneltype for den utvendige kledningen: profilen bygges i 3D og gir mengder. */
+function Paneltypefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [typer, settTyper] = useState<{ id: string; navn: string; retning: string }[]>([]);
+  useEffect(() => { void window.vidde.motor("paneltyper", {}).then((r: any) => settTyper(r?.result?.typer || [])); }, []);
+  const k = (e as any).kledning as { type: string } | null;
+  return <label className="va-tf" title={t("Profilen på den utvendige kledningen i 3D, render og mengder (løpemeter bord og lekter). Kuttes rundt dører og vinduer.")}><span>{t("Paneltype")}</span>
+    <select value={k?.type || ""} onChange={(x) => kjor("settPaneltype", { ids: [e.id], type: x.target.value })}>
+      <option value="">{t("Flat (ingen profil)")}</option>
+      {["liggende", "staende"].map((r) => <optgroup key={r} label={t(r === "liggende" ? "Liggende" : "Stående")}>
+        {typer.filter((x) => x.retning === r).map((x) => <option key={x.id} value={x.id}>{t(x.navn)}</option>)}</optgroup>)}
+    </select></label>;
+}
+
 function Fargefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const [m, settM] = useState<{ materiale: string; farge: string; endret: boolean; glass: boolean }[]>([]);
   const [apen, settApen] = useState(false);
@@ -2744,6 +2758,9 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
     {!/SLIDING|ROLLINGUP/.test((e as any).slag || "") && <label title={t("Viser døren eller vinduet åpent i 3D, render og snitt. 0° = lukket.")}><span>{t("Åpen i 3D")}</span><select value={String(Math.round((e as any).apen || 0))} onChange={(x) => endre({ apen: Number(x.target.value) })}>
       {[0, 15, 30, 45, 60, 90, ...(dor ? [120] : [])].map((g) => <option key={g} value={g}>{g ? `${g}°` : t("Lukket")}</option>)}</select></label>}
     <label className="va-hake" title={t("Foring i smygen, innvendig sålbenk og gerikt rundt (norsk montasje)")}><input type="checkbox" checked={(e as any).foring !== false} onChange={(x) => endre({ foring: x.target.checked })} />{t("Foring og gerikt")}</label>
+    <label className="va-tf" title={t("Utvendige bord rundt døren/vinduet utenpå kledningen, med beslag over. Automatisk: 98 mm på yttervegger med trekledning.")}><span>{t("Utvendig omramming")}</span>
+      <select value={(e as any).omramming == null ? "" : String(Math.round((e as any).omramming * 1000))} onChange={(x) => endre({ omramming: x.target.value === "" ? "" : Number(x.target.value) / 1000 })}>
+        <option value="">{t("Automatisk")}</option><option value="0">{t("Ingen")}</option>{[48, 73, 98, 123, 148].map((v) => <option key={v} value={v}>21 × {v} mm</option>)}</select></label>
     {dor && <label><span>{t("Terskel")}</span><select value={String(Math.round(((e as any).terskel || 0) * 1000))} onChange={(x) => endre({ terskel: Number(x.target.value) / 1000 })}>
       <option value="0">{t("Ingen")}</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="25">{t("25 mm (maks. trinnfri, TEK17 – skråskåret kant)")}</option><option value="40">40 mm</option></select></label>}
     {!dor && <label title={t("Sprosser i hver rute: ruter i bredden × ruter i høyden")}><span>{t("Sprosser")}</span><select value={(e as any).sprosser || ""} onChange={(x) => endre({ sprosser: x.target.value })}>
@@ -3240,15 +3257,31 @@ function Skorsteinfelt({ id, d, kjor }: { id: string; d: { form: string; bredde:
   </>;
 }
 
-/** Vindskier og takfotbord langs takkantene. */
-function Kantbordfelt({ id, d, kjor }: { id: string; d: { hoyde: number | null; tykkelse: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+/** Forkantbord og vindskier langs takkantene. */
+type Bord = { hoyde: number | null; tykkelse: number; lengde?: number } | null;
+function Kantbordfelt({ id, d, kjor }: { id: string; d: { forkant?: Bord; vindski?: Bord; hoyde: number | null; tykkelse: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const fk = d?.forkant ?? null, vs = d?.vindski ?? null;
+  const send = (x: { forkant?: boolean; vindski?: boolean; fH?: number | null; vH?: number | null; fT?: number; vT?: number }) => {
+    const forkant = x.forkant ?? !!fk, vindski = x.vindski ?? !!vs;
+    if (!forkant && !vindski) return kjor("fjernKantbord", { id });
+    return kjor("kantbord", { id, forkant, vindski, forkantHoyde: x.fH !== undefined ? x.fH : fk?.hoyde ?? null, vindskiHoyde: x.vH !== undefined ? x.vH : vs?.hoyde ?? null,
+      forkantTykkelse: x.fT ?? fk?.tykkelse ?? 0.023, vindskiTykkelse: x.vT ?? vs?.tykkelse ?? 0.023 });
+  };
+  const BREDDER = [98, 123, 148, 173, 198, 223, 248, 298];
+  const rad = (navn: string, b: Bord, paa: (v: boolean) => void, h: (v: number | null) => void, tk: (v: number) => void) => <>
+    <label className="va-hake"><input type="checkbox" checked={!!b} onChange={(e) => paa(e.target.checked)} />{t(navn)}{b?.lengde ? ` · ${Number(b.lengde).toLocaleString("nb-NO")} m` : ""}</label>
+    {b && <label className="va-tf"><span>{t("Bordbredde")}</span><select value={b.hoyde == null ? "" : String(Math.round(b.hoyde * 1000))} onChange={(e) => h(e.target.value === "" ? null : Number(e.target.value) / 1000)}>
+      <option value="">{t("Automatisk (dekker endeflaten)")}</option>{BREDDER.map((v) => <option key={v} value={v}>{v} mm</option>)}</select></label>}
+    {b && <MmFelt tittel="Tykkelse" verdi={b.tykkelse} send={tk} />}
+  </>;
   return <>
-    <h4>{t("Vindskier og takfotbord")}</h4>
-    {!d && <><p className="va-dempet"><small>{t("Bord utenpå takkantene: takfotbord langs takfoten og vindskier langs gavlene. Høyden dekker takets endeflate.")}</small></p>
-      <button onClick={() => kjor("kantbord", { id })}>{t("Legg på vindskier")}</button></>}
+    <h4>{t("Forkantbord og vindskier")}</h4>
+    {!d && <p className="va-dempet"><small>{t("Forkantbord langs takfoten og vindskier langs gavlene, utenpå takets endeflate. Lengdene kommer med i mengdene.")}</small></p>}
+    {!d && <button onClick={() => send({ forkant: true, vindski: true })}>{t("Legg på forkantbord og vindskier")}</button>}
     {d && <>
-      <MmFelt tittel="Tykkelse" verdi={d.tykkelse} send={(v) => kjor("kantbord", { id, hoyde: d.hoyde, tykkelse: v })} />
-      <button onClick={() => kjor("fjernKantbord", { id })}>{t("Fjern vindskier")}</button>
+      {rad("Forkantbord", fk, (v) => send({ forkant: v }), (v) => send({ fH: v }), (v) => send({ fT: v }))}
+      {rad("Vindski", vs, (v) => send({ vindski: v }), (v) => send({ vH: v }), (v) => send({ vT: v }))}
+      <button onClick={() => kjor("fjernKantbord", { id })}>{t("Fjern forkantbord og vindskier")}</button>
     </>}
   </>;
 }

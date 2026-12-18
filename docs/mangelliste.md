@@ -284,3 +284,9 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.143.0) «Automatisk målsetting …» også rett i Mål-verktøyets linje (i tillegg til Dokument-menyen).
 - ✓ (0.143.0) Spøkelsesetasje (etasjen under) er nå på som standard, så konturen vises og kan festes til når du går til Plan 2.
 - ✓ (0.143.0) Rettet krasj (tomt vindu) når et skjult verktøy som «Innvendig målkjede» ble valgt.
+- ✓ (0.144.0) Utvendig omramming på dører og vinduer: 21 mm bord rundt utenpå kledningen med beslag over toppbordet (bunnbord under vannbrettet på vinduer). Automatisk 98 mm på yttervegger med trekledning; kan velges 48–148 mm eller Ingen i egenskapene.
+- ✓ (0.144.0) Dører, vinduer og glassfasader festes kant mot kant når de plasseres i samme vegg (merket «inntil»), og kan ikke legges over hverandre. Koblede dører/vinduer får ikke gerikt eller omramming mot hverandre.
+- ✓ (0.144.0) Forkantbord og vindskier som egne deler: slå hver av/på, velg bordbredde (98–298 mm eller automatisk) og tykkelse. Løpemeter kommer i mengdene.
+- ✓ (0.144.0) Paneltyper på kledningen (vegg → Paneltype): liggende og stående dobbeltfals, liggende og stående skyggepanel, lektepanel, tømmermannskledning og liggende faspanel. Profilen bygges i 3D, kuttes rundt dører og vinduer, følger veggen når den endres, og gir kledd areal og løpemeter bord og lekter i mengdene.
+- ✓ (0.144.0) Snitt og fasader viser alle sjikt med skravur (også isolasjon) i 1:100 – før bare fra 1:50.
+- ✓ (0.144.0) Automatisk målsetting: bla mellom seks forslag med ◀ ▶ og se dem rett i planen (dialogen ligger til høyre). «Behold dette» eller «Avbryt» (fjerner det du prøvde).

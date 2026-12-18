@@ -235,6 +235,12 @@ class Lister:
             elif m():
                 A, n, _ = self._mesh_tall(*m())
                 sett("arealNetto", float(A[n[:, 2] > 0.2].sum()), "beregnet")
+        elif k == "IfcCovering" and (uel.get_pset(el, "ViddeArch_Kledning") or {}).get("Vegg"):
+            d = uel.get_pset(el, "ViddeArch_Kledning") or {}
+            sett("arealNetto", float(d.get("Areal") or 0), "beregnet")
+            sett("lengde", float(d.get("LmBord") or 0), "beregnet")
+            if d.get("LmLekt"):
+                sett("lektLengde", float(d["LmLekt"]), "beregnet")
         elif k == "IfcSlab" or k == "IfcCovering":
             if not fra_ifc("arealNetto", "NetArea") and m():
                 A, n, _ = self._mesh_tall(*m())
@@ -257,7 +263,10 @@ class Lister:
             if m():
                 sett("volum", self._mesh_tall(*m())[2], "beregnet")
         elif k in ("IfcColumn", "IfcBeam", "IfcMember", "IfcPile", "IfcFooting"):
-            if not fra_ifc("lengde", "Length") and m():
+            kb = (uel.get_pset(el, "ViddeArch_Kantbord") or {}).get("Lengde") if k == "IfcMember" else None
+            if kb not in (None, ""):
+                sett("lengde", float(kb), "beregnet")
+            elif not fra_ifc("lengde", "Length") and m():
                 v = m()[0]
                 ext = v.max(axis=0) - v.min(axis=0)
                 sett("lengde", float(ext[2] if k == "IfcColumn" else max(ext[0], ext[1], math.hypot(ext[0], ext[1]) if k == "IfcBeam" else ext[0])), "beregnet")

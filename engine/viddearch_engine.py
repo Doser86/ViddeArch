@@ -114,6 +114,7 @@ from designalternativer import Designalternativer  # noqa: E402
 from farger import Farger  # noqa: E402
 from arbeidstegning import Arbeidstegning  # noqa: E402
 from fylltyper import Fylltyper  # noqa: E402
+from paneltyper import Paneltyper  # noqa: E402
 from carport import Carport  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
@@ -125,7 +126,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.143.0"
+VERSJON = "0.144.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -148,7 +149,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -267,6 +268,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 pass
             try:
                 berort = set(berort) | self.oppdater_veggender(berort)   # rund/skrå veggende legges på igjen etter ombygging
+            except Exception:
+                pass
+            try:
+                berort = set(berort) | self.oppdater_kledning(berort)    # panelprofilen følger veggen og åpningene
             except Exception:
                 pass
             if getattr(self, "sam", None):
@@ -842,10 +847,29 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             elif plass_ == "innvendig":
                 yy_ = y0 + max(0.0, tykkelse - dybde)
             ute_ = egen.get("ute")
+            _vt = uel.get_type(v)
             if ute_ is None:
-                ute_ = bool((uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal"))
-            if foring or terskel > 0:
-                self._legg_til_foring(r, bredde, hoyde, dybde, yy_, y0, tykkelse, dor, bool(ute_), foring, terskel, speil)
+                ute_ = (uel.get_pset(v, "Pset_WallCommon") or {}).get("IsExternal")
+            if ute_ is None:
+                ute_ = "ytter" in ((_vt.Name if _vt else "") or (v.Name or "")).lower()
+            ute_ = bool(ute_)
+            _lagnavn = " ".join((getattr(getattr(l, "Material", None), "Name", "") or "").lower()
+                                for l in (getattr(uel.get_material(v, should_skip_usage=True), "MaterialLayers", None) or []))
+            omr_ = egen.get("omramming")
+            omr_ = (0.098 if ute_ and any(k in _lagnavn for k in ("kledning", "panel", "trekledning")) else 0.0) if omr_ in (None, "") else float(omr_)
+            if omr_ and not (0.03 <= omr_ <= 0.3):
+                raise ValueError("Omrammingen må være mellom 30 og 300 mm bred")
+            if form_ in ("rund", "bue", "trekant"):
+                omr_ = 0.0
+            if foring or terskel > 0 or omr_:
+                _kv = _kh = False
+                for _el, _a0, _a1 in self._aapninger_i_vegg(v, unntak=egen.get("_erstatter")):
+                    if abs(_a1 - venstre) < 0.012:
+                        _kv = True
+                    if abs(_a0 - (venstre + bredde)) < 0.012:
+                        _kh = True
+                self._legg_til_foring(r, bredde, hoyde, dybde, yy_, y0, tykkelse, dor, bool(ute_), foring, terskel, speil, omr_,
+                                      kutt=(_kh, _kv) if speil else (_kv, _kh))
             try:
                 self._stil_aapning(r, dor)
             except Exception:
@@ -918,6 +942,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 eget["Sprosser"] = sprosser
             if not foring:
                 eget["Foring"] = False
+            if egen.get("omramming") not in (None, ""):
+                eget["Omramming"] = float(egen["omramming"])
             if dor and egen.get("terskel") not in (None, ""):
                 eget["Terskel"] = float(egen["terskel"])
             if egen.get("apen"):
@@ -929,7 +955,45 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             if beh:
                 API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
             return {"id": el.GlobalId}, {el.GlobalId, v.GlobalId} | set(nye_felt)
-        return self.kjor(fn)
+
+        def fn_med_naboer():
+            res, berort = fn()
+            if getattr(self, "_i_naboer", False):
+                return res, berort
+            # dører/vinduer rett inntil: de får ikke lenger gerikt og omramming på den siden som møter den nye
+            self._i_naboer = True
+            try:
+                for nb in self._naboaapninger(v, venstre, venstre + bredde, unntak=res["id"]):
+                    try:
+                        r2 = self.endre_aapning(nb.GlobalId)
+                        if isinstance(r2, tuple):
+                            berort = set(berort) | set(r2[1])
+                            r2 = r2[0]
+                        berort = set(berort) | {nb.GlobalId, (r2 or {}).get("id")} - {None}
+                    except Exception:
+                        pass
+            finally:
+                self._i_naboer = False
+            return res, berort
+        return self.kjor(fn_med_naboer)
+
+    def _aapninger_i_vegg(self, v, unntak=None):
+        """(element, venstre kant, høyre kant) langs veggaksen for dørene og vinduene i veggen."""
+        ut = []
+        for rv in getattr(v, "HasOpenings", None) or []:
+            for rf in getattr(rv.RelatedOpeningElement, "HasFillings", None) or []:
+                el = rf.RelatedBuildingElement
+                if el.GlobalId == unntak or not (el.is_a("IfcDoor") or el.is_a("IfcWindow")):
+                    continue
+                try:
+                    _v, midt, b, _h, _br = self._aapning_data(el)
+                except Exception:
+                    continue
+                ut.append((el, midt - b / 2, midt + b / 2))
+        return ut
+
+    def _naboaapninger(self, v, s0, s1, unntak=None, tol=0.012):
+        return [el for el, a0, a1 in self._aapninger_i_vegg(v, unntak) if abs(a1 - s0) < tol or abs(a0 - s1) < tol]
 
     def _leddport_rep(self, b, h, dybde):
         """Leddport (garasjeport): karm rundt og liggende seksjoner på ca. 500 mm med fuger. x langs bredden, y inn i veggen."""
@@ -1093,7 +1157,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             except Exception:
                 pass
 
-    def _legg_til_foring(self, rep, bredde, hoyde, dybde, yy, y0, T, dor, ute, foring, terskel, speil):
+    def _legg_til_foring(self, rep, bredde, hoyde, dybde, yy, y0, T, dor, ute, foring, terskel, speil, omramming=0.0, kutt=(False, False)):
         """Foring i smygen fra karmen inn til veggflaten, innvendig sålbenk under vinduet, gerikt 12 × 58 rundt på veggen
         og terskel under døren. Mål i dørens/vinduets egen retning: x langs bredden, y inn i veggen, z opp (meter)."""
         from ifcopenshell.util.shape_builder import ShapeBuilder, V
@@ -1134,11 +1198,31 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 boks(-0.03, bredde + 0.03, karm, inne + 0.025, 0, 0.022)  # innvendig sålbenk, stikker 25 mm ut
             for fl in flater:
                 ya, yb = (fl, fl + t) if fl >= dybde / 2 else (fl - t, fl)
-                boks(-g, 0, ya, yb, 0, hoyde + g)                    # gerikt venstre
-                boks(bredde, bredde + g, ya, yb, 0, hoyde + g)       # gerikt høyre
-                boks(0, bredde, ya, yb, hoyde, hoyde + g)            # gerikt topp
+                gv, gh = (0 if kutt[0] else g), (0 if kutt[1] else g)  # ingen gerikt mot en dør/vindu rett inntil
+                if not kutt[0]:
+                    boks(-g, 0, ya, yb, 0, hoyde + g)                # gerikt venstre
+                if not kutt[1]:
+                    boks(bredde, bredde + g, ya, yb, 0, hoyde + g)   # gerikt høyre
+                boks(-gv, bredde + gh, ya, yb, hoyde, hoyde + g)     # gerikt topp
                 if not dor:
-                    boks(-g, bredde + g, ya, yb, -g, 0)              # gerikt under sålbenken
+                    boks(-gv, bredde + gh, ya, yb, -g, 0)            # gerikt under sålbenken
+        if omramming and ute:
+            # utvendig omramming (21 mm bord) utenpå kledningen, med beslag over toppbordet
+            w, tk = float(omramming), 0.021
+            fl = ute_flate
+            ya, yb = (fl, fl + tk) if fl >= dybde / 2 else (fl - tk, fl)
+            bunn = 0.0 if dor else -w
+            wv, wh = (0.0 if kutt[0] else w), (0.0 if kutt[1] else w)
+            uv, uh = (0.0 if kutt[0] else 0.01), (0.0 if kutt[1] else 0.01)
+            if not kutt[0]:
+                boks(-w, 0, ya, yb, bunn, hoyde)                     # sidebord venstre
+            if not kutt[1]:
+                boks(bredde, bredde + w, ya, yb, bunn, hoyde)        # sidebord høyre
+            boks(-wv - uv, bredde + wh + uh, ya, yb, hoyde, hoyde + w)  # toppbord, 10 mm utstikk
+            if not dor:
+                boks(0, bredde, ya, yb, -w, 0)                       # bunnbord under vannbrettet
+            yo = (ya - 0.02, yb) if fl < dybde / 2 else (ya, yb + 0.02)
+            boks(-wv - 2 * uv, bredde + wh + 2 * uh, yo[0], yo[1], hoyde + w, hoyde + w + 0.002)  # beslag med 20 mm drypp
         if dor and terskel > 0:
             boks(0, bredde, min(inne, ute_flate), max(inne, ute_flate), 0, terskel)
         if not dor and ute and not speil and ute_flate < -0.005:
@@ -1394,6 +1478,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "parametrisk": False,
         }
         if el.is_a("IfcWall"):
+            ut["kledning"] = self.kledning_data(el)
             a = self._vegg_akse(el)
             if a:
                 ut["parametrisk"] = uel.get_material(el, should_skip_usage=False) is not None and uel.get_material(el, should_skip_usage=False).is_a("IfcMaterialLayerSetUsage")
@@ -1492,6 +1577,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             _ap = uel.get_pset(el, "ViddeArch_Aapning") or {}
             ut["sprosser"] = _ap.get("Sprosser") or ""
             ut["foring"] = _ap.get("Foring", True) is not False
+            ut["omramming"] = _ap.get("Omramming")
             ut["terskel"] = _ap.get("Terskel")
         return ut
 
@@ -1596,7 +1682,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "altSkjult": self.skjult_alternativ(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el), "operator": (getattr(el, "ObjectType", None) or "") == "OPERATOR",
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "altSkjult": self.skjult_alternativ(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el), "operator": (getattr(el, "ObjectType", None) or "") == "OPERATOR", "aapningsbredde": (self.tilm(el.OverallWidth) if el.is_a() in ("IfcDoor", "IfcWindow") and getattr(el, "OverallWidth", None) else None),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1803,7 +1889,8 @@ KOMMANDOER = {
     "attikk": lambda a: med_geometri(M.attikk(a["id"], a.get("hoyde", 0.4), a.get("tykkelse", 0.2))),
     "fjernAttikk": lambda a: med_geometri(M.fjern_attikk(a["id"])),
     "sjakt": lambda a: med_geometri(M.sjakt(a["punkter"], a["fra"], a.get("til"), a.get("navn", "Sjakt"))),
-    "kantbord": lambda a: med_geometri(M.kantbord(a["id"], a.get("hoyde"), a.get("tykkelse", 0.023))),
+    "kantbord": lambda a: med_geometri(M.kantbord(a["id"], a.get("hoyde"), a.get("tykkelse", 0.023), a.get("forkant", True), a.get("vindski", True),
+                                                  a.get("forkantHoyde"), a.get("vindskiHoyde"), a.get("forkantTykkelse"), a.get("vindskiTykkelse"))),
     "fjernKantbord": lambda a: med_geometri(M.fjern_kantbord(a["id"])),
     "kjokkenrad": lambda a: med_geometri(M.kjokkenrad(a["p1"], a["p2"], a["etasje"], a.get("oppvask", True), a.get("komfyr", True), a.get("overskap", True), a.get("param"))),
     "garderoberad": lambda a: med_geometri(M.garderoberad(a["p1"], a["p2"], a["etasje"], bool(a.get("skyvedorer")), a.get("param"))),
@@ -1832,6 +1919,8 @@ KOMMANDOER = {
     "settTegningsnivaa": lambda a: M.sett_tegningsnivaa(a["nivaa"]),
     "fylltyper": lambda a: M.fylltyper(),
     "settFylltyper": lambda a: {**M.sett_fylltyper(a.get("egne")), "status": M.status()},
+    "paneltyper": lambda a: {"typer": M.paneltyper()},
+    "settPaneltype": lambda a: med_geometri(M.sett_paneltype(a["ids"], a.get("type") or "")),
     "takrenner": lambda a: med_geometri(M.takrenner(a["id"], a.get("diameter", 0.125), a.get("nedlop", 0.075), a.get("bunn"))),
     "fjernTakrenner": lambda a: med_geometri(M.fjern_takrenner(a["id"])),
     "settEgenEgenskap": lambda a: {**M.sett_egen_egenskap(a["ids"], a["gruppe"], a["navn"], a.get("verdi"))[0], "status": M.status()},
@@ -1981,7 +2070,7 @@ KOMMANDOER = {
     "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler", "vinkler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
-    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"), None, a.get("apen"))),
+    "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"), None, a.get("apen"), a.get("omramming"))),
     "las": lambda a: {**M.las(a["ids"], a.get("last", True))[0], "status": M.status()},
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
@@ -2092,7 +2181,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

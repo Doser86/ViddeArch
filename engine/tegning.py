@@ -1772,11 +1772,13 @@ class Tegning:
         return self._tegn_def(def_)
 
     def _tegn_def(self, def_):
-        # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert, forenklet fyll i 1:100 og 1:200 (som ArchiCAD sin modellvisning)
+        # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert (snitt: 1:100), forenklet fyll i 1:200 (som ArchiCAD sin modellvisning)
         sj = def_.get("sjikt", "auto")
         self._arbeid_naa = self._arbeid(def_)
         # arbeidstegninger viser alltid oppbyggingen med sjikt og skravur, også i 1:100
-        sjikt = sj is True or sj == "alltid" or (sj == "auto" and (float(def_.get("skala") or 100) <= 50 or self._arbeid_naa))
+        # snitt og fasader viser alle sjikt (også isolasjonen) i 1:100; planer får forenklet fyll først fra 1:100
+        grense = 100 if def_.get("type") in ("snitt", "fasade", "detalj") else 50
+        sjikt = sj is True or sj == "alltid" or (sj == "auto" and (float(def_.get("skala") or 100) <= grense or self._arbeid_naa))
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
         self._skala_naa = float(def_.get("skala") or 100)
         self._farger_naa = bool(def_["farger"]) if "farger" in def_ else (self.markorinnstillinger().get("farger") if self.f is not None else False)

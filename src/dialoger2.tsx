@@ -7,9 +7,9 @@ import { tolkLengde, imperial, visLengde } from "./enheter";
 type Motor = (c: string, a?: unknown) => Promise<any>;
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
 
-function Ramme({ tittel, lukk, bredde = 460, children }: { tittel: string; lukk: () => void; bredde?: number; children: React.ReactNode }) {
+function Ramme({ tittel, lukk, bredde = 460, children, side }: { tittel: string; lukk: () => void; bredde?: number; children: React.ReactNode; side?: boolean }) {
   return (
-    <div className="va-dialog-bak" onClick={lukk}>
+    <div className={"va-dialog-bak" + (side ? " va-dialog-side" : "")} onClick={side ? undefined : lukk}>
       <div className="va-dialog" style={{ width: bredde }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") lukk(); }}>
         <h3>{tittel}</h3>
         {children}
@@ -156,20 +156,43 @@ export function NyttProsjekt({ lukk, lag }: { lukk: () => void; lag: (a: { navn:
 }
 
 // ---------- automatisk målsetting ----------
-export function Automaaldialog({ kjor, etasje, lukk, innvendig }: { kjor: Motor; etasje: string; lukk: () => void; innvendig: () => void }) {
+const AUTOMAAL_FORSLAG: { navn: string; kjeder: string[]; avstand: number; mellom: number }[] = [
+  { navn: "Fullt sett: åpninger, sprang og totalmål", kjeder: ["aapninger", "hjorner", "total"], avstand: 1000, mellom: 600 },
+  { navn: "Søknadstegning: sprang og totalmål", kjeder: ["hjorner", "total"], avstand: 1000, mellom: 600 },
+  { navn: "Bare totalmål", kjeder: ["total"], avstand: 1000, mellom: 600 },
+  { navn: "Åpninger og totalmål", kjeder: ["aapninger", "total"], avstand: 800, mellom: 500 },
+  { navn: "Tett arbeidstegning: alle kjeder nær fasaden", kjeder: ["aapninger", "hjorner", "total"], avstand: 600, mellom: 400 },
+  { navn: "Luftig: alle kjeder langt ut", kjeder: ["aapninger", "hjorner", "total"], avstand: 1500, mellom: 800 },
+];
+
+export function Automaaldialog({ kjor, etasje, lukk, innvendig, angre }: { kjor: Motor; etasje: string; lukk: () => void; innvendig: () => void; angre?: (n: number) => Promise<void> }) {
   const [sider, settSider] = useState<Record<string, boolean>>({ sor: true, nord: true, vest: true, ost: true });
   const [kjeder, settKjeder] = useState<Record<string, boolean>>({ aapninger: true, hjorner: true, total: true });
   const [avstand, settAvstand] = useState("1000");
   const [mellom, settMellom] = useState("600");
-  const lag = async () => {
-    const r = await kjor("automaalUtvendig", { etasje, sider: Object.keys(sider).filter((k) => sider[k]), kjeder: Object.keys(kjeder).filter((k) => kjeder[k]), avstand: (parseFloat(avstand) || 1000) / 1000, mellomrom: (parseFloat(mellom) || 600) / 1000 });
-    if (r) lukk();
+  const [forslag, settForslag] = useState(-1);
+  const [provd, settProvd] = useState(0);
+  const kjorMed = async (kj: Record<string, boolean>, av: string, me: string) =>
+    kjor("automaalUtvendig", { etasje, sider: Object.keys(sider).filter((k) => sider[k]), kjeder: Object.keys(kj).filter((k) => kj[k]), avstand: (parseFloat(av) || 1000) / 1000, mellomrom: (parseFloat(me) || 600) / 1000 });
+  const lag = async () => { const r = await kjorMed(kjeder, avstand, mellom); if (r) lukk(); };
+  const bla = async (steg: number) => {
+    const i = ((forslag < 0 ? (steg > 0 ? -1 : 0) : forslag) + steg + AUTOMAAL_FORSLAG.length) % AUTOMAAL_FORSLAG.length; const f = AUTOMAAL_FORSLAG[i];
+    const kj = { aapninger: f.kjeder.includes("aapninger"), hjorner: f.kjeder.includes("hjorner"), total: f.kjeder.includes("total") };
+    settForslag(i); settKjeder(kj); settAvstand(String(f.avstand)); settMellom(String(f.mellom));
+    const r = await kjorMed(kj, String(f.avstand), String(f.mellom)); if (r) settProvd((n) => n + 1);
   };
+  const avbryt = async () => { if (provd && angre) await angre(provd); lukk(); };
   const Kryss = ({ obj, sett, k, n }: { obj: Record<string, boolean>; sett: (o: Record<string, boolean>) => void; k: string; n: string }) => (
     <label className="va-avkryss"><input type="checkbox" checked={obj[k]} onChange={(e) => sett({ ...obj, [k]: e.target.checked })} />{t(n)}</label>
   );
   return (
-    <Ramme tittel={t("Automatisk målsetting")} lukk={lukk} bredde={440}>
+    <Ramme tittel={t("Automatisk målsetting")} lukk={avbryt} bredde={440} side>
+      <h4>{t("Forslag")}</h4>
+      <div className="va-rad" style={{ alignItems: "center" }}>
+        <button onClick={() => bla(-1)} title={t("Forrige forslag – vises rett i planen")}>◀</button>
+        <span style={{ flex: 1, textAlign: "center" }}>{forslag < 0 ? t("Bla gjennom forslagene og se dem i planen") : `${forslag + 1}/${AUTOMAAL_FORSLAG.length} · ${t(AUTOMAAL_FORSLAG[forslag].navn)}`}</span>
+        <button onClick={() => bla(1)} title={t("Neste forslag – vises rett i planen")}>▶</button>
+      </div>
       <h4>{t("Sider")}</h4>
       <div className="va-rad">{[["nord", "Nord"], ["sor", "Sør"], ["vest", "Vest"], ["ost", "Øst"]].map(([k, n]) => <Kryss key={k} obj={sider} sett={settSider} k={k} n={n} />)}</div>
       <h4>{t("Målkjeder (innerst først)")}</h4>
@@ -181,7 +204,9 @@ export function Automaaldialog({ kjor, etasje, lukk, innvendig }: { kjor: Motor;
       <p className="va-tom">{t("Målene følger veggene når de flyttes. Kjører du på nytt, erstattes de forrige automatiske målene i etasjen.")}</p>
       <div className="va-dialog-knapper">
         <button onClick={() => { lukk(); innvendig(); }}>{t("Innvendig kjede …")}</button>
-        <button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={lag}>{t("Mål opp")}</button></div>
+        <button onClick={avbryt}>{t("Avbryt")}</button>
+        {provd > 0 && <button onClick={lukk}>{t("Behold dette")}</button>}
+        <button className="hoved" onClick={lag}>{t("Mål opp")}</button></div>
     </Ramme>
   );
 }

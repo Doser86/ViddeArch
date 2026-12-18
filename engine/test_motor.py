@@ -440,3 +440,42 @@ _vs = _g.create_shape(_st, _dor).geometry.verts
 assert min(_vs[1::3]) < -0.9, min(_vs[1::3])
 _v = _K["aapning"]({"vegg": _w, "avstand": 4.0, "bredde": 1.0, "hoyde": 1.2, "brystning": 0.9, "art": "vindu"})["id"]
 print("Åpne dører ok")
+
+# Forkantbord og vindski som egne deler
+_tk = M.tak([(50, 0), (58, 0), (58, 6), (50, 6)], M.status()["etasjer"][0]["id"], "saltak")[0]["id"]
+_r = M.kantbord(_tk)[0]
+assert set(_r["lengder"]) == {"Forkantbord", "Vindski"}, _r
+_d = M.kantbord_data(M.f.by_guid(_tk))
+assert _d["forkant"] and _d["vindski"], _d
+_r = M.kantbord(_tk, forkant=True, vindski=False, forkant_hoyde=0.198)[0]
+_d = M.kantbord_data(M.f.by_guid(_tk))
+assert _d["vindski"] is None and abs(_d["forkant"]["hoyde"] - 0.198) < 1e-6
+_mr = [r for r in M.mengder()["rader"] if r["id"] == _r["id"]][0]
+assert abs(_mr["mengde"]["lengde"] - _r["lengder"]["Forkantbord"]) < 0.01, _mr
+print("Forkantbord og vindski ok", _r["lengder"])
+
+# Utvendig omramming, dører/vinduer rett inntil hverandre og paneltyper
+import ifcopenshell.util.element as uel
+import ifcopenshell.geom as _g2
+_st2 = _g2.settings(); _st2.set("use-world-coords", True)
+_ty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_e0 = M.status()["etasjer"][0]["id"]
+_wy = M.vegg([0, 40], [8, 40], _e0, _ty["Yttervegg bindingsverk 198"])[0]["id"]
+_a1 = M.aapning(_wy, 2, 1.0, 1.2, 0.9, "vindu")[0]["id"]
+_v1 = np.array(_g2.create_shape(_st2, M.f.by_guid(_a1)).geometry.verts).reshape(-1, 3)
+assert _v1[:, 0].min() < 1.5 - 0.09, _v1[:, 0].min()  # 98 mm omramming utenfor åpningen
+_a2 = M.aapning(_wy, 3.1, 1.2, 1.2, 0.9, "vindu")[0]["id"]
+for _x in M.f.by_type("IfcWindow"):
+    _vv = np.array(_g2.create_shape(_st2, _x).geometry.verts).reshape(-1, 3)
+    if abs(_vv[:, 1].mean() - 40) < 1:
+        assert not (_vv[:, 0].min() < 2.49 < _vv[:, 0].max() and _vv[:, 0].min() > 2.0), "omramming inn over nabovinduet"
+M.sett_paneltype([_wy], "lektepanel")
+_kl = M._kledning_for(_wy)
+assert len(_kl) == 1
+_kd = uel.get_pset(_kl[0], "ViddeArch_Kledning")
+assert _kd["LmLekt"] > 0 and _kd["Areal"] < 24
+_vk = np.array(_g2.create_shape(_st2, _kl[0]).geometry.verts).reshape(-1, 3)
+assert _vk[:, 2].max() <= 3.0 + 1e-6 and _vk[:, 0].min() >= -1e-6
+M.slett([_wy])
+assert not M._kledning_for(_wy)
+print("Omramming og paneltyper ok")
