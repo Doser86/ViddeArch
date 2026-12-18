@@ -31,6 +31,25 @@ class Bjelkelag:
             acc += t
         return best
 
+    def _himlingslekter_sjikt(self, dekke, under):
+        """(dybde, tykkelse, ramme) for et tynt rammeverkssjikt (lekter/lydbøyler) under bjelkesjiktet."""
+        try:
+            m = uel.get_material(dekke, should_inherit=True)
+        except Exception:
+            return None
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            m = m.ForLayerSet
+        if m is None or not m.is_a("IfcMaterialLayerSet"):
+            return None
+        acc = 0.0
+        for ly in m.MaterialLayers:
+            t = self.tilm(ly.LayerThickness or 0)
+            r = self._mat_data(ly.Material).get("ramme") if ly.Material is not None else None
+            if acc >= under - 1e-6 and r and r.get("b") and not r.get("rutenett") and 0.015 <= t < 0.09:
+                return acc, t, r
+            acc += t
+        return None
+
     def _bjelkelag_for(self, g):
         return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Dekke") == g]
 
@@ -151,6 +170,21 @@ class Bjelkelag:
                     inn = -inn
                 c = midt + inn * (b / 2) - n_ * (dybde + tyk)
                 deler.append(("Randbord", "PLATE", c, ex, inn if float(np.cross(ex, inn) @ n_) > 0 else -inn, Le, b, tyk, Le))
+        # himlingslekter (lekter eller lydbøyler) på tvers av bjelkene under bjelkelaget
+        hl = self._himlingslekter_sjikt(dekke, dybde + tyk)
+        if hl is not None:
+            hd, ht, hr = hl
+            hcc = float(hr.get("cc") or 0.6)
+            o = o0 + 0.05
+            xx_ = u if float(np.cross(u, opp) @ n_) > 0 else -u
+            while o < o1 - 0.02:
+                L = lp.intersection(LineString([(u0 - 1, o), (u1 + 1, o)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 0.2:
+                        xa_, xb_ = sorted((s_.coords[0][0], s_.coords[-1][0]))
+                        c = Q0 + u * ((xa_ + xb_) / 2) + opp * o - n_ * (hd + ht)
+                        deler.append(("Himlingslekt", "MEMBER", c, xx_, opp, xb_ - xa_, float(hr.get("b") or 0.048), ht, xb_ - xa_))
+                o += hcc
         # vekslinger over og under hull
         for h in hull:
             h0, ho0, h1, ho1 = h.bounds
@@ -178,7 +212,10 @@ class Bjelkelag:
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
             self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
             self._qto_lengde(el, round(lengde, 4))
-            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            eget = f"{round(lz * 1000)}×{round(ly * 1000)}" if navn == "Himlingslekt" else dim
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
+            if navn == "Himlingslekt":
+                self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget})
             barn.append(el)
             lm += lengde
             nb += navn == "Bjelke"

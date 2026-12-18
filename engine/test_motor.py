@@ -812,3 +812,7 @@ _iso = M.isolasjon()
 assert any(x["tykkelse"] == 198 and x["netto"] > 0 and x["plater"] > 0 for x in _iso), _iso
 assert "Mineralull" in M.kappliste_csv()
 print("Isolasjon ok")
+_hd = M.dekke([(1800, 0), (1806, 0), (1806, 4), (1800, 4)], M.status()["etasjer"][0]["id"], _sty["Etasjeskille tre med lydhimling"])[0]["id"]
+assert [m for a in M._bjelkelag_for(_hd) for m in a.IsDecomposedBy[0].RelatedObjects].__len__() > 0
+assert sum(1 for a in M._bjelkelag_for(_hd) for m in a.IsDecomposedBy[0].RelatedObjects if m.Name == "Himlingslekt") >= 6
+print("Himlingslekter ok")

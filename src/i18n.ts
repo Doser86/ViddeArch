@@ -2501,6 +2501,7 @@ const O: Record<string, [string, string, string]> = {
   "Installasjonslekt": ["Service batten", "Installationslatte", "Łata instalacyjna"],
   "Isolasjon (mineralull)": ["Insulation (mineral wool)", "Dämmung (Mineralwolle)", "Izolacja (wełna mineralna)"],
   "Plater 565 × 1170": ["Batts 565 × 1170", "Platten 565 × 1170", "Płyty 565 × 1170"],
+  "Himlingslekt": ["Ceiling batten", "Deckenlatte", "Łata sufitowa"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
