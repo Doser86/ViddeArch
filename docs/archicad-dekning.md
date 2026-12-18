@@ -74,7 +74,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Oversendelser (Transmittal) | – | ☐ |
 | Revisjoner | ✓ | ✓ |
 | Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
-| Tegnforklaring (legend for skravurer og linjer) | – | ☐ |
+| Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer og skravurer (0.128) | ◐ linjetyper mangler i forklaringen |
 | Takplan, situasjonsplan, skyggediagram | ✓ | ✓ |
 | 3D-dokument | 3D-visning på ark | ◐ |
 

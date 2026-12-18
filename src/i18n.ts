@@ -1813,6 +1813,7 @@ const O: Record<string, [string, string, string]> = {
   "Visningsrekkefølge": ["Display order", "Anzeigereihenfolge", "Kolejność wyświetlania"],
   "Ukjent rekkefølge": ["Unknown order", "Unbekannte Reihenfolge", "Nieznana kolejność"],
   "Velg en eller flere 2D-elementer (linjer, skravurer, tekst)": ["Select one or more 2D elements (lines, hatches, text)", "Wählen Sie ein oder mehrere 2D-Elemente (Linien, Schraffuren, Text)", "Wybierz jeden lub więcej elementów 2D (linie, kreskowania, tekst)"],
+  "Tegnforklaring": ["Legend", "Legende", "Legenda"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

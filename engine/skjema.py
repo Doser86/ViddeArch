@@ -107,11 +107,70 @@ class Skjema:
         except Exception:
             pass
         try:
+            if self._forklaring_rader():
+                ut.append({"id": "liste-forklaring", "type": "liste", "navn": "Tegnforklaring"})
+        except Exception:
+            pass
+        try:
             if self.layouter()["layouter"]:
                 ut.append({"id": "liste-ark", "type": "liste", "navn": "Tegningsliste"})
         except Exception:
             pass
         return ut
+
+    def _forklaring_rader(self):
+        """Materialene i sjiktene (vegger, dekker, tak) og skravurmønstrene i 2D, hver med fyll og skravur som på tegningene."""
+        import sjikt as _sj
+        sett, rader = set(), []
+        for kl in ("IfcWall", "IfcSlab", "IfcRoof", "IfcCovering"):
+            for el in self.f.by_type(kl):
+                try:
+                    info = self._lag_bruk(el)
+                except Exception:
+                    info = None
+                if not info:
+                    continue
+                for mat, t in info[3]:
+                    navn = (mat.Name if mat is not None else "") or ""
+                    if not navn or navn in sett or t < 1e-4:
+                        continue
+                    sett.add(navn)
+                    kat = _sj.kategori(mat)
+                    fyll, sk = _sj.STIL.get(kat, _sj.STIL["concrete"])
+                    rader.append(("mat", navn, fyll, sk))
+        for a in self.f.by_type("IfcAnnotation"):
+            d = __import__("ifcopenshell.util.element", fromlist=["x"]).get_pset(a, "ViddeArch_Annotasjon") or {}
+            if d.get("Art") == "skravur":
+                navn = d.get("Tekst") or "Betong"
+                if ("skravur", navn) not in sett:
+                    sett.add(("skravur", navn))
+                    rader.append(("skravur", navn, None, None))
+        return rader
+
+    def _tegn_forklaring(self):
+        """Tegnforklaring som tabell: prøvefelt med fyll og skravur og navnet ved siden av."""
+        import numpy as np
+        from shapely.geometry import box
+        prim = [{"t": "tekst", "p": (0.0, 0.35), "tekst": "Tegnforklaring", "h": 3.5, "lag": "tekst", "anker": "start"}]
+        y = 0.0
+        for art, navn, fyll, sk in self._forklaring_rader():
+            y -= 0.7
+            b = box(0.0, y, 1.2, y + 0.5)
+            if art == "mat" and fyll == "#5b6278":
+                # membraner (vind- og dampsperre, folie) tegnes som en linje i sjiktene
+                prim.append({"t": "linje", "a": (0.0, y + 0.25), "b": (1.2, y + 0.25), "lag": "sjikt", "stiplet": True})
+            elif art == "mat":
+                prim.append({"t": "flate", "ytre": list(b.exterior.coords), "hull": [], "fyll": fyll or "#ffffff", "lag": "sjikt"})
+                if sk:
+                    prim += self._skravur_i(b, sk, np.array([0.0, y]), np.array([0.0, y + 0.5]), np.array([1.0, 0.0]), None)
+                prim.append({"t": "flate", "ytre": list(b.exterior.coords), "hull": [], "fyll": None, "lag": "kutt"})
+            else:
+                pts = [[0.0, y], [1.2, y], [1.2, y + 0.5], [0.0, y + 0.5]]
+                prim += [q for q in self._tillegg_prim("skravur", pts, {"Tekst": navn}) if q.get("t") != "tekst"]
+            prim.append({"t": "tekst", "p": (1.5, y + 0.12), "tekst": navn, "h": 2.3, "lag": "tekst", "anker": "start"})
+        for q in prim:
+            q.pop("el", None)
+        return {"prim": prim, "navn": "Tegnforklaring", "type": "liste"}
 
     def _ark_revisjon(self, lay, alle):
         """Siste revisjon og dato for et ark (som i tittelfeltet): skyene i tegningene på arket og revisjonenes omfang."""
@@ -128,6 +187,8 @@ class Skjema:
         return revs[-1] if revs else {}
 
     def tegn_skjema(self, sid):
+        if sid == "liste-forklaring":
+            return self._tegn_forklaring()
         navn, kol = SKJEMA[sid]
         mm = lambda v: str(round(float(v) * 1000)) if v not in (None, "") else ""
         rader = []

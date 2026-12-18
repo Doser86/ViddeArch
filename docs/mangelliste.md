@@ -259,3 +259,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.125.0) Romskjema med overflater (til ark): gulv, vegg, himling og list per rom med m² og løpemeter, og sum nederst – fra overflatene i Lister og mengder.
 - ✓ (0.126.0) Dør med sidefelt (Dør → Sidefelt): fast glassfelt til venstre, høyre eller begge sider i samme åpning; døren blir smalere. Sidefeltene slettes sammen med døren. 0 kollisjoner.
 - ✓ (0.127.0) Festepunkt (hotspot) i Dokument-verktøyene: et punkt som kan festes til, men som ikke kommer med på tegningene. Endepunkter og midtpunkter på 2D-linjer og skravurer kan nå også festes til. Visningsrekkefølge for 2D (Rediger → Legg øverst/nederst).
+- ✓ (0.128.0) Tegnforklaring (Lister og mengder → Tegnforklaring, til ark): alle materialer i sjiktene med samme fyll og skravur som i plan og snitt, membraner som linje, og skravurmønstrene brukt i 2D.
