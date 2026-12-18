@@ -12,6 +12,11 @@ API = ifcopenshell.api.run
 PSET = "ViddeArch_Sperrer"
 
 
+PSET_L = "ViddeArch_Lekter"
+LEKT = (0.036, 0.048)    # lekter 36×48 på tvers
+SLOYFE = (0.023, 0.048)  # sløyfer 23×48 langs sperrene
+
+
 class Sperrer:
     def _sperresjikt(self, tak):
         """(ramme, dybde fra takflaten til oversiden av sjiktet, tykkelse) for det tykkeste rammeverkssjiktet i taktypen."""
@@ -226,24 +231,165 @@ class Sperrer:
             return {"fjernet": len(b)}, b | {tak.GlobalId}
         return self.kjor(fn)
 
+    # ---------- sløyfer og lekter ----------
+    def _lektesjikt(self, tak):
+        """(dybde, tykkelse) for luftesjiktet med lekter over sperrene (det øverste rammeverkssjiktet over sperresjiktet)."""
+        try:
+            m = uel.get_material(tak, should_inherit=True)
+        except Exception:
+            return None
+        if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+            m = m.ForLayerSet
+        if m is None or not m.is_a("IfcMaterialLayerSet"):
+            return None
+        sp = self._sperresjikt(tak)
+        acc = 0.0
+        for ly in m.MaterialLayers:
+            t = self.tilm(ly.LayerThickness or 0)
+            if sp and acc >= sp[1] - 1e-6:
+                break
+            navn = ((ly.Material.Name if ly.Material else "") or "").lower()
+            r = self._mat_data(ly.Material).get("ramme") if ly.Material is not None else None
+            if t >= 0.03 and (r or "lekt" in navn or "luft" in navn):
+                return acc, t
+            acc += t
+        return None
+
+    def lekter_data(self, tak):
+        a = [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]
+        if not a:
+            return None
+        d = uel.get_pset(a[0], PSET_L) or {}
+        return {"cc": float(d.get("Cc") or 0.35), "lekter": d.get("Lekter"), "sloyfer": d.get("Sloyfer"), "lopemeter": d.get("Lopemeter")}
+
+    def _bygg_lekter(self, tak, cc=None):
+        from shapely.geometry import LineString
+        berort = set()
+        for a in [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]:
+            berort |= self._fjern_samling(a)
+        ls = self._lektesjikt(tak)
+        if ls is None:
+            raise ValueError("Taktypen har ikke noe lektesjikt over sperrene")
+        dybde, tyk = ls
+        cc = float(cc or 0.35)
+        sp = self._sperresjikt(tak)
+        scc = float((sp[0].get("cc") if sp else None) or 0.6)
+        # vanlig: sløyfer i resten av høyden og lekter 36 mm øverst (72 mm sjikt = 36 + 36)
+        tl = LEKT[0] if tyk - LEKT[0] >= 0.019 else tyk / 2
+        ts = tyk - tl
+        deler = []
+        for nn, opp, u, Q0, pol in self._sperreflater(tak):
+            if opp is None or pol.is_empty:
+                continue
+            n_ = np.cross(u, opp)
+            n_ = n_ / np.linalg.norm(n_)
+            xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
+            u0, o0, u1, o1 = pol.bounds
+            # sløyfer over sperrene (samme rytme), nederst i sjiktet
+            xs = [u0 + 0.024]
+            k = 1
+            while u0 + k * scc < u1 - 0.048:
+                xs.append(u0 + k * scc)
+                k += 1
+            xs.append(u1 - 0.024)
+            for x in xs:
+                L = pol.intersection(LineString([(x, o0 - 1), (x, o1 + 1)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 0.2:
+                        ya, yb = sorted((s_.coords[0][1], s_.coords[-1][1]))
+                        c = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
+                        yy = -u if float(np.cross(opp, -u) @ n_) > 0 else u
+                        deler.append(("Sløyfe", c, opp, yy, yb - ya, SLOYFE[1], ts, yb - ya))
+            # lekter på tvers, c/c fra takfoten (første 50 mm opp)
+            o = o0 + 0.05
+            while o < o1 - 0.02:
+                L = pol.intersection(LineString([(u0 - 1, o), (u1 + 1, o)]))
+                for s_ in getattr(L, "geoms", [L]):
+                    if s_.geom_type == "LineString" and s_.length > 0.2:
+                        xa, xb = sorted((s_.coords[0][0], s_.coords[-1][0]))
+                        c = Q0 + u * ((xa + xb) / 2) + opp * o - n_ * (dybde + tl)
+                        deler.append(("Lekt", c, xx, opp, xb - xa, LEKT[1], tl, xb - xa))
+                o += cc
+        if not deler:
+            raise ValueError("Fant ingen takflater")
+        beh = self._beholder(tak)
+        asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Sløyfer og lekter")
+        try:
+            asm.PredefinedType = "USERDEFINED"
+            asm.ObjectType = "Lekter"
+        except Exception:
+            pass
+        API("geometry.edit_object_placement", self.f, product=asm, matrix=np.eye(4), is_si=False)
+        if beh:
+            API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
+        barn, lm, nl, ns = [], 0.0, 0, 0
+        for navn, c, x, y, lx, ly, lz, lengde in deler:
+            el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+            try:
+                el.PredefinedType = "PURLIN" if navn == "Lekt" else "MEMBER"
+            except Exception:
+                pass
+            API("geometry.assign_representation", self.f, product=el,
+                representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
+            API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+            self._sett_materiale(el, "Lekter, impregnert", "wood", (0.72, 0.66, 0.48))
+            dim = f"{round(lz * 1000)}×{round(ly * 1000)}"
+            self._pset(el, "Qto_MemberBaseQuantities", {"Length": round(lengde, 4)})
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            self._pset(el, "ViddeArch_Kapp", {"Dimensjon": dim})
+            barn.append(el)
+            lm += lengde
+            nl += navn == "Lekt"
+            ns += navn == "Sløyfe"
+        API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
+        self._pset(asm, PSET_L, {"Tak": tak.GlobalId, "Cc": cc, "Lekter": nl, "Sloyfer": ns, "Lopemeter": round(lm, 2)})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"lekter": nl, "sloyfer": ns, "lopemeter": round(lm, 2)}
+
+    def lekter(self, tak_id, cc=None):
+        """Sløyfer langs sperrene og lekter på tvers (c/c etter taktekkingen, f.eks. 350 for takstein)."""
+        tak = self.f.by_guid(tak_id)
+        if not tak.is_a("IfcRoof"):
+            raise ValueError("Velg et tak")
+        if cc is not None and not (0.1 <= float(cc) <= 1.0):
+            raise ValueError("Lektene må stå mellom 100 og 1000 mm fra hverandre")
+
+        def fn():
+            b, res = self._bygg_lekter(tak, cc)
+            return res, b
+        return self.kjor(fn)
+
+    def fjern_lekter(self, tak_id):
+        tak = self.f.by_guid(tak_id)
+
+        def fn():
+            b = set()
+            for a in [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]:
+                b |= self._fjern_samling(a)
+            if not b:
+                raise ValueError("Taket har ikke lekter")
+            return {"fjernet": len(b)}, b | {tak.GlobalId}
+        return self.kjor(fn)
+
     def oppdater_sperrer(self, berort):
         """Sperrene fjernes med taket, og bygges på nytt når et takvindu eller en pipe i taket endres."""
         ut = set()
         if not berort:
             return ut
         for a in list(self.f.by_type("IfcElementAssembly")):
-            g = (uel.get_pset(a, PSET) or {}).get("Tak")
-            if not g:
-                continue
-            try:
-                tak = self.f.by_guid(g)
-            except RuntimeError:
-                ut |= self._fjern_samling(a)
-                continue
-            if g in berort and a.GlobalId not in berort:
+            for ps, bygg in ((PSET, self._bygg_sperrer), (PSET_L, self._bygg_lekter)):
+                g = (uel.get_pset(a, ps) or {}).get("Tak")
+                if not g:
+                    continue
                 try:
-                    b, _r = self._bygg_sperrer(tak, (uel.get_pset(a, PSET) or {}).get("Cc"))
-                    ut |= b
-                except Exception:
-                    pass
+                    tak = self.f.by_guid(g)
+                except RuntimeError:
+                    ut |= self._fjern_samling(a)
+                    break
+                if g in berort and a.GlobalId not in berort:
+                    try:
+                        b, _r = bygg(tak, (uel.get_pset(a, ps) or {}).get("Cc"))
+                        ut |= b
+                    except Exception:
+                        pass
+                break
         return ut

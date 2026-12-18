@@ -665,3 +665,14 @@ assert "Handelslengde" in M.kappliste_csv()
 _t, _sv, _l = M._bestilling([2.4, 2.4, 1.2, 1.2, 6.5])
 assert _l == 6.5 and sum(_t.values()) >= 2, (_t, _sv, _l)
 print("Kappliste ok")
+
+# sløyfer og lekter i lektesjiktet, med i kapplista
+_lt = M.tak([(600, 0), (608, 0), (608, 6), (600, 6)], M.status()["etasjer"][0]["id"], "saltak", 30, 0.35)[0]["id"]
+M.bruk_verktoytype(_lt, "tak", "Saltak, takstein, sperretak 223")
+_lr = M.lekter(_lt, 0.35)[0]
+assert _lr["lekter"] >= 20 and _lr["sloyfer"] >= 26, _lr
+assert any(b["dimensjon"] == "36×48" for b in M.kappliste()["bestilling"])
+M.endre_tak(_lt, vinkel=35)
+_lt = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 600][0]
+assert M.lekter_data(M.f.by_guid(_lt)), "lektene skal følge med når taket endres"
+print("Lekter ok")

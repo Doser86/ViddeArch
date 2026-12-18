@@ -1,4 +1,4 @@
-# ViddeArch – kappliste for trevirke: alle stendere, sviller, sperrer og vekslinger fra stenderverk og sperrer,
+# ViddeArch – kappliste for trevirke: alle stendere, sviller, sperrer, vekslinger, sløyfer og lekter,
 # gruppert på dimensjon og lengde, og et bestillingsforslag i handelslengder (kappet med minst mulig svinn).
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import csv
@@ -20,13 +20,16 @@ class Kappliste:
                 kilde, dim = "Stenderverk", ps["ViddeArch_Stenderverk"].get("Dimensjon")
             elif "ViddeArch_Sperrer" in ps:
                 kilde, dim = "Sperrer", ps["ViddeArch_Sperrer"].get("Dimensjon")
+            elif "ViddeArch_Lekter" in ps:
+                kilde, dim = "Sløyfer og lekter", None
             else:
                 continue
             for rel in getattr(a, "IsDecomposedBy", []) or []:
                 for m in rel.RelatedObjects:
                     L = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
                     if L:
-                        ut.append((kilde, m.Name or "", dim or "", float(L)))
+                        d_ = dim or (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Dimensjon") or ""
+                        ut.append((kilde, m.Name or "", d_, float(L)))
         return ut
 
     @staticmethod
