@@ -36,7 +36,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.28.0) Bilde på ark (PNG/JPG/SVG, dras som tegningene, med i PDF). ✓ (0.62.0) 3D-visning rett på arket (knappen «3D-visning» på arket, fra siste 3D-kamera, med skygger). ☐ Bilde i selve tegningen (plan/snitt).
 - ✓ Lister kan redigeres direkte i tabellen (merke, navn, brannklasse, lyd, U-verdi, utvendig) – fantes allerede; feilaktig ført opp som mangel
 - ✓ (0.50.0) Nøkkelnotater: egne koder med tekst (Dokument → Nøkkelnotater), etikett med innhold «Nøkkelnotat», og Nøkkelliste i Tegningsboken som kan legges på arket.
-- ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ✓ (0.57.0) 2D rett på snitt, fasader og oppriss: «Tegn 2D …» på tegningen åpner den i tegneflaten med tegningen som underlag; tekst, etiketter, mål, linjer, skravur og skyer kommer med på arket. ☐ Etiketter som leser materialet fra modellen i fasader (i dag fri tekst).
+- ✓ (0.43.0) Nabobygg (stiplet silhuett med navn og mønehøyde) og eiendomsgrense (strek-prikk) i fasadene; terrenget går ut til tomtegrensen. ✓ (0.57.0) 2D rett på snitt, fasader og oppriss: «Tegn 2D …» på tegningen åpner den i tegneflaten med tegningen som underlag; tekst, etiketter, mål, linjer, skravur og skyer kommer med på arket. ✓ (0.76.0) Etiketter i snitt, fasader og oppriss leser delen fra modellen (navn, type, oppbygging); «Sjikt» i en fasade gir det ytterste materialet (f.eks. Kledning tre 19 mm) og følger endringer.
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)

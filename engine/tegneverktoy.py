@@ -480,6 +480,15 @@ class Tilleggsverktoy:
     def etikett_tekst(self, punkt, etasje_id, innhold="oppbygging"):
         """Teksten til en etikett: navn og type på delen ved punktet, og oppbyggingen for vegger og dekker."""
         from shapely.geometry import Point, Polygon
+        # 2D tegnet rett på et snitt, en fasade eller et oppriss: finn delen i selve tegningen (fasader leser materialet fra modellen)
+        try:
+            g = self.f.by_guid(etasje_id)
+        except Exception:
+            g = None
+        if g is not None and g.is_a("IfcGroup"):
+            kilde = (uel.get_pset(g, "ViddeArch_Visning") or {}).get("Kilde")
+            if kilde:
+                return self._etikett_i_tegning(kilde, punkt, innhold)
         e = self.etasje(etasje_id)
         P = Point(punkt[0], punkt[1])
         best, bd = None, 0.4
@@ -514,6 +523,48 @@ class Tilleggsverktoy:
             if nr is None:
                 raise ValueError("Pek på et sjikt inne i veggen for å få materialet i sjiktet")
         return best.GlobalId, self._etikett_innhold(best, innhold, nr), nr
+
+    def _etikett_i_tegning(self, tegning_id, punkt, innhold="oppbygging"):
+        from shapely.geometry import Point, Polygon, LineString
+        d = next((x for x in self.tegninger() if x["id"] == tegning_id), None)
+        if d is None:
+            return None, "", None
+        t = self.tegn({**d, "_uten_2d": True})
+        P = Point(float(punkt[0]), float(punkt[1]))
+        best, bd = None, 0.25
+        for p in t["prim"]:
+            el = p.get("el")
+            if not el or p.get("snittmerke"):
+                continue
+            try:
+                if p["t"] == "flate" and len(p.get("ytre") or []) >= 3:
+                    pg = Polygon(p["ytre"])
+                    dd = 0.0 if pg.contains(P) else pg.exterior.distance(P)
+                    if dd == 0.0:
+                        dd = -1.0 / max(pg.area, 1e-6)  # den minste flaten som inneholder punktet vinner (vindu foran vegg)
+                elif p["t"] == "linje":
+                    dd = LineString([p["a"], p["b"]]).distance(P)
+                else:
+                    continue
+            except Exception:
+                continue
+            if dd < bd:
+                bd, best = dd, el
+        if best is None:
+            return None, "", None
+        try:
+            el = self.f.by_guid(best)
+        except RuntimeError:
+            return None, "", None
+        if innhold == "sjikt":
+            # i en fasade er det ytterste sjiktet som synes (kledning, puss); ellers hele oppbyggingen
+            if d.get("type") == "fasade" and el.is_a("IfcWall"):
+                try:
+                    return el.GlobalId, self._etikett_innhold(el, "sjikt", 0), 0
+                except Exception:
+                    pass
+            innhold = "oppbygging"
+        return el.GlobalId, self._etikett_innhold(el, innhold), None
 
     def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15):
         """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og glassfelt (IfcPlate) samlet i IfcCurtainWall."""
