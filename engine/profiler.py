@@ -176,7 +176,7 @@ class Profiler:
         return self.kjor(fn)
 
     def buet_profilbjelke(self, p1, p2, p3, etasje_id, system="Limtre GL30c", dim="115×360", overkant=None, posisjon="overkant",
-                          baerende=True, utvendig=False):
+                          baerende=True, utvendig=False, segmenter=0):
         """Buet bjelke i plan gjennom tre punkter (start, slutt, punkt på buen): profilet roteres om en loddrett akse gjennom
         buens sentrum (IfcRevolvedAreaSolid), så bjelken er en ekte bue i IFC og ikke rette biter."""
         e, kote, eh = self._etasje_info(etasje_id)
@@ -197,6 +197,39 @@ class Profiler:
             t = self._profiltype("IfcBeamType", system, p)
             el = API("root.create_entity", self.f, ifc_class="IfcBeam", name=t.Name)
             el.PredefinedType = "BEAM"
+            n_seg = int(segmenter or 0)
+            if n_seg >= 2:
+                # segmentert bjelke (som ArchiCAD): rette biter langs korden, gjæret mot hverandre ved å forlenge hver bit litt
+                prof = self._ifc_profil(p, dy)
+                items = []
+                dphi = abs(d) / n_seg
+                for i in range(n_seg):
+                    f0, f1 = i * dphi, (i + 1) * dphi
+                    q0 = np.array([r * math.cos(f0), r * math.sin(f0)])
+                    q1 = np.array([r * math.cos(f1), r * math.sin(f1)])
+                    ch = q1 - q0
+                    Lc = float(np.linalg.norm(ch))
+                    u_ = ch / Lc
+                    n_ = np.array([-u_[1], u_[0]])
+                    ekstra = p["b"] / 2 * math.tan(dphi / 2)  # dekker gjæringen på yttersiden
+                    o_ = q0 - u_ * ekstra
+                    pos_ = self.f.create_entity("IfcAxis2Placement3D", Location=self.f.create_entity("IfcCartesianPoint", (P(o_[0]), P(o_[1]), 0.0)),
+                                                Axis=self.f.create_entity("IfcDirection", (float(u_[0]), float(u_[1]), 0.0)),
+                                                RefDirection=self.f.create_entity("IfcDirection", (float(n_[0]), float(n_[1]), 0.0)))
+                    items.append(self.f.create_entity("IfcExtrudedAreaSolid", SweptArea=prof, Position=pos_,
+                                                      ExtrudedDirection=self.f.create_entity("IfcDirection", (0.0, 0.0, 1.0)), Depth=P(Lc + 2 * ekstra)))
+                rep = self.f.create_entity("IfcShapeRepresentation", ContextOfItems=self.body, RepresentationIdentifier="Body", RepresentationType="SweptSolid", Items=items)
+                self._ny_form(el, t, rep)
+                M4 = np.eye(4)
+                M4[:3, 0] = [math.cos(start), math.sin(start), 0.0]
+                M4[:3, 1] = [-math.sin(start), math.cos(start), 0.0]
+                M4[:3, 3] = [c[0], c[1], z]
+                self._plasser_si(el, M4)
+                API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+                self._pset(el, "Pset_BeamCommon", {"LoadBearing": bool(baerende), "IsExternal": bool(utvendig), "Span": P(abs(d) * r)})
+                self._pset(el, "ViddeArch_Profil", {"System": system, "Profil": p["navn"], "Posisjon": posisjon, "Overkant": float(overkant if overkant is not None else eh)})
+                self._pset(el, "ViddeArch_Bue", {"Senter": f"{c[0]:.4f},{c[1]:.4f}", "Radius": r, "Fra": a0, "Til": a1, "Segmenter": n_seg})
+                return {"id": el.GlobalId, "radius": r, "lengde": abs(d) * r, "segmenter": n_seg}, {el.GlobalId}
             prof = self._ifc_profil(p, dy)
             prof.Position.Location.Coordinates = (P(r), P(dy))  # profilet står i avstand r fra rotasjonsaksen
             pos = self.f.create_entity("IfcAxis2Placement3D", Location=self.f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0)),

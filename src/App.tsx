@@ -259,6 +259,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
+    bjBue: "ekte", bjSeg: 6,
     fallMedDusj: true, fallDusjF: 50, fallRomF: 100, fallSlukT: 10,
     veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
@@ -528,7 +529,7 @@ export default function App() {
         else if (v === "ror") await kjor("kanal", { punkter: pkt, etasje, system: p.rorSystem, form: "rund", d: p.rorD, hoyde: p.rorZ, art: "ror" });
         else if (v === "ventil") await kjor("ventil", { punkt: pkt[0], etasje, system: p.ventilSystem, luftmengde: p.ventilQ, d: p.ventilD });
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
-        else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, posisjon: p.bjPos,
+        else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, segmenter: p.bjBue === "segmentert" ? Number(p.bjSeg) || 6 : 0, posisjon: p.bjPos,
           overkant: p.bjOk === "" ? null : Number(p.bjOk) / 1000, baerende: p.bjBaer, utvendig: p.bjUte }); if (r?.radius) settMelding(t("Buet bjelke: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if ((v as string) === "buevegg") { const r = await kjor("buetVegg", { p1: tf.current?.snudd ? pkt[2] : pkt[0], p2: pkt[1], p3: tf.current?.snudd ? pkt[0] : pkt[2], etasje, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); if (r?.radius) settMelding(t("Buet vegg: radius {0} mm, lengde {1} mm", Math.round(r.radius * 1000), Math.round(r.lengde * 1000))); }
         else if ((v as string) === "skall") { const r = await kjor("skall", { art: p.skallArt, punkter: pkt, etasje, pil: p.skallPil / 1000, tykkelse: p.skallT / 1000, fot: p.skallFot ? p.skallFot / 1000 : null, materiale: p.morphMat }); if (r?.radius) settMelding(t("Radius {0} mm", Math.round(r.radius * 1000))); }
@@ -1398,6 +1399,8 @@ export default function App() {
           <Felt tittel={t("Kompleks profil")}><select value={param.bjKompleks} onChange={(e) => settParam({ ...param, bjKompleks: e.target.value })}><option value="">{t("Ingen (standardprofil)")}</option>{kompProf.filter((x) => x.bruk.includes("bjelke")).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select><button title={t("Komplekse profiler …")} onClick={() => settProfbeh(true)}>…</button></Felt>
           <Profilvalg motor={motor} system={param.bjSystem} dim={param.bjDim} sett={(sy, d) => settParam({ ...param, bjSystem: sy, bjDim: d })} />
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.bjForm} sett={(v) => settParam({ ...param, bjForm: v })} valg={[["rett", t("Rett bjelke"), "M4 12h16"], ["bue", t("Buet bjelke (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
+          {param.bjForm === "bue" && <><Felt tittel={t("Bue")}><select value={param.bjBue} onChange={(e) => settParam({ ...param, bjBue: e.target.value })}><option value="ekte">{t("Ekte bue")}</option><option value="segmentert">{t("Segmentert (rette biter)")}</option></select></Felt>
+            {param.bjBue === "segmentert" && <label>{t("Segmenter")}<input type="number" min={2} max={64} value={param.bjSeg} onChange={(e) => settParam({ ...param, bjSeg: Number(e.target.value) })} style={{ width: 56 }} /></label>}</>}
           <label>{t("Ankerpunkt")}<select value={param.bjPos} onChange={(e) => settParam({ ...param, bjPos: e.target.value })}>
             <option value="overkant">{t("Overkant")}</option><option value="senter">{t("Senter")}</option><option value="underkant">{t("Underkant")}</option></select></label>
           <label>{t("Høyde start")}<Mm steg={10} plassholder={t("Etasje")} verdi={param.bjOk} sett={(v) => settParam({ ...param, bjOk: String(v) })} /></label>

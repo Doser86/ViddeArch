@@ -65,7 +65,7 @@ class Sjikt:
 
     def _kjerne_poly(self, el, poly, P3):
         """«Bare kjerne» (delvis visning av konstruksjon, som i ArchiCAD): kuttflaten avgrenset til sjiktene med høyest prioritet."""
-        if getattr(self, "_konstruksjon", "hele") != "kjerne" or el is None or uel.get_pset(el, "ViddeArch_Bue"):
+        if getattr(self, "_konstruksjon", "hele") != "kjerne" or el is None:
             return poly
         lp, info = self._lag_med_prioritet(el), self._lag_bruk(el)
         if not lp or not info:
@@ -77,11 +77,41 @@ class Sjikt:
         kj = [k for k, (_, _, p) in enumerate(lp) if p == pr]
         if len(kj) == len(lp):
             return poly
+        bue = uel.get_pset(el, "ViddeArch_Bue")
+        if bue:
+            return self._kjerne_bue(poly, bue, lp, kj, P3)
         x0, y0, x1, y1 = poly.bounds
         b = self._bånd(el, P3, g[kj[0]], g[kj[-1] + 1], math.hypot(x1 - x0, y1 - y0) + 1.0, np.array([(x0 + x1) / 2, (y0 + y1) / 2]))
         if b is None:
             return poly
         ny = poly.intersection(b[0])
+        return ny if not ny.is_empty else poly
+
+    def _kjerne_bue(self, poly, bue, lp, kj, P3):
+        """Bare kjerne for buede vegger: ringen mellom kjernesjiktenes radier (bare i planen, der tegningen er modellens xy)."""
+        from shapely.geometry import Point
+        try:
+            cx, cy = [float(v) for v in str(bue["Senter"]).split(",")]
+        except (ValueError, KeyError):
+            return poly
+        p0, px, py = P3(np.array([0.0, 0.0])), P3(np.array([1.0, 0.0])), P3(np.array([0.0, 1.0]))
+        if not (np.allclose(px - p0, [1, 0, 0], atol=1e-6) and np.allclose(py - p0, [0, 1, 0], atol=1e-6)):
+            return poly
+        c = (cx - p0[0], cy - p0[1])
+        fra, til = float(bue.get("Fra") or 0), float(bue.get("Til") or 0)
+        ccw = til > fra
+        ring = [np.array(q) for gg in getattr(poly, "geoms", [poly]) if gg.geom_type == "Polygon" for q in gg.exterior.coords]
+        if not ring:
+            return poly
+        rmin = Point(c).distance(poly)
+        rmax = max(float(np.linalg.norm(q - np.array(c))) for q in ring)
+        r_start, retn = (rmax, -1.0) if ccw else (rmin, 1.0)
+        grenser = [r_start]
+        for _, t, _ in lp:
+            grenser.append(grenser[-1] + retn * t)
+        ra, rb = sorted((grenser[kj[0]], grenser[kj[-1] + 1]))
+        band = Point(c).buffer(rb, 256).difference(Point(c).buffer(max(ra, 1e-4), 256))
+        ny = poly.intersection(band)
         return ny if not ny.is_empty else poly
 
     def _sjikt_prim(self, el, poly, P3, gid):

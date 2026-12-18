@@ -95,7 +95,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.82.0"
+VERSJON = "0.83.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1608,7 +1608,7 @@ KOMMANDOER = {
     "finn": lambda a: M.finn(a.get("klasse", ""), a.get("typenavn", ""), a.get("lag", ""), a.get("materiale", ""), a.get("egenskap", ""), a.get("verdi", ""), a.get("etasje")),
     "trimLinje": lambda a: (lambda r: {**r[0], "geometri": M.geometri(sorted(r[1])), "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()})(M.trim_linje(a.get("id"), a["punkt"])),
     "buetBjelke": lambda a: med_geometri(M.buet_profilbjelke(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("system", "Limtre GL30c"), a.get("dim", "115×360"),
-                                                          a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False))),
+                                                          a.get("overkant"), a.get("posisjon", "overkant"), a.get("baerende", True), a.get("utvendig", False), a.get("segmenter", 0))),
     "byttGjennomgaende": lambda a: med_geometri(M.bytt_gjennomgaende(a.get("id"), a.get("punkt"))),
     "automaalUtvendig": lambda a: {**M.automaal_utvendig(a["etasje"], a.get("sider"), a.get("kjeder"), a.get("avstand", 1.0), a.get("mellomrom", 0.6), a.get("erstatt", True)), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},
     "automaalInnvendig": lambda a: {**M.automaal_innvendig(a["etasje"], a["p1"], a["p2"]), "annotasjoner": M.annotasjoner(a["etasje"]), "status": M.status()},

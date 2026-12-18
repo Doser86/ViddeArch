@@ -25,7 +25,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ✓ (0.56.0) Ark (saltak), takopplett (pulttak) og flatt opplett: front med vindu, vanger som følger taket, eget tak med utstikk og åpning i hovedtaket – 0 kollisjoner, 0 valideringsfeil.
 - ✓ (0.15.0) Sonegrense
 - ✓ (0.74.0) Veggende (Wall End): fri ende rett, rund eller skrå (5–75°) i egenskapene; formen følger veggen når den flyttes eller endres.
-- ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ✓ (0.47.0) Buet bjelke (Bjelke → Geometrimetode → buet; ekte bue i IFC med IfcRevolvedAreaSolid). ☐ Segmentert bjelke, hull i buet bjelke.
+- ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ✓ (0.47.0) Buet bjelke (Bjelke → Geometrimetode → buet; ekte bue i IFC med IfcRevolvedAreaSolid). ✓ (0.83.0) Segmentert bjelke (Bue → Segmentert, antall biter) og hull i buet bjelke (avstand langs buen, radielt gjennom).
 - ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ✓ (0.42.0) Foring i smygen, innvendig sålbenk, gerikt 12 × 58 og terskel i 3D og IFC (kan slås av per dør/vindu).
 
 ## 3. Dokumentasjon
@@ -41,7 +41,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
 - ✓ (0.55.0) Snittboks i 3D: Vis → Snittboks i 3D (hele modellen) eller rundt valgte deler; dra de blå håndtakene midt på flatene. ✓ (0.67.0) Fylte kuttflater i materialets farge.
-- ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
+- ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ✓ (0.83.0) Buede vegger vises også med bare kjernen.
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ✓ (0.79.0) Målestokk per visning (Vis → Visninger → Målestokk for …) og kobling til ark: lagrede planvisninger ligger blant tegningene og legges på ark med sin egen målestokk og sine egne lag, uavhengig av tegneflaten.
 
 ## 3D og visning (0.51.0)
