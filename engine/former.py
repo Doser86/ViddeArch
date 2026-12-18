@@ -126,7 +126,7 @@ class Former:
             return {**res, "erstattet": gid}, set(berort) | {gid}
         return self.kjor(fn)
 
-    def rampe(self, p1, p2, etasje_id, bredde=1.2, hoyde=None, tykkelse=0.2):
+    def rampe(self, p1, p2, etasje_id, bredde=1.2, hoyde=None, tykkelse=0.2, handloper=False):
         """Rampe fra p1 (nederst) til p2. Hoyde er hvor høyt den stiger (standard: til etasjen over).
         Gir stigningen tilbake, med varsel når den er brattere enn 1:12 (vanlig grense for universell utforming)."""
         e, kote, eh = self._etasje_info(etasje_id)
@@ -153,8 +153,59 @@ class Former:
             self._sett_materiale(el, "Betong", "concrete", (0.75, 0.75, 0.74))
             stig = H / L if L else 0
             self._pset(el, "Pset_RampCommon", {"RequiredSlope": math.atan(stig)})
-            return {"id": el.GlobalId, "stigning": stig, "forhold": f"1:{(1 / stig):.0f}" if stig > 0 else "flat", "for_bratt": stig > 1 / 12 + 1e-6}, {el.GlobalId}
+            ber = {el.GlobalId}
+            if handloper:
+                ber |= self._rampe_handlopere(el, p1, p2, kote, H, bredde, e)
+            return {"id": el.GlobalId, "stigning": stig, "forhold": f"1:{(1 / stig):.0f}" if stig > 0 else "flat", "for_bratt": stig > 1 / 12 + 1e-6}, ber
         return self.kjor(fn)
+
+    def _rampe_handlopere(self, rampe, p1, p2, kote, H, bredde, e):
+        """Håndløpere på begge sider av rampen i to høyder (900 og 700 mm over rampen, universell utforming), med stolper,
+        og 300 mm forlengelse vannrett i begge ender."""
+        P = self.tilp
+        sb = self._sb()
+        items = []
+        L = float(np.linalg.norm(p2 - p1))
+        u = (p2 - p1) / L
+        n = np.array([-u[1], u[0]])
+
+        def stang(a, b):
+            a, b = np.array(a, float), np.array(b, float)
+            d = b - a
+            Ld = float(np.linalg.norm(d))
+            w = d / Ld
+            x_ = np.array([-w[1], w[0], 0.0])
+            x_ /= max(np.linalg.norm(x_), 1e-9)
+            prof = sb.profile(sb.circle(radius=P(0.02)))
+            items.append(sb.extrude(prof, magnitude=P(Ld), position=tuple(P(float(c)) for c in a),
+                                    position_z_axis=tuple(float(c) for c in w), position_x_axis=tuple(float(c) for c in x_)))
+
+        def stolpe(xy, z0, z1):
+            prof = sb.profile(sb.circle(center=(P(float(xy[0])), P(float(xy[1]))), radius=P(0.02)))
+            items.append(sb.extrude(prof, magnitude=P(z1 - z0), position=(0.0, 0.0, P(z0))))
+        for side in (1, -1):
+            q = n * side * (bredde / 2 - 0.05)
+            a2, b2 = p1 + q, p2 + q
+            for h in (0.9, 0.7):
+                ut0 = a2 - u * 0.3
+                ut1 = b2 + u * 0.3
+                stang((*ut0, kote + h), (*a2, kote + h))
+                stang((*a2, kote + h), (*b2, kote + H + h))
+                stang((*b2, kote + H + h), (*ut1, kote + H + h))
+            ant = max(1, math.ceil(L / 1.5))
+            for k in range(ant + 1):
+                t_ = L * k / ant
+                xy = a2 + u * t_
+                zf = kote + H * t_ / L
+                stolpe(xy, zf + 0.01, zf + 0.9 - 0.02)
+        el = API("root.create_entity", self.f, ifc_class="IfcRailing", name="Håndløper rampe")
+        el.PredefinedType = "HANDRAIL"
+        API("geometry.assign_representation", self.f, product=el, representation=sb.get_representation(self.body, items))
+        API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+        API("spatial.assign_container", self.f, relating_structure=e, products=[el])
+        self._sett_materiale(el, "Stål", "steel", (0.55, 0.58, 0.62))
+        self._pset(el, "ViddeArch_Trapperekkverk", {"Rampe": rampe.GlobalId, "Hoyde": 0.9})
+        return {el.GlobalId}
 
     def himlingssystemer(self):
         return {"systemer": [{"navn": k, "gruppe": v[0], "lag": [{"materiale": m, "tykkelse": t} for m, t in v[1]], "tykkelse": sum(t for _, t in v[1])}

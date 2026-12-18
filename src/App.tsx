@@ -274,7 +274,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -563,7 +563,7 @@ export default function App() {
           await kjor("vegetasjon", { punkt: a, etasje, art: p.vegArt, hoyde: p.vegH > 0 ? p.vegH : null, krone: p.vegK > 0 ? p.vegK : null,
             ...(hekk && b ? { lengde: Math.hypot(b[0] - a[0], b[1] - a[1]), retning: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI } : {}) });
         }
-        else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
+        else if (v === "rampe") { const r = await kjor("rampe", { p1: pkt[0], p2: pkt[1], etasje, bredde: p.rampeB, hoyde: p.rampeH > 0 ? p.rampeH : null, handloper: p.rampeHand }); if (r) settMelding(r.for_bratt ? t("Rampen har stigning {0}. Det er brattere enn 1:12, som er vanlig grense for universell utforming.", r.forhold) : t("Rampe med stigning {0}.", r.forhold)); }
         else if (v === "himling") await kjor("himling", { punkter: pkt, etasje, hoyde: p.himlingH, materiale: p.himlingMat, nedheng: p.himlingHeng === "" ? null : Number(p.himlingHeng) / 1000 });
         else if (v === "terreng") await kjor("terreng", { omriss: pkt });
         else if (v === "sonegrense") await kjor("sonegrense", { punkter: pkt, etasje: etasjeId });
@@ -1481,6 +1481,7 @@ export default function App() {
         {verktoy === "rampe" && <>
           <label>{t("Bredde")}<Lengde verdi={param.rampeB} steg={10} sett={(v) => settParam({ ...param, rampeB: v })} /></label>
           <label>{t("Stigning opp")}<Lengde steg={10} verdi={param.rampeH > 0 ? param.rampeH : null} plassholder={t("til etasjen over")} sett={(v) => settParam({ ...param, rampeH: v })} /></label>
+          <label className="va-hake" title={t("Håndløpere på begge sider i 900 og 700 mm høyde, forlenget 300 mm vannrett i endene (universell utforming)")}><input type="checkbox" checked={!!param.rampeHand} onChange={(e) => settParam({ ...param, rampeHand: e.target.checked })} />{t("Håndløpere")}</label>
         </>}
         {verktoy === "nabobygg" && <>
           <label>{t("Navn")}<input value={param.naboNavn} onChange={(e) => settParam({ ...param, naboNavn: e.target.value })} /></label>

@@ -112,7 +112,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.116.0"
+VERSJON = "0.117.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1818,7 +1818,7 @@ KOMMANDOER = {
     "materialliste": lambda a: M.materialliste(),
     "skrivMaterialmengder": lambda a: {**M.skriv_materialmengder(), "status": M.status()},
     "buetVegg": lambda a: med_geometri(M.buet_vegg(a["p1"], a["p2"], a["p3"], a["etasje"], a.get("type"), a.get("hoyde"), a.get("ref", "ute"))),
-    "rampe": lambda a: med_geometri(M.rampe(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.2), a.get("hoyde"))),
+    "rampe": lambda a: med_geometri(M.rampe(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.2), a.get("hoyde"), handloper=bool(a.get("handloper", False)))),
     "himling": lambda a: med_geometri(M.himling(a["punkter"], a["etasje"], a.get("hoyde", 2.4), a.get("materiale", "Gips på stålprofiler (nedforet)"), a.get("nedheng"))),
     "terreng": lambda a: med_geometri(M.terreng(a["omriss"], a.get("punkter"))),
     "terrengpunkt": lambda a: med_geometri(M.terrengpunkt(a["x"], a["y"], a["z"])),
