@@ -1935,6 +1935,14 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
+      {/* de samme feltene som i Alle innstillinger (Ctrl+T), så de vanligste valgene er rett i sidepanelet */}
+      {(e as any).glassfasade && <><h4>{t("Glassfasade")}</h4><Glassfasadefelt id={e.id} d={(e as any).glassfasade} kjor={kjor} /></>}
+      {(e as any).fall && <><h4>{t("Fall mot sluk")}</h4><Fallfelt id={e.id} d={(e as any).fall} kjor={kjor} /></>}
+      {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
+      {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
+      {(e as any).terrengflate && <><h4>{t("Terrengflate")}</h4><Terrengflatefelt id={e.id} d={(e as any).terrengflate} kjor={kjor} /></>}
+      {(e as any).vegetasjon && <><h4>{t("Tre, busk eller hekk")}</h4><Vegetasjonfelt id={e.id} d={(e as any).vegetasjon} kjor={kjor} /></>}
+      {/IfcSlab|IfcSpace|IfcCovering|IfcRoof/.test(e.klasse) && !(e as any).fall && <BuedeKanter id={e.id} kjor={kjor} />}
       {e.lag.length > 0 && <>
         <h4>{t("Lag")}</h4>
         {e.lag.map((l, i) => <div key={i}><span>{l.materiale}</span><b>{mm(l.tykkelse)} mm</b></div>)}
@@ -2545,6 +2553,7 @@ function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor:
           {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
           {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
           {/IfcSlab|IfcSpace|IfcCovering|IfcRoof/.test(e.klasse) && !(e as any).fall && <BuedeKanter id={e.id} kjor={kjor} />}
+          {(e as any).glassfasade && <><h4>{t("Glassfasade")}</h4><Glassfasadefelt id={e.id} d={(e as any).glassfasade} kjor={kjor} /></>}
           {(e as any).fall && <><h4>{t("Fall mot sluk")}</h4><Fallfelt id={e.id} d={(e as any).fall} kjor={kjor} /></>}
           {(e as any).skall && <><h4>{t("Skall")}</h4><Skallfelt id={e.id} d={(e as any).skall} kjor={kjor} /></>}
           {(e as any).morph && <><h4>{t("Morph")}</h4><Morphfelt id={e.id} d={(e as any).morph} kjor={kjor} /></>}
@@ -2577,6 +2586,29 @@ function Terrengpunktfelt({ data, kjor }: { data: { punkter: number[][]; tykkels
     </tbody></table>
     <div><span></span><button onClick={() => { const l = [...pk, ["0", "0", "0"]]; settPk(l); }}>+ {t("Høydepunkt")}</button></div>
     <p className="va-tom">{t("Endringer bygger terrenget på nytt. Terrengflater og vegetasjon følger med; planerte flater ligger i ro.")}</p>
+  </>;
+}
+function Glassfasadefelt({ id, d, kjor }: { id: string; d: { hoyde: number; rute: number; felt: number; losholter: number[]; profil: number; dybde: number; paneler: Record<string, string> }; kjor: (c: string, a?: unknown) => Promise<any> }) {
+  const sett = async (a: Record<string, unknown>) => { const r = await kjor("endreGlassfasade", { id, ...a }); if (r?.id) (window as any).__vaFlate?.settValgt([r.id]); };
+  const [lh, settLh] = useState(d.losholter.map((z) => Math.round(z * 1000)).join(", "));
+  useEffect(() => settLh(d.losholter.map((z) => Math.round(z * 1000)).join(", ")), [id, JSON.stringify(d.losholter)]);
+  const rader = [0, ...d.losholter, d.hoyde]; const W = 220, Hs = 120; const kx = W / d.felt, ky = Hs / d.hoyde;
+  const neste = (art: string, j: number) => art === "glass" ? "tett" : art === "tett" && j === 0 ? "dor" : "glass";
+  return <>
+    <div><span>{t("Feltbredde")}</span><Lengde vedSlipp verdi={d.rute} sett={(v) => v > 0 && sett({ rute: v })} /></div>
+    <div title={t("Høyder over foten, skilt med komma (mm)")}><span>{t("Losholter")}</span><input value={lh} onChange={(e) => settLh(e.target.value)} onBlur={() => { const l = lh.split(/[,;\s]+/).map((x) => parseFloat(x) / 1000).filter((x) => x > 0); sett({ losholter: l }); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} /></div>
+    <div><span>{t("Profilbredde")}</span><Lengde vedSlipp verdi={d.profil} sett={(v) => v > 0 && sett({ profil: v })} /></div>
+    <div><span>{t("Profildybde")}</span><Lengde vedSlipp verdi={d.dybde} sett={(v) => v > 0 && sett({ dybde: v })} /></div>
+    <div className="va-gfrute"><span>{t("Felt (klikk for å bytte)")}</span>
+      <svg viewBox={`-2 -2 ${W + 4} ${Hs + 4}`} width={W} height={Hs}>
+        {Array.from({ length: d.felt }).flatMap((_, i) => rader.slice(0, -1).map((z0, j) => {
+          const art = d.paneler[`${i},${j}`] || "glass"; const z1 = rader[j + 1];
+          return <rect key={`${i},${j}`} x={i * kx + 1} y={Hs - z1 * ky + 1} width={kx - 2} height={(z1 - z0) * ky - 2} rx={1.5}
+            fill={art === "glass" ? "#9cc7e8" : art === "tett" ? "#5c616b" : "#c9a36a"} stroke="#1b1e2b" strokeWidth={0.8} style={{ cursor: "pointer" }}
+            onClick={() => sett({ panel: [`${i},${j}`, neste(art, j)] })}><title>{t(art === "glass" ? "Glass" : art === "tett" ? "Tett felt" : "Dør")}</title></rect>;
+        }))}
+      </svg></div>
+    <small className="va-tom">{t("Glass → tett felt → dør (nederste rad) → glass")}</small>
   </>;
 }
 function BuedeKanter({ id, kjor }: { id: string; kjor: (c: string, a?: unknown) => Promise<any> }) {

@@ -566,18 +566,25 @@ class Tilleggsverktoy:
             innhold = "oppbygging"
         return el.GlobalId, self._etikett_innhold(el, innhold), None
 
-    def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15):
-        """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og glassfelt (IfcPlate) samlet i IfcCurtainWall."""
+    def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15, losholter=None, paneler=None):
+        """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og felt (IfcPlate) samlet i IfcCurtainWall.
+        losholter: høyder over foten (liste); paneler: {"kolonne,rad": "glass" | "tett" | "dor"} – som felttyper i ArchiCAD."""
         e, kote, eh = self._etasje_info(etasje_id)
         H = float(hoyde or eh)
         a, b = np.array(p1, float), np.array(p2, float)
         L = float(np.linalg.norm(b - a))
         if L < 0.3:
             raise ValueError("Glassfasaden er for kort")
+        if not 0.2 <= float(rute) <= 6:
+            raise ValueError("Feltbredden må være mellom 200 mm og 6 m")
+        if not 0.02 <= float(profil) <= 0.3 or not 0.04 <= float(dybde) <= 0.5:
+            raise ValueError("Profilet må være 20–300 mm bredt og 40–500 mm dypt")
         u = (b - a) / L
         n_felt = max(1, round(L / float(rute)))
         bf = L / n_felt
-        hoyder = [0.0] + ([float(losholt)] if losholt and 0 < float(losholt) < H else []) + [H]
+        lh = sorted({round(float(z), 4) for z in (losholter or ([] if not losholt else [losholt])) if 0.1 < float(z) < H - 0.1})
+        hoyder = [0.0] + lh + [H]
+        paneler = {str(k): v for k, v in (paneler or {}).items() if v in ("glass", "tett", "dor")}
 
         def fn():
             P = self.tilp
@@ -598,6 +605,8 @@ class Tilleggsverktoy:
 
             alu = self._materiale("Aluminium", "metal", (0.55, 0.58, 0.62))
             glass = self._glassmateriale()
+            tett = self._materiale("Sandwichpanel", "metal", (0.36, 0.38, 0.42))
+            dorblad = self._materiale("Dørblad", "metal", (0.62, 0.45, 0.28))
             for i in range(n_felt + 1):
                 x = min(max(i * bf - profil / 2, 0), L - profil)
                 st = boks("IfcMember", "Stolpe", x, 0, 0, profil, dybde, H, alu)
@@ -605,17 +614,53 @@ class Tilleggsverktoy:
                     st.PredefinedType = "MULLION"
             for z in hoyder:
                 zz = min(max(z - profil / 2, 0), H - profil)
-                lh = boks("IfcMember", "Losholt", 0, 0, zz, L, dybde, profil, alu)
-                if hasattr(lh, "PredefinedType"):
-                    lh.PredefinedType = "MULLION"
+                lhd = boks("IfcMember", "Losholt", 0, 0, zz, L, dybde, profil, alu)
+                if hasattr(lhd, "PredefinedType"):
+                    lhd.PredefinedType = "MULLION"
             for i in range(n_felt):
-                for z0, z1 in zip(hoyder, hoyder[1:]):
-                    pl = boks("IfcPlate", "Glassfelt", i * bf + profil / 2, dybde / 2 - 0.012, z0 + profil / 2, bf - profil, 0.024, z1 - z0 - profil, glass)
+                for j, (z0, z1) in enumerate(zip(hoyder, hoyder[1:])):
+                    art = paneler.get(f"{i},{j}", "glass")
+                    if art == "dor" and j == 0:
+                        # dør i feltet: dørblad i fasadeplanet, åpning fra gulvet opp til første losholt
+                        d = boks("IfcDoor", "Dør i glassfasade", i * bf + profil / 2, dybde / 2 - 0.025, 0.0, bf - profil, 0.05, z1 - profil / 2, dorblad)
+                        d.OverallWidth, d.OverallHeight = P(bf - profil), P(z1 - profil / 2)
+                        continue
+                    pl = boks("IfcPlate", "Tett felt" if art == "tett" else "Glassfelt", i * bf + profil / 2, dybde / 2 - 0.012, z0 + profil / 2, bf - profil, 0.024, z1 - z0 - profil,
+                              tett if art == "tett" else glass)
                     if hasattr(pl, "PredefinedType"):
                         pl.PredefinedType = "CURTAIN_PANEL"
             API("aggregate.assign_object", self.f, relating_object=cw, products=deler)
-            self._pset(cw, "ViddeArch_Glassfasade", {"Lengde": L, "Hoyde": H, "Felt": n_felt, "Rute": bf})
+            import json as _j
+            self._pset(cw, "ViddeArch_Glassfasade", {"Lengde": L, "Hoyde": H, "Felt": n_felt, "Rute": bf, "P1": f"{a[0]},{a[1]}", "P2": f"{b[0]},{b[1]}",
+                                                     "Losholter": _j.dumps(lh), "Profil": float(profil), "Dybde": float(dybde), "Paneler": _j.dumps(paneler), "OnsketRute": float(rute)})
             return {"id": cw.GlobalId}, {cw.GlobalId} | {d.GlobalId for d in deler}
+        return self.kjor(fn)
+
+    def glassfasade_data(self, el):
+        d = uel.get_pset(el, "ViddeArch_Glassfasade") or {}
+        if not d.get("P1"):
+            return None
+        import json as _j
+        return {"p1": [float(x) for x in d["P1"].split(",")], "p2": [float(x) for x in d["P2"].split(",")], "hoyde": float(d["Hoyde"]),
+                "rute": float(d.get("OnsketRute") or d.get("Rute") or 1.2), "felt": int(d.get("Felt") or 1), "losholter": _j.loads(d.get("Losholter") or "[]"),
+                "profil": float(d.get("Profil") or 0.06), "dybde": float(d.get("Dybde") or 0.15), "paneler": _j.loads(d.get("Paneler") or "{}")}
+
+    def endre_glassfasade(self, gid, **endring):
+        el = self.f.by_guid(gid)
+        d = self.glassfasade_data(el)
+        if d is None:
+            raise ValueError("Glassfasaden ble laget i en eldre versjon og kan ikke endres – tegn den på nytt")
+        beh = uel.get_container(el)
+        ny = {**d, **{k: v for k, v in endring.items() if v is not None}}
+        if "panel" in endring and endring["panel"]:
+            k, v = endring["panel"]
+            ny["paneler"] = {**d["paneler"], str(k): v}
+
+        def fn():
+            deler = [x.GlobalId for r in (el.IsDecomposedBy or []) for x in r.RelatedObjects]
+            _r, b1 = self.slett([gid] + deler)
+            res, b2 = self.glassfasade(ny["p1"], ny["p2"], beh.GlobalId, ny["hoyde"], ny["rute"], None, ny["profil"], ny["dybde"], ny["losholter"], ny["paneler"])
+            return res, set(b1) | set(b2)
         return self.kjor(fn)
 
     def _glassmateriale(self):

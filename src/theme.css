@@ -604,3 +604,4 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-punkttabell td > i { display: none; }
 .va-flategrep { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #3b82f6; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: move; z-index: 5; display: none; }
 .va-flategrep:hover { transform: scale(1.25); }
+.va-gfrute { flex-direction: column; align-items: flex-start !important; gap: 4px; }
