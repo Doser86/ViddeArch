@@ -515,6 +515,8 @@ class Tegning:
                     except Exception:
                         pass
                 prim += self._maalkjede(pts[:-1], pts[-1], d, getattr(self, "_skala_naa", 100))
+            elif art == "bilde" and len(pts) >= 2 and d.get("Data"):
+                prim.append({"t": "bilde", "a": pts[0], "b": pts[1], "data": d.get("Data"), "lag": "tekst"})
             elif art == "tekst" and pts:
                 prim.append({"t": "tekst", "p": pts[0], "tekst": d.get("Tekst") or "", "h": float(d.get("Hoyde") or 3.0), "lag": "tekst", "anker": "start"})
             elif art == "sky" and len(pts) >= 3:
@@ -695,7 +697,7 @@ class Tegning:
             hoyde = 0.0  # på et arbeidsark finnes ingen modell å hente høyden fra
 
         def fn():
-            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett"}.get(art, "Tekst"))
+            a = API("root.create_entity", self.f, ifc_class="IfcAnnotation", name={"maal": "Mål", "sky": "Revisjonssky", "linje": "Linje", "bue": "Bue", "kote": "Kotemål", "nordpil": "Nordpil", "sone": "Fri sone", "skravur": "Skravur", "etikett": "Etikett", "bilde": "Bilde"}.get(art, "Tekst"))
             a.ObjectType = {"maal": "DIMENSION", "sky": "REVISIONCLOUD", "linje": "DRAWING", "bue": "DRAWING", "kote": "LEVEL", "nordpil": "NORTHARROW"}.get(art, "TEXT")
             API("spatial.assign_container", self.f, relating_structure=e, products=[a])
             self._pset(a, "ViddeArch_Annotasjon", {"Art": art, "Punkter": ";".join(f"{p[0]:.4f},{p[1]:.4f}" for p in punkter),
@@ -736,6 +738,8 @@ class Tegning:
                         pass
                 if d.get("Art") == "detalj":
                     rad.update({"nummer": d.get("Nummer") or "D", "skala": d.get("Skala")})
+                if d.get("Art") == "bilde":
+                    rad["data"] = d.get("Data") or ""
                 if d.get("Art") == "kote" and pts:
                     z = self._kote_for(e, d, pts[0])
                     rad.update({"hoyde": z, "tekst": self.kotetekst(z, d.get("Tekst") or ""), "assosiativ": d.get("Hoyde") is None})
@@ -1483,7 +1487,7 @@ class Tegning:
             if p["t"] == "flate":
                 for x, y in p["ytre"]:
                     xs.append(x); ys.append(y)
-            elif p["t"] == "linje":
+            elif p["t"] in ("linje", "bilde"):
                 xs += [p["a"][0], p["b"][0]]; ys += [p["a"][1], p["b"][1]]
             elif p["t"] in ("sirkel", "bue"):
                 xs += [p["p"][0] - p["r"], p["p"][0] + p["r"]]; ys += [p["p"][1] - p["r"], p["p"][1] + p["r"]]
@@ -1552,6 +1556,9 @@ class Tegning:
             elif p["t"] == "bue3":
                 (a, m, b) = p["p"]
                 ut.append(f'<path d="M{X(a[0]):.3f},{Y(a[1]):.3f} Q{X(2 * m[0] - (a[0] + b[0]) / 2):.3f},{Y(2 * m[1] - (a[1] + b[1]) / 2):.3f} {X(b[0]):.3f},{Y(b[1]):.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
+            elif p["t"] == "bilde":
+                xa, ya, xb, yb = X(p["a"][0]), Y(p["a"][1]), X(p["b"][0]), Y(p["b"][1])
+                ut.append(f'<image href="{html.escape(p["data"])}" x="{min(xa, xb):.3f}" y="{min(ya, yb):.3f}" width="{abs(xb - xa):.3f}" height="{abs(yb - ya):.3f}" preserveAspectRatio="none"/>')
             elif p["t"] == "strek":
                 x, y = X(p["p"][0]), Y(p["p"][1])
                 ut.append(f'<line x1="{x - 1:.3f}" y1="{y + 1:.3f}" x2="{x + 1:.3f}" y2="{y - 1:.3f}" stroke="{farge}" stroke-width="0.35"/>')

@@ -110,6 +110,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "innvendig", navn: "Innvendig oppriss", tast: "", ikon: "M4 4h16v16H4z M12 9l3 3-3 3-3-3z", gruppe: 3 },
   { id: "fasade", navn: "Fasade", tast: "", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M12 14a2 2 0 1 0 0.01 0", gruppe: 3 },
   { id: "sky", navn: "Revisjonssky", tast: "H", ikon: "M6 16a3 3 0 0 1 0-6 3 3 0 0 1 5-2 3 3 0 0 1 5 1 3 3 0 0 1 2 6 3 3 0 0 1-4 2 3 3 0 0 1-5 0 3 3 0 0 1-3-1z", gruppe: 3 },
+  { id: "bilde", navn: "Bilde i tegningen", tast: "", ikon: "M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15 9a1.5 1.5 0 1 0 .01 0", gruppe: 3 },
   { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
   { id: "nordpil", navn: "Nordpil", tast: "", ikon: "M12 2l4 14-4-3-4 3z M12 21v1", gruppe: 3 },
   // Rediger
@@ -257,7 +258,7 @@ export default function App() {
   const [param, settParam] = useState({
     veggType: "", dekkeType: "", dorType: "", vinduType: "", hoyde: 0, dorB: 1.0, dorH: 2.1, vinduB: 1.2, vinduH: 1.2, brystning: 0.9, slag: "SINGLE_SWING_LEFT",
     taktype: "saltak", takvinkel: 30, taktykkelse: 0.3, utstikk: 0.5,
-    veggProfil: "", bjKompleks: "", soKompleks: "",
+    veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
     arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
@@ -324,6 +325,30 @@ export default function App() {
   const [kommandoSok, settKommandoSok] = useState(false);
   const [bolsk, settBolsk] = useState(false);
   const [aksDialog, settAksDialog] = useState(false);
+  // bilde i tegningen: leses og skaleres ned (maks 1600 px) før det lagres i prosjektet
+  const velgBilde = () => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/svg+xml";
+    inp.onchange = () => {
+      const fil = inp.files?.[0]; if (!fil) return;
+      const les = new FileReader();
+      les.onload = () => {
+        const url = String(les.result); const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          const g = c.getContext("2d")!; g.drawImage(img, 0, 0, c.width, c.height);
+          const data = fil.type === "image/png" || fil.type === "image/svg+xml" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.85);
+          settParam((p) => ({ ...p, bildeData: data, bildeNavn: fil.name, bildeAspekt: img.width / img.height }));
+          if (tf.current) tf.current.bildeAspekt = img.width / img.height;
+        };
+        img.onerror = () => settFeil(t("Bildet kunne ikke leses. Bruk PNG, JPG eller WebP."));
+        img.src = url;
+      };
+      les.readAsDataURL(fil);
+    };
+    inp.click();
+  };
+  useEffect(() => { if (verktoy === "bilde") { if (tf.current) tf.current.bildeAspekt = param.bildeAspekt || 1; if (!param.bildeData) velgBilde(); } }, [verktoy]);
   const [profbeh, settProfbeh] = useState(false);
   const [kompProf, settKompProf] = useState<{ navn: string; bruk: string[] }[]>([]);
   const hentKompProf = async () => { try { const r = await window.vidde.motor("kompleksProfiler", {}); if (r.ok) settKompProf(r.result as any); } catch { /* */ } };
@@ -601,6 +626,10 @@ export default function App() {
       annotasjon: async (art, punkter) => {
         if (art === "maal") { const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "maal", punkter }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); }
         else if (art === "tekst") settTekstDialog({ art: "tekst", punkter, verdi: "" });
+        else if (art === "bilde") {
+          const p = paramRef.current; if (!p.bildeData) { settFeil(t("Velg bildefilen først (knappen «Velg bilde …» i verktøylinjen).")); return; }
+          const r = await kjor("annotasjon", { etasje: etasjeRef.current, art: "bilde", punkter, tekst: p.bildeNavn || "", ekstra: { Data: p.bildeData } }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
+        }
         else if (["linje", "bue", "skravur", "kote", "nordpil", "sone", "etikett", "akse", "vinkel", "radius", "sirkel", "spline", "detalj"].includes(art)) {
           const p = paramRef.current; const etasje = etasjeRef.current; const et = statusRef.current?.etasjer.find((x) => x.id === etasje);
           let tekst: string | undefined; let pts = punkter; let hoyde: number | undefined;
@@ -921,6 +950,7 @@ export default function App() {
       case "sirkel": return t("Klikk sentrum, så et punkt på sirkelen (eller skriv radius).");
       case "spline": return t("Klikk punktene kurven skal gå gjennom. Trykk Enter for å avslutte.");
       case "utsparing" as any: return t("Klikk på veggen der utsparingen eller nisjen skal stå (midten).");
+      case "bilde" as any: return param.bildeData ? t("Klikk nedre venstre hjørne, så bredden. Høyden følger bildet.") : t("Velg bildefilen først (knappen «Velg bilde …» i verktøylinjen).");
       case "innvendig" as any: return t("Klikk inne i et rom. Hver vegg blir et oppriss med markør i planen.");
       case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
       case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
@@ -1268,6 +1298,10 @@ export default function App() {
           {param.utNisje && <><Felt tittel={t("Dybde")}><Mm steg={10} verdi={param.utDybde} sett={(v) => settParam({ ...param, utDybde: v === "" ? 0 : v })} /></Felt>
             <Felt tittel={t("Fra")}><select value={param.utSide} onChange={(e) => settParam({ ...param, utSide: e.target.value })}><option value="inne">{t("Innsiden")}</option><option value="ute">{t("Utsiden")}</option></select></Felt></>}
           <span className="va-tom">{t("Klikk på veggen der utsparingen skal stå. Underkant måles fra gulvet.")}</span>
+        </>}
+        {verktoy === "bilde" && <>
+          <Felt tittel={t("Bilde")}><button onClick={() => velgBilde()}>{param.bildeNavn ? param.bildeNavn : t("Velg bilde …")}</button></Felt>
+          {param.bildeData && <img src={param.bildeData} alt="" style={{ height: 34, borderRadius: 4, border: "1px solid var(--border)" }} />}
         </>}
         {verktoy === "skall" && <>
           <Felt tittel={t("Form")}><Valg verdi={param.skallArt} sett={(v) => settParam({ ...param, skallArt: v })} valg={[["tonne", t("Tønnetak / hvelv"), "M3 18c0-7 4-12 9-12s9 5 9 12"], ["kuppel", t("Kuppel"), "M4 18a8 8 0 0 1 16 0z"]]} /></Felt>

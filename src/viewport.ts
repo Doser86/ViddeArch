@@ -20,7 +20,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -938,6 +938,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (["skravur", "sky", "grense", "nabobygg"].includes(a.art) && P.length > 2) d = Math.min(d, seg(P[P.length - 1], P[0]));
     if (a.art === "sirkel" && P.length === 2) { const r = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]); return Math.abs(Math.hypot(x - P[0][0], y - P[0][1]) - r); }
     if (a.art === "spline" && P.length >= 2) { const sp = splinePunkter(P); for (let i = 0; i + 1 < sp.length; i++) d = Math.min(d, seg(sp[i], sp[i + 1])); }
+    if (a.art === "bilde" && P.length >= 2) { const [p, q] = P; if (x >= Math.min(p[0], q[0]) && x <= Math.max(p[0], q[0]) && y >= Math.min(p[1], q[1]) && y <= Math.max(p[1], q[1])) return 0; }
     if ((a.art === "sone" || a.art === "detalj") && P.length >= 2) { const [p, q] = P; d = Math.min(d, seg(p, [q[0], p[1]]), seg([q[0], p[1]], q), seg(q, [p[0], q[1]]), seg([p[0], q[1]], p)); }
     if (a.art === "maal" && P.length >= 3) {
       const g = maalGeo(P); if (g) { d = Math.min(d, seg(g.ved(g.tmin), g.ved(g.tmax))); const tp = g.tekst((a as any).tekstplass || 0); d = Math.min(d, Math.hypot(x - tp[0], y - tp[1])); }
@@ -992,6 +993,12 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       } else if (a.art === "linje" || a.art === "skravur") {
         for (let i = 0; i + 1 < a.punkter.length; i++) linje(a.punkter[i], a.punkter[i + 1]);
         if (a.art === "skravur" && a.punkter.length > 2) linje(a.punkter[a.punkter.length - 1], a.punkter[0]);
+      } else if (a.art === "bilde" && a.punkter.length >= 2 && a.data) {
+        const [p, q] = a.punkter; let tex = this.bildeTex.get(a.id);
+        if (!tex) { tex = new THREE.TextureLoader().load(a.data, () => this.rendre()); tex.colorSpace = THREE.SRGBColorSpace; this.bildeTex.set(a.id, tex); }
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])), new THREE.MeshBasicMaterial({ map: tex, depthTest: false, transparent: true, opacity: 0.95 }));
+        m.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z - 0.01); m.renderOrder = -1; this.annoGruppe.add(m);
+        if (aktiv === valgtMat) { linje(p, [q[0], p[1]]); linje([q[0], p[1]], q); linje(q, [p[0], q[1]]); linje([p[0], q[1]], p); }
       } else if (a.art === "detalj" && a.punkter.length === 2) {
         const [p, q] = a.punkter; linje(p, [q[0], p[1]]); linje([q[0], p[1]], q); linje(q, [p[0], q[1]]); linje([p[0], q[1]], p);
         this.annoTekster.push({ p: new THREE.Vector3(Math.max(p[0], q[0]), Math.max(p[1], q[1]), z), tekst: "◯ " + ((a as any).nummer || "D") + (a.tekst ? " " + a.tekst : "") });
@@ -1666,6 +1673,8 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   /** Hekk tegnes som en linje (to punkter); trær og busker settes med ett klikk. */
   vegetasjonLinje = false;
   skallArt: "tonne" | "kuppel" = "tonne";
+  bildeAspekt = 1;
+  private bildeTex = new Map<string, THREE.Texture>();
   private mellomrom = false;
   private async settPunkt(p: THREE.Vector3) {
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
@@ -1718,6 +1727,15 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (!this.valgt.size) return;
       if (!this.punkter.length) this.punkter.push(p);
       else { const a = this.punkter[0]; const ids = [...this.valgt]; this.avsluttTegning(); if (Math.hypot(p.x - a.x, p.y - a.y) > 0.01) await this.h.speil(ids, xy(a), xy(p)); return; }
+    } else if (v === "bilde") {
+      // to klikk: nedre venstre hjørne og bredden; høyden følger bildets sideforhold
+      if (!this.punkter.length) this.punkter.push(p);
+      else {
+        const a = this.punkter[0]; this.avsluttTegning(); const w = p.x - a.x; if (Math.abs(w) < 0.05) return;
+        const h = Math.abs(w) / (this.bildeAspekt || 1) * (p.y >= a.y ? 1 : -1);
+        await this.h.annotasjon("bilde", [[Math.min(a.x, a.x + w), Math.min(a.y, a.y + h)], [Math.max(a.x, a.x + w), Math.max(a.y, a.y + h)]]);
+        return;
+      }
     } else if (v === "glassfasade" || v === "akse" || v === "etikett" || v === "sirkel" || v === "detalj" || (v === "sone" && this.soneForm === "rektangel")) {
       if (!this.punkter.length) this.punkter.push(p);
       else {
