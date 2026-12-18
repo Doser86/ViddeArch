@@ -648,6 +648,7 @@ export class Tegneflate {
       if (el.pakke.ref && this.skjulteRef.has(el.pakke.ref)) el.gruppe.visible = false;
       if (this.lagFilter && !this.lagFilter(el.pakke.klasse)) el.gruppe.visible = false;
       if (el.pakke.ifcLag && this.skjulteLag.has(el.pakke.ifcLag)) el.gruppe.visible = false;
+      if ((el.pakke as any).altSkjult) el.gruppe.visible = false; // designalternativ som ikke er aktivt
       if (el.pakke.klasse === "IfcVirtualElement" && this.modus !== "plan") el.gruppe.visible = false; // sonegrenser vises bare i plan
       if ((el.pakke as any).operator && !this.visOperatorer) el.gruppe.visible = false; // skjulte operatorer fra bolske operasjoner
       // Plan med 2D-tegning: modellen tegnes som plansymboler; 3D-formene blir usynlige, men kan fortsatt velges

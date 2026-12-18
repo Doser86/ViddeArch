@@ -48,6 +48,9 @@ const DYN: [RegExp, string][] = [
   [/^Tekststilen «(.+)» finnes to ganger$/, "Tekststilen «{0}» finnes to ganger"],
   [/^Linjetypen «(.+)» finnes allerede$/, "Linjetypen «{0}» finnes allerede"],
   [/^Masterarket «(.+)» finnes to ganger$/, "Masterarket «{0}» finnes to ganger"],
+  [/^Settet «(.+)» finnes to ganger$/, "Settet «{0}» finnes to ganger"],
+  [/^Alternativet «(.+)» finnes to ganger i settet$/, "Alternativet «{0}» finnes to ganger i settet"],
+  [/^Alternativet «(.+)» har deler\. Flytt delene til hovedmodellen eller slett dem først\.$/, "Alternativet «{0}» har deler. Flytt delene til hovedmodellen eller slett dem først."],
 ];
 
 function oversett(m: string) {

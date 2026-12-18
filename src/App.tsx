@@ -311,6 +311,7 @@ export default function App() {
   const [tstDlg, settTstDlg] = useState(false);
   const [ltDlg, settLtDlg] = useState(false);
   const [attrDlg, settAttrDlg] = useState<string | null>(null);
+  const [altDlg, settAltDlg] = useState(false);
   const [finnDialog, settFinnDialog] = useState(false);
   const [visninger, settVisninger] = useState<any[]>([]);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
@@ -1196,6 +1197,7 @@ export default function App() {
     { navn: t("Design"), punkter: [...verktoyPunkter(1), { skille: true, navn: "" }, { navn: t("Typer og sjikt …"), gjor: () => settTypebeh("IfcWallType") },
       { navn: t("Etasjeinnstillinger …"), tast: "Ctrl+7", gjor: () => settEtasjeDialog2(true) },
       { navn: t("Hjørnekasser …"), gjor: () => settHjkDialog(true) },
+      { navn: t("Designalternativer …"), gjor: () => settAltDlg(true) },
       { navn: t("Lagre utvalg som objekt …"), av: !valgt.length, gjor: () => lagreObjekt(valgt) },
       { navn: t("Bolske operasjoner …"), gjor: () => settBolsk(true) },
       { navn: t("Fundament under valgte vegger …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Fundament"), tekst: t("Ringmur 250 mm i lettklinker langs ytterkanten av veggene, med såle 500 × 200 mm i betong under. Skriv dybden fra terreng til underkant ringmur (frostfritt)."), enhet: "mm", verdi: "800", tall: true,
@@ -1767,6 +1769,7 @@ export default function App() {
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
+      {altDlg && <Designalternativdialog kjor={kjor} valgt={valgt} lukk={() => settAltDlg(false)} />}
       {attrDlg && <Attributtdialog sti={attrDlg} kjor={kjor} lukk={() => settAttrDlg(null)} />}
       {ltDlg && <Linjetypedialog kjor={kjor} lukk={() => settLtDlg(false)} />}
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
@@ -3395,5 +3398,38 @@ function Masterarkdialog({ motor, kjor, lukk }: { motor: (c: string, a?: any) =>
     </>}
     {!liste.length && <p className="va-tom">{t("Ingen masterark ennå. Et masterark er en felles mal for mange ark.")}</p>}
     <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => { const r = await kjor("settMasterark", { liste }); if (r) lukk(); }}>{t("Lagre")}</button></div>
+  </div></div>;
+}
+
+/** Designalternativer: sett med alternativer (f.eks. «Kjøkken»: «Åpent» / «Lukket»). Det aktive alternativet vises i 3D, plan, tegninger og lister. */
+function Designalternativdialog({ kjor, valgt, lukk }: { kjor: (c: string, a?: any) => Promise<any>; valgt: string[]; lukk: () => void }) {
+  const [sett, settSett] = useState<any[]>([]);
+  const [endret, settEndret] = useState(false);
+  const last = () => window.vidde.motor("designalternativer", {}).then((r: any) => { if (r?.ok) { settSett(r.result.sett); settEndret(false); } });
+  useEffect(() => { last(); }, []);
+  const endre = (i: number, f: any) => { settSett(sett.map((x, j) => (j === i ? { ...x, ...f } : x))); settEndret(true); };
+  const lagre = async () => { const r = await kjor("settDesignalternativer", { sett }); if (r) await last(); return !!r; };
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 640 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Designalternativer")}</h3>
+    <p className="va-hint">{t("Deler som ikke ligger i noe alternativ er hovedmodellen og vises alltid. Velg hvilket alternativ som vises i hvert sett.")}</p>
+    {!sett.length && <p className="va-tom">{t("Ingen sett ennå.")}</p>}
+    {sett.map((s, i) => <fieldset key={s.id || i} className="va-altsett">
+      <legend><input value={s.navn} onChange={(e) => endre(i, { navn: e.target.value })} /> <button title={t("Slett settet")} onClick={() => { settSett(sett.filter((_, j) => j !== i)); settEndret(true); }}>✕</button></legend>
+      {s.alternativer.map((a: any, k: number) => <div key={a.id || k} className="va-rad">
+        <input type="radio" name={"alt" + i} checked={s.aktiv === a.id} disabled={!a.id || endret} title={endret ? t("Lagre først") : t("Vis dette alternativet")} onChange={async () => { await kjor("velgDesignalternativ", { sett: s.id, alternativ: a.id }); last(); }} />
+        <input value={a.navn} onChange={(e) => endre(i, { alternativer: s.alternativer.map((x: any, m: number) => (m === k ? { ...x, navn: e.target.value } : x)) })} />
+        <span className="va-hint">{t("{0} deler", a.antall || 0)}</span>
+        {!!a.id && !endret && <>
+          <button disabled={!valgt.length} title={t("Flytter de valgte delene inn i alternativet")} onClick={async () => { await kjor("leggIDesignalternativ", { ids: valgt, sett: s.id, alternativ: a.id }); last(); }}>{t("Flytt valgte hit")}</button>
+          <button disabled={!valgt.length} title={t("Lager en kopi av de valgte delene i alternativet – originalen blir der den er")} onClick={async () => { await kjor("leggIDesignalternativ", { ids: valgt, sett: s.id, alternativ: a.id, kopi: true }); last(); }}>{t("Kopier valgte hit")}</button></>}
+        {!a.antall && <button title={t("Slett")} onClick={() => endre(i, { alternativer: s.alternativer.filter((_: any, m: number) => m !== k) })}>✕</button>}
+      </div>)}
+      <button className="va-lenke" onClick={() => endre(i, { alternativer: [...s.alternativer, { navn: `${t("Alternativ")} ${s.alternativer.length + 1}` }] })}>+ {t("Nytt alternativ")}</button>
+    </fieldset>)}
+    <div className="va-rad">
+      <button onClick={() => { settSett([...sett, { navn: `${t("Sett")} ${sett.length + 1}`, alternativer: [{ navn: "A" }, { navn: "B" }] }]); settEndret(true); }}>{t("Nytt sett")}</button>
+      <button disabled={!valgt.length} title={t("Tar de valgte delene ut av alternativet sitt, så de vises alltid")} onClick={async () => { await kjor("leggIDesignalternativ", { ids: valgt }); last(); }}>{t("Valgte til hovedmodellen")}</button>
+    </div>
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Lukk")}</button>{endret && <button className="hoved" onClick={lagre}>{t("Lagre")}</button>}</div>
   </div></div>;
 }

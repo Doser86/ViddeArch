@@ -119,12 +119,14 @@ class Kontroll:
 
     # ---------------------------------------------------------------- kollisjonskontroll
     def _gruppe(self, f, navn):
+        # designalternativer som ikke vises er ikke med (to alternativer ligger ofte på samme sted)
+        skjult = (lambda e: f is self.f and self.skjult_alternativ(e)) if hasattr(self, "skjult_alternativ") else (lambda e: False)
         if navn == "alle":
-            return [e for e in f.by_type("IfcElement") if not any(e.is_a(k) for k in UTELATT) and getattr(e, "Representation", None)]
+            return [e for e in f.by_type("IfcElement") if not any(e.is_a(k) for k in UTELATT) and getattr(e, "Representation", None) and not skjult(e)]
         klasser = KLASSEGRUPPER.get(navn, ())
         ut = []
         for k in klasser:
-            ut += [e for e in _alle(f, k) if getattr(e, "Representation", None)]
+            ut += [e for e in _alle(f, k) if getattr(e, "Representation", None) and not skjult(e)]
         return list({e.id(): e for e in ut}.values())
 
     def kollisjoner(self, a="bygg", b="alle", toleranse=0.01, modus="kryss", avstand=0.05):

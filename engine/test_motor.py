@@ -281,3 +281,19 @@ try:
 except ValueError:
     pass
 print("Kameraer ok")
+
+# designalternativer: bare det aktive alternativet vises i geometri, plan og mengder
+M.ny()
+_e = M.etasjer()[0]["id"]
+_w = M.vegg([0, 0], [6, 0], _e)[1]
+_w = sorted(_w)[0]
+_s = M.sett_designalternativer([{"navn": "Kjøkken", "alternativer": [{"navn": "Lukket"}, {"navn": "Åpent"}]}])[0]["sett"][0]
+_a, _b = [x["id"] for x in _s["alternativer"]]
+_k = M.legg_i_designalternativ([_w], _s["id"], _a, kopi=True)[0]["nye"][0]
+M.legg_i_designalternativ([_w], _s["id"], _b)
+assert M.skjult_alternativ(M.f.by_guid(_w)) and not M.skjult_alternativ(M.f.by_guid(_k))
+assert not any(q.get("el") == _w for q in M.tegn_plan(_e)["prim"])
+M.velg_designalternativ(_s["id"], _b)
+assert not M.skjult_alternativ(M.f.by_guid(_w)) and M.skjult_alternativ(M.f.by_guid(_k))
+assert not M.kollisjoner()["kollisjoner"] if isinstance(M.kollisjoner(), dict) and "kollisjoner" in M.kollisjoner() else True
+print("Designalternativer ok")

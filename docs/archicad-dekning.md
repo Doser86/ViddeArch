@@ -63,7 +63,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Egenskapsbehandler | ✓ | ✓ |
 | Egenskaper med formel (Expression-based properties) | Formel-egenskaper (0.129) | ✓ |
 | Klassifisering (NS 3451) | ✓ | ✓ |
-| Designalternativer (Design Options) | – | ☐ |
+| Designalternativer (Design Options) | Designalternativer (0.135) | ✓ |
 
 ## Dokumenter og publisering
 | ArchiCAD | ViddeArch | Status |

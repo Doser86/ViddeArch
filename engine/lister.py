@@ -332,6 +332,8 @@ class Lister:
             # hjelpedeler (bolske operasjoner o.l.) tas ikke med
             if (getattr(el, "ObjectType", None) or "").lower() in ("hjelpeobjekt", "operator"):
                 continue
+            if self.skjult_alternativ(el):
+                continue  # designalternativ som ikke er aktivt
             mengde, kilde = self.mengde(el)
             beh = self._beholder(el)
             t = uel.get_type(el)
@@ -368,6 +370,8 @@ class Lister:
     def dorvindu(self):
         rader = []
         for el in list(self.alle("IfcDoor")) + list(self.alle("IfcWindow")):
+            if self.skjult_alternativ(el):
+                continue
             beh = self._beholder(el)
             t = uel.get_type(el)
             vert = self._vert(el)
@@ -447,6 +451,8 @@ class Lister:
     def romliste(self):
         rader = []
         for el in self.alle("IfcSpace"):
+            if self.skjult_alternativ(el):
+                continue
             mengde, kilde = self.mengde(el)
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else self._beholder(el)
             rader.append({"id": el.GlobalId, "nummer": el.Name or "", "navn": getattr(el, "LongName", None) or "", "etasje": beh.Name if beh else "",

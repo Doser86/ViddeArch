@@ -617,3 +617,5 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-kameraliste li { display: flex; gap: 3px; align-items: center; margin: 2px 0; }
 .va-kameraliste input { flex: 1; min-width: 0; }
 .va-kameraliste button { padding: 1px 5px; }
+.va-altsett { border: 1px solid var(--va-kant, #3a3f55); border-radius: 6px; margin: 6px 0; padding: 6px 8px; }
+.va-altsett legend { display: flex; gap: 4px; }

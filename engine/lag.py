@@ -96,6 +96,8 @@ class Lag:
 
     def skjult_lag(self, el):
         """True når delen ligger på et lag som er slått av (LayerOn = False). Da tegnes den ikke i plan, snitt og fasade."""
+        if hasattr(self, "skjult_alternativ") and self.skjult_alternativ(el):
+            return True  # designalternativ som ikke er aktivt
         synlige = getattr(self, "_lag_synlige", None)
         if synlige is not None:
             # en lagret visning tegnes med sine egne lag, uavhengig av hva som er slått på i tegneflaten
