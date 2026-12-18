@@ -161,6 +161,7 @@ class Tegning:
                      and not x.is_a("IfcOpeningElement") and not x.is_a("IfcAnnotation") and not x.is_a("IfcVirtualElement") and not self.skjult_lag(x)]
         nett = self._nett(elementer)
         kuttfelt = []
+        veggkutt = []
         for eid, (klasse, v, f, el) in nett.items():
             if klasse in UTEN_KUTT or len(f) == 0 or self.er_elektro(el) or self.er_vvs(el) or self.er_trapp_lop(el):
                 continue
@@ -170,6 +171,9 @@ class Tegning:
                 poly = self._polygoner([(a[:2], b[:2]) for a, b in seg])
                 if poly is not None and not poly.is_empty:
                     kuttfelt.append(poly)
+                    if sjikt and el.is_a("IfcWall") and self._lag_bruk(el) is not None:
+                        veggkutt.append((el, poly, lambda q, zc=zc: np.array([q[0], q[1], zc]), el.GlobalId))
+                        continue
                     sj = self._sjikt_prim(el, poly, lambda q, zc=zc: np.array([q[0], q[1], zc]), el.GlobalId) if sjikt else None
                     if sj:
                         prim += sj
@@ -177,6 +181,17 @@ class Tegning:
                     for g in getattr(poly, "geoms", [poly]):
                         prim.append({"t": "flate", "ytre": list(g.exterior.coords), "hull": [list(h.coords) for h in g.interiors],
                                      "fyll": _fyll(klasse), "lag": "kutt", "el": el.GlobalId})
+        if veggkutt:
+            # vegger med lagoppbygging tegnes samlet, så skjøtene får sjiktprioritet (kjernen går gjennom, kledningen rundt)
+            try:
+                sj = self._sjikt_vegger(veggkutt)
+            except Exception:
+                sj = None
+            if sj is None:
+                sj = []
+                for el, poly, P3, gid in veggkutt:
+                    sj += self._sjikt_prim(el, poly, P3, gid) or []
+            prim += sj
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # Projeksjon: det som ligger under kuttet, sett ovenfra
         for eid, (klasse, v, f, el) in nett.items():

@@ -186,3 +186,23 @@ class Sjikt:
                     ut.append({"t": "linje", "a": cc[0], "b": cc[-1], "lag": "skravur", "el": gid})
             k += avst
         return ut
+
+
+class SjiktSkjot:
+    def _sjikt_vegger(self, vegger):
+        """Vegger med lagoppbygging tegnes samlet: sjiktene møtes i gjæringen (som ArchiCAD gjør for like vegger i hjørner),
+        og den tykke kuttlinjen trekkes rundt alle veggene samlet, så det ikke blir en strek tvers gjennom hjørnet.
+        Returnerer None om en av veggene mangler lagbruk."""
+        from shapely.ops import unary_union
+        prim = []
+        for el, poly, P3, gid in vegger:
+            sj = self._sjikt_prim(el, poly, P3, gid)
+            if sj is None:
+                return None
+            prim += [p for p in sj if not (p.get("t") == "flate" and p.get("lag") == "kutt")]
+        U = unary_union([p.buffer(1e-6, join_style=2) for _, p, _, _ in vegger]).buffer(-1e-6, join_style=2)
+        for gp in getattr(U, "geoms", [U]):
+            if gp.geom_type == "Polygon":
+                prim.append({"t": "flate", "ytre": list(gp.exterior.coords), "hull": [list(h.coords) for h in gp.interiors], "fyll": None, "lag": "kutt",
+                             "el": vegger[0][3]})
+        return prim

@@ -43,7 +43,7 @@ from trapper import Trapper  # noqa: E402
 from dokument import Dokument, Tilgjengelighet, Planvisning  # noqa: E402
 from norsk import Norsk  # noqa: E402
 from redigering import Redigering  # noqa: E402
-from sjikt import Sjikt  # noqa: E402
+from sjikt import Sjikt, SjiktSkjot  # noqa: E402
 from moduler import Moduler  # noqa: E402
 from importer import Import  # noqa: E402
 from former import Former  # noqa: E402
@@ -63,7 +63,7 @@ from ordne import Ordne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 
-VERSJON = "0.21.0"
+VERSJON = "0.22.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -86,7 +86,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger):
     def __init__(self):
         self.f = None
         self.sti = None
