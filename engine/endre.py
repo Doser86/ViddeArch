@@ -181,7 +181,8 @@ class EndreTak:
         beh = uel.get_container(el)
         return {"taktype": d.get("Taktype", "saltak"), "vinkel": float(d.get("Vinkel", 30)), "tykkelse": float(d.get("Tykkelse", 0.3)),
                 "utstikk": float(d.get("Utstikk", 0.5)), "fot": d.get("Fot"), "punkter": pts, "etasje": beh.GlobalId if beh else None,
-                "gavler": [int(x) for x in str(d.get("Gavler") or "").split(",") if x.strip().lstrip("-").isdigit()]}
+                "gavler": [int(x) for x in str(d.get("Gavler") or "").split(",") if x.strip().lstrip("-").isdigit()],
+                "vinkler": {int(k): float(v) for k, v in (q.split(":") for q in str(d.get("Vinkler") or "").split(",") if ":" in q)}}
 
     def endre_tak(self, gid, **endring):
         """Bygger taket på nytt med nye innstillinger (taktype, vinkel, tykkelse, utstikk, fot eller omriss) – ett angre-steg."""
@@ -204,7 +205,7 @@ class EndreTak:
         def fn():
             b0 = set(self._fjern_takrenner(el)) if renne else set()
             _r, b1 = self.slett([gid])
-            res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"))
+            res, b2 = self.tak(d["punkter"], d["etasje"], d["taktype"], float(d["vinkel"]), float(d["tykkelse"]), float(d["utstikk"]), d["fot"], d.get("gavler"), d.get("vinkler"))
             if renne:
                 try:
                     _r3, b3 = self.takrenner(res["id"], renne["diameter"], renne["nedlop"])

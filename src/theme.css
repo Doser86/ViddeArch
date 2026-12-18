@@ -607,3 +607,8 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-gfrute { flex-direction: column; align-items: flex-start !important; gap: 4px; }
 .va-egbeh { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
 .va-profilfelt textarea { width: 100%; box-sizing: border-box; }
+.va-felt > div.va-takkant { display: grid; grid-template-columns: 1fr 64px 14px; gap: 6px; align-items: center; }
+.va-takkant .va-hake { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 0; }
+.va-takkant .va-hake > span { display: none; }
+.va-takkant input[type="number"] { width: 100%; }
+.va-takkant > i { font-style: normal; opacity: 0.7; }

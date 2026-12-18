@@ -116,9 +116,15 @@ class Del2:
         return self.kjor(fn)
 
     # ---------- tak ----------
-    def tak(self, punkter, etasje_id, taktype="saltak", vinkel=30.0, tykkelse=0.3, utstikk=0.5, fot=None, gavler=None):
+    def tak(self, punkter, etasje_id, taktype="saltak", vinkel=30.0, tykkelse=0.3, utstikk=0.5, fot=None, gavler=None, vinkler=None):
         """Tak over et omriss. Første kant er takfoten (gesimsen). fot = høyde over etasjen (standard: etasjehøyden).
-        gavler: kantnumre (0 = første kant) som skal være gavl i et valmtak – da blir det saltak, halvvalm eller gavl der."""
+        gavler: kantnumre (0 = første kant) som skal være gavl i et valmtak – da blir det saltak, halvvalm eller gavl der.
+        vinkler: egen takvinkel per kant i et valmtak ({kantnummer: grader}, som ArchiCADs flerplanstak); takfoten er lik
+        rundt, så brattere flater møter veggen høyere opp."""
+        vinkler = {int(k): float(v) for k, v in (vinkler or {}).items() if v not in (None, "")}
+        for k, v in vinkler.items():
+            if not (5 <= v < 80):
+                raise ValueError("Takvinkelen må være mellom 5 og 80 grader")
         if taktype not in TAKTYPER:
             raise ValueError("Ukjent taktype")
         punkter = self._sjekk_omriss(punkter, "Taket", 0.1)
@@ -141,7 +147,7 @@ class Del2:
                                  "Bruk valmtak for L-, T- og U-former, eller tegn ett tak per rektangel.")
         # Takfoten ligger utstikket lenger ut, så den senkes slik at taket treffer veggens ytterkant i z0
         senk = utstikk * tan if taktype != "flatt" else 0.0
-        t_vert = tykkelse / max(math.cos(a), 0.2) if taktype != "flatt" else tykkelse
+        t_vert0 = tykkelse / max(math.cos(a), 0.2) if taktype != "flatt" else tykkelse
 
         flater = []  # liste med (topp-hjørner i lokal (x,y,z)) for hvert takplan
         if taktype == "flatt":
@@ -180,7 +186,22 @@ class Del2:
                             ringgavl.append(j)
             if len(ringgavl) >= len(ring) - 1:
                 raise ValueError("Et valmtak må ha minst to kanter som ikke er gavl")
-            flater, _n, _b = valmtak_flater(ring, tan, ringgavl)
+            tan_kant = tan
+            if vinkler:
+                # hver kant i ringen får vinkelen til omrisskanten den er forskjøvet fra
+                tan_kant = []
+                for j in range(len(ring)):
+                    a, b = np.array(ring[j]), np.array(ring[(j + 1) % len(ring)])
+                    rj = (b - a) / max(np.linalg.norm(b - a), 1e-12)
+                    tv = tan
+                    for i in range(len(lok)):
+                        c, d = np.array(lok[i]), np.array(lok[(i + 1) % len(lok)])
+                        ri = (d - c) / max(np.linalg.norm(d - c), 1e-12)
+                        avst = abs(float(ri[0] * (a - c)[1] - ri[1] * (a - c)[0]))
+                        if abs(abs(float(np.dot(rj, ri))) - 1) < 1e-6 and abs(avst - utstikk) < 1e-3 and i in vinkler:
+                            tv = math.tan(math.radians(vinkler[i]))
+                    tan_kant.append(tv)
+            flater, _n, _b = valmtak_flater(ring, tan_kant, ringgavl)
         else:  # valm etter omskrevet rektangel (eldre filer)
             w, l = y1 - y0, x1 - x0
             d = min(w, l) / 2
@@ -202,6 +223,17 @@ class Del2:
         def solid_av(topp):
             """Lukket flate: toppen, bunnen (t_vert lavere) og kantene rundt."""
             n = len(topp)
+            t_vert = t_vert0
+            if vinkler and taktype == "valm" and n >= 3:
+                # flatens egen helning (flerplanstak): loddrett tykkelse = tykkelse / cos(vinkel)
+                q = np.array(topp, float)
+                nn = np.cross(q[1] - q[0], q[2] - q[0])
+                for i in range(2, n - 1):
+                    if np.linalg.norm(nn) > 1e-9:
+                        break
+                    nn = np.cross(q[i] - q[0], q[i + 1] - q[0])
+                if np.linalg.norm(nn) > 1e-9:
+                    t_vert = tykkelse / max(abs(nn[2]) / np.linalg.norm(nn), 0.2)
             pts = [(x, y, z) for x, y, z in topp] + [(x, y, z - t_vert) for x, y, z in topp]
             faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
             for i in range(n):
@@ -231,7 +263,8 @@ class Del2:
             self._sett_materiale(el, "Takstein", "tile", (0.45, 0.32, 0.30))
             self._pset(el, "ViddeArch_Tak", {"Taktype": taktype, "Vinkel": float(vinkel), "Tykkelse": float(tykkelse), "Utstikk": float(utstikk),
                                               "Omriss": ";".join(f"{x:.4f},{y:.4f}" for x, y in punkter), "Fot": float(z0 - kote),
-                                              "Gavler": ",".join(str(int(i)) for i in sorted(set(gavler or [])))})
+                                              "Gavler": ",".join(str(int(i)) for i in sorted(set(gavler or []))),
+                                              "Vinkler": ",".join(f"{i}:{v:g}" for i, v in sorted(vinkler.items())) if taktype == "valm" else ""})
             berort = {el.GlobalId}
             # veggene under taket føres opp til undersiden av taket (gavler fylles, ingen vegg stikker gjennom taket)
             try:

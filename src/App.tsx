@@ -2551,7 +2551,8 @@ function Hoydefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
   const mm0 = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 1000)));
   const hent = () => window.vidde.motor("hoydeinfo", { id: e.id }).then((r: any) => { if (r.ok) { settH(r.result); settF({ underkant: mm0(r.result.underkant), overkant: mm0(r.result.overkant), hoyde: mm0(r.result.hoyde) }); } });
   useEffect(() => { hent(); }, [e.id, e.hoyde, (e as any).brystning]);
-  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcGeographicElement|IfcChimney|IfcPipeSegment|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
+  if (!h?.kan || /IfcSpace|IfcAnnotation|IfcGeographicElement|IfcChimney|IfcOpeningElement$/.test(e.klasse) && !(e as any).utsparing) return null;
+  if ((e as any).takrennedel) return null;
   const sett = async (k: "underkant" | "overkant" | "hoyde") => {
     const v = parseFloat(f[k]); if (isNaN(v) || f[k] === mm0(h[k])) return;
     const r = await kjor("settHoyder", { id: e.id, [k]: v / 1000 }); if (r?.id && r.id !== e.id) (window as any).__vaFlate?.settValgt([r.id]); hent();
@@ -2983,7 +2984,7 @@ function Utsparingfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: 
 }
 
 function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
-  const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null; punkter: number[][]; gavler: number[] };
+  const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null; punkter: number[][]; gavler: number[]; vinkler?: Record<string, number> };
   const [v, settV] = useState({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) });
   useEffect(() => { settV({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) }); }, [e.id, d.vinkel, d.tykkelse, d.utstikk, d.fot]);
   const endre = async (x: Record<string, unknown>) => { const r = await kjor("endreTak", { id: e.id, ...x }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
@@ -3000,11 +3001,15 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
     <Takrennefelt id={e.id} d={(e as any).takrenne} kjor={kjor} flatt={d.taktype === "flatt"} />
     {d.taktype === "valm" && d.punkter?.length > 2 && <>
-      <h4>{t("Gavl på kanter")}</h4>
-      <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm.")}</small></p>
+      <h4>{t("Kanter")}</h4>
+      <p className="va-dempet"><small>{t("Kryss av kantene som skal være gavl. To motstående gavler gir saltak, én gir halvvalm. Hver kant kan ha egen takvinkel (tomt = taket sin).")}</small></p>
       {d.punkter.map((p, i) => { const q = d.punkter[(i + 1) % d.punkter.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); const pa = (d.gavler || []).includes(i);
-        return <label key={i} className="va-hake"><span></span><input type="checkbox" checked={pa} onChange={() => endre({ gavler: pa ? d.gavler.filter((x) => x !== i) : [...(d.gavler || []), i] })} />
-          {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>; })}
+        const vk = d.vinkler?.[String(i)];
+        const settVk = (txt: string) => { const ny = { ...(d.vinkler || {}) }; const n = parseFloat(txt.replace(",", ".")); if (txt.trim() === "" || isNaN(n)) delete ny[String(i)]; else ny[String(i)] = n;
+          if (JSON.stringify(ny) !== JSON.stringify(d.vinkler || {})) endre({ vinkler: ny }); };
+        return <div key={i} className="va-takkant"><label className="va-hake"><span></span><input type="checkbox" checked={pa} onChange={() => endre({ gavler: pa ? d.gavler.filter((x) => x !== i) : [...(d.gavler || []), i] })} />
+          {t("Kant {0}", i + 1)} ({L.toFixed(2).replace(".", ",")} m)</label>
+          {!pa && <input key={String(vk)} type="number" title={t("Takvinkel for kanten")} placeholder={String(d.vinkel)} defaultValue={vk ?? ""} onBlur={(x) => settVk(x.target.value)} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} />}{!pa && <i>°</i>}</div>; })}
     </>}
   </>;
 }

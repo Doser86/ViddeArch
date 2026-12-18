@@ -105,7 +105,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.101.0"
+VERSJON = "0.102.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1221,6 +1221,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
         if el.is_a("IfcRoof"):
             ut["tak"] = self.tak_data(el)
             ut["takrenne"] = self.takrenne_data(el)
+        if el.is_a("IfcPipeSegment") and uel.get_pset(el, "ViddeArch_Takrenne"):
+            ut["takrennedel"] = True
         if el.is_a("IfcChimney"):
             ut["skorstein"] = self.skorstein_egenskaper(el)
         if el.is_a("IfcStair"):
@@ -1545,7 +1547,7 @@ KOMMANDOER = {
     "dupliserType": lambda a: {**M.dupliser_type(a.get("id")), "status": M.status()},
     "slettType": lambda a: {**M.slett_type(a.get("id")), "status": M.status()},
     "bjelke": lambda a: med_geometri(M.bjelke(a["p1"], a["p2"], a["etasje"], a.get("bredde", 0.115), a.get("hoyde", 0.36), a.get("overkant"), a.get("materiale", "tre"))),
-    "tak": lambda a: med_geometri(M.lag_med_type(lambda: M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"), a.get("gavler")), "tak", a.get("typeNavn"), a.get("typeId"))),
+    "tak": lambda a: med_geometri(M.lag_med_type(lambda: M.tak(a["punkter"], a["etasje"], a.get("taktype", "saltak"), a.get("vinkel", 30), a.get("tykkelse", 0.3), a.get("utstikk", 0.5), a.get("fot"), a.get("gavler"), a.get("vinkler")), "tak", a.get("typeNavn"), a.get("typeId"))),
     "trapp": lambda a: med_geometri(M.trapp(a["p1"], a["p2"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"))),
     "trappLop": lambda a: med_geometri(M.lag_med_type(lambda: M.trapp_lop(a["punkter"], a["etasje"], a.get("bredde", 1.0), a.get("hoyde"), materiale=a.get("materiale", "tre"), vendetrinn=a.get("vendetrinn", 0)), "trapp", a.get("typeNavn"))),
     "rekkverk": lambda a: med_geometri(M.lag_med_type(lambda: M.rekkverk(a["punkter"], a["etasje"], a.get("hoyde", 1.0), a.get("fylling", "spiler"), a.get("materiale", "stål")), "rekkverk", a.get("typeNavn"))),
@@ -1698,7 +1700,7 @@ KOMMANDOER = {
     "endreTrapp": lambda a: med_geometri(M.endre_trapp(a["id"], a.get("bredde"), a.get("hoyde"), a.get("maksOpptrinn"), a.get("punkter"), a.get("vendetrinn"))),
     "endreRekkverk": lambda a: med_geometri(M.endre_rekkverk(a["id"], a.get("hoyde"), a.get("punkter"))),
     "takvindu": lambda a: med_geometri(M.takvindu(a.get("tak"), a["punkt"], a.get("bredde", 0.78), a.get("lengde", 1.18), a.get("type"))),
-    "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler")})),
+    "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter", "gavler", "vinkler")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
     "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"), a.get("sprosser"), a.get("foring"), a.get("terskel"))),

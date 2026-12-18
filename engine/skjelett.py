@@ -272,7 +272,8 @@ def _snap_plan(flater, pts, tan, gavler):
             continue
         a, b = pts[best], pts[(best + 1) % len(pts)]
         r = _norm(_sub(b, a))
-        ut.append([(x, y, (_kryss(r, _sub((x, y), a)) if ccw else -_kryss(r, _sub((x, y), a))) * tan) for x, y, z in f])
+        tb = tan[best] if isinstance(tan, (list, tuple)) else tan
+        ut.append([(x, y, (_kryss(r, _sub((x, y), a)) if ccw else -_kryss(r, _sub((x, y), a))) * tb) for x, y, z in f])
     return ut
 
 
@@ -327,7 +328,8 @@ def _valmtak_flater(punkter, tan, gavler=()):
     from shapely.geometry import LineString, Polygon, Point
     from shapely.ops import polygonize, unary_union
     g = set(int(i) for i in gavler)
-    noder, buer = rett_skjelett(punkter, [0.0 if i in g else 1.0 / max(tan, 1e-6) for i in range(len(punkter))])
+    tl = list(tan) if isinstance(tan, (list, tuple)) else [tan] * len(punkter)  # takvinkel per kant (tan)
+    noder, buer = rett_skjelett(punkter, [0.0 if i in g else 1.0 / max(tl[i], 1e-6) for i in range(len(punkter))])
     linjer = [LineString([punkter[i], punkter[(i + 1) % len(punkter)]]) for i in range(len(punkter))]
     linjer += [LineString([a, b]) for a, b in buer]
     flater = []
@@ -339,7 +341,7 @@ def _valmtak_flater(punkter, tan, gavler=()):
             if abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6:
                 return t
         # punkt fra polygonize som ikke er en node (skulle ikke skje): avstand til omrisset
-        return omr.exterior.distance(Point(q)) * tan  # nødløsning; skal ikke skje
+        return omr.exterior.distance(Point(q)) * max(tl)  # nødløsning; skal ikke skje
     for f in polygonize(unary_union(linjer)):
         if f.area < 1e-8 or not omr.buffer(1e-6).contains(f):
             continue
