@@ -19,7 +19,7 @@ function tekstAv(s: string) {
   if (g) return t("Bygget står {0} m fra eiendomsgrensen (krav {1} m)", g[1], g[2]);
   // regelkontroll: tall byttes ut med {0}, {1} … og teksten slås opp
   const mal = s.replace(/\d+/g, "#");
-  if (/^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|# dører|# oppholdsrom|Grenseverdi fra)/.test(s)) {
+  if (/^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|Rekkverket på|# dører|# oppholdsrom|# soverom|Grenseverdi fra)/.test(s)) {
     const tall = s.match(/\d+/g) || []; let i = 0; const nokkel = mal.replace(/#/g, () => `{${i++}}`);
     return t(nokkel, ...tall);
   }

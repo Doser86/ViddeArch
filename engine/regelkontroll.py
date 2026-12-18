@@ -9,10 +9,13 @@ import ifcopenshell.util.element as uel
 
 REGELSETT = {
     "norge": {"navn": "Norge (TEK17-veiledning)", "opptrinn_maks": 0.20, "inntrinn_min": 0.22, "formel": (0.60, 0.65), "trappbredde": 0.90,
-              "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "dor_karm": 0.10, "dagslys": 0.10},
+              "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "dor_karm": 0.10, "dagslys": 0.10,
+              "trapprekkverk": 0.90, "rekkverk_trapp_fra": 0.5, "romning": {"h": 0.60, "b": 0.50, "sum": 1.50, "areal": None, "brystning": 1.00}},
     "usa": {"navn": "USA (IRC, boliger)", "opptrinn_maks": 0.197, "inntrinn_min": 0.254, "formel": None, "trappbredde": 0.914,
-            "rekkverk": 0.914, "romhoyde": 2.134, "dorbredde": 0.813, "dor_karm": 0.09, "dagslys": 0.08},
+            "rekkverk": 0.914, "romhoyde": 2.134, "dorbredde": 0.813, "dor_karm": 0.09, "dagslys": 0.08,
+            "trapprekkverk": 0.864, "rekkverk_trapp_fra": 0.6, "romning": {"h": 0.61, "b": 0.508, "sum": None, "areal": 0.53, "brystning": 1.118}},
 }
+SOVEROM = ("soverom", "sov", "bedroom")
 OPPHOLD = ("stue", "kjøkken", "kjokken", "soverom", "sov", "arbeidsrom", "kontor", "living", "kitchen", "bedroom", "office", "spisestue")
 
 
@@ -52,8 +55,15 @@ class Regelkontroll:
                 legg("trapp-formel", f"2 × opptrinn + inntrinn er {round((2 * r + g) * 1000)} mm (vanlig {round(rs['formel'][0] * 1000)}–{round(rs['formel'][1] * 1000)} mm)", [el.GlobalId])
             if b < rs["trappbredde"] - 1e-4:
                 legg("trapp-bredde", f"Trappen er {round(b * 1000)} mm bred (minst {round(rs['trappbredde'] * 1000)} mm)", [el.GlobalId], b)
+            rv = self.trapperekkverk_data(el) if hasattr(self, "trapperekkverk_data") else None
+            if rv is None and float(d.get("Hoyde") or 3.0) > rs["rekkverk_trapp_fra"]:
+                legg("trapp-rekkverk", "Trappen har ikke rekkverk eller håndløper (velg trappen → Rekkverk på trappen)", [el.GlobalId])
+            elif rv is not None and rv["hoyde"] < rs["trapprekkverk"] - 1e-4:
+                legg("trapp-rekkverkhoyde", f"Rekkverket på trappen er {round(rv['hoyde'] * 1000)} mm (minst {round(rs['trapprekkverk'] * 1000)} mm over inntrinnsforkanten)", [el.GlobalId], rv["hoyde"])
         # rekkverk
         for el in self.f.by_type("IfcRailing"):
+            if uel.get_pset(el, "ViddeArch_Trapperekkverk"):
+                continue  # rekkverk på trapp kontrolleres med trappen
             d = self.rekkverk_data(el) if hasattr(self, "rekkverk_data") else None
             if d and d["hoyde"] < rs["rekkverk"] - 1e-4:
                 legg("rekkverk-hoyde", f"Rekkverket er {round(d['hoyde'] * 1000)} mm høyt (minst {round(rs['rekkverk'] * 1000)} mm)", [el.GlobalId], d["hoyde"])
@@ -67,7 +77,7 @@ class Regelkontroll:
         if smale:
             legg("dor-bredde", f"{len(smale)} dører har fri bredde under {round(rs['dorbredde'] * 1000)} mm (anslått bredde minus karm)", smale)
         # rom: høyde og dagslys for oppholdsrom
-        lave, morke = [], []
+        lave, morke, uten_romning = [], [], []
         for sp in self.f.by_type("IfcSpace"):
             navn = f"{sp.LongName or ''} {sp.Name or ''}".lower()
             if not any(o in navn for o in OPPHOLD):
@@ -82,6 +92,8 @@ class Regelkontroll:
                 lave.append(sp.GlobalId)
             # vinduer i veggene rundt rommet
             glass = 0.0
+            romning = False
+            sov = any(o in navn for o in SOVEROM)
             kant = poly.buffer(0.45).difference(poly.buffer(-0.05))
             from shapely.geometry import Point
             for w in self.f.by_type("IfcWindow"):
@@ -94,12 +106,30 @@ class Regelkontroll:
                     continue
                 if kant.contains(Point(float(c[0]), float(c[1]))) and w.OverallWidth and w.OverallHeight:
                     glass += self.tilm(w.OverallWidth) * self.tilm(w.OverallHeight) * 0.7  # lysflaten er ca. 70 % av karmåpningen
+                    if sov:
+                        # fri åpning anslått som karmåpningen minus 100 mm karm/ramme hver vei; brystning fra gulvet
+                        rk = rs["romning"]
+                        fb, fh = self.tilm(w.OverallWidth) - 0.1, self.tilm(w.OverallHeight) - 0.1
+                        br = float(V[:, 2].min()) - kote + 0.05
+                        ok = fb >= rk["b"] - 1e-4 and fh >= rk["h"] - 1e-4 and br <= rk["brystning"] + 0.02
+                        if rk["sum"] and fb + fh < rk["sum"] - 1e-4:
+                            ok = False
+                        if rk["areal"] and fb * fh < rk["areal"] - 1e-4:
+                            ok = False
+                        romning = romning or ok
             if poly.area > 1 and glass < rs["dagslys"] * poly.area:
                 morke.append(sp.GlobalId)
+            if sov and not romning:
+                uten_romning.append(sp.GlobalId)
         if lave:
             legg("rom-hoyde", f"{len(lave)} oppholdsrom er lavere enn {round(rs['romhoyde'] * 1000)} mm", lave)
         if morke:
             legg("rom-dagslys", f"{len(morke)} oppholdsrom har lysflate under {round(rs['dagslys'] * 100)} % av gulvarealet", morke)
+        if uten_romning:
+            rk = rs["romning"]
+            krav = f"fri åpning minst {round(rk['h'] * 1000)} × {round(rk['b'] * 1000)} mm" + (f", høyde + bredde minst {round(rk['sum'] * 1000)} mm" if rk["sum"] else "") + \
+                (f", minst {rk['areal']:.2f} m²".replace(".", ",") if rk["areal"] else "") + f", underkant høyst {round(rk['brystning'] * 1000)} mm over gulvet"
+            legg("rom-romning", f"{len(uten_romning)} soverom mangler vindu som kan brukes til rømning ({krav})", uten_romning)
         return {"regelsett": rs["navn"], "funn": funn}
 
     def sett_regelsett(self, valg):
