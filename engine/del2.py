@@ -133,6 +133,11 @@ class Del2:
         xs = [p[0] for p in lok]
         ys = [p[1] for p in lok]
         x0, x1, y0, y1 = min(xs) - utstikk, max(xs) + utstikk, min(ys) - utstikk, max(ys) + utstikk
+        if taktype in ("saltak", "pult"):
+            from shapely.geometry import Polygon as _Pg
+            if abs(_Pg(lok).area - (max(xs) - min(xs)) * (max(ys) - min(ys))) > 0.01 * max(_Pg(lok).area, 1e-9):
+                raise ValueError("Saltak og pulttak trenger et rektangulært omriss (første kant er takfoten). "
+                                 "Bruk valmtak for L-, T- og U-former, eller tegn ett tak per rektangel.")
         # Takfoten ligger utstikket lenger ut, så den senkes slik at taket treffer veggens ytterkant i z0
         senk = utstikk * tan if taktype != "flatt" else 0.0
         t_vert = tykkelse / max(math.cos(a), 0.2) if taktype != "flatt" else tykkelse
@@ -154,7 +159,13 @@ class Del2:
             hm = (ym - y0) * tan
             flater.append([(x0, y0, 0.0), (x1, y0, 0.0), (x1, ym, hm), (x0, ym, hm)])
             flater.append([(x0, ym, hm), (x1, ym, hm), (x1, y1, 0.0), (x0, y1, 0.0)])
-        else:  # valm
+        elif taktype == "valm":
+            # valmtak over hele omrisset (også L, T, U og skrå former) med rett skjelett: én takflate per kant
+            from shapely.geometry import Polygon
+            from skjelett import valmtak_flater
+            ring = list(Polygon(lok).buffer(utstikk, join_style=2).exterior.coords)[:-1]
+            flater, _n, _b = valmtak_flater(ring, tan)
+        else:  # valm etter omskrevet rektangel (eldre filer)
             w, l = y1 - y0, x1 - x0
             d = min(w, l) / 2
             hm = d * tan
@@ -202,7 +213,8 @@ class Del2:
             self._plasser_si(el, self._ramme(org, ret))
             API("spatial.assign_container", self.f, relating_structure=e, products=[el])
             self._sett_materiale(el, "Takstein", "tile", (0.45, 0.32, 0.30))
-            self._pset(el, "ViddeArch_Tak", {"Taktype": taktype, "Vinkel": float(vinkel), "Tykkelse": float(tykkelse), "Utstikk": float(utstikk)})
+            self._pset(el, "ViddeArch_Tak", {"Taktype": taktype, "Vinkel": float(vinkel), "Tykkelse": float(tykkelse), "Utstikk": float(utstikk),
+                                              "Omriss": ";".join(f"{x:.4f},{y:.4f}" for x, y in punkter), "Fot": float(z0 - kote)})
             return {"id": el.GlobalId}, {el.GlobalId}
         return self.kjor(fn)
 

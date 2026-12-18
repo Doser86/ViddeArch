@@ -1329,6 +1329,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
         <option value="">–</option><option value="NEW">{t("Ny")}</option><option value="EXISTING">{t("Eksisterende")}</option><option value="DEMOLISH">{t("Rives")}</option><option value="TEMPORARY">{t("Midlertidig")}</option></select></label>
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.lag.length > 0 && <>
@@ -1703,5 +1704,25 @@ function Aapningsmaal({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: u
     {dor && <label><span>{t("Slagretning")}</span><select value={(e as any).slag || ""} onChange={(x) => endre({ slag: x.target.value })}>
       <option value="SINGLE_SWING_LEFT">{t("Venstre")}</option><option value="SINGLE_SWING_RIGHT">{t("Høyre")}</option><option value="DOUBLE_DOOR_SINGLE_SWING">{t("Dobbel")}</option>
       <option value="SLIDING_TO_LEFT">{t("Skyvedør mot venstre")}</option><option value="SLIDING_TO_RIGHT">{t("Skyvedør mot høyre")}</option><option value="DOUBLE_DOOR_SLIDING">{t("Dobbel skyvedør")}</option></select></label>}
+  </>;
+}
+
+/** Taket kan endres etter plassering: taktype, vinkel, tykkelse, utstikk og høyde for takfoten. Hjørnehåndtakene endrer omrisset. */
+function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const d = (e as any).tak as { taktype: string; vinkel: number; tykkelse: number; utstikk: number; fot: number | null };
+  const [v, settV] = useState({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) });
+  useEffect(() => { settV({ vinkel: String(d.vinkel), tykkelse: String(Math.round(d.tykkelse * 1000)), utstikk: String(Math.round(d.utstikk * 1000)), fot: d.fot == null ? "" : String(Math.round(d.fot * 1000)) }); }, [e.id, d.vinkel, d.tykkelse, d.utstikk, d.fot]);
+  const endre = async (x: Record<string, unknown>) => { const r = await kjor("endreTak", { id: e.id, ...x }); if (r?.id) setTimeout(() => (window as any).__vaFlate?.settValgt([r.id]), 50); };
+  const felt = (navn: keyof typeof v, tittel: string, enhet: string, tilVerdi: (n: number) => number, gammel: number) => (
+    <label><span>{t(tittel)}</span><input type="number" value={v[navn]} onChange={(x) => settV({ ...v, [navn]: x.target.value })}
+      onBlur={() => { const n = parseFloat(v[navn]); if (!isNaN(n) && Math.abs(tilVerdi(n) - gammel) > 1e-6) endre({ [navn]: tilVerdi(n) }); }}
+      onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>{enhet}</i></label>);
+  return <>
+    <label><span>{t("Taktype")}</span><select value={d.taktype} onChange={(x) => endre({ taktype: x.target.value })}>
+      <option value="valm">{t("Valmtak (alle kanter)")}</option><option value="saltak">{t("Saltak")}</option><option value="pult">{t("Pulttak")}</option><option value="flatt">{t("Flatt tak")}</option></select></label>
+    {d.taktype !== "flatt" && felt("vinkel", "Takvinkel", "°", (n) => n, d.vinkel)}
+    {felt("tykkelse", "Tykkelse", "mm", (n) => n / 1000, d.tykkelse)}
+    {felt("utstikk", "Utstikk", "mm", (n) => n / 1000, d.utstikk)}
+    {felt("fot", "Takfot over etasjen", "mm", (n) => n / 1000, d.fot ?? -1)}
   </>;
 }

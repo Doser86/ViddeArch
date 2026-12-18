@@ -62,6 +62,9 @@ class Omriss:
         return solid, M, verden
 
     def omriss_av(self, el):
+        if el.is_a("IfcRoof") and hasattr(self, "tak_data"):
+            d = self.tak_data(el)
+            return [[round(x, 4), round(y, 4)] for x, y in d["punkter"]] if d else None
         try:
             i = self._omriss_info(el)
         except Exception:
@@ -74,6 +77,8 @@ class Omriss:
             el = self.f.by_guid(gid)
         except RuntimeError:
             raise ValueError("Delen finnes ikke lenger")
+        if el.is_a("IfcRoof") and hasattr(self, "tak_data") and self.tak_data(el):
+            return self.endre_tak(gid, punkter=[[float(p[0]), float(p[1])] for p in punkter])
         info = self._omriss_info(el)
         if info is None:
             raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")

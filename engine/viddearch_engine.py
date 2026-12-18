@@ -60,9 +60,9 @@ from penner import Penner  # noqa: E402
 from anno2d import Anno2D  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne  # noqa: E402
-from endre import Endre  # noqa: E402
+from endre import Endre, EndreTak  # noqa: E402
 
-VERSJON = "0.17.0"
+VERSJON = "0.18.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -85,7 +85,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -813,6 +813,8 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ut["maleverdig"] = self.maleverdig(el)
             except Exception:
                 ut["maleverdig"] = None
+        if el.is_a("IfcRoof"):
+            ut["tak"] = self.tak_data(el)
         if el.is_a("IfcDoor") or el.is_a("IfcWindow"):
             ut["bredde"] = self.tilm(el.OverallWidth) if el.OverallWidth else None
             ut["slag"] = getattr(el, "OperationType", None)
@@ -1130,6 +1132,7 @@ KOMMANDOER = {
     "lagliste": lambda a: M.lagliste(),
     "bruksenheter": lambda a: M.bruksenheter(),
     "pennsett": lambda a: M.pennsett(),
+    "endreTak": lambda a: med_geometri(M.endre_tak(a["id"], **{k: a.get(k) for k in ("taktype", "vinkel", "tykkelse", "utstikk", "fot", "punkter")})),
     "typerFor": lambda a: M.typer_for(a["id"]),
     "byttType": lambda a: med_geometri(M.bytt_type(a["ids"], a["type"])),
     "endreAapning": lambda a: med_geometri(M.endre_aapning(a["id"], a.get("bredde"), a.get("hoyde"), a.get("brystning"), a.get("slag"), a.get("avstand"))),
@@ -1206,7 +1209,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

@@ -6,7 +6,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 1. Grunnleggende redigering (viktigst – rammer alt annet)
 - ✓ (0.15.0) **Velg, endre og slett 2D-elementer:** tekst, linje, bue, skravur, mål, kotemål, etikett, sky og nordpil kan tegnes, men ikke velges, flyttes, endres eller slettes enkeltvis. Slettefunksjonen finnes i motoren, men brukerflaten bruker den ikke.
 - ✓ (0.15.0) **Velg, endre og slett situasjonselementer:** eiendomsgrense, nabobygg og vei har samme mangel.
-- ◐ (0.15.0) **Hjørnehåndtak på flater:** dekke, rom, himling og sonegrense: flytt hjørne, nytt hjørne midt på kant, Delete fjerner hjørne. ☐ Tak, terreng og hull mangler.
+- ◐ (0.15.0/0.18.0) **Hjørnehåndtak på flater:** dekke, rom, himling, sonegrense og tak. ☐ Terreng og hull mangler.
 - ◐ (0.15.0) **Kanter på flater:** Alt + kanthåndtak forskyver kanten (nabokantene beholder retningen). ☐ Bue en kant, forskyv alle kanter.
 - ✓ (0.16.0) **Hev/senk valgte deler** (Rediger → Hev/senk, mm).
 - ✓ (0.16.0) **Juster og fordel:** venstre/høyre/øvre/nedre kant, midt; lik avstand vannrett/loddrett.
@@ -15,14 +15,14 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ✓ (0.16.0) **Lås deler**: låste deler kan velges og kopieres, men ikke endres, flyttes eller slettes.
 - ✓ (0.16.0) **Finn og velg** (Ctrl+F) etter klasse, type, lag, materiale og egenskap.
 - ☐ **Angrehistorikk** som liste (angre og gjør om finnes, ett steg om gangen).
-- ◐ (0.17.0) Bytt type etter plassering for vegg, dekke, himling, dør, vindu, søyle og bjelke (lag og tykkelse følger; dekket beholder overkant). Dør/vindu: bredde, høyde, brystning og slagretning kan endres. ☐ Tak, trapp og rekkverk: parametre kan ikke endres etter plassering ennå.
+- ◐ (0.17.0) Bytt type etter plassering for vegg, dekke, himling, dør, vindu, søyle og bjelke (lag og tykkelse følger; dekket beholder overkant). Dør/vindu: bredde, høyde, brystning og slagretning kan endres. ☐ Trapp og rekkverk: parametre kan ikke endres etter plassering ennå (tak kan fra 0.18.0).
 - ? Kopier/lim inn mellom etasjer og prosjekter (kopierTilEtasjer finnes i motoren).
 
 ## 2. Design-verktøy som mangler
 - ☐ Takvindu (Skylight) i tak
 - ☐ Hjørnevindu
 - ☐ Fri form (Morph) og skall (Shell) for buede tak og spesialformer
-- ☐ Takplan med flere flater, valm, arker og takopplett satt sammen automatisk
+- ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ☐ Gavl på enkeltkanter, arker og takopplett, takvindu.
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
 - ☐ Buet og segmentert bjelke, hull i bjelke
