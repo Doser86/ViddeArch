@@ -3054,6 +3054,10 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       <table className="va-tabell"><thead><tr><th>{t("Materiale")}</th><th>{t("Platemål")}</th><th>{t("Antall")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
         {d.plater.map((p: any, i: number) => <tr key={i}><td>{t(p.materiale)}</td><td>{Math.round(p.bredde * 1000)} × {Math.round(p.lengde * 1000)}</td><td>{p.antall}</td><td>{n(p.netto)} m²</td><td>{n(p.brutto)} m²</td><td>{n(p.svinn)} %</td></tr>)}
       </tbody></table></>}
+      {!!(d.isolasjon || []).length && <><h4>{t("Isolasjon (mineralull)")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Tykkelse")}</th><th>{t("Netto")}</th><th>{t("Plater 565 × 1170")}</th></tr></thead><tbody>
+        {d.isolasjon.map((x: any) => <tr key={x.tykkelse}><td>{x.tykkelse} mm</td><td>{n(x.netto)} m²</td><td>{x.plater}</td></tr>)}
+      </tbody></table></>}
       <p className="va-tom">{t("Lengdene er kappmål fra modellen med 4 mm sagsnitt. Kontroller mot statiske beregninger og leverandørens lengder før bestilling.")}</p>
     </>}
     <div className="va-dialog-knapper">

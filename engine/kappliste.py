@@ -24,6 +24,46 @@ def _platemaal(navn):
 
 
 class Kappliste:
+    def isolasjon(self):
+        """Mineralull mellom stendere, bjelker og sperrer: netto m² (fratrukket virket) og antall plater 565 × 1170 per tykkelse."""
+        import math
+        sum_ = {}
+        for el in list(self.f.by_type("IfcWall")) + list(self.f.by_type("IfcSlab")) + list(self.f.by_type("IfcRoof")):
+            try:
+                m = uel.get_material(el, should_inherit=True)
+            except Exception:
+                continue
+            if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+                m = m.ForLayerSet
+            if m is None or not m.is_a("IfcMaterialLayerSet"):
+                continue
+            try:
+                q, _k = self.mengde(el)
+            except Exception:
+                continue
+            areal = float(q.get("arealNetto") or q.get("arealBrutto") or 0)
+            if el.is_a("IfcRoof"):
+                mf = self._mesh(el)
+                if mf is not None:
+                    A, n, _v = self._mesh_tall(*mf)
+                    areal = float(A[n[:, 2] > 0.05].sum())
+            if areal <= 0:
+                continue
+            for ly in m.MaterialLayers:
+                r = self._mat_data(ly.Material).get("ramme") if ly.Material is not None else None
+                if not r or not r.get("fyll") or "ull" not in str(r.get("fyll")).lower():
+                    continue
+                t = round(self.tilm(ly.LayerThickness or 0) * 1000)
+                b, cc = float(r.get("b") or 0.048), float(r.get("cc") or 0.6)
+                netto = areal * max(0.0, 1 - b / cc)
+                x = sum_.setdefault(t, {"tykkelse": t, "netto": 0.0})
+                x["netto"] += netto
+        ut = []
+        for t, x in sorted(sum_.items()):
+            plate = 0.565 * 1.17
+            ut.append({"tykkelse": t, "netto": round(x["netto"], 2), "plater": math.ceil(x["netto"] * 1.05 / plate)})
+        return ut
+
     def plater(self):
         """Antall plater (gips, spon, OSB, vindtette plater …) for vegger og dekker, med handelsmål og svinn.
         Vegger: plater stående i full høyde der det går (2400/2700/3000), ellers skjøtet; åpninger trekkes fra arealet,
@@ -148,7 +188,7 @@ class Kappliste:
             bestilling.append({"dimensjon": dim, "lengder": [{"lengde": h, "antall": a} for h, a in sorted(teller.items())],
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
-        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "plater": self.plater()}
+        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "plater": self.plater(), "isolasjon": self.isolasjon()}
 
     def kappliste_csv(self):
         d = self.kappliste()
@@ -169,4 +209,8 @@ class Kappliste:
         for p in d["plater"]:
             w.writerow([p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], str(p["netto"]).replace(".", ","),
                         str(p["brutto"]).replace(".", ","), str(p["svinn"]).replace(".", ",")])
+        w.writerow([])
+        w.writerow(["Isolasjon (mineralull)", "Tykkelse (mm)", "Netto m²", "Plater 565×1170 (+5 %)"])
+        for x in d["isolasjon"]:
+            w.writerow(["Mineralull", x["tykkelse"], str(x["netto"]).replace(".", ","), x["plater"]])
         return b.getvalue()

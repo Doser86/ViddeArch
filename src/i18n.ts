@@ -2499,6 +2499,8 @@ const O: Record<string, [string, string, string]> = {
   "Ingen vegger har stenderverk": ["No walls have timber framing", "Keine Wand hat Ständerwerk", "Żadna ściana nie ma szkieletu"],
   "Lekt utvendig": ["Exterior batten", "Außenlatte", "Łata zewnętrzna"],
   "Installasjonslekt": ["Service batten", "Installationslatte", "Łata instalacyjna"],
+  "Isolasjon (mineralull)": ["Insulation (mineral wool)", "Dämmung (Mineralwolle)", "Izolacja (wełna mineralna)"],
+  "Plater 565 × 1170": ["Batts 565 × 1170", "Platten 565 × 1170", "Płyty 565 × 1170"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

@@ -808,3 +808,7 @@ _pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala
 assert any(q.get("t") == "tekst" and str(q.get("tekst", "")).startswith("V") and str(q["tekst"])[1:].isdigit() for q in _pt)
 M.sett_rammeverk(vis2d=False)
 print("Veggnumre ok")
+_iso = M.isolasjon()
+assert any(x["tykkelse"] == 198 and x["netto"] > 0 and x["plater"] > 0 for x in _iso), _iso
+assert "Mineralull" in M.kappliste_csv()
+print("Isolasjon ok")
