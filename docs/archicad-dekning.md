@@ -82,7 +82,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | ArchiCAD | ViddeArch | Status |
 |---|---|---|
 | IFC inn og ut, IDS, BCF, kollisjoner | ✓ | ✓ |
-| DWG/DXF inn og ut, PDF-underlag | ✓ | ✓ |
+| DWG/DXF inn og ut, PDF-underlag | Egen DWG-leser for 2000, 2004, 2007, 2010, 2013 og 2018; DXF; PDF-underlag | ✓ |
 | Hotlink-moduler | Moduler | ✓ |
 | Teamwork | Samarbeid: felles mappe, reservasjoner, send/hent med fletting per del, logg, forespørsler om frigivelse (gi fra meg / avslå), meldinger og farge per bruker i modellen | ✓ |
 | Punktsky | Fil → Punktsky: LAS, PLY, XYZ/PTS/TXT med egen leser, vises i 3D og som snitt ved kutthøyden i planen, kan festes til | ✓ |

@@ -1,8 +1,7 @@
 # ViddeArch sin egen DWG-leser. Ingen fremmed kode – skrevet etter den åpne beskrivelsen av DWG-formatet
 # (Open Design Specification for .dwg files). Leser geometrien i tegningen: linjer, buer, sirkler, polylinjer,
 # ellipser, spline (kontroll-/tilpasningspunkter), 3D-flater, polyface- og polygonnett, SOLID og blokker (INSERT/MINSERT).
-# Versjoner: R2000 (AC1015), R2004 (AC1018), R2010 (AC1024), R2013 (AC1027) og R2018 (AC1032).
-# R2007 (AC1021) bruker en egen lagringsform og gir en forklarende melding.
+# Versjoner: R2000 (AC1015), R2004 (AC1018), R2007 (AC1021), R2010 (AC1024), R2013 (AC1027) og R2018 (AC1032).
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import math
 import struct
@@ -389,6 +388,233 @@ def _seksjoner_2004(data):
 
 
 # ---------------------------------------------------------------- objektkartet
+# ---------------------------------------------------------------- DWG 2007
+
+
+def _avflett(raw, blokker, k):
+    """Data fra Reed–Solomon(255,k)-blokker som er flettet byte for byte (paritet ignoreres)."""
+    ut = bytearray(blokker * k)
+    for j in range(blokker):
+        ut[j * k:(j + 1) * k] = raw[j:j + blokker * k:blokker][:k]
+    return bytes(ut)
+
+
+# Tabellen for literalene (ODA-spesifikasjonen 5.10.1): for hvert antall 1–32 delblokker (størrelse, kildeindeks) i
+# rekkefølgen de skrives ut. 1 = byte, 2 og 3 = byte i omvendt rekkefølge, 4 og 8 = rett, 16 = to 8-blokker i bytte.
+_LIT = {
+    1: [(1, 0)], 2: [(1, 1), (1, 0)], 3: [(1, 2), (1, 1), (1, 0)], 4: [(4, 0)], 5: [(1, 4), (4, 0)], 6: [(1, 5), (4, 1), (1, 0)],
+    7: [(2, 5), (4, 1), (1, 0)], 8: [(8, 0)], 9: [(1, 8), (8, 0)], 10: [(1, 9), (8, 1), (1, 0)], 11: [(2, 9), (8, 1), (1, 0)],
+    12: [(4, 8), (8, 0)], 13: [(1, 12), (4, 8), (8, 0)], 14: [(1, 13), (4, 9), (8, 1), (1, 0)], 15: [(2, 13), (4, 9), (8, 1), (1, 0)],
+    16: [(16, 0)], 17: [(8, 9), (1, 8), (8, 0)], 18: [(1, 17), (16, 1), (1, 0)], 19: [(3, 16), (16, 0)], 20: [(4, 16), (16, 0)],
+    21: [(1, 20), (4, 16), (16, 0)], 22: [(2, 20), (4, 16), (16, 0)], 23: [(3, 20), (4, 16), (16, 0)], 24: [(8, 16), (16, 0)],
+    25: [(8, 17), (1, 16), (16, 0)], 26: [(1, 25), (8, 17), (1, 16), (16, 0)], 27: [(2, 25), (8, 17), (1, 16), (16, 0)],
+    28: [(4, 24), (8, 16), (16, 0)], 29: [(1, 28), (4, 24), (8, 16), (16, 0)], 30: [(2, 28), (4, 24), (8, 16), (16, 0)],
+    31: [(1, 30), (4, 26), (8, 18), (16, 2), (2, 0)], 32: [(16, 16), (16, 0)],
+}
+
+
+def _blokk(b, st, k):
+    if st in (2, 3):
+        return b[k:k + st][::-1]
+    if st == 16:
+        return b[k + 8:k + 16] + b[k:k + 8]
+    return b[k:k + st]
+
+
+def _kopier_literal(src, i, n, dst):
+    while n >= 32:
+        b = src[i:i + 32]
+        dst += b"".join(_blokk(b, st, k) for st, k in _LIT[32])
+        i += 32
+        n -= 32
+    if n:
+        b = src[i:i + n]
+        dst += b"".join(_blokk(b, st, k) for st, k in _LIT[n])
+        i += n
+    return i
+
+
+def _dekomprimer_2007(src, maal):
+    dst = bytearray()
+    i = 0
+    n_src = len(src)
+    lengde = 0
+    op = src[i]
+    i += 1
+    if (op & 0xF0) == 0x20:
+        i += 2
+        lengde = src[i] & 0x07
+        i += 1
+
+    def literal_lengde(op):
+        nonlocal i
+        L = op + 8
+        if L == 0x17:
+            n = src[i]
+            i += 1
+            L += n
+            if n == 0xFF:
+                while True:
+                    n = src[i] | (src[i + 1] << 8)
+                    i += 2
+                    L += n
+                    if n != 0xFFFF:
+                        break
+        return L
+
+    def instruks(op):
+        nonlocal i
+        h = op >> 4
+        if h == 0:
+            L = (op & 0x0F) + 0x13
+            off = src[i]
+            i += 1
+            op = src[i]
+            i += 1
+            L = ((op >> 3) & 0x10) + L
+            off = ((op & 0x78) << 5) + 1 + off
+        elif h == 1:
+            L = (op & 0x0F) + 3
+            off = src[i]
+            i += 1
+            op = src[i]
+            i += 1
+            off = ((op & 0xF8) << 5) + 1 + off
+        elif h == 2:
+            off = src[i] | ((src[i + 1] << 8) & 0xFF00)
+            i += 2
+            L = op & 7
+            if (op & 8) == 0:
+                op = src[i]
+                i += 1
+                L = (op & 0xF8) + L
+            else:
+                off += 1
+                L = (src[i] << 3) + L
+                i += 1
+                op = src[i]
+                i += 1
+                L = (((op & 0xF8) << 8) + L) + 0x100
+        else:
+            L = op >> 4
+            off = op & 0x0F
+            op = src[i]
+            i += 1
+            off = (((op & 0xF8) << 1) + off) + 1
+        return op, off, L
+
+    while i < n_src and len(dst) < maal:
+        if lengde == 0:
+            lengde = literal_lengde(op)
+        i = _kopier_literal(src, i, lengde, dst)
+        lengde = 0
+        if i >= n_src or len(dst) >= maal:
+            break
+        op = src[i]
+        i += 1
+        op, off, L = instruks(op)
+        while True:
+            start = len(dst) - off
+            for k in range(L):
+                dst.append(dst[start + k])
+            lengde = op & 7
+            if lengde != 0 or i >= n_src:
+                break
+            op = src[i]
+            i += 1
+            if (op >> 4) == 0:
+                break
+            if (op >> 4) == 0x0F:
+                op &= 0x0F
+            op, off, L = instruks(op)
+    return bytes(dst[:maal])
+
+
+def _seksjoner_2007(data):
+    """Seksjonene i en DWG 2007-fil (AC1021): Reed–Solomon-flettede sider og R2007-komprimering (ODA-spesifikasjonen kap. 5)."""
+    raw = data[0x80:0x80 + 0x3D8]
+    hd = _avflett(raw, 3, 239)
+    komp = struct.unpack_from("<i", hd, 24)[0]
+    lengde2 = struct.unpack_from("<i", hd, 28)[0]
+    if komp < 0:
+        hode = hd[32:32 - komp]
+    else:
+        hode = _dekomprimer_2007(hd[32:32 + komp], 0x110)
+    felt = struct.unpack_from("<34q", hode, 0)
+    navn = ["header_size", "file_size", "pm_crc_comp", "pm_corr", "pm_crc_seed", "pm2_off", "pm2_id", "pm_off", "pm_id", "header2_off",
+            "pm_size_comp", "pm_size_uncomp", "pages_amount", "pages_maxid", "u1", "u2", "pm_crc_uncomp", "u3", "u4", "u5", "sections_amount",
+            "sm_crc_uncomp", "sm_size_comp", "sm2_id", "sm_id", "sm_size_uncomp", "sm_crc_comp", "sm_corr", "sm_crc_seed", "stream_version",
+            "crc_seed", "crc_seed_enc", "random_seed", "header_crc"]
+    h = dict(zip(navn, felt))
+
+    def systemside(pos, komp, ukomp, blokker):
+        d = _avflett(data[pos:pos + blokker * 255], blokker, 239)
+        if komp < ukomp:
+            return _dekomprimer_2007(d[:komp], ukomp)
+        return d[:ukomp]
+    # sidekartet: antall RS-blokker prøves (sidestørrelsen står bare i selve kartet)
+    pm = None
+    minst = max(1, (((h["pm_size_comp"] + 7) & ~7) + 238) // 239)
+    for bl in range(minst, minst + 64):
+        try:
+            kand = systemside(0x480 + h["pm_off"], h["pm_size_comp"], h["pm_size_uncomp"], bl)
+        except (IndexError, ValueError):
+            continue
+        if len(kand) == h["pm_size_uncomp"] and all(struct.unpack_from("<q", kand, k)[0] > 0 for k in range(0, min(len(kand), 64), 16)):
+            pm = kand
+            break
+    if pm is None:
+        raise DwgFeil("fant ikke sidekartet i DWG 2007-fila")
+    sider = {}
+    pos = 0x480
+    for k in range(0, len(pm) - 15, 16):
+        st, sid = struct.unpack_from("<qq", pm, k)
+        if sid >= 0:
+            sider[sid] = (pos, st)
+        pos += st
+    spos, sst = sider[h["sm_id"]]
+    sm = None
+    for bl in range(1, sst // 255 + 1):
+        try:
+            kand = systemside(spos, h["sm_size_comp"], h["sm_size_uncomp"], bl)
+        except (IndexError, ValueError):
+            continue
+        nl = struct.unpack_from("<q", kand, 32)[0] if len(kand) >= 64 else -1
+        if 0 < nl < 200 and kand[64:64 + nl].decode("utf-16-le", "replace").startswith("AcDb"):
+            sm = kand
+            break
+    if sm is None:
+        raise DwgFeil("fant ikke seksjonskartet i DWG 2007-fila")
+    seksjoner = {}
+    k = 0
+    while k + 64 <= len(sm):
+        dsize, maxsize, kryptert, hashk, nlen, ukj, kodet, npages = struct.unpack_from("<8q", sm, k)
+        k += 64
+        nm = sm[k:k + nlen].decode("utf-16-le", errors="replace").rstrip("\x00")
+        k += nlen
+        deler = []
+        for _ in range(npages):
+            off, size, pid, usize, csize, chk, crc = struct.unpack_from("<7q", sm, k)
+            k += 56
+            deler.append((off, pid, usize, csize))
+        if not nm:
+            continue
+        buf = bytearray(max(dsize, sum(d[2] for d in deler)))
+        for off, pid, usize, csize in deler:
+            if pid not in sider:
+                continue
+            ppos, pst = sider[pid]
+            if kodet == 4:
+                blokker = pst // 255
+                d = _avflett(data[ppos:ppos + blokker * 255], blokker, 251)
+            else:
+                d = data[ppos:ppos + csize]
+            bit = _dekomprimer_2007(d[:csize], usize) if csize < usize else d[:usize]
+            buf[off:off + len(bit)] = bit
+        seksjoner[nm] = bytes(buf[:dsize] if dsize else buf)
+    return seksjoner
+
+
 def _objektkart(data, start=0, slutt=None):
     """{håndtak: posisjon} fra AcDb:Handles (R2000: i fila, R2004+: i AcDbObjects)."""
     kart = {}
@@ -435,8 +661,6 @@ class DwgLeser:
                 raise DwgFeil("DWG-versjonen er for gammel (før AutoCAD 2000). Lagre fila som DWG 2000 eller nyere, eller som DXF.")
             raise DwgFeil("Fila er ikke en DWG-fil")
         self.ver = VERSJONER[sig]
-        if self.ver == 2007:
-            raise DwgFeil("DWG 2007-formatet (AutoCAD 2007–2009) støttes ikke ennå. Lagre fila som DWG 2010 eller nyere, eller som DXF.")
         self.vedlikehold = self.data[0x0B]
         if self.ver == 2000:
             self._les_2000()
@@ -456,7 +680,7 @@ class DwgLeser:
         self.objdata = d
 
     def _les_2004(self):
-        s = _seksjoner_2004(self.data)
+        s = _seksjoner_2007(self.data) if self.ver == 2007 else _seksjoner_2004(self.data)
         self.seksjoner = s
         if "AcDb:AcDbObjects" not in s or "AcDb:Handles" not in s:
             raise DwgFeil("fant ikke objektene i fila")

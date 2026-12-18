@@ -579,3 +579,13 @@ _ss = M.samarbeid_status()
 assert _ss["meldinger"][-1]["tekst"] == "Hei" and "Kari Test" in _ss["farger"]
 M.samarbeid_frakoble()
 print("Samarbeid ok")
+
+# DWG 2007: literal-tabellen er en ren omstokking for alle lengder
+import egen_dwg as _ed
+for _L in range(1, 100):
+    _dst = bytearray()
+    _ed._kopier_literal(bytes(range(_L)), 0, _L, _dst)
+    assert len(_dst) == _L and sorted(_dst) == list(range(_L)), _L
+_dst = bytearray(); _ed._kopier_literal(bytes(range(23)), 0, 23, _dst)
+assert list(_dst[:7]) == [22, 21, 20, 16, 17, 18, 19]
+print("DWG 2007 ok")
