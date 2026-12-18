@@ -66,7 +66,7 @@ from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 from arbeidsark import Arbeidsark  # noqa: E402
 
-VERSJON = "0.39.0"
+VERSJON = "0.40.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -654,8 +654,23 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 if felt not in ("SINGLE_PANEL", "DOUBLE_PANEL_HORIZONTAL", "DOUBLE_PANEL_VERTICAL", "TRIPLE_PANEL_BOTTOM", "TRIPLE_PANEL_HORIZONTAL",
                                 "TRIPLE_PANEL_LEFT", "TRIPLE_PANEL_RIGHT", "TRIPLE_PANEL_TOP", "TRIPLE_PANEL_VERTICAL"):
                     felt = "SINGLE_PANEL"
+                # poster og losholt fordeles etter vinduets egen størrelse (IfcOpenShell bruker ellers faste 300/450 mm og 300/600 mm,
+                # som gir skjeve felt): to felt = halvparten, tre felt = tredjedeler
+                lp = {"LiningDepth": self.tilp(dybde)}
+                if felt in ("DOUBLE_PANEL_VERTICAL",):
+                    lp["FirstMullionOffset"] = self.tilp(bredde / 2)
+                elif felt in ("TRIPLE_PANEL_VERTICAL",):
+                    lp["FirstMullionOffset"], lp["SecondMullionOffset"] = self.tilp(bredde / 3), self.tilp(2 * bredde / 3)
+                elif felt in ("TRIPLE_PANEL_LEFT", "TRIPLE_PANEL_RIGHT", "TRIPLE_PANEL_TOP", "TRIPLE_PANEL_BOTTOM"):
+                    lp["FirstMullionOffset"] = self.tilp(bredde / 2)
+                if felt in ("DOUBLE_PANEL_HORIZONTAL",):
+                    lp["FirstTransomOffset"] = self.tilp(hoyde / 2)
+                elif felt in ("TRIPLE_PANEL_HORIZONTAL",):
+                    lp["FirstTransomOffset"], lp["SecondTransomOffset"] = self.tilp(hoyde / 3), self.tilp(2 * hoyde / 3)
+                elif felt in ("TRIPLE_PANEL_LEFT", "TRIPLE_PANEL_RIGHT", "TRIPLE_PANEL_TOP", "TRIPLE_PANEL_BOTTOM"):
+                    lp["FirstTransomOffset"] = self.tilp(hoyde / 2)
                 r = API("geometry.add_window_representation", self.f, context=self.body, overall_height=self.tilp(hoyde),
-                        overall_width=self.tilp(bredde), partition_type=felt, lining_properties={"LiningDepth": self.tilp(dybde)},
+                        overall_width=self.tilp(bredde), partition_type=felt, lining_properties=lp,
                         panel_properties=[{} for _ in range(1 if felt == "SINGLE_PANEL" else 2 if felt.startswith("DOUBLE") else 3)])
                 if hasattr(el, "PartitioningType"):
                     el.PartitioningType = felt
