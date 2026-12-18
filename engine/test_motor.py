@@ -244,3 +244,17 @@ for _lay in M.layouter()["layouter"]:
 _tl = M.tegn({"id": "liste-ark", "type": "liste"})
 assert any(q.get("tekst") == "T10 Test plan" for q in _tl["prim"])
 print("Ark og tegningsliste ok")
+
+# attributter hentes fra et annet prosjekt (tekststiler, linjetyper, lagkombinasjoner), og like navn beholdes
+import tempfile as _tf
+_d = _tf.mkdtemp()
+M.sett_linjetyper([{"navn": "Testgjerde", "monster": "3 1"}])
+M.lagre_lagkombinasjon("Testkombi", ["A"])
+M.lagre_prosjekt(_d + "/a.vidarch")
+M.ny()
+_inn = {k["id"]: k for k in M.attributter_i_fil(_d + "/a.vidarch")["kategorier"]}
+assert "Testgjerde" in _inn["linjetyper"]["elementer"]
+_r = M.hent_attributter(_d + "/a.vidarch", ["linjetyper", "lagkombinasjoner"])
+assert _r["hentet"]["linjetyper"] == 1 and "Testkombi" in M.lagkombinasjoner()
+assert any(x["navn"] == "Testgjerde" for x in M.linjetyper()["typer"])
+print("Attributter ok")

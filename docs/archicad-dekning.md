@@ -56,7 +56,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Linjetyper (egne) | Linjetyper og strektykkelse (0.131) | ✓ |
 | Fylltyper (egne skraveringsmønstre) | Faste mønstre | ◐ |
 | Tekststiler | Tekststiler (0.130) | ✓ |
-| Overfør attributter mellom prosjekter (Attribute Manager) | – | ☐ |
+| Overfør attributter mellom prosjekter (Attribute Manager) | Hent attributter fra prosjekt (0.132) | ✓ |
 | Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon | ◐ |
 | Renovering | ✓ | ✓ |
 | Favoritter, typer | ✓ | ✓ |

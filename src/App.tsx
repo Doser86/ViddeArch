@@ -138,7 +138,7 @@ import { Grafikk } from "./grafikk";
 import { Inndata, type Sporsmal } from "./inndata";
 import { FinnOgVelg } from "./finn";
 import { Bygningsmaterialer } from "./materialer";
-import { Feilboks, type FeilInfo } from "./feil";
+import { Feilboks, feilTekst, type FeilInfo } from "./feil";
 import { Veileder, type Hint } from "./veileder";
 import { Tittelfeltbygger } from "./tittelfelt";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
@@ -310,6 +310,7 @@ export default function App() {
   const [sporsmal, settSporsmal] = useState<Sporsmal | null>(null);
   const [tstDlg, settTstDlg] = useState(false);
   const [ltDlg, settLtDlg] = useState(false);
+  const [attrDlg, settAttrDlg] = useState<string | null>(null);
   const [finnDialog, settFinnDialog] = useState(false);
   const [visninger, settVisninger] = useState<any[]>([]);
   const brukLag = (l: { navn: string; synlig: boolean; last: boolean }[]) => tf.current?.settLagTilstand(l.filter((x) => !x.synlig).map((x) => x.navn), l.filter((x) => x.last).map((x) => x.navn));
@@ -1204,6 +1205,7 @@ export default function App() {
     { navn: t("Dokument"), punkter: [
       { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
       { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
+      { navn: t("Hent attributter fra prosjekt …"), gjor: async () => { const sti = await window.vidde.velgFil([{ name: "ViddeArch / IFC", extensions: ["vidarch", "ifc"] }]); if (sti) settAttrDlg(sti); } },
       { navn: t("Bruk linjetype på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("linjetyper"); settSporsmal({ tittel: t("Linjetype"), tekst: t("Navnet på linjetypen: {0}", r.typer.map((x: any) => t(x.navn)).join(", ")), verdi: "Stiplet", ok: (v) => kjor("settLinjetype", { ids: valgt, linjetype: v.trim() }) }); } },
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
@@ -1765,6 +1767,7 @@ export default function App() {
 
       {elInnst && egenskaper && <Elementinnstillinger e={egenskaper} kjor={kjor} lukk={() => settElInnst(false)} typebeh={settTypebeh} />}
       {skyggeDlg && <Skyggedialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settSkyggeDlg(false)} />}
+      {attrDlg && <Attributtdialog sti={attrDlg} kjor={kjor} lukk={() => settAttrDlg(null)} />}
       {ltDlg && <Linjetypedialog kjor={kjor} lukk={() => settLtDlg(false)} />}
       {tstDlg && <Tekststildialog motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settTstDlg(false)} />}
       {egbeh && <Egenskapsbehandler motor={async (c, a) => window.vidde.motor(c, a)} kjor={kjor} lukk={() => settEgbeh(false)} />}
@@ -3317,5 +3320,25 @@ function Linjetypedialog({ kjor, lukk }: { kjor: (c: string, a?: any) => Promise
     </tbody></table>
     <div className="va-rad"><button onClick={() => settEgne([...egne, { navn: t("Ny linjetype"), monster: "4 1 0,5 1" }])}>{t("Ny linjetype")}</button></div>
     <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => { const r = await kjor("settLinjetyper", { egne }); if (r) lukk(); }}>{t("Lagre")}</button></div>
+  </div></div>;
+}
+
+/** Attributtbehandler: henter tekststiler, linjetyper, lagkombinasjoner, materialer m.m. fra et annet prosjekt. */
+function Attributtdialog({ sti, kjor, lukk }: { sti: string; kjor: (c: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [kat, settKat] = useState<{ id: string; navn: string; elementer: string[]; finnes: string[] }[] | null>(null);
+  const [valgt, settValgt] = useState<Record<string, boolean>>({});
+  const [erstatt, settErstatt] = useState(false);
+  const [feil, settFeil] = useState("");
+  useEffect(() => { window.vidde.motor("attributterIFil", { sti }).then((r: any) => { if (r?.ok) { settKat(r.result.kategorier); settValgt(Object.fromEntries(r.result.kategorier.map((k: any) => [k.id, k.elementer.length > k.finnes.length]))); } else settFeil(feilTekst(r?.error || "").tekst); }); }, [sti]);
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Hent attributter fra prosjekt")}</h3>
+    <div className="va-hint">{sti.split(/[\\/]/).pop()}</div>
+    {feil && <div className="va-feil">{feil}</div>}
+    {!kat && !feil && <div>{t("Leser fila …")}</div>}
+    {kat && !kat.length && <div>{t("Fila har ingen attributter å hente")}</div>}
+    {kat && kat.map((k) => <label key={k.id} className="va-rad" title={k.elementer.map((x) => t(x)).join(", ")}><input type="checkbox" checked={!!valgt[k.id]} onChange={(e) => settValgt({ ...valgt, [k.id]: e.target.checked })} />
+      {t(k.navn)} <span className="va-hint">{t("{0} i fila, {1} med samme navn her", k.elementer.length, k.finnes.length)}</span></label>)}
+    {kat && !!kat.length && <label className="va-rad"><input type="checkbox" checked={erstatt} onChange={(e) => settErstatt(e.target.checked)} />{t("Erstatt de som har samme navn")}</label>}
+    <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!kat || !Object.values(valgt).some(Boolean)} onClick={async () => { const r = await kjor("hentAttributter", { sti, kategorier: Object.keys(valgt).filter((k) => valgt[k]), erstatt }); if (r) lukk(); }}>{t("Hent")}</button></div>
   </div></div>;
 }
