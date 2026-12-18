@@ -25,7 +25,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ☐ Arker og takopplett.
 - ✓ (0.15.0) Sonegrense
 - ☐ Veggende/avslutning (Wall End)
-- ☐ Buet og segmentert bjelke, hull i bjelke
+- ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ☐ Buet og segmentert bjelke.
 - ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ✓ (0.42.0) Foring i smygen, innvendig sålbenk, gerikt 12 × 58 og terskel i 3D og IFC (kan slås av per dør/vindu).
 
 ## 3. Dokumentasjon
