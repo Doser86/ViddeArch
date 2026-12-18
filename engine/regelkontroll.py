@@ -9,10 +9,10 @@ import ifcopenshell.util.element as uel
 
 REGELSETT = {
     "norge": {"navn": "Norge (TEK17-veiledning)", "opptrinn_maks": 0.20, "inntrinn_min": 0.22, "formel": (0.60, 0.65), "trappbredde": 0.90,
-              "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "dor_karm": 0.10, "dagslys": 0.10,
+              "rekkverk": 1.00, "romhoyde": 2.40, "dorbredde": 0.86, "terskel": 0.025, "rampe": 1 / 20, "dor_karm": 0.10, "dagslys": 0.10,
               "trapprekkverk": 0.90, "rekkverk_trapp_fra": 0.5, "romning": {"h": 0.60, "b": 0.50, "sum": 1.50, "areal": None, "brystning": 1.00}},
     "usa": {"navn": "USA (IRC, boliger)", "opptrinn_maks": 0.197, "inntrinn_min": 0.254, "formel": None, "trappbredde": 0.914,
-            "rekkverk": 0.914, "romhoyde": 2.134, "dorbredde": 0.813, "dor_karm": 0.09, "dagslys": 0.08,
+            "rekkverk": 0.914, "romhoyde": 2.134, "dorbredde": 0.813, "terskel": 0.013, "rampe": 1 / 12, "dor_karm": 0.09, "dagslys": 0.08,
             "trapprekkverk": 0.864, "rekkverk_trapp_fra": 0.6, "romning": {"h": 0.61, "b": 0.508, "sum": None, "areal": 0.53, "brystning": 1.118}},
 }
 SOVEROM = ("soverom", "sov", "bedroom")
@@ -130,6 +130,17 @@ class Regelkontroll:
             krav = f"fri åpning minst {round(rk['h'] * 1000)} × {round(rk['b'] * 1000)} mm" + (f", høyde + bredde minst {round(rk['sum'] * 1000)} mm" if rk["sum"] else "") + \
                 (f", minst {rk['areal']:.2f} m²".replace(".", ",") if rk["areal"] else "") + f", underkant høyst {round(rk['brystning'] * 1000)} mm over gulvet"
             legg("rom-romning", f"{len(uten_romning)} soverom mangler vindu som kan brukes til rømning ({krav})", uten_romning)
+        # universell utforming: terskelfrie dører og stigning på ramper
+        hoye = [d.GlobalId for d in self.f.by_type("IfcDoor") if float((uel.get_pset(d, "ViddeArch_Aapning") or {}).get("Terskel") or 0) > rs["terskel"] + 1e-6]
+        if hoye:
+            legg("dor-terskel", f"{len(hoye)} dører har terskel over {round(rs['terskel'] * 1000)} mm (ikke terskelfri)", hoye)
+        bratte = []
+        for r in self.f.by_type("IfcRamp"):
+            sl = (uel.get_pset(r, "Pset_RampCommon") or {}).get("RequiredSlope")
+            if sl is not None and math.tan(float(sl)) > rs["rampe"] + 1e-6:
+                bratte.append(r.GlobalId)
+        if bratte:
+            legg("rampe-stigning", f"{len(bratte)} ramper er brattere enn 1:{round(1 / rs['rampe'])}", bratte)
         return {"regelsett": rs["navn"], "funn": funn}
 
     def sett_regelsett(self, valg):

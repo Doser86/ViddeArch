@@ -8,6 +8,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { t } from "./i18n";
+import { kelvinTilRgb, lysStyrke, type Lys } from "./lysfarge";
 const inntilTekst = () => t("inntil");
 import { imperial, visLengde, enhetNavn, tolkLengde } from "./enheter";
 
@@ -19,6 +20,7 @@ export type ElementPakke = {
   akse?: [number, number, number, number]; tykkelse?: number; y0?: number; kote?: number;
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
+  lys?: Lys | null;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
   | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt";
@@ -157,6 +159,34 @@ export class Tegneflate {
   private shift = false;
   private sol!: THREE.DirectionalLight;
   private himmel!: THREE.Texture;
+  private hemi!: THREE.HemisphereLight;
+  private mot!: THREE.DirectionalLight;
+  private kveld = false;
+  private lampeLys: THREE.Light[] = [];
+  /** Kveldsvisning i 3D: dagslyset dempes og lampene i modellen lyser med sin lysstrøm og fargetemperatur. */
+  settKveld(paa: boolean) { this.kveld = paa; this.byggLampelys(); this.rendre(); }
+  private byggLampelys() {
+    for (const l of this.lampeLys) { this.scene.remove(l); if ((l as THREE.SpotLight).target) this.scene.remove((l as THREE.SpotLight).target); l.dispose(); }
+    this.lampeLys = [];
+    const k = this.kveld && this.modus === "3d";
+    this.hemi.intensity = k ? 0.06 : 0.9; this.sol.intensity = k ? 0.0 : 2.2; this.mot.intensity = k ? 0.03 : 0.45;
+    this.scene.environmentIntensity = k ? 0.05 : 0.55;
+    if (k) this.scene.background = new THREE.Color(0x0d1220); else if (this.modus === "3d") this.scene.background = this.himmel;
+    if (!k) { for (const el of this.elementer.values()) if (el.pakke.lys) el.masker.forEach((m) => { const mm = m.material as THREE.MeshStandardMaterial; if (mm && "emissive" in mm) mm.emissiveIntensity = 0; }); return; }
+    const boks = new THREE.Box3(); let n = 0;
+    for (const el of this.elementer.values()) {
+      const ly = el.pakke.lys; if (!ly || !ly.paa || !el.gruppe.visible) continue;
+      if (n >= 32) break;  // nettleseren tåler et begrenset antall lys samtidig
+      boks.setFromObject(el.gruppe); if (boks.isEmpty()) continue;
+      const c = boks.getCenter(new THREE.Vector3()); const [r, g, b] = kelvinTilRgb(ly.kelvin); const farge = new THREE.Color(r, g, b);
+      let l: THREE.Light;
+      if (ly.spredning === "rundt") { const p = new THREE.PointLight(farge, lysStyrke(ly.lumen), 0, 2); p.position.set(c.x, c.y, boks.min.z - 0.03); l = p; }
+      else { const sp = new THREE.SpotLight(farge, lysStyrke(ly.lumen) * (ly.spredning === "spot" ? 2.2 : 1.4), 0, ly.spredning === "spot" ? 0.45 : 1.1, 0.5, 2);
+        sp.position.set(c.x, c.y, boks.min.z - 0.03); sp.target.position.set(c.x, c.y, boks.min.z - 3); this.scene.add(sp.target); l = sp; }
+      this.scene.add(l); this.lampeLys.push(l); n++;
+      el.masker.forEach((m) => { const mm = m.material as THREE.MeshStandardMaterial; if (mm && "emissive" in mm) { mm.emissive = farge; mm.emissiveIntensity = 1.2; } });
+    }
+  }
   private bakke!: THREE.Mesh;
   private lagHimmel(mork: boolean) {
     const c = document.createElement("canvas"); c.width = 2; c.height = 256; const g = c.getContext("2d")!;
@@ -170,6 +200,14 @@ export class Tegneflate {
   private taake = new THREE.Fog(0xd9dcd8, 90, 380);
   private composer: EffectComposer | null = null;
   private gtao: GTAOPass | null = null;
+  private sistBevegelse = 0;
+  private finTimer: number | null = null;
+  private raskModus = false;
+  /** Ett pent bilde (skygger og AO, full oppløsning) når kameraet har stått stille en liten stund. */
+  private planleggFin() {
+    if (this.finTimer != null) clearTimeout(this.finTimer);
+    this.finTimer = window.setTimeout(() => { this.finTimer = null; this.rendre(); }, 220);
+  }
   /** Pen 3D: skygger og ambient occlusion. Kan slås av på svake maskiner. */
   pen3d = true;
 
@@ -180,6 +218,7 @@ export class Tegneflate {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;  // skyggene regnes om når modellen endres, ikke for hvert bilde
     vert.appendChild(this.renderer.domElement);
     this.merkelapp = document.createElement("div");
     this.merkelapp.className = "va-merkelapp";
@@ -196,8 +235,9 @@ export class Tegneflate {
     this.orto.lookAt(0, 0, 0);
 
     this.kontroll3d = new OrbitControls(this.perspektiv, this.renderer.domElement);
-    this.kontroll3d.enableDamping = false;
-    this.kontroll3d.addEventListener("change", () => this.rendre());
+    // mykt og flytende: demping når kameraet slippes, og rask visning (uten skyggeomregning og AO) mens det beveges
+    this.kontroll3d.enableDamping = true; this.kontroll3d.dampingFactor = 0.14;
+    this.kontroll3d.addEventListener("change", () => { this.sistBevegelse = performance.now(); this.rendre(); this.planleggFin(); });
     this.kontrollPlan = new OrbitControls(this.orto, this.renderer.domElement);
     this.kontrollPlan.enableRotate = false;
     this.kontrollPlan.screenSpacePanning = true;
@@ -214,11 +254,11 @@ export class Tegneflate {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.55;
     this.scene.environmentRotation.x = Math.PI / 2;
-    this.scene.add(new THREE.HemisphereLight(0xeef3ff, 0x8a8478, 0.9));
+    this.hemi = new THREE.HemisphereLight(0xeef3ff, 0x8a8478, 0.9); this.scene.add(this.hemi);
     this.sol = new THREE.DirectionalLight(0xfff6e8, 2.2); this.sol.position.set(30, -40, 60);
     this.sol.castShadow = true; this.sol.shadow.mapSize.set(2048, 2048); this.sol.shadow.bias = -0.0004; this.sol.shadow.normalBias = 0.02; this.sol.shadow.radius = 3;
     this.scene.add(this.sol, this.sol.target);
-    const mot = new THREE.DirectionalLight(0xdfe8ff, 0.45); mot.position.set(-30, 40, 20); this.scene.add(mot);
+    const mot = new THREE.DirectionalLight(0xdfe8ff, 0.45); mot.position.set(-30, 40, 20); this.scene.add(mot); this.mot = mot;
     // himmel og bakke i 3D (skjules i plan)
     this.himmel = this.lagHimmel(true);
     this.bakke = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1 }));
@@ -268,7 +308,12 @@ export class Tegneflate {
     this.obs.observe(vert);
     this.storrelse();
     this.settModus("plan");
-    const loop = () => { if (this.stoppet) return; if (this.skalRendre) { this.skalRendre = false; this.tegn(); } requestAnimationFrame(loop); };
+    const loop = () => {
+      if (this.stoppet) return;
+      if (this.modus === "3d" && this.kontroll3d.enabled) this.kontroll3d.update();  // demping: kameraet glir ut
+      if (this.skalRendre) { this.skalRendre = false; this.tegn(); }
+      requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   }
 
@@ -291,7 +336,7 @@ export class Tegneflate {
     this.rendre();
   }
 
-  rendre() { this.skalRendre = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); this.plasserFlateGrep(); }
+  rendre() { this.skalRendre = true; if (performance.now() - this.sistBevegelse > 200) this.renderer.shadowMap.needsUpdate = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); this.plasserFlateGrep(); }
 
   // ---------- trykk/trekk sideflatene på en valgt morph i 3D (som Push/Pull i ArchiCAD) ----------
   private flateGrep: HTMLDivElement[] = [];
@@ -540,6 +585,14 @@ export class Tegneflate {
 
   private tegn() {
     const kam = this.kamera();
+    // mens kameraet beveges i 3D: lavere oppløsning, frosne skygger og uten AO – så det går flytende også med store modeller
+    const rask = this.modus === "3d" && performance.now() - this.sistBevegelse < 200;
+    if (rask !== this.raskModus) {
+      this.raskModus = rask;
+      const pr = rask ? Math.min(1, window.devicePixelRatio) : Math.min(window.devicePixelRatio, 2);
+      if (this.renderer.getPixelRatio() !== pr) { this.renderer.setPixelRatio(pr); (this.composer as any)?.setPixelRatio?.(pr); }
+      if (!rask) this.renderer.shadowMap.needsUpdate = true;
+    }
     if (this.modus === "plan" && this.etasje) {
       this.kutt.constant = this.etasje.kote + this.kuttHoyde;
       this.renderer.clippingPlanes = [this.kutt];
@@ -564,7 +617,7 @@ export class Tegneflate {
         } catch { this.composer = null; this.pen3d = false; }
       }
       this.sol.castShadow = true;
-      this.composer ? this.composer.render() : this.renderer.render(this.scene, kam);
+      this.composer && !rask ? this.composer.render() : this.renderer.render(this.scene, kam);
     } else {
       this.sol.castShadow = this.modus === "3d";
       this.renderer.render(this.scene, kam);
@@ -596,6 +649,7 @@ export class Tegneflate {
     this.modus = m;
     this.planMaal.visible = m === "3d";
     this.scene.background = m === "3d" ? this.himmel : null;
+    if (this.kveld || this.lampeLys.length) this.byggLampelys();
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.kontroll3d.enabled = m === "3d";
     this.kontrollPlan.enabled = m === "plan";
@@ -771,6 +825,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.tilpassSkygge();
     if (this.snittboks) this.planleggSnittLokk();
     if (this.spokEtasje) this.byggSpokelse();
+    if (this.kveld) this.byggLampelys();
     this.rendre();
   }
 
@@ -874,7 +929,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const ut: { geo: THREE.BufferGeometry; mat: ElementPakke["mat"]; klasse: string }[] = [];
     for (const el of this.elementer.values()) {
       if (el.pakke.ref || /IfcSpace|IfcAnnotation|IfcOpening|IfcSite|IfcVirtualElement/.test(el.pakke.klasse)) continue;
-      ut.push({ geo: el.masker[0].geometry, mat: el.pakke.mat, klasse: el.pakke.klasse, navn: el.pakke.navn } as any);
+      ut.push({ geo: el.masker[0].geometry, mat: el.pakke.mat, klasse: el.pakke.klasse, navn: el.pakke.navn, lys: el.pakke.lys } as any);
     }
     return ut;
   }
@@ -1721,6 +1776,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
 
   private async klikk(e: PointerEvent) {
     if (e.button !== 0) return;
+    // et klikk i tegneflaten flytter tastaturet hit, så lengde/vinkel kan skrives rett etterpå (også rett etter at et felt ble endret)
+    const akt = document.activeElement as HTMLElement | null;
+    if (akt && akt !== document.body && akt.closest?.("input, textarea, select")) akt.blur();
     if (this.verktoy === "maal3d" && this.modus === "3d") {
       const p = this.treff3d(e); if (!p) return;
       if (!this.maal3dStart) this.maal3dStart = p;

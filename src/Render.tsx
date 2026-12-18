@@ -5,6 +5,7 @@
 import { feilTekst } from "./feil";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { kelvinTilRgb, lysStyrke, type Lys } from "./lysfarge";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { WebGLPathTracer, GradientEquirectTexture } from "three-gpu-pathtracer";
 import { t } from "./i18n";
@@ -172,10 +173,17 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
       const mesh = new THREE.Mesh(geo, mats.length === 1 ? mats[0] : mats);
       scene.add(mesh); meshes.push(mesh); geo.computeBoundingBox(); if (geo.boundingBox) boks.union(geo.boundingBox);
       // lamper i modellen lyser (varmhvitt, 2700 K)
-      if (/IfcLightFixture/.test(d.klasse) || /lampe|pendel|spot|taklampe/i.test(d.navn || "")) {
+      const ly = d.lys as Lys | null | undefined;
+      if ((ly && ly.paa) || (ly === undefined && (/IfcLightFixture/.test(d.klasse) || /lampe|pendel|spot|taklampe/i.test(d.navn || "")))) {
         const b = geo.boundingBox!; const c = b.getCenter(new THREE.Vector3());
-        const l = new THREE.PointLight(0xffd6a8, 6, 0, 2); l.position.set(c.x, c.y, b.min.z - 0.05); scene.add(l); lamper.push(l);
-        mats.forEach((m: any) => { if (m.emissive) { m.emissive = new THREE.Color(0xffe2b8); m.emissiveIntensity = 2; } });
+        const [rr, gg, bb] = kelvinTilRgb(ly?.kelvin ?? 2700); const farge = new THREE.Color(rr, gg, bb); const sty = lysStyrke(ly?.lumen ?? 800);
+        let l: THREE.Light;
+        if (!ly || ly.spredning === "rundt") { const p = new THREE.PointLight(farge, sty, 0, 2); p.position.set(c.x, c.y, b.min.z - 0.05); l = p; }
+        else { const sp = new THREE.SpotLight(farge, sty * (ly.spredning === "spot" ? 2.2 : 1.4), 0, ly.spredning === "spot" ? 0.45 : 1.1, 0.5, 2);
+          sp.position.set(c.x, c.y, b.min.z - 0.05); sp.target.position.set(c.x, c.y, b.min.z - 3); scene.add(sp.target); l = sp; }
+        (l as any).userData.grunn = sty / 6;
+        scene.add(l); lamper.push(l);
+        mats.forEach((m: any) => { if (m.emissive) { m.emissive = farge.clone(); m.emissiveIntensity = 2; } });
       }
     }
     if (boks.isEmpty()) boks.set(new THREE.Vector3(-5, -5, 0), new THREE.Vector3(5, 5, 3));
@@ -219,7 +227,7 @@ export default function Render({ tf }: { tf: () => Tegneflate | null }) {
     // retning: 0 = nord (+y), 90 = øst (+x)
     st.lys.position.set(m.x + R * Math.sin(a) * Math.cos(h), m.y + R * Math.cos(a) * Math.cos(h), m.z + R * Math.sin(h));
     st.lys.target.position.copy(m); st.lys.intensity = sol.styrke;
-    st.lamper.forEach((l) => { l.intensity = 6 * sol.lamper; });
+    st.lamper.forEach((l) => { l.intensity = 6 * ((l as any).userData.grunn ?? 1) * (l instanceof THREE.SpotLight ? ((l.angle < 0.6 ? 2.2 : 1.4)) : 1) * sol.lamper; });
     st.scene.environmentIntensity = sol.himmel; st.r.toneMappingExposure = sol.eksponering;
     st.pt.updateLights(); st.pt.updateEnvironment(); st.pt.reset();
   }, [sol]);

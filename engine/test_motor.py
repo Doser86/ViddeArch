@@ -479,3 +479,22 @@ assert _vk[:, 2].max() <= 3.0 + 1e-6 and _vk[:, 0].min() >= -1e-6
 M.slett([_wy])
 assert not M._kledning_for(_wy)
 print("Omramming og paneltyper ok")
+
+# Takutstyr, plater mellom bjelker, gulv på dekke, lys og UU-regler
+_e1 = M.status()["etasjer"][0]["id"]
+_tk2 = M.tak([(60, 0), (70, 0), (70, 7), (60, 7)], _e1, "saltak")[0]["id"]
+assert M.snofangere(_tk2)[0]["konsoller"] > 10
+M.skorstein([65, 2], _e1)
+assert M.stigetrinn(_tk2)[0]["trinn"] >= 3
+assert M.kassebord(_tk2)[0]["areal"] > 10
+assert set(M.takutstyr_data(M.f.by_guid(_tk2))) == {"snofanger", "stigetrinn", "kassebord"}
+_bj = [M.bjelke([80, y], [83, y], _e1, 0.048, 0.198, 0.3)[0]["id"] for y in (0, 0.6, 1.2)]
+assert M.mellom_bjelker(_bj, "plate")[0]["felt"] == 2
+assert M.mellom_bjelker(_bj, "kubbing", cc=0.9, tykkelse=0.048)[0]["antall"] >= 6
+_dk = M.dekke([(90, 0), (96, 0), (96, 5), (90, 5)], _e1)[0]["id"]
+M.gulv_paa_dekke([_dk], "Parkett eik 14")
+assert M.gulv_data(M.f.by_guid(_dk))["areal"] > 25
+M.slett([_dk])
+assert not [c for c in M.f.by_type("IfcCovering") if (uel.get_pset(c, "ViddeArch_GulvPaaDekke") or {}).get("Dekke") == _dk]
+_rk = [r for r in M.regelkontroll()["funn"]]
+print("Takutstyr, mellom bjelker, gulv ok")

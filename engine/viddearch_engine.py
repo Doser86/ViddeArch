@@ -115,6 +115,10 @@ from farger import Farger  # noqa: E402
 from arbeidstegning import Arbeidstegning  # noqa: E402
 from fylltyper import Fylltyper  # noqa: E402
 from paneltyper import Paneltyper  # noqa: E402
+from lyskilder import Lyskilder  # noqa: E402
+from takutstyr import Takutstyr  # noqa: E402
+from mellom_bjelker import MellomBjelker  # noqa: E402
+from gulv import GulvPaaDekke  # noqa: E402
 from carport import Carport  # noqa: E402
 from prosjektfil import Prosjektfil, er_prosjektfil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
@@ -126,7 +130,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.144.0"
+VERSJON = "0.145.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -149,7 +153,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -272,6 +276,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 pass
             try:
                 berort = set(berort) | self.oppdater_kledning(berort)    # panelprofilen følger veggen og åpningene
+            except Exception:
+                pass
+            try:
+                berort = set(berort) | self.oppdater_gulv(berort)        # gulvet på dekket følger dekket og veggene
             except Exception:
                 pass
             if getattr(self, "sam", None):
@@ -1324,6 +1332,17 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 
         def fn():
             berort = set()
+            # dører/vinduer som sto rett inntil en som slettes, får gerikt og omramming tilbake på den siden
+            gjenreis = []
+            if not getattr(self, "_i_naboer", False):
+                for gid in ids:
+                    try:
+                        el_ = self.f.by_guid(gid)
+                        if el_.is_a("IfcDoor") or el_.is_a("IfcWindow"):
+                            v_, m_, b_, _h, _br = self._aapning_data(el_)
+                            gjenreis += [n.GlobalId for n in self._naboaapninger(v_, m_ - b_ / 2, m_ + b_ / 2, unntak=gid) if n.GlobalId not in ids]
+                    except Exception:
+                        pass
             for gid in ids:
                 try:
                     el = self.f.by_guid(gid)
@@ -1357,6 +1376,18 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 for n in naboer:
                     self._regenerer_vegg(n)
                     berort.add(n.GlobalId)
+            if gjenreis:
+                self._i_naboer = True
+                try:
+                    for g in dict.fromkeys(gjenreis):
+                        try:
+                            r2 = self.endre_aapning(g)
+                            if isinstance(r2, tuple):
+                                berort |= set(r2[1])
+                        except Exception:
+                            pass
+                finally:
+                    self._i_naboer = False
             return {"slettet": list(ids)}, berort
         return self.kjor(fn)
 
@@ -1477,6 +1508,9 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "etasje": beh.Name if beh else None, "lag": lag, "ifcLag": self.lag_av(el), "psets": psets,
             "parametrisk": False,
         }
+        ut["lys"] = self.lys_data(el)
+        if el.is_a("IfcSlab"):
+            ut["gulvPaa"] = self.gulv_data(el)
         if el.is_a("IfcWall"):
             ut["kledning"] = self.kledning_data(el)
             a = self._vegg_akse(el)
@@ -1498,6 +1532,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             ut["solceller"] = self.solcelle_data(el)
             ut["attikk"] = self.attikk_data(el)
             ut["kantbord"] = self.kantbord_data(el)
+            ut["takutstyr"] = self.takutstyr_data(el)
         if el.is_a("IfcPipeSegment") and uel.get_pset(el, "ViddeArch_Takrenne"):
             ut["takrennedel"] = True
         if el.is_a("IfcChimney"):
@@ -1682,7 +1717,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "altSkjult": self.skjult_alternativ(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el), "operator": (getattr(el, "ObjectType", None) or "") == "OPERATOR", "aapningsbredde": (self.tilm(el.OverallWidth) if el.is_a() in ("IfcDoor", "IfcWindow") and getattr(el, "OverallWidth", None) else None),
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "altSkjult": self.skjult_alternativ(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el), "operator": (getattr(el, "ObjectType", None) or "") == "OPERATOR", "lys": self.lys_data(el), "aapningsbredde": (self.tilm(el.OverallWidth) if el.is_a() in ("IfcDoor", "IfcWindow") and getattr(el, "OverallWidth", None) else None),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1920,6 +1955,14 @@ KOMMANDOER = {
     "fylltyper": lambda a: M.fylltyper(),
     "settFylltyper": lambda a: {**M.sett_fylltyper(a.get("egne")), "status": M.status()},
     "paneltyper": lambda a: {"typer": M.paneltyper()},
+    "gulvtyper": lambda a: {"typer": M.gulvtyper()},
+    "gulvPaaDekke": lambda a: med_geometri(M.gulv_paa_dekke(a["ids"], a.get("gulv", "Parkett eik 14"), a.get("mellomVegger", True))),
+    "mellomBjelker": lambda a: med_geometri(M.mellom_bjelker(a["ids"], a.get("art", "plate"), a.get("plassering", "topp"), a.get("tykkelse", 0.022), a.get("cc", 0.6), a.get("materiale"))),
+    "snofangere": lambda a: med_geometri(M.snofangere(a["id"], a.get("avstand", 0.6), a.get("rader", 1), a.get("cc", 0.9), a.get("kanter"))),
+    "stigetrinn": lambda a: med_geometri(M.stigetrinn(a["id"], a.get("pipe"), a.get("cc", 0.4), a.get("plattform", True))),
+    "kassebord": lambda a: med_geometri(M.kassebord(a["id"], a.get("tykkelse", 0.019), a.get("gavler", True))),
+    "fjernTakutstyr": lambda a: med_geometri(M.fjern_takutstyr(a["id"], a["art"])),
+    "settLys": lambda a: med_geometri(M.sett_lys(a["ids"], a.get("lumen"), a.get("kelvin"), a.get("paa"), a.get("spredning"))),
     "settPaneltype": lambda a: med_geometri(M.sett_paneltype(a["ids"], a.get("type") or "")),
     "takrenner": lambda a: med_geometri(M.takrenner(a["id"], a.get("diameter", 0.125), a.get("nedlop", 0.075), a.get("bunn"))),
     "fjernTakrenner": lambda a: med_geometri(M.fjern_takrenner(a["id"])),
@@ -2181,7 +2224,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
+_ENDRER = ("gulvPaaDekke", "mellomBjelker", "snofangere", "stigetrinn", "kassebord", "fjernTakutstyr", "settLys", "settPaneltype", "settFylltyper", "settTegningsnivaa", "garderoberad", "innredning", "endreInnredning", "settFarge", "settDesignalternativer", "velgDesignalternativ", "leggIDesignalternativ", "settKameraer", "settMasterark", "settLayoutMaster", "hentAttributter", "settLinjetyper", "settLinjetype", "settTekststiler", "settTekststil", "visningsrekkefolge", "carport", "kjokkenrad", "kantbord", "fjernKantbord", "sjakt", "attikk", "fjernAttikk", "balkong", "fundament", "trapperekkverk", "fjernTrapperekkverk", "solceller", "fjernSolceller", "skorstein", "endreSkorstein", "takrenner", "fjernTakrenner", "settHoyder", "aksesystem", "settEnhetssystem", "trekkFra", "fjernOperasjoner", "snittFormer", "slaaSammen", "endreSkall", "veggende", "settEgenEgenskap", "endreSkraaVegg", "endreGlassfasade", "sproyte", "forlengLinje", "eksploder", "endreKantradius", "skaler", "endreFall", "lagreKompleksProfil", "slettKompleksProfil", "kompleksElement", "byttKompleksProfil", "endreType", "endreParamtype", "endreMorph", "tilMorph", "forskyvOmriss", "endreBueradius", "endreTakopplett", "endreUtsparing", "byttGjennomgaende", "endreMaal", "bjelkehull", "hjornevindu", "slettArbeidsark", "trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "snuAapning", "hjornekasser", "fjernHjornekasser", "etasjeoppsett", "terrengflate", "settTerrengpunkter", "endreTerrengflate", "endreVegetasjon", "automaalUtvendig", "automaalInnvendig", "endreOmriss", "forskyvKant", "bueKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 
