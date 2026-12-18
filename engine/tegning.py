@@ -368,7 +368,7 @@ class Tegning:
         kote = self.etasje_kote(e)
         grense = kote + 1.2
         deler = [el for el in uel.get_decomposition(e) if el.is_a() in ("IfcSlab", "IfcCovering", "IfcStair", "IfcStairFlight", "IfcRamp", "IfcRampFlight", "IfcFooting")
-                 and getattr(el, "Representation", None) and not (el.is_a("IfcCovering") and getattr(el, "PredefinedType", "") == "CEILING")]
+                 and getattr(el, "Representation", None) and not (el.is_a("IfcCovering") and uel.get_predefined_type(el) == "CEILING")]
         deler += [el for el in self.f.by_type("IfcGeographicElement") if getattr(el, "Representation", None)]
         best = None
         for _id, (_k, v, f, *_r) in self._nett(deler).items():
@@ -730,7 +730,7 @@ class Tegning:
             if not kutt and not klipp:
                 # gesims og møne: høyeste vegg og høyeste tak, til høyre for fasaden
                 zv = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith("IfcWall")]
-                zt = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and (kl.startswith("IfcRoof") or (kl == "IfcSlab" and getattr(el, "PredefinedType", "") == "ROOF"))]
+                zt = [float(v[:, 2].max()) for _, (kl, v, f, el) in nett.items() if len(f) and (kl.startswith("IfcRoof") or (kl == "IfcSlab" and uel.get_predefined_type(el) == "ROOF"))]
                 merker = []
                 if zv:
                     merker.append(("Gesims", max(zv)))
@@ -772,10 +772,10 @@ class Tegning:
             x0, y0, x1, y1 = g.bounds
             if el.is_a("IfcCovering"):
                 over.append((x0, x1, y0, "himling"))
-            elif el.is_a("IfcSlab") and getattr(el, "PredefinedType", "") != "ROOF":
+            elif el.is_a("IfcSlab") and uel.get_predefined_type(el) != "ROOF":
                 gulv.append((x0, x1, y1))
                 over.append((x0, x1, y0, "dekke"))
-            elif el.is_a("IfcRoof") or (el.is_a("IfcSlab") and getattr(el, "PredefinedType", "") == "ROOF"):
+            elif el.is_a("IfcRoof") or (el.is_a("IfcSlab") and uel.get_predefined_type(el) == "ROOF"):
                 # takvinkel fra kuttets øvre kant: lengste skrå kant
                 beste = None
                 c = list(g.exterior.coords)
@@ -834,7 +834,7 @@ class Tegning:
             tot = sum(t for _, t, _ in lag) or (y1 - y0)
             skal = (y1 - y0) / tot  # skrå tak: kuttet kan være tykkere enn sjiktene
             himling = el.is_a("IfcCovering")
-            tak = el.is_a("IfcRoof") or getattr(el, "PredefinedType", "") == "ROOF"
+            tak = el.is_a("IfcRoof") or uel.get_predefined_type(el) == "ROOF"
             # bærende sjikt = sjiktet med høyest skjæringsprioritet (betong, bjelkelag, hulldekke …)
             def pri(m):
                 try:

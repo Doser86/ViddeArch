@@ -200,7 +200,7 @@ class Profiler:
             berort = {el.GlobalId}
             try:
                 for cov in self.f.by_type("IfcCovering"):
-                    if getattr(cov, "PredefinedType", "") == "CEILING":
+                    if uel.get_predefined_type(cov) == "CEILING":
                         berort |= self._kutt_rundt_soyler(cov, [el])
             except Exception:
                 pass

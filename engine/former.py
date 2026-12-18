@@ -175,7 +175,7 @@ class Former:
     # ---------- terreng ----------
     def _terreng(self):
         for el in self.f.by_type("IfcGeographicElement"):
-            if (getattr(el, "PredefinedType", None) or "") == "TERRAIN" or (el.Name or "").startswith("Terreng"):
+            if (uel.get_predefined_type(el) or "") == "TERRAIN" or (el.Name or "").startswith("Terreng"):
                 return el
         return None
 

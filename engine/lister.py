@@ -113,10 +113,10 @@ class Lister:
             return "222"
         if k == "IfcBeam":
             return "223"
-        if k == "IfcRoof" or (k == "IfcSlab" and getattr(el, "PredefinedType", None) == "ROOF"):
+        if k == "IfcRoof" or (k == "IfcSlab" and uel.get_predefined_type(el) == "ROOF"):
             return "26"
         if k == "IfcSlab":
-            pt = getattr(el, "PredefinedType", None)
+            pt = uel.get_predefined_type(el)
             return "252" if pt == "BASESLAB" else ("251" if pt in ("FLOOR", None, "NOTDEFINED") else None)
         if k in ("IfcStair", "IfcStairFlight", "IfcRamp", "IfcRailing"):
             return "28"
@@ -298,7 +298,7 @@ class Lister:
             et = self.etasje(e["id"])
             flater = []
             for el in uel.get_decomposition(et):
-                if el.is_a("IfcSlab") and getattr(el, "PredefinedType", None) != "ROOF":
+                if el.is_a("IfcSlab") and uel.get_predefined_type(el) != "ROOF":
                     mh = self._mesh(el)
                     if not mh:
                         continue

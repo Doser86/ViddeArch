@@ -45,6 +45,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
 ## Feil funnet underveis
+- ✓ (0.27.0) Når en del fikk en type, ble delens egen PredefinedType tom (IfcOpenShell flytter den til typen). Programmet leste bare delens egen verdi, så himlinger havnet på laget A-Dekke, søyler laget etter himlingen fikk ikke hull, og gulv på grunn ble ikke med i energiberegningen. Nå leses typen riktig overalt (20 steder).
 - ✓ (0.25.0) Vegger under taket gikk opp gjennom taket, og gavlene var åpne. Nå føres veggene under taket automatisk opp til undersiden av taket (også vegger som tegnes etterpå).
 - ✓ (0.26.0) Himlingen får hull rundt søyler automatisk (uansett hva som tegnes først).
 - ✓ (0.26.0) Dekke tegnet ut til fasaden: veilederen varsler og trekker dekket inn til innsiden av veggene med ett klikk; veggene under går da opp til etasjen over igjen.

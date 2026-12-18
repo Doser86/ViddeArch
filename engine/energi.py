@@ -66,7 +66,7 @@ class Energi:
             m, _ = self.mengde(t)
             legg(t, "Tak", m.get("arealNetto", 0), self._uverdi(t))
         for s in self.alle("IfcSlab"):
-            pt = getattr(s, "PredefinedType", None)
+            pt = uel.get_predefined_type(s)
             if pt == "ROOF":
                 m, _ = self.mengde(s)
                 legg(s, "Tak", m.get("arealNetto", 0), self._uverdi(s))
@@ -148,7 +148,7 @@ class Energi:
             x.append(f'<Surface id="w_{w.GlobalId}" surfaceType="ExteriorWall"><Name>{escape(w.Name or "Yttervegg")}</Name>'
                      f'<RectangularGeometry><Azimuth>{_retning(nx, ny)[1]:.1f}</Azimuth><Tilt>90</Tilt><Width>{L:.3f}</Width><Height>{H:.3f}</Height></RectangularGeometry>'
                      + poly(pts) + "".join(ap) + (f'<U-value unit="WPerSquareMeterK">{u}</U-value>' if u else "") + "</Surface>")
-        for el, typ in [(t, "Roof") for t in self.alle("IfcRoof")] + [(s, "SlabOnGrade") for s in self.alle("IfcSlab") if getattr(s, "PredefinedType", None) == "BASESLAB"]:
+        for el, typ in [(t, "Roof") for t in self.alle("IfcRoof")] + [(s, "SlabOnGrade") for s in self.alle("IfcSlab") if uel.get_predefined_type(s) == "BASESLAB"]:
             mh = self._mesh(el)
             if not mh:
                 continue

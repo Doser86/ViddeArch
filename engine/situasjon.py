@@ -77,7 +77,7 @@ class Situasjon:
         except Exception:
             tz = 0.0
         topp = tz
-        for el in list(self.alle("IfcWall")) + list(self.alle("IfcRoof")) + [x for x in self.alle("IfcSlab") if getattr(x, "PredefinedType", "") == "ROOF"]:
+        for el in list(self.alle("IfcWall")) + list(self.alle("IfcRoof")) + [x for x in self.alle("IfcSlab") if uel.get_predefined_type(x) == "ROOF"]:
             mh = self._mesh(el)
             if mh:
                 topp = max(topp, float(mh[0][:, 2].max()))

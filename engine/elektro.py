@@ -33,7 +33,7 @@ class Elektro:
         if d.get("Symbol"):
             return d["Symbol"]
         k = el.is_a()
-        pt = getattr(el, "PredefinedType", None) or ""
+        pt = uel.get_predefined_type(el) or ""
         if k == "IfcOutlet":
             return "datauttak" if pt in ("DATAOUTLET", "COMMUNICATIONSOUTLET", "TELEPHONEOUTLET") else "stikkontakt"
         if k == "IfcSwitchingDevice":

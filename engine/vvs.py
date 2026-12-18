@@ -46,7 +46,7 @@ class VVS:
         for s in self.alle("IfcSystem" if ifc2x3 else "IfcDistributionSystem"):
             if s.is_a("IfcDistributionCircuit") or (ifc2x3 and uel.get_pset(s, "ViddeArch_Kurs")):
                 continue
-            ut.append({"id": s.GlobalId, "navn": s.Name or "", "type": getattr(s, "PredefinedType", None) or ""})
+            ut.append({"id": s.GlobalId, "navn": s.Name or "", "type": uel.get_predefined_type(s) or ""})
         return {"systemer": ut, "standard": list(SYSTEMER.keys())}
 
     def _vvs_klasse(self, ifc4, objekttype):

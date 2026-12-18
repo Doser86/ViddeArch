@@ -64,7 +64,7 @@ from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 
-VERSJON = "0.26.0"
+VERSJON = "0.27.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -351,7 +351,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 ut.append({"id": t.GlobalId, "klasse": {"IfcDoorStyle": "IfcDoorType", "IfcWindowStyle": "IfcWindowType"}.get(klasse, klasse),
                            "navn": t.Name or "", "tykkelse": self.type_tykkelse(t), "gruppe": d.get("Gruppe") or "", "lag": lag,
                            "bredde": d.get("Bredde"), "hoyde": d.get("Hoyde"), "brystning": d.get("Brystning"),
-                           "slag": getattr(t, "OperationType", None), "type": getattr(t, "PredefinedType", None)})
+                           "slag": getattr(t, "OperationType", None), "type": uel.get_predefined_type(t)})
         return ut
 
     def _mat_farge(self, m):

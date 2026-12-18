@@ -38,9 +38,9 @@ def standardlag_for(el):
             ute = bool(t and any(o in (t.Name or "").lower() for o in ("ytter", "exterior", "external", "außen", "zewn")))
         return "A-Vegg ytter" if ute else "A-Vegg inner"
     if k == "IfcCovering":
-        return "A-Himling" if getattr(el, "PredefinedType", "") == "CEILING" else "A-Dekke"
+        return "A-Himling" if uel.get_predefined_type(el) == "CEILING" else "A-Dekke"
     if k == "IfcSlab":
-        return "A-Tak" if getattr(el, "PredefinedType", "") == "ROOF" else "A-Dekke"
+        return "A-Tak" if uel.get_predefined_type(el) == "ROOF" else "A-Dekke"
     if k == "IfcRoof":
         return "A-Tak"
     if k in ("IfcDoor", "IfcWindow", "IfcCurtainWall", "IfcPlate"):

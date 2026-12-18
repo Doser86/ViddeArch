@@ -47,7 +47,7 @@ class Skjoter:
         """Senker veggtoppen til underkant dekke der et dekke ligger over veggen og veggen ellers ville gått inn i dekket.
         Returnerer settet med endrede vegger."""
         vegger = list(vegger) if vegger is not None else list(self.f.by_type("IfcWall"))
-        dekker = list(dekker) if dekker is not None else [s for s in self.f.by_type("IfcSlab") if getattr(s, "PredefinedType", "") != "ROOF"]
+        dekker = list(dekker) if dekker is not None else [s for s in self.f.by_type("IfcSlab") if uel.get_predefined_type(s) != "ROOF"]
         dinfo = [(s, self._dekke_info(s)) for s in dekker]
         dinfo = [(s, i) for s, i in dinfo if i is not None]
         endret = set()
@@ -178,7 +178,7 @@ class DekkeKant:
         """Dekker som går ut i fasadeveggene (synes som et bånd utvendig): [(dekke-id)]."""
         ut = []
         for s in self.f.by_type("IfcSlab"):
-            if getattr(s, "PredefinedType", "") in ("ROOF", "BASESLAB"):
+            if uel.get_predefined_type(s) in ("ROOF", "BASESLAB"):
                 continue
             vegger, poly = self._vegger_ved_dekke(s)
             for w, fot in vegger:
