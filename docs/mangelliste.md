@@ -332,3 +332,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.169.0) Sperrer i vinkelhus (L-formet valmtak og saltak): parallelle takflater i ulik høyde blandes ikke lenger sammen (før manglet sperrene på to av flatene), kilerennesperre der flatene møtes innover, og møne/grad skilles fra kilerenne ved å se om naboflaten ligger over eller under.
 - ✓ (0.170.0) Regelkontroll for bjelkespenn: bjelkelag med lengre spenn enn ca. 20 × bjelkehøyden (c/c 600, justert for annen c/c) varsles – tommelfingerregel, kontroller med spenntabell eller statiker.
 - ✓ (0.171.0) Sløyfer og lekter kommer automatisk på nye tak med lektesjikt, med lekteavstand etter tekkingen (takstein 350, skifer 300, stålplater/shingel 600). Fjernes de, kommer de ikke tilbake av seg selv.
+- ✓ (0.172.0) Elementtegninger for alle vegger i én PDF (Dokument → Elementtegninger for alle vegger): én side per vegg med stenderverk, nummerert V1, V2 … etter etasje og plassering.

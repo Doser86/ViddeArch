@@ -789,3 +789,6 @@ _at = M.lag_med_type(lambda: M.tak([(1600, 0), (1608, 0), (1608, 6), (1600, 6)],
 _ld = M.lekter_data(M.f.by_guid(_at))
 assert _ld and abs(_ld["cc"] - 0.6) < 1e-6, _ld
 print("Automatiske lekter ok")
+_alle = M.elementtegninger()["sider"]
+assert len(_alle) >= 4 and _alle[0]["nr"] == "V1" and "V1 – " in _alle[0]["svg"]
+print("Alle elementtegninger ok")

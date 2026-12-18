@@ -12,7 +12,28 @@ SKALAER = (10, 15, 20, 25, 50, 100)
 
 
 class Elementtegning:
-    def elementtegning(self, vegg_id):
+    def elementtegninger(self):
+        """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""
+        vegger = []
+        for w in self.f.by_type("IfcWall"):
+            if self._stenderverk_for(w):
+                a = self._vegg_akse(w)
+                beh = self._beholder(w)
+                kote = float(a[0][2]) if a else 0.0
+                vegger.append((round(kote, 2), round(float(a[0][1]), 2) if a else 0, round(float(a[0][0]), 2) if a else 0, w))
+        vegger.sort(key=lambda x: x[:3])
+        ut = []
+        for i, (_k, _y, _x, w) in enumerate(vegger, 1):
+            try:
+                r = self.elementtegning(w.GlobalId, f"V{i}")
+                ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": f"V{i}", "id": w.GlobalId})
+            except ValueError:
+                pass
+        if not ut:
+            raise ValueError("Ingen vegger har stenderverk")
+        return {"sider": ut}
+
+    def elementtegning(self, vegg_id, nr=None):
         w = self.f.by_guid(vegg_id)
         if not w.is_a("IfcWall"):
             raise ValueError("Velg en vegg")
@@ -57,7 +78,7 @@ class Elementtegning:
         ut.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{ARK_W}mm" height="{ARK_H}mm" viewBox="0 0 {ARK_W} {ARK_H}" font-family="Inter, Arial, sans-serif">')
         ut.append(f'<rect x="0" y="0" width="{ARK_W}" height="{ARK_H}" fill="#fff"/>')
         ut.append(f'<rect x="8" y="8" width="{ARK_W - 16}" height="{ARK_H - 16}" fill="none" stroke="#000" stroke-width="0.5"/>')
-        navn = escape(w.Name or "Vegg")
+        navn = escape((f"{nr} – " if nr else "") + (w.Name or "Vegg"))
         ut.append(f'<text x="14" y="18" font-size="5" font-weight="600">Elementtegning – {navn}</text>')
         ut.append(f'<text x="14" y="24" font-size="3">Stenderverk i oppriss · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>')
         # åpninger (stiplet)
