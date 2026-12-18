@@ -232,7 +232,13 @@ class Del2:
             self._pset(el, "ViddeArch_Tak", {"Taktype": taktype, "Vinkel": float(vinkel), "Tykkelse": float(tykkelse), "Utstikk": float(utstikk),
                                               "Omriss": ";".join(f"{x:.4f},{y:.4f}" for x, y in punkter), "Fot": float(z0 - kote),
                                               "Gavler": ",".join(str(int(i)) for i in sorted(set(gavler or [])))})
-            return {"id": el.GlobalId}, {el.GlobalId}
+            berort = {el.GlobalId}
+            # veggene under taket føres opp til undersiden av taket (gavler fylles, ingen vegg stikker gjennom taket)
+            try:
+                berort |= self._vegger_til_taket(el)
+            except Exception:
+                pass
+            return {"id": el.GlobalId}, berort
         return self.kjor(fn)
 
     # ---------- trapp ----------
@@ -546,6 +552,30 @@ class TakTilpasning:
             nokkel = (round(n[0], 3), round(n[1], 3), round(n[2], 3), round(d, 2))
             plan.setdefault(nokkel, (v[a].copy(), -n))
         return list(plan.values()), float(v[:, 2].max())
+
+    def _vegger_under_tak(self, tak):
+        """Vegger i takets etasje (og etasjen under når taket står lavt) som ligger innenfor takets omriss."""
+        from shapely.geometry import Polygon
+        d = self.tak_data(tak) if hasattr(self, "tak_data") else None
+        if not d:
+            return []
+        omr = Polygon(d["punkter"]).buffer(float(d.get("utstikk") or 0) + 0.05, join_style=2)
+        beh = uel.get_container(tak)
+        ut = []
+        for w in self.f.by_type("IfcWall"):
+            if uel.get_container(w) != beh:
+                continue
+            fot = self._vegg_fot(w) if hasattr(self, "_vegg_fot") else None
+            if fot is not None and fot.area > 0 and fot.intersection(omr).area > 0.9 * fot.area:
+                ut.append(w)
+        return ut
+
+    def _vegger_til_taket(self, tak):
+        vegger = self._vegger_under_tak(tak)
+        if not vegger:
+            return set()
+        res = self.tilpass_til_tak([w.GlobalId for w in vegger], tak.GlobalId)
+        return set(res[1]) if isinstance(res, tuple) else set()
 
     def tilpass_til_tak(self, vegg_ids, tak_id):
         import ifcopenshell.util.placement as upl

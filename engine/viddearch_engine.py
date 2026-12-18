@@ -64,7 +64,7 @@ from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
 from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull  # noqa: E402
 
-VERSJON = "0.24.0"
+VERSJON = "0.25.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -484,6 +484,14 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             berort = {v.GlobalId}
             berort |= self._koble_hjorner(v)
             berort |= self.tilpass_vegger_til_dekker([v])
+            # står veggen under et tak i samme etasje, føres den opp til taket
+            for tak in self.f.by_type("IfcRoof"):
+                try:
+                    if uel.get_container(tak) == self._beholder(v) and v in self._vegger_under_tak(tak):
+                        res = self.tilpass_til_tak([v.GlobalId], tak.GlobalId)
+                        berort |= set(res[1]) if isinstance(res, tuple) else set()
+                except Exception:
+                    pass
             return {"id": v.GlobalId}, berort
         return self.kjor(fn)
 
