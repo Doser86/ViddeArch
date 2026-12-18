@@ -831,3 +831,8 @@ assert _rpl["svg"].startswith("<svg") and "Bjelkelagsplan" in _rpl["svg"]
 print("Rammeplan ok")
 assert M.bygg_rammeverk_paa_nytt()[0]["bygget"] >= 5
 print("Bygg på nytt ok")
+# lange sperrer varsles (tak 14 m dypt, 48×223 sperrer)
+_lt = M.lag_med_type(lambda: M.tak([(1700, 0), (1712, 0), (1712, 14), (1700, 14)], M.status()["etasjer"][0]["id"], "saltak", 40, 0.35), "tak", "Saltak, takstein, sperretak 223")
+_lt = _lt[0]["id"] if isinstance(_lt, tuple) else _lt["id"]
+assert [x for x in M.regelkontroll()["funn"] if x["id"] == "sperre-spenn" and _lt in x["ids"]], "lange sperrer skal varsles"
+print("Sperrespenn ok")

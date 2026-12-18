@@ -2511,6 +2511,7 @@ const O: Record<string, [string, string, string]> = {
   "Delen har ikke bjelkelag eller sperrer": ["The element has no joists or rafters", "Das Bauteil hat keine Balkenlage oder Sparren", "Element nie ma belek ani krokwi"],
   "Bygg alt trevirke på nytt": ["Rebuild all timber framing", "Gesamtes Holzwerk neu erstellen", "Przebuduj całą konstrukcję drewnianą"],
   "{0} deler med trevirke er bygget på nytt.": ["{0} elements with framing were rebuilt.", "{0} Bauteile mit Holzwerk wurden neu erstellt.", "Przebudowano {0} elementów z konstrukcją."],
+  "{0} tak har lengre sperrer enn vanlig for dimensjonen (ca. 22 × sperrehøyden ved c/c 600) – kontroller med spenntabell, snølast eller statiker": ["{0} roofs have longer rafters than usual for the size (about 22 × rafter depth at 600 centres) – check with a span table, snow load or structural engineer", "{0} Dächer haben längere Sparren als üblich für den Querschnitt (ca. 22 × Sparrenhöhe bei 600 Achsabstand) – mit Spanntabelle, Schneelast oder Statiker prüfen", "{0} dachów ma krokwie dłuższe niż zwykle dla przekroju (ok. 22 × wysokość krokwi przy rozstawie 600) – sprawdź w tabeli rozpiętości, obciążenie śniegiem lub u konstruktora"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

@@ -185,6 +185,28 @@ class Regelkontroll:
                             spenn = max(spenn, self.tilm(q))
             if spenn > maks + 0.05:
                 lange.append(d["Dekke"])
+        # sperrer: lange sperrer for dimensjonen (tommelfingerregel: skrå lengde ≈ 22 × sperrehøyden ved c/c 600)
+        lange_s = []
+        for a in self.f.by_type("IfcElementAssembly"):
+            d = uel.get_pset(a, "ViddeArch_Sperrer") or {}
+            if not d.get("Tak") or "Sperrer" not in d:
+                continue
+            try:
+                h = float(str(d.get("Dimensjon", "")).split("×")[1]) / 1000
+            except Exception:
+                continue
+            maks = 22 * h * (0.6 / float(d.get("Cc") or 0.6)) ** 0.33
+            lengst = 0.0
+            for rel in getattr(a, "IsDecomposedBy", []) or []:
+                for m in rel.RelatedObjects:
+                    if m.Name == "Sperre":
+                        q = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
+                        if q:
+                            lengst = max(lengst, self.tilm(q))
+            if lengst > maks + 0.05:
+                lange_s.append(d["Tak"])
+        if lange_s:
+            legg("sperre-spenn", f"{len(lange_s)} tak har lengre sperrer enn vanlig for dimensjonen (ca. 22 × sperrehøyden ved c/c 600) – kontroller med spenntabell, snølast eller statiker", lange_s)
         if lange:
             legg("bjelke-spenn", f"{len(lange)} bjelkelag har lengre spenn enn vanlig for dimensjonen (ca. 20 × bjelkehøyden ved c/c 600) – kontroller med spenntabell eller statiker", lange)
         return {"regelsett": rs["navn"], "funn": funn}

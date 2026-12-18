@@ -342,3 +342,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.178.0) Bjelkelag: «Snu spennretningen» i egenskapene til dekket – bjelkene kan gå den lange veien når de skal ligge på andre opplegg. Valget huskes når dekket endres.
 - ✓ (0.179.0) Bjelkelagsplan og sperreplan (PDF fra egenskapene til dekket eller taket): delene sett ovenfra i passende målestokk med målkjede mellom bjelkene/sperrene, vekslinger og grader markert, himlingslekter stiplet, og kappliste.
 - ✓ (0.180.0) Vis → Bygg alt trevirke på nytt (stenderverk, bjelkelag, sperrer, takstoler og lekter i hele prosjektet, ett angresteg). Gradsperrer (dobbel bredde) og mønebord får riktig dimensjon i kapplista.
+- ✓ (0.181.0) Regelkontrollen varsler lange sperrer for dimensjonen (tommelfingerregel ca. 22 × sperrehøyden ved c/c 600), på fire språk.
