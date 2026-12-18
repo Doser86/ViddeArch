@@ -286,6 +286,8 @@ class Tegning:
         # Dørsymboler (slagbue og dørblad) – bare når modellen sier hvilken vei døren slår
         for d in [x for x in elementer if x.is_a("IfcDoor")]:
             prim += [{**q, "el": d.GlobalId} for q in self._dorsymbol(d)]
+        if getattr(self, "_arbeid_naa", False) and not uten_anno:
+            prim += self._aapningsmerker(elementer, getattr(self, "_skala_naa", 100))
         prim += self._hull_plan(elementer)
         try:
             prim += self._utsparing_plan(elementer, zc)
@@ -919,6 +921,11 @@ class Tegning:
         if kutt:
             prim += self._sjiktkoter(kuttfelt, alle_sjikt=getattr(self, "_koter_alle_sjikt", False))
             prim += self._fri_hoyde_og_takvinkel(kuttfelt, o, u)
+            if getattr(self, "_arbeid_naa", False) and not klipp:
+                try:
+                    prim += self._oppbyggingsetiketter(kuttfelt, getattr(self, "_skala_naa", 100))
+                except Exception:
+                    pass
         for poly, klasse, el in kuttfelt:
             sj = self._sjikt_prim(el, poly, lambda q: o + u * q[0] + np.array([0.0, 0.0, q[1]]), el.GlobalId) if sjikt else None
             if sj:
@@ -979,7 +986,7 @@ class Tegning:
                     prim.append({"t": "linje", "a": (xh + 0.6, z), "b": (xh + 2.5, z), "lag": "maal"})
                     prim.append({"t": "kotemerke", "p": (xh + 2.0, z), "lag": "maal"})
                     prim.append({"t": "tekst", "p": (xh + 2.6, z), "tekst": tekst, "h": 2.5, "lag": "maal", "anker": "start", "dy": -1.0})
-            if not klipp and self.markorinnstillinger().get("hoydemaal"):
+            if not klipp and (self.markorinnstillinger().get("hoydemaal") or getattr(self, "_arbeid_naa", False)):
                 prim += self._hoydemaalkjede(nett, dyp, tilvis, kutt, x0, tz)
             for rn in pinfo.get("referansenivaer") or []:
                 y = float(rn["z"])
@@ -1658,7 +1665,9 @@ class Tegning:
     def _tegn_def(self, def_):
         # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert, forenklet fyll i 1:100 og 1:200 (som ArchiCAD sin modellvisning)
         sj = def_.get("sjikt", "auto")
-        sjikt = sj is True or sj == "alltid" or (sj == "auto" and float(def_.get("skala") or 100) <= 50)
+        self._arbeid_naa = self._arbeid(def_)
+        # arbeidstegninger viser alltid oppbyggingen med sjikt og skravur, også i 1:100
+        sjikt = sj is True or sj == "alltid" or (sj == "auto" and (float(def_.get("skala") or 100) <= 50 or self._arbeid_naa))
         # koter på alle sjikt: «auto» = i detaljsnitt (1:20 og mer detaljert), ellers bare OK ferdig gulv og OK dekke
         self._skala_naa = float(def_.get("skala") or 100)
         self._konstruksjon = "kjerne" if def_.get("konstruksjon") == "kjerne" else "hele"
@@ -1803,7 +1812,7 @@ class Tegning:
             elif p["t"] == "sirkel" and p.get("stiplet"):
                 ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}" stroke-dasharray="1.6 1"/>')
             elif p["t"] == "sirkel":
-                ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="none" stroke="{farge}" stroke-width="{w}"/>')
+                ut.append(f'<circle cx="{X(p["p"][0]):.3f}" cy="{Y(p["p"][1]):.3f}" r="{p["r"] * k:.3f}" fill="{farge if p.get("fylt") else "none"}" stroke="{farge}" stroke-width="{w}"/>')
             elif p["t"] == "bue":
                 r = p["r"] * k
                 a0, a1 = math.radians(p["fra"]), math.radians(p["til"])

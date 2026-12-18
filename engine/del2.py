@@ -516,6 +516,9 @@ class Del2:
 
     # ---------- objekter ----------
     def objekt(self, navn, punkt, etasje_id, vinkel=0.0):
+        from innredning import BIBLIOTEK_INNREDNING
+        if navn in BIBLIOTEK_INNREDNING and hasattr(self, "innredning_fra_bibliotek"):
+            return self.innredning_fra_bibliotek(navn, punkt, etasje_id, vinkel)  # ekte skap, toalett, dusj … med fronter og detaljer
         if navn not in BIBLIOTEK:
             raise ValueError("Ukjent objekt")
         klasse, ptype, bokser, farge = BIBLIOTEK[navn]

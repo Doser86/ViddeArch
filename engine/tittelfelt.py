@@ -72,6 +72,10 @@ class Tittelfelt:
             return {"aktiv": aktiv}, set()
         return self.kjor(fn)[0]
 
+    def sett_tittelfeltmaler_uten_historikk(self, egne, aktiv):
+        p = self.f.by_type("IfcProject")[0]
+        self._pset(p, "ViddeArch_Tittelfelt", {"Maler": json.dumps(egne, ensure_ascii=False), "Aktiv": aktiv})
+
     @staticmethod
     def _sjekk_mal(m):
         if not m.get("navn"):

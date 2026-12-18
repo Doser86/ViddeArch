@@ -69,6 +69,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "objekt", navn: "Objekt", tast: "O", ikon: "M4 14h16v4H4z M6 14V9h12v5 M6 18v2 M18 18v2", gruppe: 1 },
   { id: "carport", navn: "Carport og pergola", tast: "", ikon: "M3 9l9-4 9 4 M5 9v11 M19 9v11 M5 11h14", gruppe: 1 },
   { id: "kjokken", navn: "Kjøkkenrad", tast: "", ikon: "M3 10h18v9H3z M3 13h18 M9 13v6 M15 13v6 M4 4h16v4H4z", gruppe: 1 },
+  { id: "garderobe", navn: "Garderobe", tast: "", ikon: "M4 3h16v18H4z M12 3v18 M10 11v3 M14 11v3", gruppe: 1 },
   { id: "takopplett", navn: "Takopplett", tast: "", ikon: "M2 19L12 7l10 12 M8 15v-4l3-3 3 3v4z", gruppe: 1 },
   { id: "takvindu", navn: "Takvindu", tast: "", ikon: "M3 18L12 6l9 12z M9 13h6v4H9z", gruppe: 1 },
   { id: "sonegrense", navn: "Sonegrense", tast: "", ikon: "M4 4h16v16H4z M12 4v16", gruppe: 1 },
@@ -293,7 +294,7 @@ export default function App() {
     bjelkeB: 0.115, bjelkeH: 0.36, bjelkeMat: "tre",
     bjSystem: "Limtre GL30c", bjDim: "115×360", bjPos: "overkant", bjOk: "", bjSk: "", bjBaer: true, bjUte: false,
     soSystem: "Betong rektangulær", soDim: "300×300", soH: "", soVinkel: "0", soBaer: true, soUte: false,
-    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", tekstStil: "Standard", linjeType: "Heltrukken", linjeTykk: 0, dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
+    etikettInnhold: "oppbygging", etikettKode: "", rampeB: 1.2, rampeH: 0, rampeHand: true, tvB: 780, tvL: 1180, detaljNr: "D1", detaljNavn: "", detaljSkala: 10, koteFast: false, koteVerdi: "0", aPlass: "utvendig", aBrann: "", aLyd: "", aU: "", aTilg: true, vFelt: "SINGLE_PANEL", vForm: "rett", sjaktTil: "", tekstStil: "Standard", inFront: "Hvit", inBenk: "Laminat grå", inHandtak: "Bøyle", gaSkyve: false, gaH: 2100, linjeType: "Heltrukken", linjeTykk: 0, dSidefelt: 0, dSidefeltSide: "venstre", cpH: 2400, cpTak: "pult", kjOppvask: true, kjKomfyr: true, kjOverskap: true, balT: 200, balSenk: 20, balH: 1000, balFyll: "glass", pipeForm: "rektangel", pipeB: 600, pipeD: 600, pipeLop: 200, pipeOver: 800, pipeMat: "tegl", vApning: "Sidehengslet", vSprosser: "", bjForm: "rett", naboNavn: "Nabobygg", naboH: "", himlingH: 2.4, himlingMat: "Gips på stålprofiler (nedforet)", himlingHeng: "", terrengZ: 0,
     trappB: 1.0, trappForm: "rett" as "rett" | "L" | "U" | "spiral", spiralR: 1.0, spiralMotKlokka: true, trappVende: 0, rekkverkH: 1.0, rekkverkFyll: "spiler", rekkverkMat: "stål", trappMat: "tre", glassProfil: 0.06, glassDybde: 0.15,
     typeNavn: {} as Record<string, string>, takTypeId: "", romNavn: "Rom", romModus: "finn", romNr: "", romKat: "OPP", romMetode: "innerkant", romTopp: true, romH: 2.4,
     romStempel: ["nummer", "navn", "areal"] as string[], romGulv: "", romVegg: "", romHimling: "", objekt: "", objektVinkel: 0,
@@ -537,8 +538,12 @@ export default function App() {
           if (r?.antall) settMelding(t("{0} deler laget og gruppert.", r.antall));
         }
         else if (v === "kjokken") {
-          const r = await kjor("kjokkenrad", { p1: pkt[0], p2: pkt[1], etasje, oppvask: p.kjOppvask, komfyr: p.kjKomfyr, overskap: p.kjOverskap });
+          const r = await kjor("kjokkenrad", { p1: pkt[0], p2: pkt[1], etasje, oppvask: p.kjOppvask, komfyr: p.kjKomfyr, overskap: p.kjOverskap, param: { frontfarge: p.inFront, benkeplate: p.inBenk, handtak: p.inHandtak } });
           if (r?.antall) settMelding(r.rest > 0.005 ? t("Kjøkkenrad med {0} moduler, {1} mm til tilpasning.", r.antall, Math.round(r.rest * 1000)) : t("Kjøkkenrad med {0} moduler.", r.antall));
+        }
+        else if (v === "garderobe") {
+          const r = await kjor("garderoberad", { p1: pkt[0], p2: pkt[1], etasje, skyvedorer: p.gaSkyve, param: { frontfarge: p.inFront, handtak: p.inHandtak, hoyde: p.gaH / 1000, dybde: p.gaSkyve ? 0.65 : 0.6 } });
+          if (r?.nye) settMelding(r.rest > 0.005 ? t("Garderobe på {0} mm, {1} mm til tilpasning.", Math.round(r.lengde * 1000), Math.round(r.rest * 1000)) : t("Garderobe på {0} mm.", Math.round(r.lengde * 1000)));
         }
         else if (v === "sjakt") {
           const r = await kjor("sjakt", { punkter: pkt, fra: etasje, til: p.sjaktTil || null });
@@ -1007,6 +1012,7 @@ export default function App() {
       case "carport": return t("Klikk to motsatte hjørner. Stolper, dragere og tak lages som én gruppe.");
       case "hotspot": return t("Klikk der festepunktet skal stå. Det kan festes til når du tegner, men kommer ikke med på tegningene.");
       case "kjokken": return t("Klikk start og slutt langs veggen. Skapene settes mot veggen og vender inn i rommet.");
+      case "garderobe": return t("Klikk start og slutt langs veggen. Garderobeskapene settes mot veggen og vender inn i rommet.");
       case "sjakt": return t("Klikk hjørnene i sjakten. Den går fra denne etasjen opp gjennom alle dekker og tak til etasjen du har valgt.");
       case "balkong": return t("Klikk hjørnene i balkongen. Kanter mot vegg får ikke rekkverk. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipe": return t("Klikk der pipa skal stå. Den går fra etasjen opp gjennom dekker og tak.");
@@ -1492,6 +1498,12 @@ export default function App() {
           <label className="va-hake"><input type="checkbox" checked={!!param.kjOppvask} onChange={(e) => settParam({ ...param, kjOppvask: e.target.checked })} />{t("Oppvaskkum")}</label>
           <label className="va-hake"><input type="checkbox" checked={!!param.kjKomfyr} onChange={(e) => settParam({ ...param, kjKomfyr: e.target.checked })} />{t("Komfyr")}</label>
           <label className="va-hake"><input type="checkbox" checked={!!param.kjOverskap} onChange={(e) => settParam({ ...param, kjOverskap: e.target.checked })} />{t("Overskap og ventilator")}</label>
+          <Innredningsvalg p={param} sett={(x) => settParam({ ...param, ...x })} benk />
+        </>}
+        {verktoy === "garderobe" && <>
+          <Felt tittel={t("Dører")}><div className="va-segment"><button className={!param.gaSkyve ? "på" : ""} onClick={() => settParam({ ...param, gaSkyve: false })}>{t("Hengslet")}</button><button className={param.gaSkyve ? "på" : ""} onClick={() => settParam({ ...param, gaSkyve: true })}>{t("Skyvedører")}</button></div></Felt>
+          <Felt tittel={t("Høyde")}><Mm verdi={param.gaH} sett={(v) => settParam({ ...param, gaH: Number(v) || 2100 })} /></Felt>
+          <Innredningsvalg p={param} sett={(x) => settParam({ ...param, ...x })} />
         </>}
         {verktoy === "sjakt" && <Felt tittel={t("Opp til")}><select value={param.sjaktTil} onChange={(e) => settParam({ ...param, sjaktTil: e.target.value })}>
           <option value="">{t("Øverste etasje (og taket)")}</option>{(status?.etasjer || []).map((x: any) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></Felt>}
@@ -2055,6 +2067,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
+      {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
       {!/IfcSpace|IfcAnnotation|IfcOpeningElement|IfcVirtualElement|IfcGrid/.test(e.klasse) && <Fargefelt e={e} kjor={kjor} />}
       {(e as any).takopplett && <Takoppletfelt e={e} kjor={kjor} />}
       {(e as any).bueradius && <Bueradius e={e} kjor={kjor} />}
@@ -2152,6 +2165,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const [markor, settMarkor] = useState("iso");
   const [dmarkor, settDmarkor] = useState("sirkel");
   const [hoydemaal, settHoydemaal] = useState(false);
+  const [nivaa, settNivaa] = useState("soknad");
+  useEffect(() => { motor("tegningsnivaa").then((r: any) => settNivaa(r?.nivaa || "soknad")).catch(() => {}); }, [motor, status?.sti]);
   useEffect(() => { motor("markorer").then((r: any) => { settMarkor(r.snitt); settDmarkor(r.detalj || "sirkel"); settHoydemaal(!!r.hoydemaal); }).catch(() => {}); }, [motor, status?.sti]);
   const [velgDetalj, settVelgDetalj] = useState(false);
   const detaljStart = useRef<null | { x: number; y: number }>(null);
@@ -2271,6 +2286,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
             <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
           <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer (som ArchiCAD), eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="sirkel">{t("Sirkel")}</option><option value="boble">{t("Boble med arknummer")}</option><option value="merkelapp">{t("Merkelapp")}</option></select></label>
+          <label title={t("Arbeidstegninger: alle sjikt med skravur, oppbygging av vegger, dekker og tak i snitt, høydemål og dør- og vindusmerker med mål og brystning i plan. Gjelder hele prosjektet.")}>{t("Nivå")}<select value={nivaa} onChange={async (e) => { const v = e.target.value; settNivaa(v); await kjor("settTegningsnivaa", { nivaa: v }); if (v === "arbeid") settHoydemaal(true); settOppfrisk((x: number) => x + 1); }}>
+            <option value="soknad">{t("Søknad")}</option><option value="arbeid">{t("Arbeidstegning")}</option></select></label>
           <label className="va-hake" title={t("Som ArchiCADs automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.")}><input type="checkbox" checked={hoydemaal} onChange={async (e) => { const v = e.target.checked; settHoydemaal(v); await kjor("settMarkorer", { hoydemaal: v }); settOppfrisk((x: number) => x + 1); }} />{t("Høydemål")}</label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
@@ -2613,6 +2630,35 @@ function Typebytte({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
   return <label><span>{t("Type")}</span><select value={typer.aktiv || ""} onChange={(x) => x.target.value && kjor("byttType", { ids: [e.id], type: x.target.value })}>
     {!typer.aktiv && <option value="">–</option>}
     {typer.typer.map((y) => <option key={y.id} value={y.id}>{y.navn}</option>)}</select></label>;
+}
+
+const FRONTFARGER = ["Hvit", "Lys grå", "Grå", "Antrasitt", "Sort", "Eik", "Valnøtt", "Grønn", "Blå", "Beige"];
+const BENKEPLATER = ["Laminat grå", "Laminat hvit", "Eik heltre", "Kompaktlaminat sort", "Kvarts hvit", "Kvarts sort", "Rustfritt stål"];
+const HANDTAK = ["Bøyle", "Knott", "Grep i front", "Uten (trykk)"];
+/** Frontfarge, benkeplate og håndtak – når kjøkken/garderobe tegnes. */
+function Innredningsvalg({ p, sett, benk }: { p: any; sett: (x: any) => void; benk?: boolean }) {
+  return <>
+    <Felt tittel={t("Fronter")}><select value={p.inFront} onChange={(e) => sett({ inFront: e.target.value })}>{FRONTFARGER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>
+    {benk && <Felt tittel={t("Benkeplate")}><select value={p.inBenk} onChange={(e) => sett({ inBenk: e.target.value })}>{BENKEPLATER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
+    <Felt tittel={t("Håndtak")}><select value={p.inHandtak} onChange={(e) => sett({ inHandtak: e.target.value })}>{HANDTAK.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>
+  </>;
+}
+const INNR_ARTER: [string, string][] = [["toalett_gulv", "Toalett gulvstående"], ["toalett_vegg", "Toalett vegghengt med innbyggingssisterne"], ["servant", "Servant vegghengt"], ["servantskap", "Servant med skap"], ["speilskap", "Speilskap"], ["dusjhjorne", "Dusjhjørne med glassvegger"], ["dusjvegg", "Dusjvegg walk-in"], ["badekar", "Badekar"], ["baderomsskap", "Høyskap bad"], ["benkeskap", "Benkeskap"], ["skuffeskap", "Skuffeskap"], ["oppvaskkum", "Benkeskap med oppvaskkum"], ["komfyr", "Komfyr med koketopp"], ["oppvaskmaskin", "Oppvaskmaskin integrert"], ["hjorneskap", "Hjørneskap benk"], ["overskap", "Overskap"], ["ventilator", "Ventilator"], ["hoyskap", "Høyskap"], ["kjoleskap", "Høyskap med kjøl og frys"], ["ovnstaarn", "Høyskap med stekeovn og mikro"], ["kjokkenoy", "Kjøkkenøy"], ["garderobe", "Garderobeskap"], ["garderobe_skyve", "Garderobe med skyvedører"]];
+/** Kjøkken- og garderobeskap kan endres etterpå: type, mål, fronter, benkeplate og håndtak. */
+function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const d = (e as any).innredning;
+  const endre = (param: any) => kjor("endreInnredning", { id: e.id, param });
+  const mmF = (k: string, n: string) => <label key={k}><span>{t(n)}</span><input type="number" defaultValue={Math.round((d[k] || 0) * 1000)} key={e.id + k + d[k]} onBlur={(x) => { const v = parseFloat(x.target.value); if (!isNaN(v) && Math.abs(v / 1000 - d[k]) > 0.0005) endre({ [k]: v / 1000 }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>;
+  const gruppe = (a: string) => /^garderobe/.test(a) ? "g" : /^(toalett|servant|speilskap|dusj|badekar|baderomsskap)/.test(a) ? "b" : "k";
+  const garderobe = gruppe(d.art) !== "k";
+  return <>
+    <label><span>{t("Skap")}</span><select value={d.art} onChange={(x) => endre({ art: x.target.value })}>{INNR_ARTER.filter(([k]) => gruppe(k) === gruppe(d.art)).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></label>
+    {mmF("bredde", "Bredde")}{d.art !== "ventilator" && mmF("hoyde", "Høyde")}{mmF("dybde", "Dybde")}
+    {(d.art === "overskap" || d.art === "speilskap") && mmF("underkant", "Underkant")}
+    {!/^(toalett|dusj|badekar)/.test(d.art) && <label><span>{t("Fronter")}</span><select value={d.frontfarge} onChange={(x) => endre({ frontfarge: x.target.value })}>{FRONTFARGER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>}
+    {!garderobe && <label><span>{t("Benkeplate")}</span><select value={d.benkeplate} onChange={(x) => endre({ benkeplate: x.target.value })}>{BENKEPLATER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>}
+    <label><span>{t("Håndtak")}</span><select value={d.handtak} onChange={(x) => endre({ handtak: x.target.value })}>{HANDTAK.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
+  </>;
 }
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,

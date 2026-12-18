@@ -314,3 +314,23 @@ _s0 = M.egenskaper(_d)["slaar"]
 _d2 = M.snu_aapninger([_d])[0]["ids"][0]
 assert {_s0, M.egenskaper(_d2)["slaar"]} == {"inn", "ut"}
 print("Farger, slagside og sjikt ok")
+
+# kjøkken, garderobe og bad som parametriske deler; arbeidstegning med oppbygging og merker
+M.ny()
+_e = M.etasjer()[0]["id"]
+_T = {t["navn"]: t["id"] for t in M.typer()}
+for _a, _b in (([0, 0], [5, 0]), ([5, 0], [5, 4]), ([5, 4], [0, 4]), ([0, 4], [0, 0])):
+    M.vegg(_a, _b, _e, _T["Yttervegg bindingsverk 198"])
+_kr = M.kjokkenrad([0.3, 3.9], [4.6, 3.9], _e, param={"frontfarge": "Grønn"})[0]
+assert _kr["antall"] >= 5 and abs(_kr["rest"]) < 0.31
+_gr = M.garderoberad([4.9, 0.2], [4.9, 2.2], _e)[0]
+assert _gr["lengde"] == 2.0
+_wc = M.objekt("WC vegghengt", [1.4, 0.1], _e, 0)[0]["id"]
+assert M.f.by_guid(_wc).is_a("IfcSanitaryTerminal") and M.innredning_data(M.f.by_guid(_wc))["art"] == "toalett_vegg"
+M.endre_innredning(_kr["nye"][0], {"bredde": 0.4, "handtak": "Knott"})
+assert abs(M.innredning_data(M.f.by_guid(_kr["nye"][0]))["bredde"] - 0.4) < 1e-9
+M.sett_tegningsnivaa("arbeid")
+M.lagre_snitt("A", [2.5, -2], [2.5, 6], 50.0, "snitt")
+_sn = [t for t in M.tegninger() if t["type"] == "snitt"][0]
+assert any(q.get("fet") and q["t"] == "tekst" and "Yttervegg" in q["tekst"] for q in M.tegn({**_sn, "skala": 50})["prim"])
+print("Innredning og arbeidstegning ok")
