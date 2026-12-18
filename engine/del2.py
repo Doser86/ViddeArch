@@ -501,33 +501,106 @@ class Del2:
             ny.Representation = uel.copy_deep(self.f, el.Representation, exclude=["IfcGeometricRepresentationContext"])
         return ny
 
+    def _kopier_transform(self, el, T):
+        """Kopierer ett element og legger kopien der matrisen T (4x4, meter) sier. Vegger tar med dører, vinduer og
+        åpninger. Returnerer GlobalId for kopien (eller None)."""
+        import ifcopenshell.util.placement as upl
+        if el.is_a("IfcOpeningElement") or getattr(el, "FillsVoids", None):
+            return None
+        if self._anno_punkter(el) is not None:
+            ny = API("root.copy_class", self.f, product=el)
+            self._transformer_anno(ny, lambda p: tuple((T @ np.array([p[0], p[1], 0.0, 1.0]))[:2]))
+            return ny.GlobalId
+
+        def flytt_kopi(kilde):
+            k = self._kopi_med_form(kilde)
+            m = upl.get_local_placement(kilde.ObjectPlacement).copy()
+            m[:3, 3] *= self.skala
+            m = T @ m
+            API("geometry.edit_object_placement", self.f, product=k, matrix=m, is_si=True)
+            return k
+        ny = flytt_kopi(el)
+        for rel in list(getattr(el, "HasOpenings", []) or []):
+            ap = rel.RelatedOpeningElement
+            ap2 = flytt_kopi(ap)
+            API("feature.add_feature", self.f, feature=ap2, element=ny)
+            for fr in list(ap.HasFillings or []):
+                f2 = flytt_kopi(fr.RelatedBuildingElement)
+                API("feature.add_filling", self.f, opening=ap2, element=f2)
+        return ny.GlobalId
+
     def kopier(self, ids, dx, dy):
-        """Kopierer elementer og flytter kopiene. Dører og vinduer i en kopiert vegg følger ikke med ennå."""
+        """Kopierer elementer og flytter kopiene. Dører, vinduer og åpninger i en vegg følger med."""
+        T = np.eye(4)
+        T[0][3], T[1][3] = float(dx), float(dy)
+
         def fn():
-            import ifcopenshell.util.placement as upl
             nye = set()
             for gid in ids:
-                el = self.f.by_guid(gid)
-                if el.is_a("IfcOpeningElement") or getattr(el, "FillsVoids", None):
-                    continue
-                if self._anno_punkter(el) is not None:
-                    ny = API("root.copy_class", self.f, product=el)
-                    self._transformer_anno(ny, lambda p: (p[0] + float(dx), p[1] + float(dy)))
-                    nye.add(ny.GlobalId)
-                    continue
-                ny = self._kopi_med_form(el)
-                m = upl.get_local_placement(ny.ObjectPlacement).copy()
-                m[:3, 3] *= self.skala
-                m[0][3] += float(dx)
-                m[1][3] += float(dy)
-                API("geometry.edit_object_placement", self.f, product=ny, matrix=m, is_si=True)
-                # copy_class tar ikke med åpninger: fjern eventuelle koblinger til andre vegger
-                nye.add(ny.GlobalId)
+                g = self._kopier_transform(self.f.by_guid(gid), T)
+                if g:
+                    nye.add(g)
             for gid in list(nye):
                 w = self.f.by_guid(gid)
                 if w.is_a("IfcWall"):
                     self._regenerer_vegg(w)
             return {"nye": list(nye)}, nye
+        return self.kjor(fn)
+
+    def multipliser(self, ids, art="rekke", antall=3, dx=0.0, dy=0.0, vinkel=0.0, senter=None, fordel=False):
+        """Lager flere kopier på én gang (som Multipliser i ArchiCAD): i rekke med fast avstand, fordelt over en
+        strekning, eller rundt et senterpunkt (polar). Antall = antall nye kopier."""
+        try:
+            antall = int(antall)
+        except (TypeError, ValueError):
+            raise ValueError("Antall kopier må være et helt tall") from None
+        if not 1 <= antall <= 500:
+            raise ValueError("Antall kopier må være mellom 1 og 500")
+        if not ids:
+            raise ValueError("Velg det som skal kopieres først")
+        if art not in ("rekke", "polar"):
+            raise ValueError("Ukjent måte å multiplisere på – bruk rekke eller polar")
+        dx, dy, vinkel = float(dx or 0), float(dy or 0), float(vinkel or 0)
+        if art == "rekke":
+            if math.hypot(dx, dy) < 1e-4:
+                raise ValueError("Avstanden mellom kopiene kan ikke være null")
+            if fordel:
+                dx, dy = dx / antall, dy / antall
+        else:
+            if senter is None or len(senter) < 2:
+                raise ValueError("Polar multiplisering trenger et senterpunkt")
+            if abs(vinkel) < 1e-6:
+                raise ValueError("Vinkelen mellom kopiene kan ikke være null")
+            if fordel:
+                # hel sirkel: originalen og kopiene fordeles likt, så siste kopi ikke havner oppå originalen
+                vinkel = vinkel / (antall + 1) if abs(abs(vinkel) - 360) < 1e-6 else vinkel / antall
+
+        def T_for(i):
+            T = np.eye(4)
+            if art == "rekke":
+                T[0][3], T[1][3] = dx * i, dy * i
+            else:
+                v = math.radians(vinkel * i)
+                c, s_ = math.cos(v), math.sin(v)
+                cx, cy = float(senter[0]), float(senter[1])
+                T[:2, :2] = [[c, -s_], [s_, c]]
+                T[0][3] = cx - c * cx + s_ * cy
+                T[1][3] = cy - s_ * cx - c * cy
+            return T
+
+        def fn():
+            nye = []
+            for i in range(1, antall + 1):
+                T = T_for(i)
+                for gid in ids:
+                    g = self._kopier_transform(self.f.by_guid(gid), T)
+                    if g:
+                        nye.append(g)
+            for gid in nye:
+                w = self.f.by_guid(gid)
+                if w.is_a("IfcWall"):
+                    self._regenerer_vegg(w)
+            return {"nye": nye}, set(nye)
         return self.kjor(fn)
 
 

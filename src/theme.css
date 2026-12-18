@@ -472,6 +472,10 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 
 /* statuslinjen: tall med fast bredde, så ingenting flytter seg når markøren beveger seg */
 .va-koord { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
-.va-koord b { display: inline-block; min-width: 8ch; text-align: right; font-weight: 400; }
+.va-koord b { display: inline-block; min-width: 7ch; text-align: right; font-weight: 400; }
 .va-koord i { font-style: normal; color: var(--subtle); }
 .va-fast-tall { font-variant-numeric: tabular-nums; display: inline-block; min-width: 11ch; text-align: right; }
+
+/* snittboks i 3D: håndtak midt på hver flate */
+.va-snittgrep { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #38bdf8; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: grab; z-index: 5; display: none; }
+.va-snittgrep:hover { transform: scale(1.25); }

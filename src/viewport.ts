@@ -18,7 +18,7 @@ export type ElementPakke = {
   rom?: { nummer: string; navn: string; areal: number | null };
   ref?: string;
 };
-export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
+export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
   | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d";
 export type Hendelser = {
   velg: (ids: string[]) => void;
@@ -45,6 +45,8 @@ export type Hendelser = {
   del?: (vegg: string, punkt: [number, number]) => Promise<void>;
   trim?: (id: string, punkt: [number, number]) => Promise<void>;
   bueKant?: (id: string, indeks: number, punkt: [number, number]) => Promise<void>;
+  /** Snittboksen i 3D er slått av eller på. */
+  snittboks?: (paa: boolean) => void;
   /** Esc uten noe på gang: tilbake til Velg-verktøyet. */
   tilVelg?: () => void;
   /** Målet er dratt: ny plassering av linjen, tekstens forskyvning eller et nytt målepunkt. */
@@ -92,6 +94,8 @@ export class Tegneflate {
   private elementer = new Map<string, Element>();
   private matCache = new Map<string, THREE.Material>();
   // baksider (synlige der modellen er kuttet): skjøvet litt bort, så de aldri tegnes over forsiden på tynne deler (dørblad, karmer)
+  private utsMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  private utsKant = new THREE.LineBasicMaterial({ color: 0x0891b2, transparent: true, opacity: 0.9 });
   private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
   // tynne, dempede kanter i 3D (som ArchiCADs konturer), så materialene og lyset bærer bildet
@@ -111,6 +115,12 @@ export class Tegneflate {
   // pågående tegning
   private punkter: THREE.Vector3[] = [];
   private markor = new THREE.Vector3();
+  /** Midten av det som er valgt (i plan, meter) – standard senter for rotasjon og polar multiplisering. */
+  valgtSenter(): [number, number] | null {
+    const b = new THREE.Box3();
+    for (const id of this.valgt) { const el = this.elementer.get(id); if (el) b.union(new THREE.Box3().setFromObject(el.gruppe)); else { const a = this.annoListe.find((x) => x.id === id); a?.punkter.forEach((q) => b.expandByPoint(new THREE.Vector3(q[0], q[1], 0))); } }
+    if (b.isEmpty()) return null; const c = b.getCenter(new THREE.Vector3()); return [c.x, c.y];
+  }
   /** Punktet i planen der hurtigmenyen ble åpnet (for kommandoer som gjelder nærmeste hjørne o.l.). */
   kontekstPunkt: [number, number] | null = null;
   private lengdeTekst = "";
@@ -266,7 +276,72 @@ export class Tegneflate {
     this.rendre();
   }
 
-  rendre() { this.skalRendre = true; }
+  rendre() { this.skalRendre = true; this.plasserSnittGrep(); }
+
+  // ---------- snittboks i 3D: seks kutteplan som kan dras ----------
+  snittboks: THREE.Box3 | null = null;
+  private snittPlan = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane());
+  private snittboksLinjer: THREE.Box3Helper | null = null;
+  private snittGrep: HTMLDivElement[] = [];
+  private iSnittboks(p: THREE.Vector3) { const b = this.snittboks; return !b || this.modus !== "3d" || b.clone().expandByScalar(1e-4).containsPoint(p); }
+  /** Slår snittboksen på (rundt hele modellen, eller rundt boksen som gis) eller av (null). */
+  settSnittboks(b: THREE.Box3 | null | "modell") {
+    if (b === "modell") { b = new THREE.Box3(); for (const el of this.elementer.values()) if (el.gruppe.visible && !/IfcSite|IfcAnnotation/.test(el.pakke.klasse)) b.union(new THREE.Box3().setFromObject(el.gruppe)); if (b.isEmpty()) b.set(new THREE.Vector3(-5, -5, 0), new THREE.Vector3(5, 5, 3)); b.expandByScalar(0.3); }
+    this.snittboks = b ? b.clone() : null;
+    if (!this.snittboksLinjer) { this.snittboksLinjer = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8); (this.snittboksLinjer.material as THREE.LineBasicMaterial).depthTest = false; this.snittboksLinjer.renderOrder = 9; this.hjelp.add(this.snittboksLinjer); }
+    this.oppdaterSnittPlan();
+    if (!this.snittGrep.length) for (let i = 0; i < 6; i++) {
+      const d = document.createElement("div"); d.className = "va-snittgrep"; d.title = t("Dra for å flytte snittflaten"); this.vert.appendChild(d); this.snittGrep.push(d);
+      d.addEventListener("pointerdown", (e) => this.dragSnittflate(e, i));
+    }
+    this.h.snittboks?.(!!this.snittboks);
+    this.rendre();
+  }
+  /** Snittboksen rundt de valgte delene (eller hele modellen når ingenting er valgt). */
+  snittboksRundtValgte() {
+    const b = new THREE.Box3(); for (const id of this.valgt) { const el = this.elementer.get(id); if (el) b.union(new THREE.Box3().setFromObject(el.gruppe)); }
+    this.settSnittboks(b.isEmpty() ? "modell" : b.expandByScalar(0.2));
+  }
+  private oppdaterSnittPlan() {
+    const b = this.snittboks; if (!b) return;
+    const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    // planet beholder det som ligger på innsiden av boksen
+    N.forEach((n, i) => { const v = new THREE.Vector3(...n); const kant = i % 2 === 0 ? b.min : b.max; this.snittPlan[i].set(v, -v.dot(kant)); });
+    if (this.snittboksLinjer) { this.snittboksLinjer.box.copy(b); this.snittboksLinjer.updateMatrixWorld(true); }
+  }
+  private snittFlateMidt(i: number) {
+    const b = this.snittboks!; const c = b.getCenter(new THREE.Vector3()); const ax = (["x", "y", "z"] as const)[Math.floor(i / 2)];
+    c[ax] = i % 2 === 0 ? b.min[ax] : b.max[ax]; return c;
+  }
+  private plasserSnittGrep() {
+    const vis = this.modus === "3d" && !!this.snittboks;
+    this.snittGrep.forEach((d, i) => {
+      if (!vis) { d.style.display = "none"; return; }
+      const v = this.snittFlateMidt(i).project(this.perspektiv);
+      if (v.z > 1) { d.style.display = "none"; return; }
+      d.style.display = "block"; d.style.left = `${((v.x + 1) / 2) * this.vert.clientWidth}px`; d.style.top = `${((1 - v.y) / 2) * this.vert.clientHeight}px`;
+    });
+  }
+  private dragSnittflate(e: PointerEvent, i: number) {
+    if (!this.snittboks) return;
+    e.preventDefault(); e.stopPropagation();
+    const ax = (["x", "y", "z"] as const)[Math.floor(i / 2)]; const start = this.snittFlateMidt(i);
+    const akse = new THREE.Vector3(ax === "x" ? 1 : 0, ax === "y" ? 1 : 0, ax === "z" ? 1 : 0);
+    // planet som inneholder aksen og står mest mulig mot kameraet
+    const tilKam = this.perspektiv.position.clone().sub(start); const n = tilKam.sub(akse.clone().multiplyScalar(tilKam.dot(akse))).normalize();
+    const plan = new THREE.Plane().setFromNormalAndCoplanarPoint(n, start);
+    const pkt = (ev: PointerEvent) => { this.ray.setFromCamera(this.ndc(ev), this.perspektiv); const q = new THREE.Vector3(); return this.ray.ray.intersectPlane(plan, q) ? q : null; };
+    const p0 = pkt(e); if (!p0) return; const v0 = i % 2 === 0 ? this.snittboks.min[ax] : this.snittboks.max[ax];
+    this.kontroll3d.enabled = false;
+    const flytt = (ev: PointerEvent) => {
+      const q = pkt(ev); if (!q || !this.snittboks) return; let ny = v0 + q.clone().sub(p0).dot(akse);
+      if (i % 2 === 0) ny = Math.min(ny, this.snittboks.max[ax] - 0.05); else ny = Math.max(ny, this.snittboks.min[ax] + 0.05);
+      if (i % 2 === 0) this.snittboks.min[ax] = ny; else this.snittboks.max[ax] = ny;
+      this.oppdaterSnittPlan(); this.rendre();
+    };
+    const slipp = () => { window.removeEventListener("pointermove", flytt); window.removeEventListener("pointerup", slipp); this.kontroll3d.enabled = true; };
+    window.addEventListener("pointermove", flytt); window.addEventListener("pointerup", slipp);
+  }
   /** Skjermpunkt (klientkoordinater) for et punkt i modellen – brukes av testene. */
   tilSkjerm(x: number, y: number, z = this.etasje?.kote ?? 0) {
     const v = new THREE.Vector3(x, y, z).project(this.kamera()); const r = this.renderer.domElement.getBoundingClientRect();
@@ -292,7 +367,9 @@ export class Tegneflate {
     if (this.modus === "plan" && this.etasje) {
       this.kutt.constant = this.etasje.kote + this.kuttHoyde;
       this.renderer.clippingPlanes = [this.kutt];
-    } else this.renderer.clippingPlanes = [];
+    } else if (this.modus === "3d" && this.snittboks) this.renderer.clippingPlanes = this.snittPlan;
+    else this.renderer.clippingPlanes = [];
+    if (this.snittboksLinjer) this.snittboksLinjer.visible = this.modus === "3d" && !!this.snittboks;
     // dis mot horisonten i 3D, så bakken ikke slutter med en hard kant
     this.scene.fog = this.modus === "3d" ? this.taake : null;
     if (this.modus === "3d" && this.pen3d) {
@@ -457,18 +534,21 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const erRom = p.klasse === "IfcSpace";
-      const mats = p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig, this.monsterFor(p.klasse, m))) : [this.materiale([0.8, 0.8, 0.8], 0)];
+      // utsparinger og nisjer vises som en svak, gjennomsiktig boks så de kan velges, flyttes og slettes
+      const erUts = !!(p as any).utsparing;
+      const mats = erUts ? [this.utsMat] : p.ref ? [this.refMat] : erRom ? [this.romMat] : p.mat.length ? p.mat.map((m) => this.materiale(m.farge, m.gjennomsiktig, this.monsterFor(p.klasse, m))) : [this.materiale([0.8, 0.8, 0.8], 0)];
       const gruppe = new THREE.Group(); gruppe.userData.id = p.id;
       const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(geo, erRom ? this.romMateriale((p as any).rom?.farge) : mats); mesh.userData.id = p.id;
       const masker: THREE.Mesh[] = [mesh];
       gruppe.add(mesh);
       if (p.ref) { geo.clearGroups(); mesh.material = this.refMat; }
-      if (!erRom && !p.ref) { const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1; gruppe.add(bak); masker.push(bak); }
+      if (erUts) { geo.clearGroups(); mesh.material = this.utsMat; mesh.renderOrder = 3; }
+      if (!erRom && !p.ref && !erUts) { const bak = new THREE.Mesh(geo, this.bakMat); bak.userData.id = p.id; bak.renderOrder = -1; gruppe.add(bak); masker.push(bak); }
       else mesh.renderOrder = 2;
       let kanter: THREE.LineSegments | null = null;
-      if (antall < 60000 && !erRom) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), p.ref ? this.refKant : this.kantMat); gruppe.add(kanter); }
+      if (antall < 60000 && !erRom) { kanter = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), erUts ? this.utsKant : p.ref ? this.refKant : this.kantMat); gruppe.add(kanter); }
       mesh.userData.base = mesh.material;
-      if (!erRom && !p.ref) { mesh.castShadow = !p.mat.some((m) => m.gjennomsiktig > 0.3); mesh.receiveShadow = true; }
+      if (!erRom && !p.ref && !erUts) { mesh.castShadow = !p.mat.some((m) => m.gjennomsiktig > 0.3); mesh.receiveShadow = true; }
       this.modell.add(gruppe);
       const el: Element = { pakke: p, gruppe, masker, kanter };
       this.elementer.set(p.id, el);
@@ -1130,7 +1210,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.markor.copy(p);
     this.festMerke.visible = festet && !!this.sisteFang.art && !/Spor|°|Parallell|Forlengelse/.test(this.sisteFang.art);
     if (this.festMerke.visible) { this.festMerke.position.copy(p); this.festMerke.position.z += 0.01; const s = this.meterPerPx() * 8; this.festMerke.scale.set(s / 0.1, s / 0.1, 1); }
-    if (this.verktoy === "dor" || this.verktoy === "vindu") this.forhandAapning(p0);
+    if (this.verktoy === "dor" || this.verktoy === "vindu" || this.verktoy === "utsparing") this.forhandAapning(p0);
     else this.forhandTegning();
     this.visHjelpelinjer();
     this.rendre();
@@ -1309,7 +1389,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       return;
     }
     if (this.verktoy === "pipette") { const id = this.treffId(e); if (id) this.h.pipette?.(id); return; }
-    if (this.verktoy === "dor" || this.verktoy === "vindu") {
+    if (this.verktoy === "dor" || this.verktoy === "vindu" || this.verktoy === "utsparing") {
       const f = this.aapningForslag; if (!f) return;
       await this.h.aapning(f.vegg, f.avstand, f.speil);
       return;
@@ -1580,7 +1660,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private treff3d(e: PointerEvent): THREE.Vector3 | null {
     this.ray.setFromCamera(this.ndc(e), this.kamera());
     const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).map((el) => el.masker[0]);
-    const t = this.ray.intersectObjects(synlige, false)[0];
+    const t = this.ray.intersectObjects(synlige, false).find((x) => this.iSnittboks(x.point));
     if (!t) return null;
     let p = t.point.clone();
     if (t.face) {
@@ -1616,6 +1696,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && !(el.pakke.ifcLag && this.lasteLag.has(el.pakke.ifcLag))).flatMap((el) => el.masker);
     let treff = this.ray.intersectObjects(synlige, false);
     if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + this.kuttHoyde + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
+    if (this.modus === "3d") treff = treff.filter((t) => this.iSnittboks(t.point));
     // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)
     const prio = (id: string) => (/Slab|Covering|Roof/.test(this.elementer.get(id)?.pakke.klasse || "") ? 1 : 0);
     let id: string | undefined;

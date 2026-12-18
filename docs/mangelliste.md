@@ -40,7 +40,7 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 
 ## 4. Visning
 - ✓ (0.21.0) Kamera og lagrede 3D-utsnitt (Vis → Lagre visning)
-- ◐ Snittboks i 3D (kutteplan finnes for plan, ikke fri snittboks i 3D)
+- ✓ (0.55.0) Snittboks i 3D: Vis → Snittboks i 3D (hele modellen) eller rundt valgte deler; dra de blå håndtakene midt på flatene. ☐ Fylte kuttflater (i dag vises innsiden mørk).
 - ✓ (0.37.0) Delvis visning av konstruksjon: «Bare kjerne» (Vis-menyen i plan, «Konstruksjon» på tegningsarket) viser bare kjernesjiktene, som ArchiCADs Partial Structure Display. ☐ Buede vegger vises foreløpig hele.
 - ◐ (0.21.0) Lagrede visninger: etasje, kamera, kutthøyde, synlige lag og pennsett, lagret i prosjektfila. ☐ Målestokk per visning og kobling til ark.
 
@@ -120,3 +120,11 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - [x] Statuslinjen: koordinater og tall med fast bredde
 - [ ] Sjiktene rundt hjørnet også i 3D (i dag én solid per vegg)
 - [ ] Hjørnebord/utvendig hjørnelist som eget valg
+
+## Redigering og åpninger (0.55.0)
+- [x] Multipliser (Ctrl+U, Rediger og hurtigmeny): i rekke med fast avstand, fordelt over en strekning, eller rundt et punkt (polar, hel sirkel fordeles riktig)
+- [x] Kopiering av vegger tar med dører, vinduer og åpninger (før fulgte de ikke med)
+- [x] Utsparing i vegg (nytt verktøy): rektangulær eller rund gjennomføring, eller nisje med valgt dybde fra inn- eller utsiden – IfcOpeningElement OPENING/RECESS
+- [x] Utsparinger vises som gjennomsiktige bokser og kan velges, flyttes og slettes
+- [ ] Endre mål på en utsparing etter plassering (i dag: slett og sett inn på nytt)
+- [ ] Utsparing vist med kryss i plan når den ligger under kuttplanet

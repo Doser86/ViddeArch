@@ -71,8 +71,9 @@ from bjelkehull import Bjelkehull  # noqa: E402
 from nokkel import Nokkel  # noqa: E402
 from maalstil import Maalstil  # noqa: E402
 from veggskjot import Veggskjot  # noqa: E402
+from utsparing import Utsparing  # noqa: E402
 
-VERSJON = "0.54.0"
+VERSJON = "0.55.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -95,7 +96,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, Veggskjot, Utsparing):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -923,6 +924,10 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 except Exception:
                     continue
                 berort.add(gid)
+                # utsparing/nisje valgt direkte: veggen får hullet lukket igjen
+                if el.is_a("IfcOpeningElement"):
+                    for vr in el.VoidsElements or []:
+                        berort.add(vr.RelatingBuildingElement.GlobalId)
                 # Dør/vindu: fjern også åpningen den fyller, og bygg verten på nytt
                 for rel in getattr(el, "FillsVoids", []) or []:
                     ap = rel.RelatingOpeningElement
@@ -932,6 +937,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 # Vegg: fjern dører/vinduer i den
                 for rel in getattr(el, "HasOpenings", []) or []:
                     ap = rel.RelatedOpeningElement
+                    berort.add(ap.GlobalId)
                     for fr in ap.HasFillings or []:
                         berort.add(fr.RelatedBuildingElement.GlobalId)
                         API("root.remove_product", self.f, product=fr.RelatedBuildingElement)
@@ -956,8 +962,11 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 if self._transformer_anno(el, lambda p: (p[0] + float(dx), p[1] + float(dy))):
                     berort.add(gid)
                     continue
-                if el.is_a("IfcOpeningElement") or not getattr(el, "ObjectPlacement", None):
+                if (el.is_a("IfcOpeningElement") and not uel.get_pset(el, "ViddeArch_Utsparing")) or not getattr(el, "ObjectPlacement", None):
                     continue
+                if el.is_a("IfcOpeningElement"):
+                    for vr in el.VoidsElements or []:
+                        berort.add(vr.RelatingBuildingElement.GlobalId)
                 # Dør/vindu flyttes med åpningen sin
                 m = upl.get_local_placement(el.ObjectPlacement).copy()
                 m[0][3] += self.tilp(dx)
@@ -1164,7 +1173,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             beh = el.Decomposes[0].RelatingObject if getattr(el, "Decomposes", None) else beh
         return {
             **ekstra,
-            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el),
+            "id": el.GlobalId, "klasse": el.is_a(), "navn": el.Name or "", "utsparing": bool(el.is_a("IfcOpeningElement")), "etasje": beh.GlobalId if beh and beh.is_a("IfcBuildingStorey") else None, "ifcLag": self.lag_av(el), "omriss": self.omriss_av(el), "hull": self._hull_i(el),
             "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats,
         }
 
@@ -1218,7 +1227,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                     borte.append(gid)
             ut = []
             for el in finnes:
-                if el.is_a("IfcOpeningElement") or not getattr(el, "Representation", None):
+                if (el.is_a("IfcOpeningElement") and not uel.get_pset(el, "ViddeArch_Utsparing")) or not getattr(el, "Representation", None):
                     borte.append(el.GlobalId)
                     continue
                 try:
@@ -1227,7 +1236,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 except Exception:
                     borte.append(el.GlobalId)
             return {"elementer": ut, "borte": borte}
-        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=self.alle("IfcOpeningElement"))
+        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=[o for o in self.alle("IfcOpeningElement") if not uel.get_pset(o, "ViddeArch_Utsparing")])
         biter, antall = [], 0
         if it.initialize():
             while True:
@@ -1342,6 +1351,8 @@ KOMMANDOER = {
     "bibliotek": lambda a: {"objekter": list(BIBLIOTEK.keys()), "kategorier": {k: [{"navn": n, "deler": v[2], "farge": v[3]} for n, v in o.items()] for k, o in __import__("bibliotek").KATEGORIER.items()}},
     "roter": lambda a: med_geometri(M.roter(a["ids"], a["vinkel"], a["senter"])),
     "kopier": lambda a: med_geometri(M.kopier(a["ids"], a["dx"], a["dy"])),
+    "utsparing": lambda a: med_geometri(M.utsparing(a.get("vegg"), a.get("avstand", 0), a.get("bredde", 0.2), a.get("hoyde", 0.2), a.get("underkant", 0), a.get("form", "rektangel"), a.get("dybde"), a.get("side", "ute"), a.get("navn"))),
+    "multipliser": lambda a: med_geometri(M.multipliser(a.get("ids") or [], a.get("art", "rekke"), a.get("antall", 3), a.get("dx"), a.get("dy"), a.get("vinkel"), a.get("senter"), a.get("fordel", False))),
     # steg 4: skjema, mengder, elektro
     "mengder": lambda a: M.mengder(),
     "dorvindu": lambda a: M.dorvindu(),
