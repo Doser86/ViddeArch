@@ -57,7 +57,7 @@ from situasjon import Situasjon  # noqa: E402
 from lag import Lag  # noqa: E402
 from bruksenheter import Bruksenheter  # noqa: E402
 from penner import Penner  # noqa: E402
-from anno2d import Anno2D  # noqa: E402
+from anno2d import Anno2D, Trim  # noqa: E402
 from omriss import Omriss  # noqa: E402
 from ordne import Ordne, VeggHjorne  # noqa: E402
 from endre import Endre, EndreTak, Takvindu, EndreTrapp  # noqa: E402
@@ -65,7 +65,7 @@ from visninger import Visninger  # noqa: E402
 from skjoter import Skjoter, Trappehull, DekkeKant, HimlingSoyle  # noqa: E402
 from historikk import Historikk, Steg  # noqa: E402
 
-VERSJON = "0.32.0"
+VERSJON = "0.33.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -88,7 +88,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -1192,6 +1192,7 @@ KOMMANDOER = {
     "juster": lambda a: med_geometri(M.juster(a["ids"], a["kant"])),
     "fordel": lambda a: med_geometri(M.fordel(a["ids"], a.get("akse", "x"))),
     "finn": lambda a: M.finn(a.get("klasse", ""), a.get("typenavn", ""), a.get("lag", ""), a.get("materiale", ""), a.get("egenskap", ""), a.get("verdi", ""), a.get("etasje")),
+    "trimLinje": lambda a: {**M.trim_linje(a.get("id"), a["punkt"])[0], "annotasjoner": M.annotasjoner(a["etasje"]) if a.get("etasje") else None, "status": M.status()},
     "avrundVegghjorne": lambda a: med_geometri(M.avrund_vegghjorne(a["id1"], a["id2"], a["radius"])),
     "avrundHjorner": lambda a: med_geometri(M.avrund_hjorner(a["id"], a["radius"], a.get("fas", False), a.get("hjorner"))),
     "endreOmriss": lambda a: med_geometri(M.endre_omriss(a["id"], a["punkter"])),
@@ -1264,7 +1265,7 @@ KOMMANDOER = {
 
 
 # låste deler kan ikke endres, flyttes eller slettes (de kan fortsatt velges, kopieres og vises)
-_ENDRER = ("avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
+_ENDRER = ("trimLinje", "avrundVegghjorne", "trekkInnDekke", "endreTrapp", "endreRekkverk", "endreTak", "byttType", "endreAapning", "slett", "flytt", "roter", "speil", "strekkVegg", "delVegg", "forskyv", "snuVegg", "endreOmriss", "forskyvKant", "avrundHjorner",
            "endreAnnotasjon", "endreSone", "endreRom", "lagType", "settFelt", "settOverflater", "vegghoyde", "navn", "juster", "fordel")
 
 

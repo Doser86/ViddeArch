@@ -61,3 +61,99 @@ class Anno2D:
                     self._pset(el, "ViddeArch_Annotasjon", {"Tekst": str(tekst)})
             return {"id": gid}, set()
         return self.kjor(fn)[0]
+
+
+class Trim:
+    def _kuttere_2d(self, etasje, unntatt):
+        """Linjer som trim kan kutte mot: andre 2D-linjer, skyer og skravurer i etasjen, og veggenes flater."""
+        from shapely.geometry import LineString, Polygon
+        ut = []
+        for a in uel.get_decomposition(etasje):
+            if a == unntatt:
+                continue
+            if a.is_a("IfcAnnotation"):
+                d = uel.get_pset(a, "ViddeArch_Annotasjon") or {}
+                info = self._anno_punkter(a)
+                if not info or len(info[1]) < 2 or d.get("Art") not in ("linje", "sky", "skravur", "spline", "sonegrense"):
+                    continue
+                pts = info[1]
+                if d.get("Art") == "spline" and hasattr(self, "spline_punkter"):
+                    pts = self.spline_punkter(pts)
+                lukket = d.get("Art") in ("sky", "skravur")
+                ut.append(LineString(list(pts) + ([pts[0]] if lukket else [])))
+            elif a.is_a("IfcWall"):
+                try:
+                    ak = self._vegg_akse(a)
+                except Exception:
+                    continue
+                if not ak or uel.get_pset(a, "ViddeArch_Bue"):
+                    continue
+                import numpy as np
+                p, q = np.array(ak[0][:2], float), np.array(ak[1][:2], float)
+                L = float(np.linalg.norm(q - p))
+                if L < 1e-6:
+                    continue
+                u = (q - p) / L
+                n = np.array([-u[1], u[0]])
+                T = float(ak[3] or 0.2)
+                off = 0.0
+                m = uel.get_material(a, should_skip_usage=False)
+                if m is not None and m.is_a("IfcMaterialLayerSetUsage"):
+                    off = self.tilm(m.OffsetFromReferenceLine or 0)
+                a0, a1 = n * off, n * (off + T)
+                ut.append(Polygon([tuple(p + a0), tuple(q + a0), tuple(q + a1), tuple(p + a1)]).exterior)
+        return ut
+
+    def trim_linje(self, gid, punkt):
+        """Trim (som i ArchiCAD): fjerner den delen av 2D-linjen som ligger mellom de nærmeste kryssende
+        linjene eller veggflatene på hver side av punktet der brukeren klikket."""
+        from shapely.geometry import LineString, Point
+        from shapely.ops import substring
+        try:
+            el = self.f.by_guid(gid) if gid else None
+        except RuntimeError:
+            el = None
+        d = uel.get_pset(el, "ViddeArch_Annotasjon") if el is not None else None
+        if not d or d.get("Art") != "linje":
+            raise ValueError("Trim virker på 2D-linjer. Klikk på den delen av linjen som skal bort.")
+        pset, pts = self._anno_punkter(el)
+        linje = LineString(pts)
+        if linje.length < 1e-6:
+            raise ValueError("Linjen er for kort til å trimmes")
+        etasje = uel.get_container(el)
+        kutt = set()
+        for k in self._kuttere_2d(etasje, el):
+            x = linje.intersection(k)
+            for g in getattr(x, "geoms", [x]):
+                if g.is_empty:
+                    continue
+                for c in (g.coords if g.geom_type in ("Point", "LineString") else []):
+                    s = linje.project(Point(c))
+                    if 1e-4 < s < linje.length - 1e-4:
+                        kutt.add(round(s, 6))
+        # knekkpunkter i selve linjen der den krysser seg selv teller ikke; bare kryssinger med andre linjer
+        s0 = linje.project(Point(float(punkt[0]), float(punkt[1])))
+        foer = [s for s in kutt if s < s0]
+        etter = [s for s in kutt if s > s0]
+        a = max(foer) if foer else 0.0
+        b = min(etter) if etter else linje.length
+        if a == 0.0 and b == linje.length:
+            raise ValueError("Linjen krysser ingen andre linjer eller vegger her – slett den i stedet hvis hele skal bort")
+
+        def fn():
+            deler = []
+            if a > 1e-4:
+                deler.append(list(substring(linje, 0, a).coords))
+            if b < linje.length - 1e-4:
+                deler.append(list(substring(linje, b, linje.length).coords))
+            berort = set()
+            ny_id = None
+            self._sett_anno_punkter(el, pset, [(float(x), float(y)) for x, y in deler[0][:]])
+            berort.add(el.GlobalId)
+            if len(deler) > 1:
+                n = API("root.copy_class", self.f, product=el)
+                self._sett_anno_punkter(n, pset, [(float(x), float(y)) for x, y in deler[1]])
+                ny_id = n.GlobalId
+                berort.add(ny_id)
+            return {"id": el.GlobalId, "ny": ny_id, "deler": len(deler)}, berort
+        return self.kjor(fn)

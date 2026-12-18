@@ -18,7 +18,7 @@ export type ElementPakke = {
   ref?: string;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj";
+  | "glassfasade" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "sirkel" | "spline" | "detalj" | "trim";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -42,6 +42,7 @@ export type Hendelser = {
   strekk?: (vegg: string, ende: "start" | "slutt", punkt: [number, number]) => Promise<void>;
   /** Del vegg ved punktet. */
   del?: (vegg: string, punkt: [number, number]) => Promise<void>;
+  trim?: (id: string, punkt: [number, number]) => Promise<void>;
   lengdeBuffer: (tekst: string) => void;
   /** Pipetten har plukket opp en del. */
   pipette?: (id: string) => void;
@@ -1125,6 +1126,11 @@ export class Tegneflate {
       const g = this.grepVed(e);
       if (g) { this.grep = g; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.node ? (g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
       this.velgVed(e); return;
+    }
+    if (this.verktoy === "trim") {
+      const id = this.annoVed(e); const p = this.planPunkt(e);
+      if (id && p) await this.h.trim?.(id, [p.x, p.y]);
+      return;
     }
     if (this.verktoy === "del") {
       const id = this.treffId(e); const p = this.planPunkt(e);

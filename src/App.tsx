@@ -106,6 +106,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "del", navn: "Del vegg", tast: "", ikon: "M3 12h7 M14 12h7 M12 5v14 M9 8l3-3 3 3", gruppe: 4 },
   { id: "pipette", navn: "Pipette", tast: "", ikon: "M14 4l6 6-2 2-6-6z M13 7l-8 8v4h4l8-8", gruppe: 4 },
   { id: "forleng", navn: "Forleng/kutt", tast: "", ikon: "M3 12h12 M15 6v12 M18 9l3 3-3 3", gruppe: 4 },
+  { id: "trim", navn: "Trim", tast: "", ikon: "M3 12h6 M15 12h6 M12 4v16 M7 8l4 8 M17 8l-4 8", gruppe: 4 },
 ];
 import pakke from "../package.json";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
@@ -369,6 +370,7 @@ export default function App() {
       endreOmriss: async (id, punkter) => { await kjor("endreOmriss", { id, punkter }); },
       forskyvKant: async (id, indeks, avstand) => { await kjor("forskyvKant", { id, indeks, avstand }); },
       del: async (vegg, punkt) => { await kjor("delVegg", { id: vegg, punkt }); },
+      trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); },
       pipette: async (id) => {
         try {
           const r = await motor("pipette", { id });
@@ -655,6 +657,7 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
       case "del": return t("Klikk på veggen der den skal deles.");
+      case "trim": return t("Klikk på den delen av en 2D-linje som skal bort. Den kuttes ved nærmeste kryssende linje eller veggflate på hver side.");
       case "vinkelmaal": return np === 0 ? t("Klikk toppunktet i vinkelen.") : np === 1 ? t("Klikk et punkt på første arm.") : t("Klikk et punkt på andre arm.");
       case "radiusmaal": return np === 0 ? t("Klikk sentrum.") : t("Klikk et punkt på buen.");
       case "rampe": return np ? t("Klikk der rampen slutter øverst.") : t("Klikk der rampen begynner nederst, på senterlinjen.");
