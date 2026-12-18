@@ -212,6 +212,16 @@ class Veileder:
         except Exception:
             pass
 
+        # dekke ut i fasaden (etasjeskille synes som et bånd utvendig)
+        try:
+            fd = self.dekker_i_fasaden()
+            if fd:
+                legg("dekkefasade", "anbefalt", "Dekket går ut til fasaden",
+                     "Etasjeskillet er tegnet ut til ytterkant av ytterveggene og synes som et bånd i fasaden. I trehus og murhus med utvendig isolasjon ligger dekket vanligvis innenfor veggene.",
+                     fd, handling="trekkInnDekkeAlle", knapp="Trekk dekket inn til innsiden av veggene")
+        except Exception:
+            pass
+
         # trapp gjennom dekke uten hull
         try:
             gj = self._trapp_gjennom_dekker()

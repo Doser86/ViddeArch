@@ -124,3 +124,69 @@ class Trappehull:
                 berort |= set(b)
             return {"antall": len(funn)}, berort
         return self.kjor(fn)
+
+
+class DekkeKant:
+    def _vegger_ved_dekke(self, s):
+        i = self._dekke_info(s)
+        if i is None:
+            return [], None
+        zb, zt, poly = i
+        ut = []
+        for w in self.f.by_type("IfcWall"):
+            try:
+                fot = self._vegg_fot(w)
+                base, topp = self._vegg_z(w)
+            except Exception:
+                continue
+            if fot is None:
+                continue
+            if (abs(topp - zb) < 0.06 or abs(base - zt) < 0.06 or (base < zt and topp > zb)) and fot.intersects(poly):
+                ut.append((w, fot))
+        return ut, poly
+
+    def trekk_inn_dekke(self, gid, til="innside"):
+        """Trekker dekkekanten inn fra fasaden: «innside» = til innsiden av veggene (dekket ligger mellom veggene)."""
+        from shapely.ops import unary_union
+        s = self.f.by_guid(gid)
+        vegger, poly = self._vegger_ved_dekke(s)
+        if poly is None:
+            raise ValueError("Formen til denne delen kan ikke endres med hjørnehåndtak")
+        if not vegger:
+            raise ValueError("Fant ingen vegger rundt dekket")
+        rest = poly.difference(unary_union([f for _w, f in vegger]).buffer(1e-4, join_style=2)).buffer(0)
+        biter = [g for g in getattr(rest, "geoms", [rest]) if g.geom_type == "Polygon" and g.area > 0.5]
+        if not biter:
+            raise ValueError("Dekket ligger helt under veggene")
+        storst = max(biter, key=lambda g: g.area).simplify(0.002)
+
+        def fn():
+            res, berort = self.endre_omriss(gid, [list(p) for p in list(storst.exterior.coords)[:-1]])
+            # veggene under fikk toppen senket til underkant dekke; nå som dekket ligger innenfor, går de opp til etasjen over igjen
+            hoyde = {x["id"]: x["hoyde"] for x in self.etasjer()}
+            for w, _f in vegger:
+                d = uel.get_pset(w, "ViddeArch_Topp") or {}
+                beh = self._beholder(w)
+                if d.get("TilEtasjenOver") and beh is not None and beh.GlobalId in hoyde:
+                    self.sett_vegghoyde(w.GlobalId, hoyde[beh.GlobalId])
+                    berort = set(berort) | {w.GlobalId}
+            berort = set(berort) | self.tilpass_vegger_til_dekker([w for w, _f in vegger])
+            return res, berort
+        return self.kjor(fn)
+
+    def dekker_i_fasaden(self):
+        """Dekker som går ut i fasadeveggene (synes som et bånd utvendig): [(dekke-id)]."""
+        ut = []
+        for s in self.f.by_type("IfcSlab"):
+            if getattr(s, "PredefinedType", "") in ("ROOF", "BASESLAB"):
+                continue
+            vegger, poly = self._vegger_ved_dekke(s)
+            for w, fot in vegger:
+                ute = (uel.get_pset(w, "Pset_WallCommon") or {}).get("IsExternal")
+                if ute is None:
+                    t = uel.get_type(w)
+                    ute = bool(t and "ytter" in (t.Name or "").lower())
+                if ute and fot.intersection(poly).area > 0.6 * fot.area:
+                    ut.append(s.GlobalId)
+                    break
+        return ut
