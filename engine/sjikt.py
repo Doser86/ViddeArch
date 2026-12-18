@@ -277,12 +277,136 @@ class Sjikt:
 
 
 class SjiktSkjot:
+    @staticmethod
+    def _prioritet(mat, tykkelse, lag_obj=None):
+        """Sjiktprioritet som i ArchiCAD: kjernen (stendere, isolasjon, betong, mur) går foran overflatene (gips, puss, flis, membran).
+        IFC-feltet Priority på sjiktet brukes når det er satt."""
+        pr = getattr(lag_obj, "Priority", None) if lag_obj is not None else None
+        if pr is not None:
+            return int(pr)
+        kat = kategori(mat)
+        if kat in ("gypsum", "plaster", "ceramic", "membrane", "air", "glass"):
+            return 10
+        if kat == "wood" and tykkelse < 0.03:
+            return 20  # panel og kledning
+        return 80
+
+    def _lag_med_prioritet(self, el):
+        for rel in getattr(el, "HasAssociations", []) or []:
+            if rel.is_a("IfcRelAssociatesMaterial") and rel.RelatingMaterial.is_a("IfcMaterialLayerSetUsage"):
+                return [(l.Material, self.tilm(l.LayerThickness or 0), self._prioritet(l.Material, self.tilm(l.LayerThickness or 0), l))
+                        for l in rel.RelatingMaterial.ForLayerSet.MaterialLayers]
+        return None
+
+    def _bånd(self, el, P3, c0, c1, R, midt):
+        """Stripen i tegningen der lagkoordinaten til veggen ligger mellom c0 og c1 (lagkoordinat = avstand langs lagretningen)."""
+        from shapely.geometry import Polygon
+        info = self._lag_bruk(el)
+        if info is None:
+            return None
+        D, O, start, lag = info
+        f0 = float((P3(np.array([0.0, 0.0])) - O) @ D)
+        g = np.array([float((P3(np.array([1.0, 0.0])) - O) @ D) - f0, float((P3(np.array([0.0, 1.0])) - O) @ D) - f0])
+        gg = float(g @ g)
+        if gg < 1e-6:
+            return None
+        gn = g / math.sqrt(gg)
+        perp = np.array([-gn[1], gn[0]])
+        def linje(c):
+            b = (c - f0) * g / gg
+            return b + perp * float((midt - b) @ perp)
+        a, b = linje(c0), linje(c1)
+        return Polygon([tuple(a - perp * R), tuple(a + perp * R), tuple(b + perp * R), tuple(b - perp * R)]), (lambda q: f0 + float(g @ np.asarray(q, float)))
+
+    def _t_skjoter(self, vegger):
+        """T-skjøter (veggende mot veggens side): innerveggens kjerne føres gjennom overflatesjiktene på veggen den møter,
+        så overflatene får et brudd der og kjernene møtes – som sjiktprioriteten i ArchiCAD. Gjelder tegningen; 3D er uendret."""
+        from shapely.geometry import Polygon
+        if len(vegger) < 2:
+            return vegger
+        idx = {gid: i for i, (_, _, _, gid) in enumerate(vegger)}
+        polys = [list(v) for v in vegger]
+        for i, (el, poly, P3, gid) in enumerate(vegger):
+            for rel in getattr(el, "ConnectedTo", []) or []:
+                if not rel.is_a("IfcRelConnectsPathElements"):
+                    continue
+                if rel.RelatingConnectionType not in ("ATSTART", "ATEND") or rel.RelatedConnectionType != "ATPATH":
+                    continue
+                annen = rel.RelatedElement
+                j = idx.get(annen.GlobalId)
+                if j is None or uel.get_pset(el, "ViddeArch_Bue") or uel.get_pset(annen, "ViddeArch_Bue"):
+                    continue
+                try:
+                    self._gjennomfor_t(polys, i, j)
+                except Exception:
+                    continue  # tegningen faller tilbake til vanlig skjøt heller enn å feile
+        return [tuple(v) for v in polys]
+
+    def _gjennomfor_t(self, polys, i, j):
+        inn_el, inn_poly, P3, _ = polys[i]
+        ut_el, ut_poly, P3b, _ = polys[j]
+        li, lu = self._lag_med_prioritet(inn_el), self._lag_med_prioritet(ut_el)
+        bi, bu = self._lag_bruk(inn_el), self._lag_bruk(ut_el)
+        if not li or not lu or not bi or not bu:
+            return
+        x0, y0, x1, y1 = inn_poly.union(ut_poly).bounds
+        R = math.hypot(x1 - x0, y1 - y0) + 1.0
+        midt = np.array([(x0 + x1) / 2, (y0 + y1) / 2])
+        # kjernen i innerveggen: sammenhengende sjikt med høyeste prioritet
+        gi = [bi[2]]
+        for _, t, _ in li:
+            gi.append(gi[-1] + t)
+        kjerne_pr = max(p for _, _, p in li)
+        kj = [k for k, (_, t, p) in enumerate(li) if p == kjerne_pr]
+        c0, c1 = gi[kj[0]], gi[kj[-1] + 1]
+        bånd_i = self._bånd(inn_el, P3, c0, c1, R, midt)
+        if bånd_i is None:
+            return
+        # overflatesjiktene på ytterveggen mot siden der innerveggen står, med lavere prioritet enn kjernen
+        gu = [bu[2]]
+        for _, t, _ in lu:
+            gu.append(gu[-1] + t)
+        tmp = self._bånd(ut_el, P3, gu[0], gu[-1], R, midt)
+        if tmp is None:
+            return
+        f_ut = tmp[1]
+        c = inn_poly.centroid
+        fc = f_ut((c.x, c.y))
+        lav, hoy = min(gu[0], gu[-1]), max(gu[0], gu[-1])
+        if lav - 1e-6 <= fc <= hoy + 1e-6:
+            return  # innerveggen ligger ikke på den ene siden – ingen T-skjøt å gjennomføre
+        fra_slutt = abs(fc - gu[-1]) < abs(fc - gu[0])
+        rekke = list(range(len(lu)))[::-1] if fra_slutt else list(range(len(lu)))
+        dyp = 0
+        for k in rekke:
+            if lu[k][2] >= kjerne_pr:
+                break
+            dyp += 1
+        if dyp == 0:
+            return
+        if fra_slutt:
+            d0, d1 = gu[len(lu) - dyp], gu[-1]
+        else:
+            d0, d1 = gu[0], gu[dyp]
+        bånd_u = self._bånd(ut_el, P3, d0, d1, R, midt)
+        if bånd_u is None:
+            return
+        para = bånd_i[0].intersection(bånd_u[0])
+        if para.is_empty or para.area < 1e-8:
+            return
+        # bare der innerveggen faktisk møter ytterveggen (ikke langt borte langs stripen)
+        if para.distance(inn_poly) > 0.02:
+            return
+        polys[i][1] = inn_poly.union(para).buffer(1e-7, join_style=2).buffer(-1e-7, join_style=2)
+        polys[j][1] = ut_poly.difference(para)
+
     def _sjikt_vegger(self, vegger):
         """Vegger med lagoppbygging tegnes samlet: sjiktene møtes i gjæringen (som ArchiCAD gjør for like vegger i hjørner),
         og den tykke kuttlinjen trekkes rundt alle veggene samlet, så det ikke blir en strek tvers gjennom hjørnet.
         Returnerer None om en av veggene mangler lagbruk."""
         from shapely.ops import unary_union
         prim = []
+        vegger = self._t_skjoter(vegger)
         for el, poly, P3, gid in vegger:
             sj = self._sjikt_prim(el, poly, P3, gid)
             if sj is None:
