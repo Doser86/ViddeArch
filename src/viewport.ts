@@ -23,7 +23,7 @@ export type ElementPakke = {
   lys?: Lys | null;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt" | "hjelpelinje" | "landskap";
+  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt" | "hjelpelinje" | "landskap" | "malflate";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -70,6 +70,8 @@ export type Hendelser = {
   lengdeBuffer: (tekst: string) => void;
   /** Pipetten har plukket opp en del. */
   pipette?: (id: string) => void;
+  /** Mal flate: klikket flate på en del, med flatens retning (normal) i verden. */
+  malFlate?: (id: string, normal: [number, number, number]) => void;
   /** Høyreklikk uten tegning i gang: vis hurtigmenyen. */
   kontekst?: (x: number, y: number, id: string | null) => void;
 };
@@ -2002,6 +2004,16 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       return;
     }
     if (this.verktoy === "pipette") { const id = this.treffId(e); if (id) this.h.pipette?.(id); return; }
+    if (this.verktoy === "malflate") {
+      this.ray.setFromCamera(this.ndc(e), this.kamera());
+      const synlige = [...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref).map((el) => el.masker[0]);
+      const t = this.ray.intersectObjects(synlige, false).find((x) => this.iSnittboks(x.point));
+      if (!t || !t.face) return;
+      const n = t.face.normal.clone().transformDirection(t.object.matrixWorld);
+      if (n.dot(this.ray.ray.direction) > 0) n.negate();
+      this.h.malFlate?.(t.object.userData.id as string, [n.x, n.y, n.z]);
+      return;
+    }
     if (this.verktoy === "dor" || this.verktoy === "vindu" || this.verktoy === "utsparing") {
       const f = this.aapningForslag; if (!f) return;
       await this.h.aapning(f.vegg, f.avstand, f.speil);

@@ -1491,6 +1491,30 @@ _G.fjern_byggegrop()
 assert _G.byggegrop_data() is None and abs(_G.terrenghoyde(5, 4)) < 0.01
 print("Byggegrop ok")
 
+# male enkeltflater: én side av veggen får eget materiale og farge, følger delen når den roteres, og arealet listes
+import base64 as _b64
+_F = _ML()
+_F.ny()
+_fe = _F.etasjer()[0]["id"]
+_ft = {x["navn"]: x["id"] for x in _F.status()["typer"]}
+_fw = _F.vegg((0, 0), (5, 0), _fe, _ft["Yttervegg bindingsverk 198"])
+_fw = (_fw[0] if isinstance(_fw, tuple) else _fw)["id"]
+_F.mal_flate(_fw, [0, -1, 0], "Maling grå", "#888888")
+_fg = _F.geometri([_fw])["elementer"][0]
+_fm = np.frombuffer(_b64.b64decode(_fg["m"]), np.int32)
+assert _fg["mat"][-1]["navn"] == "Maling grå" and (_fm == len(_fg["mat"]) - 1).sum() >= 2
+assert _F.flatemalingsliste()["sum"] == [{"materiale": "Maling grå", "farge": "#888888", "areal": 15.0}]
+_F.roter([_fw], 90, (0, 0))
+assert _F.flatemaling_for(_fw)["flater"][0]["verden"] == [1.0, 0.0, 0.0] or _F.flatemaling_for(_fw)["flater"][0]["verden"] == [1.0, -0.0, 0.0]
+_F.mal_flate(_fw, [1, 0, 0], "", "")
+assert not _F.flatemalingsliste()["rader"]
+try:
+    _F.mal_flate(_fw, [1, 0, 0], "X", "grå")
+    raise AssertionError("ugyldig farge skal feile")
+except ValueError:
+    pass
+print("Flatemaling ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

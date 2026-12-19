@@ -129,6 +129,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "speil", navn: "Speil", tast: "", ikon: "M12 2v20 M9 6L3 18h6z M15 6l6 12h-6z", gruppe: 4 },
   { id: "del", navn: "Del vegg", tast: "", ikon: "M3 12h7 M14 12h7 M12 5v14 M9 8l3-3 3 3", gruppe: 4 },
   { id: "pipette", navn: "Pipette", tast: "", ikon: "M14 4l6 6-2 2-6-6z M13 7l-8 8v4h4l8-8", gruppe: 4 },
+  { id: "malflate", navn: "Mal flate", tast: "", ikon: "M4 4h12v5H4z M16 6h3v6h-8v3 M10 15h2v6h-2z", gruppe: 4 },
   { id: "forleng", navn: "Forleng/kutt", tast: "", ikon: "M3 12h12 M15 6v12 M18 9l3 3-3 3", gruppe: 4 },
   { id: "trim", navn: "Trim", tast: "", ikon: "M3 12h6 M15 12h6 M12 4v16 M7 8l4 8 M17 8l-4 8", gruppe: 4 },
 ];
@@ -246,7 +247,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
       { id: "_kontroll", navn: "Kontroll", ikon: "M5 12l4 4 10-10", gjor: "kontroll" }, { id: "_render", navn: "Render", ikon: "M12 3v2 M12 19v2 M4 12H2 M22 12h-2 M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10z", gjor: "render" }] }] },
   { id: "endre", navn: "Endre", grupper: [
     { navn: "Endre", poster: ["flytt", "kopier", "roter", "speil", "del", "forleng", "trim"] },
-    { navn: "Egenskaper", poster: ["pipette", "sproyte"] },
+    { navn: "Egenskaper", poster: ["pipette", "sproyte", "malflate"] },
     { navn: "Mer", poster: [{ id: "_hev", navn: "Hev …", ikon: "M12 20V4 M6 10l6-6 6 6", gjor: "hev" }, { id: "_storr", navn: "Endre størrelse …", ikon: "M4 20L20 4 M14 4h6v6 M10 20H4v-6", gjor: "storrelse" },
       { id: "_multi", navn: "Multipliser …", ikon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z", gjor: "multi" },
       { id: "_forskyv", navn: "Forskyv …", ikon: "M4 18L18 4 M8 20L20 8", gjor: "forskyv" }, { id: "_grupper", navn: "Grupper", ikon: "M3 3h8v8H3z M13 13h8v8h-8z M11 7h6v6", gjor: "grupper" },
@@ -425,7 +426,7 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
-    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1, malMat: "Maling", malFarge: "#c8b89a", malViske: false,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
   const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
@@ -925,6 +926,11 @@ export default function App() {
         if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner);
       },
       trim: async (id, punkt) => { const r = await kjor("trimLinje", { id, punkt, etasje: etasjeRef.current }); if (r?.annotasjoner) flate.settAnnotasjoner(r.annotasjoner); if (r?.areal != null) settMelding(t("Trimmet – arealet er nå {0} m²", r.areal.toFixed(2).replace(".", ","))); },
+      malFlate: async (id, normal) => {
+        const p = paramRef.current as any;
+        const r = await kjor("malFlate", { id, normal, materiale: p.malMat || "Maling", farge: p.malViske ? "" : (p.malFarge || "#c8b89a") });
+        if (r) settMelding(p.malViske ? t("Malingen er fjernet fra flaten.") : t("Flaten er malt. {0} malte flater på delen.", r.flater));
+      },
       pipette: async (id) => {
         try {
           const r = await motor("pipette", { id });
@@ -1294,6 +1300,7 @@ export default function App() {
       case "hull": return t("Klikk hjørnene i hullet. Det skjæres i dekket eller taket under. Klikk det første punktet eller trykk Enter for å lukke.");
       case "sproyte" as any: return t("Klikk delen du vil hente innstillingene fra. De valgte delene av samme slag får typen og målene.");
       case "pipette": return t("Klikk på en del for å hente typen og innstillingene.");
+      case "malflate" as any: return t("Klikk på en flate i 3D. Flaten får materialet og fargen du har valgt, uten at delen eller typen endres.");
       case "del": return t("Klikk på veggen der den skal deles.");
       case "forleng" as any: return t("Vegg: klikk veggen som skal forlenges eller kuttes, så veggen den skal møte. 2D-linje: klikk nær enden som skal forlenges, så linjen eller veggen den skal treffe.");
       case "trim": return t("Klikk på den delen av en 2D-linje, et dekke, et rom eller en skravur som skal bort. Den kuttes langs kryssende linjer og veggflater.");
@@ -1838,6 +1845,12 @@ export default function App() {
           <Felt tittel={t("Underkant")}><Mm steg={10} verdi={param.morphUk} sett={(v) => settParam({ ...param, morphUk: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
           <span className="va-tom">{t("Klikk hjørnene i formen. Høyden kan endres etterpå i innstillingene (Ctrl+T).")}</span>
+        </>}
+        {(verktoy as string) === "malflate" && <>
+          <Felt tittel={t("Materiale")}><input value={param.malMat ?? "Maling"} onChange={(e) => settParam({ ...param, malMat: e.target.value })} style={{ width: 140 }} /></Felt>
+          <Felt tittel={t("Farge")}><input type="color" value={param.malFarge || "#c8b89a"} onChange={(e) => settParam({ ...param, malFarge: e.target.value })} /></Felt>
+          <Felt tittel={t("Viskelær")}><label className="va-avkryss"><input type="checkbox" checked={!!param.malViske} onChange={(e) => settParam({ ...param, malViske: e.target.checked })} />{t("Fjern malingen fra flaten")}</label></Felt>
+          <span className="va-tom">{t("Malt areal per materiale står i Lister → Malte flater.")}</span>
         </>}
         {(verktoy as string) === "landskap" && <>
           <Felt tittel={t("Hva")}><select value={param.lArt} onChange={(e) => settParam({ ...param, lArt: e.target.value })}>
