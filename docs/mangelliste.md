@@ -401,3 +401,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.215.1: Feilretting: vinduer høyt oppe i gavlvegger fikk overligger og losholt under vinduet, fordi åpningen ble begrenset av veggens laveste topp (ved takfoten). Nå begrenses den av toppsvillen der vinduet står.
 - 0.216.0: Regelkontroll: varsler når en dør eller et vindu går over veggens overkant der det står (f.eks. for høyt i en gavl), så det ikke blir plass til overligger og toppsvill.
 - 0.216.1: Veilederen: varsler om trevirket (stenderhøyde, sperre- og bjelkespenn) sier nå «tommelfingerregel» i stedet for «grenseverdi fra TEK17», og åpning over veggtopp sier «kontroll av modellen». Oversettelse av varsler med tall er gjort generell – torvtak-, sedum-, rampe- og trevirkevarsler ble før vist på norsk i engelsk, tysk og polsk.
+- 0.216.2: Elementer-vinduet: tak bygget som dekketype (sperretak, kompakt tak) står nå under Tak, ikke under Dekker.

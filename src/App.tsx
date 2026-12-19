@@ -2958,7 +2958,7 @@ const ELEMENTKAT: { k: string; v: string; navn: string }[] = [
   { k: "IfcRailingType", v: "rekkverk", navn: "Rekkverk" }, { k: "IfcCurtainWallType", v: "glassfasade", navn: "Glassfasader" }, { k: "IfcStairType", v: "trapp", navn: "Trapper" },
 ];
 type Elementgruppe = { id: string; navn: string; elementer: { k: string; navn: string }[] };
-type Elementrad = { nokkel: string; kat: (typeof ELEMENTKAT)[number]; ti: TypeInfo; bibliotek: boolean };
+type Elementrad = { nokkel: string; kat: (typeof ELEMENTKAT)[number]; ti: TypeInfo; bibliotek: boolean; vk?: string };
 
 /** Elementer: alle typer (vegger, dekker, tak, dører, vinduer …) i ett vindu – søk, se, bruk, rediger, lag nye og samle dem i egne grupper. */
 function Elementdialog({ typer, vt, kjor, lukk, rediger, bruk }: { typer: TypeInfo[]; vt: Record<string, any[]>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void;
@@ -2977,12 +2977,14 @@ function Elementdialog({ typer, vt, kjor, lukk, rediger, bruk }: { typer: TypeIn
     for (const x of vt[kat.v] || []) if (!rader.some((r) => r.kat.k === kat.k && r.ti.navn === x.navn))
       rader.push({ nokkel: kat.k + "|" + x.navn, kat, ti: { id: "vt:" + x.navn, klasse: kat.k, navn: x.navn, tykkelse: x.tykkelse ?? null, gruppe: x.gruppe, lag: x.lag, bilde: x.bilde, p: x.p } as TypeInfo, bibliotek: true });
   }
+  // dekketyper for tak (flate tak, sperretak som dekke) vises under Tak, der man leter etter dem
+  for (const r of rader) if (r.kat.k === "IfcSlabType" && (r.ti.gruppe === "Tak" || /^(tak|roof)/i.test(r.ti.gruppe || ""))) r.vk = "IfcRoofType";
   const gr = grupper.find((g) => "g:" + g.id === valgtKat);
   const q = sok.trim().toLowerCase();
-  const vis = rader.filter((r) => (valgtKat === "alle" || r.kat.k === valgtKat || (gr && gr.elementer.some((e) => e.k === r.kat.k && e.navn === r.ti.navn))) &&
+  const vis = rader.filter((r) => (valgtKat === "alle" || (r.vk || r.kat.k) === valgtKat || (gr && gr.elementer.some((e) => e.k === r.kat.k && e.navn === r.ti.navn))) &&
     (!q || `${r.ti.navn} ${t(r.ti.navn)} ${r.ti.gruppe || ""} ${t(r.kat.navn)}`.toLowerCase().includes(q)));
   const v = rader.find((r) => r.nokkel === valgt) || null;
-  const antall = (k: string) => rader.filter((r) => r.kat.k === k).length;
+  const antall = (k: string) => rader.filter((r) => (r.vk || r.kat.k) === k).length;
   const iGruppe = (g: Elementgruppe, r: Elementrad) => g.elementer.some((e) => e.k === r.kat.k && e.navn === r.ti.navn);
   const veksleGruppe = async (g: Elementgruppe, r: Elementrad) => lagreGr(grupper.map((x) => x.id !== g.id ? x : { ...x, elementer: iGruppe(x, r) ? x.elementer.filter((e) => !(e.k === r.kat.k && e.navn === r.ti.navn)) : [...x.elementer, { k: r.kat.k, navn: r.ti.navn }] }));
   const kopier = async (r: Elementrad) => {
