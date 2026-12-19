@@ -440,3 +440,127 @@ class Landskap:
         krav = k["kravPerEnhet"] * enheter if k["kravPerEnhet"] else None
         return {"kriterier": k, "rader": rader, "sum": round(sum_mua, 1), "enheter": enheter, "krav": round(krav, 1) if krav is not None else None,
                 "oppfylt": (sum_mua >= krav - 1e-6) if krav is not None else None}
+
+    # ---------- fall og overvann ----------
+    def fallanalyse(self, minfall=0.02, bredde=3.0, steg=1.0):
+        """Fall bort fra bygget (minfall de første «bredde» meterne, vanlig veiledning er 1:50 de første 3 m),
+        fallpiler på terrengflatene og lavpunkter der vann blir stående. Bare egen beregning på terrengmodellen."""
+        from shapely.geometry import Polygon
+        fot = None
+        try:
+            fot = self.fotavtrykk()
+        except Exception:
+            fot = None
+        fasader = []
+        if fot is not None and not fot.is_empty:
+            hoved = max(getattr(fot, "geoms", [fot]), key=lambda p: p.area)
+            ring = hoved.exterior
+            L = ring.length
+            n = max(4, int(L / steg))
+            P, Q = [], []
+            for i in range(n):
+                s_ = (i + 0.5) * L / n
+                a = np.array(ring.interpolate(s_).coords[0])
+                b = np.array(ring.interpolate(min(L, s_ + 0.05)).coords[0])
+                u = b - a
+                u = u / max(np.linalg.norm(u), 1e-9)
+                nrm = np.array([u[1], -u[0]])
+                if hoved.contains(type(hoved.centroid)(*(a + nrm * 0.1))):
+                    nrm = -nrm   # utover fra bygget
+                P.append(tuple(a + nrm * 0.15))
+                Q.append(tuple(a + nrm * (bredde + 0.15)))
+            z0 = self.terrenghoyder(P) if P else []
+            z1 = self.terrenghoyder(Q) if Q else []
+            for p_, q_, a_, b_ in zip(P, Q, z0, z1):
+                if a_ is None or b_ is None:
+                    continue
+                fall = (float(a_) - float(b_)) / bredde
+                fasader.append({"p": p_, "q": q_, "fall": round(fall, 4), "ok": fall >= minfall - 1e-9})
+        piler = []
+        for el in self.f.by_type("IfcGeographicElement"):
+            d = uel.get_pset(el, "ViddeArch_Terrengflate") or {}
+            if not d.get("Punkter") or d.get("Planert"):
+                continue
+            poly = Polygon([tuple(map(float, x.split(","))) for x in str(d["Punkter"]).split(";") if x])
+            x0, y0, x1, y1 = poly.bounds
+            r = max(2.0, math.sqrt(max(poly.area, 1) / 30))
+            for x in np.arange(x0 + r / 2, x1, r):
+                for y in np.arange(y0 + r / 2, y1, r):
+                    if not poly.contains(type(poly.centroid)(x, y)):
+                        continue
+                    h = r * 0.3
+                    zs = self.terrenghoyder([(x - h, y), (x + h, y), (x, y - h), (x, y + h)])
+                    if any(z is None for z in zs):
+                        continue
+                    gx, gy = (zs[1] - zs[0]) / (2 * h), (zs[3] - zs[2]) / (2 * h)
+                    g = math.hypot(gx, gy)
+                    if g < 1e-4:
+                        continue
+                    piler.append({"p": (float(x), float(y)), "retning": (-gx / g, -gy / g), "fall": round(g, 4), "el": el.GlobalId})
+        # lavpunkter: hjørner i terrengnettet som ligger lavere enn alle naboene (og ikke på kanten)
+        lav = []
+        t = self._terreng() if hasattr(self, "_terreng") else None
+        mh = self._mesh(t) if t is not None else None
+        if mh:
+            v, f = mh
+            topp = {}
+            for tri in f:
+                p3 = v[tri]
+                nn = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+                if nn[2] <= 0:
+                    continue
+                for i in range(3):
+                    a, b, c = tri[i], tri[(i + 1) % 3], tri[(i + 2) % 3]
+                    topp.setdefault(int(a), set()).update((int(b), int(c)))
+            from shapely.geometry import MultiPoint
+            omr = MultiPoint([tuple(v[i][:2]) for i in topp]).convex_hull if topp else None
+            for i, nb in topp.items():
+                zi = v[i][2]
+                if nb and all(v[j][2] > zi + 1e-4 for j in nb):
+                    pt = type(omr.centroid)(*v[i][:2]) if omr is not None else None
+                    if omr is not None and omr.exterior.distance(pt) < 0.5:
+                        continue
+                    lav.append({"p": (float(v[i][0]), float(v[i][1])), "kote": round(float(zi), 3)})
+        darlige = [x for x in fasader if not x["ok"]]
+        return {"minfall": minfall, "bredde": bredde, "fasader": fasader, "darlige": len(darlige), "piler": piler, "lavpunkter": lav,
+                "minste": round(min((x["fall"] for x in fasader), default=0.0), 4) if fasader else None}
+
+    def _terrengfall_plan(self):
+        """Fallpiler med prosent på terrengflatene, lavpunkter (LP) og røde streker der fallet bort fra bygget er for lite."""
+        prim = []
+        try:
+            a = self.fallanalyse()
+        except Exception:
+            return prim
+        for p in a["piler"]:
+            x, y = p["p"]
+            dx, dy = p["retning"]
+            L = 0.8
+            ex, ey = x + dx * L / 2, y + dy * L / 2
+            sx, sy = x - dx * L / 2, y - dy * L / 2
+            prim.append({"t": "linje", "a": (sx, sy), "b": (ex, ey), "lag": "symbol", "el": p["el"]})
+            nx_, ny_ = -dy, dx
+            prim.append({"t": "linje", "a": (ex, ey), "b": (ex - dx * 0.2 + nx_ * 0.1, ey - dy * 0.2 + ny_ * 0.1), "lag": "symbol", "el": p["el"]})
+            prim.append({"t": "linje", "a": (ex, ey), "b": (ex - dx * 0.2 - nx_ * 0.1, ey - dy * 0.2 - ny_ * 0.1), "lag": "symbol", "el": p["el"]})
+            prim.append({"t": "tekst", "p": (x + nx_ * 0.25, y + ny_ * 0.25), "tekst": f"{p['fall'] * 100:.1f} %".replace(".", ","), "h": 1.8, "lag": "tekst"})
+        for lp in a["lavpunkter"]:
+            prim.append({"t": "sirkel", "p": lp["p"], "r": 0.2, "lag": "symbol"})
+            prim.append({"t": "tekst", "p": (lp["p"][0] + 0.3, lp["p"][1]), "tekst": f"LP {lp['kote']:+.2f}".replace(".", ","), "h": 1.8, "lag": "tekst"})
+        # for lite fall: én markering per sammenhengende strekning langs fasaden (ikke én per meter)
+        gruppe = []
+        def ut_gruppe(g):
+            if not g:
+                return
+            m = g[len(g) // 2]
+            prim.append({"t": "linje", "a": m["p"], "b": m["q"], "lag": "symbol", "stiplet": True, "fall": True})
+            prim.append({"t": "tekst", "p": m["q"], "tekst": f"⚠ {min(x['fall'] for x in g) * 100:.1f} %".replace(".", ","), "h": 2.0, "lag": "tekst", "farge": "#dc2626", "fall": True})
+        for fa in a["fasader"]:
+            if not fa["ok"]:
+                gruppe.append(fa)
+            else:
+                ut_gruppe(gruppe)
+                gruppe = []
+        ut_gruppe(gruppe)
+        for q in prim:
+            q["fall"] = True
+        return prim

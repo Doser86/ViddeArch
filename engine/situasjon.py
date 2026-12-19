@@ -111,6 +111,11 @@ class Situasjon:
             prim += self._terrengflater_plan() + self._vegetasjon_plan()
         except Exception:
             pass
+        if hasattr(self, "_terrengfall_plan"):
+            try:
+                prim += self._terrengfall_plan()
+            except Exception:
+                pass
         sit = self.situasjon()
         fot = self.fotavtrykk()
         if fot is not None:

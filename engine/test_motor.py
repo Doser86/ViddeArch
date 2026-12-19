@@ -1425,6 +1425,23 @@ _mu3 = _M2.sett_mua_kriterier(minBredde=3)
 assert _mu3["sum"] > _mu["sum"]
 print("Uteoppholdsareal ok")
 
+# fallanalyse: fall bort fra bygget langs fasadene, fallpiler og lavpunkter i situasjonsplanen
+_F = _ML()
+_F.ny()
+_fe = _F.etasjer()[0]["id"]
+_fty = {t["navn"]: t["id"] for t in _F.status()["typer"]}
+for _a, _b in [((0, 0), (10, 0)), ((10, 0), (10, 8)), ((10, 8), (0, 8)), ((0, 8), (0, 0))]:
+    _F.vegg(_a, _b, _fe, _fty["Yttervegg bindingsverk 198"])
+_F.terreng([(-20, -20), (30, -20), (30, 30), (-20, 30)], [(-20, -20, 1.0), (30, -20, -1.5), (30, 30, -1.5), (-20, 30, 1.0)])
+_fa = _F.fallanalyse()
+assert [f for f in _fa["fasader"] if f["p"][0] < -0.1] and all(not f["ok"] for f in _fa["fasader"] if f["p"][0] < -0.1), "vestsiden heller mot bygget"
+assert all(f["ok"] for f in _fa["fasader"] if f["p"][0] > 10.1), "østsiden heller bort"
+_F.terrengflate([(-15, -15), (25, -15), (25, -3), (-15, -3)], _fe, "gress")
+assert _F.fallanalyse()["piler"], "fallpiler på terrengflaten"
+assert any(p.get("farge") == "#dc2626" for p in _F._terrengfall_plan())
+assert not any(p.get("fall") for p in _F.tegn_plan(_fe)["prim"]), "fall vises bare i situasjonsplanen"
+print("Fallanalyse ok")
+
 # interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
 _I = _ML()
 _I.ny()

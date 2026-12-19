@@ -393,7 +393,7 @@ class Planvisning:
         # situasjonen (eiendomsgrense, nabobygg, vei) vises i laveste etasje, så den kan tegnes og kontrolleres der
         try:
             if self.etasjer() and self.etasjer()[0]["id"] == etasje_id:
-                t = {**t, "prim": t["prim"] + [p for p in self._tegn_situasjon()["prim"] if not p.get("fotavtrykk") and (p.get("t") in ("linje", "sirkel") or (p.get("t") == "flate" and p.get("lag") == "projeksjon"))]}
+                t = {**t, "prim": t["prim"] + [p for p in self._tegn_situasjon()["prim"] if not p.get("fotavtrykk") and not p.get("fall") and (p.get("t") in ("linje", "sirkel") or (p.get("t") == "flate" and p.get("lag") == "projeksjon"))]}
         except Exception:
             pass
         # sonegrenser vises stiplet på skjermen (ikke på arket, som i ArchiCAD)

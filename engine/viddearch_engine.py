@@ -149,7 +149,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.241.0"
+VERSJON = "0.242.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2177,6 +2177,7 @@ KOMMANDOER = {
     "gjerde": lambda a: med_geometri(M.gjerde(a["punkter"], a["etasje"], a.get("art", "staket"), a.get("hoyde", 1.2))),
     "masseberegning": lambda a: M.masseberegning(),
     "mua": lambda a: M.mua(),
+    "fallanalyse": lambda a: M.fallanalyse(float(a.get("minfall", 0.02)), float(a.get("bredde", 3.0))),
     "settMuaKriterier": lambda a: {**M.sett_mua_kriterier(**(a.get("kriterier") or {})), "status": M.status()},
     "landskapsliste": lambda a: M.landskapsliste(),
     "bjelkekontroll": lambda a: M.bjelkekontroll(M.f.by_guid(a["id"])),

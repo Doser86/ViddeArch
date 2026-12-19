@@ -446,3 +446,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.239.0: Navigator som i ArchiCAD: Prosjektkart, Visningskart (lagrede visninger, lagre gjeldende), Tegningsbok og Publiseringssett (alle ark som PDF, alle tegninger som DXF)
 - 0.240.0: Vindu-meny som i ArchiCAD: vis/skjul Verktøykasse, Infoboks, Navigator og Egenskaper (huskes), vis/skjul alle paletter, og vinduene Plan, 3D, Tegninger og Lister
 - 0.241.0: høyreklikkmeny som i ArchiCAD: Innstillinger for valgte (Ctrl+T), Flytt-undermeny (Dra, Roter, Speil, Hev, Dra en kopi, Multipliser, Forskyv) med ArchiCAD-tastene, Endre størrelse (Ctrl+K), 3D av valgte (F5)
+- 0.242.0: fall og overvann: fall bort fra bygget langs fasadene (innstillbart minste fall og avstand, standard 1:50 de første 3 m), fallpiler med prosent på terrengflatene og lavpunkter (LP) i situasjonsplanen; egen fane i Landskap-dialogen

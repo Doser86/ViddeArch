@@ -204,6 +204,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     "grense", "nabobygg", "vei",
     { id: "masseberegning", navn: "Masseberegning", ikon: "M3 17l6-6 4 4 8-8 M3 21h18", handling: "masseberegning" },
     { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" },
+    { id: "fallanalyse", navn: "Fall og overvann", ikon: "M4 6l8 12 8-12 M12 18v3", handling: "fallanalyse" },
     { id: "mua", navn: "Uteoppholdsareal (MUA)", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M9 20v-5h6v5", handling: "mua" },
     { id: "utemobler", navn: "Utemøbler og lek", ikon: "M3 13h18 M5 13v6 M19 13v6 M6 9h12", base: "objekt", param: { objekt: "Piknikbord med benker" } }] },
   { id: "uu", navn: "Universell utforming", poster: [{ id: "snusirkel", navn: "Snusirkel", ikon: IK.snu, base: "sone", param: { soneType: "snusirkel" } },
@@ -469,7 +470,7 @@ export default function App() {
         await kjor("kantbord", { id: tak, forkant: h === "forkantbord" ? true : !!kb.forkant, vindski: h === "vindski" ? true : !!kb.vindski }); settMelding(t("{0} er lagt på. Bredde og tykkelse endres i egenskapene til taket.", t(p.navn))); }
       else if (h === "snofanger") { if (!trengTak()) return; const r = await kjor("snofangere", { id: tak }); if (r) settMelding(t("Snøfangere langs takfoten: {0} m, {1} konsoller.", String(r.lengde).replace(".", ","), r.konsoller)); }
       else if (h === "stigetrinn") { if (!trengTak()) return; const r = await kjor("stigetrinn", { id: tak }); if (r) settMelding(t("{0} stigetrinn opp til pipa{1}.", r.trinn, r.plattform ? t(" med plattform") : "")); }
-      else if (h === "masseberegning" || h === "landskapsliste" || h === "mua") { settLarkDlg(h); return; }
+      else if (h === "masseberegning" || h === "landskapsliste" || h === "mua" || h === "fallanalyse") { settLarkDlg(h); return; }
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
@@ -4089,6 +4090,25 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function FallFane() {
+  const [a, settA] = useState<any>(null);
+  const [minfall, settMinfall] = useState(2); const [bredde, settBredde] = useState(3);
+  useEffect(() => { void window.vidde.motor("fallanalyse", { minfall: minfall / 100, bredde }).then((r: any) => settA(r?.ok ? r.result : null)); }, [minfall, bredde]);
+  if (!a) return null;
+  const n = (x: number) => String(Math.round(x * 1000) / 10).replace(".", ",");
+  return <>
+    <p className="va-tom">{t("Fallet bort fra bygget måles langs fasadene, fra veggen og ut. Vanlig veiledning er minst 1:50 (2 %) de første 3 m – sjekk kravene i prosjektet.")}</p>
+    <div className="va-rad"><label>{t("Minste fall")} <input type="number" step={0.5} value={minfall} style={{ width: 70 }} onChange={(x) => settMinfall(Number(x.target.value) || 0)} /> %</label>
+      <label>{t("Avstand fra veggen")} <input type="number" step={0.5} value={bredde} style={{ width: 70 }} onChange={(x) => settBredde(Number(x.target.value) || 1)} /> m</label></div>
+    {!a.fasader.length ? <p className="va-tom">{t("Trenger både yttervegger og terreng for å måle fallet.")}</p> : <>
+      <p style={{ color: a.darlige ? "#dc2626" : "var(--ok, #16a34a)" }}>{a.darlige ? "⚠ " : "✓ "}{a.darlige ? t("{0} av {1} målepunkter langs fasadene har for lite fall bort fra bygget (minst {2} %).", a.darlige, a.fasader.length, n(a.minste ?? 0)) : t("Fallet bort fra bygget er minst {0} % rundt hele bygget.", n(a.minste ?? 0))}</p>
+      {a.darlige > 0 && <p className="va-tom">{t("Punktene vises som røde stiplede streker i situasjonsplanen.")}</p>}</>}
+    <p>{t("{0} fallpiler på terrengflatene og {1} lavpunkter (LP) der vann kan bli stående – vist i situasjonsplanen.", a.piler.length, a.lavpunkter.length)}</p>
+    {!!a.lavpunkter.length && <table className="va-tabell"><thead><tr><th>{t("Lavpunkt")}</th><th>X</th><th>Y</th><th>{t("Kote")}</th></tr></thead>
+      <tbody>{a.lavpunkter.map((l: any, i: number) => <tr key={i}><td>LP {i + 1}</td><td>{n(l.p[0] / 100)}</td><td>{n(l.p[1] / 100)}</td><td>{String(l.kote).replace(".", ",")}</td></tr>)}</tbody></table>}
+  </>;
+}
+
 function MuaFane({ vis }: { vis: (id: string) => void }) {
   const [u, settU] = useState<any>(null);
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
@@ -4128,8 +4148,10 @@ function Larkdialog({ fane: start, lukk }: { fane: string; lukk: () => void }) {
     <h3>{t("Landskap (LARK)")}</h3>
     <div className="va-rad"><button className={fane === "masseberegning" ? "hoved" : ""} onClick={() => settFane("masseberegning")}>{t("Masseberegning")}</button>
       <button className={fane === "landskapsliste" ? "hoved" : ""} onClick={() => settFane("landskapsliste")}>{t("Beplantning og mengder")}</button>
-      <button className={fane === "mua" ? "hoved" : ""} onClick={() => settFane("mua")}>{t("Uteoppholdsareal (MUA)")}</button></div>
+      <button className={fane === "mua" ? "hoved" : ""} onClick={() => settFane("mua")}>{t("Uteoppholdsareal (MUA)")}</button>
+      <button className={fane === "fallanalyse" ? "hoved" : ""} onClick={() => settFane("fallanalyse")}>{t("Fall og overvann")}</button></div>
     {fane === "mua" && <MuaFane vis={vis} />}
+    {fane === "fallanalyse" && <FallFane />}
     {fane === "masseberegning" && m && <>
       {!m.rader.length ? <p className="va-tom">{t("Ingen planerte terrengflater. Tegn en terrengflate med «Planert (flat)», så regnes skjæring og fylling mot terrenget.")}</p> : <>
         <table className="va-tabell"><thead><tr><th>{t("Flate")}</th><th>{t("Areal")}</th><th>{t("Planert kote")}</th><th>{t("Skjæring")}</th><th>{t("Fyllmasse")}</th><th></th></tr></thead><tbody>
