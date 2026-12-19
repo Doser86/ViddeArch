@@ -142,7 +142,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.210.1"
+VERSJON = "0.211.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1916,10 +1916,50 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 "omriss": None, "hull": [], "operator": False, "lys": None, "mvo": self.mvo_kategori(asm), "aapningsbredde": None,
                 "v": b64(v, np.float32), "f": b64(fc, np.uint32), "m": b64(mid, np.int32), "mat": mats}
 
+    # boks: 8 hjørner (indeks = bit x, bit y, bit z) og 12 trekanter med normaler utover
+    _BOKS_F = np.array([[0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4],
+                        [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]], dtype=np.uint32)
+
+    def _rask_boks(self, el):
+        """Trekantnett for en rett boks (stender, svill, lekt …) regnet direkte, uten geometrikjernen.
+        Gjelder bare når delen er én ekstrudert rektangelprofil i verdenskoordinater – ellers None."""
+        try:
+            import ifcopenshell.util.placement as _upl
+            Mx = np.asarray(_upl.get_local_placement(el.ObjectPlacement), float) if el.ObjectPlacement is not None else np.eye(4)
+            reps = el.Representation.Representations if el.Representation else []
+            body = [r for r in reps if r.RepresentationIdentifier == "Body"]
+            if len(body) != 1 or len(body[0].Items) != 1:
+                return None
+            it = body[0].Items[0]
+            if not it.is_a("IfcExtrudedAreaSolid") or not it.SweptArea.is_a("IfcRectangleProfileDef") or it.SweptArea.Position is not None:
+                return None
+            if list(it.ExtrudedDirection.DirectionRatios) != [0.0, 0.0, 1.0]:
+                return None
+            k = self.tilm(1.0)
+            pos = it.Position
+            o = np.array(pos.Location.Coordinates, float) * k
+            z = np.array(pos.Axis.DirectionRatios if pos.Axis else (0, 0, 1), float)
+            x = np.array(pos.RefDirection.DirectionRatios if pos.RefDirection else (1, 0, 0), float)
+            z /= np.linalg.norm(z)
+            x = x - z * float(x @ z)
+            x /= np.linalg.norm(x)
+            y = np.cross(z, x)
+            hx, hy, h = it.SweptArea.XDim * k / 2, it.SweptArea.YDim * k / 2, it.Depth * k
+            hj = np.array([[(2 * (i & 1) - 1) * hx, (2 * ((i >> 1) & 1) - 1) * hy, ((i >> 2) & 1) * h] for i in range(8)])
+            v = o + hj[:, :1] * x + hj[:, 1:2] * y + hj[:, 2:3] * z
+            v = v @ Mx[:3, :3].T + Mx[:3, 3] * k
+            return v.astype(np.float32).ravel(), self._BOKS_F.ravel().copy()
+        except Exception:
+            return None
+
     def _samlingsnett(self, asm, s):
         nett = []
         for rel in getattr(asm, "IsDecomposedBy", []) or []:
             for d in rel.RelatedObjects:
+                rb = self._rask_boks(d)
+                if rb is not None:
+                    nett.append(rb)
+                    continue
                 try:
                     sh = ifcopenshell.geom.create_shape(s, d)
                     nett.append((np.asarray(sh.geometry.verts, np.float32), np.asarray(sh.geometry.faces, np.uint32)))
@@ -1963,9 +2003,18 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 except Exception:
                     borte.append(el.GlobalId)
             return {"elementer": ut, "borte": borte}
-        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=[o for o in self.alle("IfcOpeningElement") if not uel.get_pset(o, "ViddeArch_Utsparing")])
-        biter, antall = [], 0
-        rammer = {}
+        # rette bokser i trevirket regnes direkte (mye raskere enn geometrikjernen), resten går gjennom kjernen
+        rammer, raske = {}, []
+        for m_ in self.f.by_type("IfcMember"):
+            a = self._rammesamling(m_)
+            if a is None:
+                continue
+            rb = self._rask_boks(m_)
+            if rb is not None:
+                rammer.setdefault(a.GlobalId, [a, []])[1].append(rb)
+                raske.append(m_)
+        it = ifcopenshell.geom.iterator(s, self.f, max(1, multiprocessing.cpu_count() - 1), exclude=[o for o in self.alle("IfcOpeningElement") if not uel.get_pset(o, "ViddeArch_Utsparing")] + raske)
+        biter, antall = [], len(raske)
         if it.initialize():
             while True:
                 try:

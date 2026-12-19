@@ -390,3 +390,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.209.3) Samme indeks brukes for bjelkelag, sperrer, takstoler, lekter og trevirke i takopplett (før gikk hvert oppslag gjennom alle samlinger i prosjektet).
 - 0.210.0: Plantegning med trevirke vist i 2D går ~18× raskere (100 vegger: 158 s → 9 s) – kuttområdet krympes én gang i stedet for per kant.
 - 0.210.1: Kuttområdet i plantegningen ligger i et romlig tre, så hver linje bare sjekkes mot nære vegger (100 vegger med trevirke i 2D: 9 s → 6 s, lineært med antall vegger).
+- 0.211.0: 3D-visning av trevirket: rette stendere, sviller, lekter og sperrer regnes som bokser direkte i stedet for gjennom geometrikjernen (100 vegger: 3,4 s → 1,3 s ved åpning). Testet mot kjernen: like hjørner for alle 271 deler i et hus med tak.

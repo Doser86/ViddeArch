@@ -1114,3 +1114,21 @@ M.elementliste()
 M.kappliste()
 assert _time.time() - _t0 < 5, _time.time() - _t0
 print("Ytelse lister ok")
+
+import ifcopenshell.geom  # noqa: E402
+# rask boksgeometri for trevirket skal gi samme hjørner som geometrikjernen, med normaler utover
+_s = M._visning_innstillinger()
+_ant = 0
+for _m in M.f.by_type("IfcMember")[:300]:
+    _rb = M._rask_boks(_m)
+    if _rb is None:
+        continue
+    _vo = np.asarray(ifcopenshell.geom.create_shape(_s, _m).geometry.verts).reshape(-1, 3)
+    _a = np.sort(np.unique(np.round(_vo, 3), axis=0), axis=0)
+    _b = np.sort(np.unique(np.round(_rb[0].reshape(-1, 3), 3), axis=0), axis=0)
+    assert _a.shape == _b.shape and np.abs(_a - _b).max() < 2e-3, _m.Name
+    _v, _f = _rb[0].reshape(-1, 3), _rb[1].reshape(-1, 3)
+    assert np.einsum("ij,ij->i", _v[_f[:, 0]], np.cross(_v[_f[:, 1]], _v[_f[:, 2]])).sum() > 0
+    _ant += 1
+assert _ant > 50, _ant
+print("Rask boksgeometri ok")
