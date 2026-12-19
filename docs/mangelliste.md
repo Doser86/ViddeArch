@@ -378,3 +378,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.205.0) Kapplista viser trevirket fordelt på bygningsdel (stenderverk, bjelkelag, sperrer, takstoler, lekter, takopplett): stykker, løpemeter og volum.
 - ✓ (0.205.1) Modellvisning satt via kommando (f.eks. fra paletten eller et skript) brukes nå med en gang i 3D, ikke først ved neste etasjebytte. Sjekket i appen: et helt hus med bare trevirket synlig (stenderverk, lydvegg, bjelkelag, sperrer, lekter og ark).
 - ✓ (0.205.2) Modellvisning: ny gruppe «Dekker» (skjul dem for å se bjelkelaget), og trevirket i takopplett hører til gruppen med sperrer. De hvite flatene i trevirkebildet var dekket – nå kan bare trevirket vises.
+- ✓ (0.206.0) Vis → «Vis bare trevirket»: ett klikk skjuler vegger, dekker, tak og kledning så bare stenderverk, bjelkelag, sperrer og lekter vises (klikk igjen for å vise alt).

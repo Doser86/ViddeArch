@@ -2538,6 +2538,7 @@ const O: Record<string, [string, string, string]> = {
   "Fordelt på bygningsdel": ["By building part", "Nach Bauteil", "Według elementu budynku"],
   "Stykker": ["Pieces", "Stück", "Sztuki"],
   "Dekker (skjul dem for å se bjelkelaget)": ["Slabs (hide them to see the joists)", "Decken (ausblenden, um die Balkenlage zu sehen)", "Stropy (ukryj je, aby zobaczyć belki)"],
+  "Vis bare trevirket (skjul vegger, dekker og tak)": ["Show timber framing only (hide walls, slabs and roofs)", "Nur Holzwerk zeigen (Wände, Decken und Dächer ausblenden)", "Pokaż tylko konstrukcję drewnianą (ukryj ściany, stropy i dachy)"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

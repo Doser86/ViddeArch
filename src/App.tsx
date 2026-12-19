@@ -1340,6 +1340,10 @@ export default function App() {
       { navn: t("Avstandshjelp"), haket: avstHjelp, gjor: () => settAvstHjelp((v) => !v) },
       { navn: t("Verktøykasse som liste (som ArchiCAD)"), haket: verktoyStil === "liste", gjor: () => { const ny = verktoyStil === "liste" ? "ikoner" : "liste"; settVerktoyStil(ny); try { localStorage.setItem("va.verktoystil", ny); } catch { /* */ } settVerktoyB(ny === "liste" ? 168 : 84); } },
       { navn: t("Stenderverk og sperrer automatisk"), haket: rammeverk.auto, gjor: async () => { const r = await kjor("settRammeverk", { auto: !rammeverk.auto }); if (r) settRammeverk(r); } },
+      { navn: t("Vis bare trevirket (skjul vegger, dekker og tak)"), gjor: async () => {
+        const r: any = await motor("modellvisning", {}); const na: string[] = r?.skjul || []; const bare = ["vegger", "dekker", "tak", "kledning"];
+        const paa = bare.every((k) => na.includes(k));
+        await kjor("settModellvisning", { skjul: paa ? na.filter((k) => !bare.includes(k)) : Array.from(new Set([...na, ...bare])) }); } },
       { navn: t("Bygg alt trevirke på nytt"), gjor: async () => { const r = await kjor("byggRammeverkPaaNytt", {}); if (r) settMelding(t("{0} deler med trevirke er bygget på nytt.", r.bygget)); } },
       { navn: t("Vis stenderverk og sperrer i plan og snitt"), haket: rammeverk.vis2d, gjor: async () => { const r = await kjor("settRammeverk", { vis2d: !rammeverk.vis2d }); if (r) settRammeverk(r); } },
       { navn: t("Plan"), tast: "F2", haket: modus === "plan", gjor: () => settModus("plan") },
