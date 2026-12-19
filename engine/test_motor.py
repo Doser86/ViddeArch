@@ -1357,6 +1357,21 @@ _v = M._mesh(M.f.by_guid(_bj))[0]
 assert abs(float(_v[:, 2].max() - _v[:, 2].min()) - float(_k2["dimensjon"].split("×")[1]) / 1000) < 1e-3
 _kt = M.sett_bjelkelast(_bj, lastart="tak", vinkel=35)["kontroll"]
 assert _kt["lastart"] == "tak" and _kt["maks"] != _k2["maks"]
-assert M.bjelkekontroll(M.f.by_guid(M.bjelke((0, 42), (4, 42), _e, 0.2, 0.4, None, "stål")[0]["id"]))["stottes"] is False
+# stål: profil fra målene, forslag til større profil i samme serie, og profilet endrer tverrsnittet
+_sb = M.bjelke((0, 42), (6, 42), _e, 0.15, 0.30, None, "stål")[0]["id"]
+_k = M.bjelkekontroll(M.f.by_guid(_sb))
+assert _k["materiale"] == "S355" and _k["dimensjon"] == "IPE 300" and _k["ok"], _k
+_k = M.sett_bjelkelast(_sb, lastbredde=9.0)["kontroll"]
+assert not _k["ok"] and _k["forslag"][0]["dimensjon"].startswith("IPE "), _k
+_k = M.bruk_bjelkedimensjon(_sb, "HEB 300")["kontroll"]
+assert _k["dimensjon"] == "HEB 300" and _k["ok"], _k
+_v = M._mesh(M.f.by_guid(_sb))[0]
+assert abs(float(_v[:, 2].max() - _v[:, 2].min()) - 0.30) < 1e-3
+# betong: nødvendig armering og forslag til høyere bjelke når spennet er for langt
+_cb = M.bjelke((0, 44), (6, 44), _e, 0.25, 0.4, None, "betong")[0]["id"]
+_k = M.sett_bjelkelast(_cb, lastbredde=4.0)["kontroll"]
+assert _k["materiale"] == "B30" and _k["ok"] and 540 < _k["armering"] < 580 and _k["jern"], _k
+_k = M.sett_bjelkelast(_cb, lastbredde=12.0)["kontroll"]
+assert not _k["ok"] and _k["forslag"] and int(_k["forslag"][0]["dimensjon"].split("×")[1]) > 400, _k
 print("Bjelkekontroll ok")
 

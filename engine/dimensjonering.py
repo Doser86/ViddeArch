@@ -15,6 +15,74 @@ C24 = {"fm": 24.0, "E": 11000.0}
 # GL30c (limtre): bøyefasthet og E-modul, N/mm²; limtre har lavere materialfaktor
 GL30C = {"fm": 30.0, "E": 13000.0, "gm": 1.15}
 PSET_B = "ViddeArch_Bjelkelast"
+# stålprofiler: h, b, tw, tf i mm (nominelle mål); tverrsnittsverdiene regnes ut av målene (uten rotradius, litt på
+# den sikre siden). S355: fy 355 N/mm², E 210 000 N/mm², γM0 1,05.
+STAAL = {"fy": 355.0, "E": 210000.0, "gm": 1.05}
+_IPE = {80: (80, 46, 3.8, 5.2), 100: (100, 55, 4.1, 5.7), 120: (120, 64, 4.4, 6.3), 140: (140, 73, 4.7, 6.9), 160: (160, 82, 5.0, 7.4),
+        180: (180, 91, 5.3, 8.0), 200: (200, 100, 5.6, 8.5), 220: (220, 110, 5.9, 9.2), 240: (240, 120, 6.2, 9.8), 270: (270, 135, 6.6, 10.2),
+        300: (300, 150, 7.1, 10.7), 330: (330, 160, 7.5, 11.5), 360: (360, 170, 8.0, 12.7), 400: (400, 180, 8.6, 13.5), 450: (450, 190, 9.4, 14.6),
+        500: (500, 200, 10.2, 16.0), 550: (550, 210, 11.1, 17.2), 600: (600, 220, 12.0, 19.0)}
+_HEA = {100: (96, 100, 5, 8), 120: (114, 120, 5, 8), 140: (133, 140, 5.5, 8.5), 160: (152, 160, 6, 9), 180: (171, 180, 6, 9.5), 200: (190, 200, 6.5, 10),
+        220: (210, 220, 7, 11), 240: (230, 240, 7.5, 12), 260: (250, 260, 7.5, 12.5), 280: (270, 280, 8, 13), 300: (290, 300, 8.5, 14),
+        320: (310, 300, 9, 15.5), 340: (330, 300, 9.5, 16.5), 360: (350, 300, 10, 17.5), 400: (390, 300, 11, 19), 450: (440, 300, 11.5, 21), 500: (490, 300, 12, 23)}
+_HEB = {100: (100, 100, 6, 10), 120: (120, 120, 6.5, 11), 140: (140, 140, 7, 12), 160: (160, 160, 8, 13), 180: (180, 180, 8.5, 14), 200: (200, 200, 9, 15),
+        220: (220, 220, 9.5, 16), 240: (240, 240, 10, 17), 260: (260, 260, 10, 17.5), 280: (280, 280, 10.5, 18), 300: (300, 300, 11, 19),
+        320: (320, 300, 11.5, 20.5), 340: (340, 300, 12, 21.5), 360: (360, 300, 12.5, 22.5), 400: (400, 300, 13.5, 24), 450: (450, 300, 14, 26), 500: (500, 300, 14.5, 28)}
+PROFILER = {**{f"IPE {k}": v for k, v in _IPE.items()}, **{f"HEA {k}": v for k, v in _HEA.items()}, **{f"HEB {k}": v for k, v in _HEB.items()}}
+# betong B30 og armering B500NC: fcd = 0,85·30/1,5, fyd = 500/1,15; overdekning til armeringens tyngdepunkt 50 mm
+BETONG = {"fcd": 0.85 * 30 / 1.5, "fyd": 500 / 1.15, "dekning": 0.05, "mu_maks": 0.275, "L_d": 20.0}
+JERN = [10, 12, 16, 20, 25, 32]
+
+
+def profilverdier(navn):
+    """Tverrsnittsverdier for et stålprofil: Wpl (mm³), I (mm⁴), vekt (kg/m), h, b (m)."""
+    h, b, tw, tf = PROFILER[navn]
+    hw = h - 2 * tf
+    wpl = b * tf * (h - tf) + tw * hw * hw / 4
+    I = (b * h ** 3 - (b - tw) * hw ** 3) / 12
+    A = 2 * b * tf + tw * hw
+    return {"Wpl": wpl, "I": I, "vekt": A * 1e-6 * 7850, "h": h / 1000, "b": b / 1000}
+
+
+def maks_spenn_staal(navn, lb, g, q, grense):
+    """Største spenn (m) for en fritt opplagt stålbjelke (avstivet mot vipping) med lastbredde lb."""
+    pv = profilverdier(navn)
+    g = g * lb + pv["vekt"] * 0.00981   # kN/m
+    q = q * lb
+    qd = G_FAKTOR * g + Q_FAKTOR * q
+    MRd = pv["Wpl"] * STAAL["fy"] / STAAL["gm"]       # Nmm
+    L_m = math.sqrt(8 * MRd / max(qd, 1e-9)) / 1000.0
+    L_w = (384 * STAAL["E"] * pv["I"] / (5 * grense * max(g + q, 1e-9))) ** (1 / 3) / 1000.0
+    return (L_m, "bøyning") if L_m < L_w else (L_w, "nedbøyning")
+
+
+def betongbjelke(b, h, L, lb, g, q):
+    """Armert betongbjelke b×h (m), spenn L: nødvendig armering (mm²), forslag til jern og største spenn."""
+    g = g * lb + 25.0 * b * h
+    q = q * lb
+    qd = G_FAKTOR * g + Q_FAKTOR * q              # kN/m
+    d = h - BETONG["dekning"]
+    if d <= 0.05:
+        return None
+    M = qd * L * L / 8 * 1e6                       # Nmm
+    bd, dd = b * 1000, d * 1000
+    mu = M / (bd * dd * dd * BETONG["fcd"])
+    Lm = math.sqrt(8 * BETONG["mu_maks"] * bd * dd * dd * BETONG["fcd"] / max(qd, 1e-9)) / 1000.0
+    Lmaks = min(Lm, BETONG["L_d"] * d)
+    styr = "bøyning" if Lm < BETONG["L_d"] * d else "nedbøyning"
+    As = None
+    jern = None
+    if mu <= BETONG["mu_maks"]:
+        w = 1 - math.sqrt(1 - 2 * mu)
+        As = w * bd * dd * BETONG["fcd"] / BETONG["fyd"]
+        As = max(As, 0.0013 * bd * dd)            # minsteinnlegg
+        for o in JERN:
+            n = max(2, math.ceil(As / (math.pi * o * o / 4)))
+            if (n * o + (n - 1) * max(o, 25)) <= bd - 2 * 35:   # får plass i bredden
+                jern = f"{n} Ø{o}"
+                break
+    return {"maks": Lmaks, "styrende": styr, "As": round(As) if As is not None else None, "jern": jern}
+
 # vanlige limtredimensjoner (bredde × høyde, m): høydene i trinn på 45 mm
 LIMTRE = [(b, h / 1000) for b in (0.090, 0.115, 0.140, 0.165, 0.190) for h in range(225, 721, 45)]
 KMOD, GAMMA_M, KDEF = 0.8, 1.25, 0.6       # middels lang last, limtre/heltre-sikkerhet, kryp i klimaklasse 1–2
@@ -213,12 +281,23 @@ class Dimensjonering:
             return "GL30c", GL30C
         if "c24" in n or "konstruksjonsvirke" in n or "heltre" in n or n.strip() == "tre":
             return "C24", C24
+        if "stål" in n or "steel" in n or "s355" in n:
+            return "S355", STAAL
+        if "betong" in n or "concrete" in n:
+            return "B30", BETONG
         return None, None
 
     def bjelkelast(self, el):
         d = uel.get_pset(el, PSET_B) or {}
         return {"lastbredde": float(d.get("Lastbredde", 1.0)), "lastart": str(d.get("Lastart") or "dekke"),
-                "vinkel": float(d.get("Vinkel", 30.0)), "egen": bool(d)}
+                "vinkel": float(d.get("Vinkel", 30.0)), "egen": bool(d), "profil": d.get("Profil")}
+
+    def _staalprofil(self, el, b, h):
+        """Profilet bjelken er satt til, eller det IPE/HEA/HEB som passer best med bjelkens mål."""
+        p = (uel.get_pset(el, PSET_B) or {}).get("Profil")
+        if p in PROFILER:
+            return p
+        return min(PROFILER, key=lambda k: abs(PROFILER[k][0] / 1000 - h) + 0.5 * abs(PROFILER[k][1] / 1000 - b))
 
     def bjelkekontroll(self, el):
         if not el.is_a("IfcBeam"):
@@ -231,6 +310,36 @@ class Dimensjonering:
         bl = self.bjelkelast(el)
         g, q, gr, psi2 = self._lastpar(bl["lastart"], bl["vinkel"])
         lb = max(bl["lastbredde"], 0.05)
+        if mat is STAAL:
+            pr = self._staalprofil(el, b, h)
+            maks, styr = maks_spenn_staal(pr, lb, g, q, gr)
+            ok = spenn <= maks + 1e-3
+            forslag = []
+            if not ok:
+                serie = pr.split()[0]
+                kand = sorted(PROFILER, key=lambda k: (k.split()[0] != serie, profilverdier(k)["vekt"]))
+                for k in kand:
+                    if profilverdier(k)["vekt"] > profilverdier(pr)["vekt"] and maks_spenn_staal(k, lb, g, q, gr)[0] >= spenn:
+                        forslag.append({"dimensjon": k, "spenn": round(maks_spenn_staal(k, lb, g, q, gr)[0], 2)})
+                        break
+            return {"stottes": True, "materiale": kl, "dimensjon": pr, "profiler": list(PROFILER), "spenn": round(spenn, 2), "maks": round(maks, 2),
+                    "styrende": styr, "ok": ok, "utnyttelse": round(spenn / max(maks, 1e-9) * 100), "forslag": forslag,
+                    "trengerOpplegg": not ok and not forslag, **bl}
+        if mat is BETONG:
+            r = betongbjelke(b, h, spenn, lb, g, q)
+            if r is None:
+                return {"stottes": False, "materiale": kl}
+            ok = spenn <= r["maks"] + 1e-3 and r["jern"] is not None
+            forslag = []
+            if not ok:
+                for hh in [x / 1000 for x in range(round(h * 1000) + 50, 1501, 50)]:
+                    r2 = betongbjelke(b, hh, spenn, lb, g, q)
+                    if r2 and spenn <= r2["maks"] and r2["jern"]:
+                        forslag.append({"dimensjon": _dim_tekst(b, hh), "spenn": round(r2["maks"], 2)})
+                        break
+            return {"stottes": True, "materiale": kl, "dimensjon": _dim_tekst(b, h), "spenn": round(spenn, 2), "maks": round(r["maks"], 2),
+                    "styrende": r["styrende"], "ok": ok, "utnyttelse": round(spenn / max(r["maks"], 1e-9) * 100), "forslag": forslag,
+                    "armering": r["As"], "jern": r["jern"], "trengerOpplegg": not ok and not forslag, **bl}
         # egenvekt av bjelken (5 kN/m³) fordelt på lastbredden
         g += 5.0 * b * h / lb
         maks, styr = maks_spenn(b, h, lb, g, q, gr, psi2, mat)
@@ -277,10 +386,15 @@ class Dimensjonering:
         maal = self._bjelke_maal(el) if el.is_a("IfcBeam") else None
         if not maal:
             raise ValueError("Bjelken har ikke et rektangulært tverrsnitt")
-        try:
-            nb, nh = [float(x) / 1000 for x in str(dimensjon).replace("x", "×").split("×")[:2]]
-        except Exception:
-            raise ValueError("Ugyldig dimensjon")
+        profil = None
+        if str(dimensjon) in PROFILER:
+            profil = str(dimensjon)
+            nb, nh = profilverdier(profil)["b"], profilverdier(profil)["h"]
+        else:
+            try:
+                nb, nh = [float(x) / 1000 for x in str(dimensjon).replace("x", "×").split("×")[:2]]
+            except Exception:
+                raise ValueError("Ugyldig dimensjon")
         if not (0.02 <= nb <= 1.0 and 0.02 <= nh <= 3.0):
             raise ValueError("Dimensjonen er utenfor rimelige verdier")
         liste = maal[3]
@@ -291,6 +405,8 @@ class Dimensjonering:
             xc, ytopp, ymin = (max(xs) + min(xs)) / 2, max(ys), min(ys)
             P = self.tilp
             liste.CoordList = [((xc + (P(nb) / 2 if x > xc else -P(nb) / 2)), (ytopp if abs(y - ytopp) < abs(y - ymin) else ytopp - P(nh))) for x, y in pts]
+            if profil:
+                self._pset(el, PSET_B, {"Profil": profil})
             return {"kontroll": None}, {el.GlobalId}
         self.kjor(fn)
         return {"kontroll": self.bjelkekontroll(el)}
