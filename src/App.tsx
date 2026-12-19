@@ -157,6 +157,12 @@ const SKJULTE_VERKTOY: Record<string, { navn: string; ikon: string }> = {
 const vInfo = (id: string) => VERKTOY.find((v) => v.id === id) || { id, tast: "", gruppe: -1, ...(SKJULTE_VERKTOY[id] || { navn: id, ikon: "M4 4h16v16H4z" }) };
 /** Verktøykassa gruppert som i ArchiCAD. En post er et verktøy (id fra VERKTOY), et verktøy med forhåndsvalg (base + param),
  *  eller en handling (handling) som virker på det som er valgt. */
+/** Navnet verktøyet har i ArchiCAD (engelsk utgave), vist i hjelpeteksten der vårt navn er et annet. */
+const ARCHICAD_NAVN: Record<string, string> = { terreng: "Mesh", rom: "Zone", kote: "Level Dimension", sky: "Change", bilde: "Figure", utsparing: "Opening",
+  skravur: "Fill", bue: "Arc/Circle", sirkel: "Arc/Circle", spline: "Spline", hjornevindu: "Corner Window", akse: "Grid Element", innvendig: "Interior Elevation",
+  pipette: "Pick Up Parameters", sproyte: "Inject Parameters", flytt: "Drag", kopier: "Drag a Copy", del: "Split", forleng: "Adjust", morph: "Morph", skall: "Shell",
+  glassfasade: "Curtain Wall", takvindu: "Skylight", lampe: "Lamp", hull: "Slab hole (Slab tool)", maal: "Dimension", hotspot: "Hotspot", sonegrense: "Zone boundary (Line)",
+  terrengpunkt: "Mesh point", ramme: "Marquee", velg: "Arrow" };
 type Palettpost = string | { id: string; navn: string; ikon: string; base?: string; param?: Record<string, unknown>; handling?: string; tips?: string };
 const IK = {
   ramme: "M4 4h4 M12 4h4 M20 4v4 M20 12v4 M20 20h-4 M12 20H8 M4 20v-4 M4 12V8",
@@ -174,12 +180,12 @@ const IK = {
 };
 const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "velg", navn: "Velg", poster: ["velg", { id: "ramme", navn: "Markeringsramme", ikon: IK.ramme, base: "velg", tips: "Dra en ramme i planen for å velge flere deler. Shift legger til." }] },
-  { id: "bygg", navn: "Konstruksjon", poster: ["vegg", "soyle", "bjelke", "dekke", "tak", "trapp", "rekkverk", "glassfasade", "terreng", "morph", "skall", "rampe", "balkong", "pipe", "himling", "sjakt", "carport",
-    { id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." },
-    { id: "bjelkelag", navn: "Bjelkelag", ikon: IK.lekt, handling: "bjelkelag", tips: "Velg dekket. Bjelker c/c i korteste spennretning, randbord og vekslinger rundt hull legges inn etter dekketypen." },
-    { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
-  { id: "aapning", navn: "Åpninger", poster: ["dor", "vindu", "takvindu", { id: "hjornevindu", navn: "Hjørnevindu", ikon: "M4 4h8v16H4z M12 12h8v8h-8", handling: "hjornevindu", tips: "Velg de to veggene som møtes i hjørnet." },
-    "utsparing", "hull", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
+  { id: "design", navn: "Design", poster: ["vegg", "soyle", "bjelke", "dekke", "tak", "skall", "takvindu", "glassfasade", "trapp", "rekkverk", "terreng", "rom", "morph", "objekt",
+    { id: "lampe", navn: "Lampe", ikon: IK.lampe, base: "elektro", param: { elSymbol: "lampe", elHoyde: 0 } }, "dor", "vindu", { id: "hjornevindu", navn: "Hjørnevindu", ikon: "M4 4h8v16H4z M12 12h8v8h-8", handling: "hjornevindu", tips: "Velg de to veggene som møtes i hjørnet." }, "utsparing", "hull"] },
+  { id: "dok", navn: "Dokumentasjon", poster: ["maal", "kote", "tekst", "etikett", "skravur", "linje", "bue", "sirkel", "spline", "hotspot", "snitt", "fasade", "innvendig", "detalj", "sky", "bilde",
+    { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." }, "vinkelmaal", "radiusmaal", "akse", "nordpil", "sonegrense", "maal3d"] },
+  { id: "byggdeler", navn: "Flere bygningsdeler", poster: ["rampe", "balkong", "pipe", "himling", "sjakt", "carport", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
+  { id: "trevirke", navn: "Trevirke", poster: [{ id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." }, { id: "bjelkelag", navn: "Bjelkelag", ikon: IK.lekt, handling: "bjelkelag", tips: "Velg dekket. Bjelker c/c i korteste spennretning, randbord og vekslinger rundt hull legges inn etter dekketypen." }, { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
   { id: "takfasade", navn: "Tak og fasade", poster: ["takopplett", { id: "vindski", navn: "Vindski", ikon: IK.vindski, handling: "vindski", tips: "Velg taket." }, { id: "forkantbord", navn: "Forkantbord", ikon: IK.forkant, handling: "forkantbord", tips: "Velg taket." },
     { id: "paneltype", navn: "Paneltyper", ikon: IK.panel, handling: "paneltype", tips: "Velg veggene som skal få kledningsprofil." }, { id: "snofanger", navn: "Snøfangere", ikon: IK.sno, handling: "snofanger", tips: "Velg taket." },
     { id: "stigetrinn", navn: "Stigetrinn til pipe", ikon: IK.stige, handling: "stigetrinn", tips: "Velg taket (med pipe)." }, { id: "kassebord", navn: "Gesims/kassebord", ikon: IK.kasse, handling: "kassebord", tips: "Velg taket." },
@@ -191,11 +197,6 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "mobler", navn: "Møbler", ikon: IK.mobel, base: "objekt", param: { objekt: "Sofa 3-seter" } }, { id: "sanitaer", navn: "Sanitær", ikon: IK.wc, base: "objekt", param: { objekt: "WC vegghengt" } },
     { id: "lamper", navn: "Lamper", ikon: IK.lampe, base: "elektro", param: { elSymbol: "lampe", elHoyde: 0 } },
     { id: "gulvdekke", navn: "Gulv på dekke", ikon: IK.panel, handling: "gulvdekke", tips: "Velg dekkene, så legges gulvbelegg oppå mellom veggene." }, "fall"] },
-  { id: "uu", navn: "Universell utforming", poster: [{ id: "snusirkel", navn: "Snusirkel", ikon: IK.snu, base: "sone", param: { soneType: "snusirkel" } },
-    { id: "snurektangel", navn: "Snurektangel", ikon: IK.wcplass, base: "sone", param: { soneType: "snurektangel" } },
-    { id: "wcplass", navn: "Plass ved WC", ikon: IK.wcplass, base: "sone", param: { soneType: "band900" } },
-    { id: "uudor", navn: "Fri bredde i dører", ikon: IK.dorb, handling: "uu:dor-bredde" }, { id: "uuterskel", navn: "Terskelfritt", ikon: IK.terskel, handling: "uu:dor-terskel" },
-    { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }] },
   { id: "lark", navn: "Landskap (LARK)", poster: ["terreng", "terrengpunkt", "terrengflate", "vegetasjon",
     { id: "kantstein", navn: "Kantstein", ikon: "M3 19h18 M5 19v-5h14v5", base: "landskap", param: { lArt: "kantstein" }, tips: "Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget." },
     { id: "stottemur", navn: "Støttemur", ikon: "M4 20V8h5v12 M9 20h11 M9 14h11", base: "landskap", param: { lArt: "stottemur" }, tips: "Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen." },
@@ -205,8 +206,11 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" },
     { id: "mua", navn: "Uteoppholdsareal (MUA)", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M9 20v-5h6v5", handling: "mua" },
     { id: "utemobler", navn: "Utemøbler og lek", ikon: "M3 13h18 M5 13v6 M19 13v6 M6 9h12", base: "objekt", param: { objekt: "Piknikbord med benker" } }] },
-  { id: "dok", navn: "Dokumentasjon", poster: ["maal", { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." },
-    "vinkelmaal", "radiusmaal", "kote", "tekst", "etikett", "linje", "bue", "sirkel", "spline", "skravur", "rom", "sonegrense", "snitt", "fasade", "detalj", "innvendig", "sky", "bilde", "nordpil", "hotspot", "maal3d"] },
+  { id: "uu", navn: "Universell utforming", poster: [{ id: "snusirkel", navn: "Snusirkel", ikon: IK.snu, base: "sone", param: { soneType: "snusirkel" } },
+    { id: "snurektangel", navn: "Snurektangel", ikon: IK.wcplass, base: "sone", param: { soneType: "snurektangel" } },
+    { id: "wcplass", navn: "Plass ved WC", ikon: IK.wcplass, base: "sone", param: { soneType: "band900" } },
+    { id: "uudor", navn: "Fri bredde i dører", ikon: IK.dorb, handling: "uu:dor-bredde" }, { id: "uuterskel", navn: "Terskelfritt", ikon: IK.terskel, handling: "uu:dor-terskel" },
+    { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }] },
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
   { id: "annet", navn: "Annet", poster: ["objekt", { id: "hjelpelinje", navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6", base: "hjelpelinje", tips: "Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket." }, "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
 ];
@@ -316,8 +320,9 @@ export default function App() {
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
-  const [lukkedeKat, settLukkedeKat] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("va.ui.lukkedeKat") || "[]"); } catch { return []; } });
-  const vekslKat = (k: string) => settLukkedeKat((l) => { const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]; try { localStorage.setItem("va.ui.lukkedeKat", JSON.stringify(n)); } catch { /* ok */ } return n; });
+  // som ArchiCADs «Mer»: Design og Dokumentasjon åpne, tilleggsgruppene foldet sammen til de åpnes
+  const [lukkedeKat, settLukkedeKat] = useState<string[]>(() => { try { const v = localStorage.getItem("va.ui.lukkedeKat2"); return v ? JSON.parse(v) : ["byggdeler", "trevirke", "takfasade", "interior", "lark", "uu", "tekn", "annet"]; } catch { return []; } });
+  const vekslKat = (k: string) => settLukkedeKat((l) => { const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]; try { localStorage.setItem("va.ui.lukkedeKat2", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [vtyper, settVtyper] = useState<Record<string, any[]>>({});
   const [typebeh, settTypebeh] = useState<string | null>(null);
   const [typebehStart, settTypebehStart] = useState<string | null>(null);
@@ -413,6 +418,17 @@ export default function App() {
   const aapneMultiRef = useRef<(ids: string[]) => void>(() => {});
   const aapneMulti = (ids: string[]) => { const c = tf.current?.kontekstPunkt || tf.current?.valgtSenter() || [0, 0]; settMulti({ ids, art: "rekke", antall: "3", dx: "1200", dy: "0", vinkel: "90", cx: String(Math.round(c[0] * 1000)), cy: String(Math.round(c[1] * 1000)), fordel: false }); };
   aapneMultiRef.current = aapneMulti;
+  const valgteIdsA = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
+  const hevRef = useRef<() => void>(() => {});
+  hevRef.current = () => { const ids = valgteIdsA(); if (!ids.length) return;
+    settSporsmal({ tittel: t("Hev"), tekst: t("Hvor mye skal de valgte delene heves (mm)? Negativ verdi senker."), verdi: "0", ok: async (sv: string) => {
+      const dz = parseFloat(sv.replace(",", ".")) / 1000; if (!dz) return; await kjor("flytt", { ids, dx: 0, dy: 0, dz }); } }); };
+  const endreStorrelseRef = useRef<() => void>(() => {});
+  endreStorrelseRef.current = () => { const ids = valgteIdsA(); if (!ids.length) return;
+    settSporsmal({ tittel: t("Endre størrelse"), tekst: t("Faktor eller prosent (1,5 eller 150 %). Vegger beholder tykkelsen, dører og vinduer beholder størrelsen og flyttes med. Skaleres fra nederste venstre hjørne av utvalget."), verdi: "100 %", ok: async (sv: string) => {
+      const txt = sv.replace(",", ".").trim(); let f = parseFloat(txt); if (txt.endsWith("%")) f = f / 100;
+      if (!(f > 0)) { settFeil(t("Skriv en faktor, f.eks. 1,5 eller 150 %")); return; }
+      await kjor("skaler", { ids, faktor: f }); } }); };
   const [nokkelDialog, settNokkelDialog] = useState(false);
   const [nokler, settNokler] = useState<{ kode: string; tekst: string }[]>([]);
   const noklerRef = useRef(nokler); noklerRef.current = nokler;
@@ -1156,8 +1172,14 @@ export default function App() {
       if (mod && k === "g") { e.preventDefault(); const ids = tf.current ? [...tf.current.valgt] : []; if (ids.length) kjor(e.shiftKey ? "opphevGruppe" : "grupper", { ids }); return; }
       if (mod && k === "t") { e.preventDefault(); if (tf.current?.valgt.size) settElInnst(true); else settInnstillinger(true); return; }
       if (mod && k === "f") { e.preventDefault(); settFinnDialog(true); return; }
-      if (mod && k === "k") { e.preventDefault(); settKommandoSok(true); return; }
-      if (mod && k === "e") { e.preventDefault(); settEksportDialog(true); return; }
+      if (mod && e.shiftKey && k === "k") { e.preventDefault(); settKommandoSok(true); return; }
+      if (mod && e.shiftKey && k === "e") { e.preventDefault(); settEksportDialog(true); return; }
+      // som i ArchiCAD: Ctrl+D dra, Ctrl+Shift+D dra en kopi, Ctrl+E roter, Ctrl+M speil, Ctrl+K endre størrelse, Ctrl+9 hev
+      if (mod && k === "d") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy(e.shiftKey ? "kopier" : "flytt"); return; }
+      if (mod && k === "e") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy("roter"); return; }
+      if (mod && k === "m") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy("speil"); return; }
+      if (mod && k === "k") { e.preventDefault(); if (tf.current?.valgt.size) endreStorrelseRef.current(); return; }
+      if (mod && k === "9") { e.preventDefault(); if (tf.current?.valgt.size) hevRef.current(); return; }
       if (mod && k === "7") { e.preventDefault(); settEtasjeDialog2(true); return; }
       if (mod && k === "a") { e.preventDefault(); tf.current?.velgAlle(); return; }
       if (mod && k === "u") { e.preventDefault(); const ids = tf.current ? [...tf.current.valgt] : []; if (ids.length) aapneMultiRef.current(ids); return; }
@@ -1166,7 +1188,8 @@ export default function App() {
       if (e.key === "F2") { e.preventDefault(); settModus("plan"); return; }
       if (e.key === "F3") { e.preventDefault(); settModus("3d"); return; }
       if (e.key === "F4") { e.preventDefault(); settModus("tegning"); return; }
-      if (e.key === "F5") { e.preventDefault(); settModus("lister"); return; }
+      if (e.key === "F5") { e.preventDefault(); settModus("3d"); if (tf.current?.valgt.size) setTimeout(() => tf.current?.snittboksRundtValgte(), 50); return; }
+      if (e.key === "F8") { e.preventDefault(); settModus("lister"); return; }
       if (e.key === "F6") { e.preventDefault(); settModus("kontroll"); return; }
       if (e.key === "F7") { e.preventDefault(); settModus("render"); return; }
       if (mod || e.altKey) return;
@@ -1292,7 +1315,7 @@ export default function App() {
       { skille: true, navn: "" },
       { navn: t("Lagre"), tast: "Ctrl+S", gjor: () => kommando("lagre") },
       { navn: t("Lagre som …"), tast: "Ctrl+Shift+S", gjor: () => kommando("lagreSom") },
-      { navn: t("Eksporter …"), tast: "Ctrl+E", gjor: () => settEksportDialog(true) },
+      { navn: t("Eksporter …"), tast: "Ctrl+Shift+E", gjor: () => settEksportDialog(true) },
       { navn: t("Punktsky …"), gjor: async () => {
         const sti = await window.vidde.velgFil([{ name: t("Punktsky"), extensions: ["las", "ply", "xyz", "pts", "txt", "csv", "asc"] }]); if (!sti) return;
         settMelding(t("Leser punktskyen …"));
@@ -1300,26 +1323,12 @@ export default function App() {
         catch (e) { settFeil(String((e as Error).message)); } } },
       { skille: true, navn: "" },
       { navn: t("Prosjektinformasjon …"), gjor: () => settProsjektDialog(true) },
-      { navn: t("Enheter"), under: [
-        { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
-        { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
-      ] },
-      { navn: t("Regelsett for kontroll"), under: [
-        { navn: t("Automatisk (etter enhetene)"), haket: (status as any)?.regelvalg === "auto", gjor: () => kjor("settRegelsett", { valg: "auto" }) },
-        { navn: t("Norge (TEK17-veiledning)"), haket: (status as any)?.regelvalg === "norge", gjor: () => kjor("settRegelsett", { valg: "norge" }) },
-        { navn: t("USA (IRC, boliger)"), haket: (status as any)?.regelvalg === "usa", gjor: () => kjor("settRegelsett", { valg: "usa" }) },
-      ] },
-      { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
-      { navn: t("Komplekse profiler …"), gjor: () => settProfbeh(true) },
-      { navn: t("Egenskapsbehandler …"), av: !status, gjor: () => settEgbeh(true) },
-      { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Bruksenheter …"), gjor: () => settBeDialog(true) },
-      { navn: t("Pennsett og overstyringer …"), gjor: () => settGrafDialog(true) },
       { navn: t("Importer møbler og utstyr …"), gjor: () => settImportDialog({}) },
       { navn: t("Tegninger til byggesøknad …"), gjor: () => settSoknadDialog(true) },
       { skille: true, navn: "" },
       { navn: t("Tegninger og eksport"), tast: "F4", gjor: () => settModus("tegning") },
-      { navn: t("Lister og Excel"), tast: "F5", gjor: () => settModus("lister") },
+      { navn: t("Lister og Excel"), tast: "F8", gjor: () => settModus("lister") },
       { navn: t("Referansemodeller og BCF"), tast: "F6", gjor: () => settModus("kontroll") },
     ] },
     { navn: t("Rediger"), punkter: [
@@ -1330,8 +1339,14 @@ export default function App() {
       { navn: t("Velg alt"), tast: "Ctrl+A", gjor: () => tf.current?.velgAlle() },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) },
       { navn: t("Bytt hengselside"), tast: "Shift+F", av: !valgt.length, gjor: () => snuDeler(valgt, true) },
+      { navn: t("Dra"), tast: "Ctrl+D", av: !valgt.length, gjor: () => settVerktoy("flytt") },
+      { navn: t("Dra en kopi"), tast: "Ctrl+Shift+D", av: !valgt.length, gjor: () => settVerktoy("kopier") },
+      { navn: t("Roter"), tast: "Ctrl+E", av: !valgt.length, gjor: () => settVerktoy("roter") },
+      { navn: t("Speil"), tast: "Ctrl+M", av: !valgt.length, gjor: () => settVerktoy("speil") },
+      { navn: t("Hev …"), tast: "Ctrl+9", av: !valgt.length, gjor: () => hevRef.current() },
       { navn: t("Multipliser …"), tast: "Ctrl+U", av: !valgt.length, gjor: () => aapneMulti(valgt) },
       { navn: t("Del opp i 2D"), av: !valgt.length || modus !== "plan", gjor: async () => { const r = await kjor("eksploder", { ids: valgt, etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); if (r?.nye != null) settMelding(t("{0} 2D-elementer laget. Originalen er fjernet (Ctrl+Z angrer).", r.nye)); } },
+      { navn: t("Endre størrelse …"), tast: "Ctrl+K", av: !valgt.length, gjor: () => endreStorrelseRef.current() },
       { navn: t("Skaler …"), av: !valgt.length, gjor: () => settSporsmal({ tittel: t("Skaler"), tekst: t("Faktor eller prosent (1,5 eller 150 %). Vegger beholder tykkelsen, dører og vinduer beholder størrelsen og flyttes med. Skaleres fra nederste venstre hjørne av utvalget."), verdi: "1,5", ok: async (sv) => {
         const txt = sv.replace(",", ".").trim(); let f = parseFloat(txt); if (txt.endsWith("%")) f = f / 100;
         if (!(f > 0)) { settFeil(t("Skriv en faktor, f.eks. 1,5 eller 150 %")); return; }
@@ -1383,14 +1398,14 @@ export default function App() {
       { navn: t("Plan"), tast: "F2", haket: modus === "plan", gjor: () => settModus("plan") },
       { navn: t("3D-vindu"), tast: "F3", haket: modus === "3d", gjor: () => settModus("3d") },
       { navn: t("Tegninger"), tast: "F4", haket: modus === "tegning", gjor: () => settModus("tegning") },
-      { navn: t("Lister"), tast: "F5", haket: modus === "lister", gjor: () => settModus("lister") },
+      { navn: t("Lister"), tast: "F8", haket: modus === "lister", gjor: () => settModus("lister") },
       { navn: t("Kontroll"), tast: "F6", haket: modus === "kontroll", gjor: () => settModus("kontroll") },
       { navn: t("Render"), tast: "F7", haket: modus === "render", gjor: () => settModus("render") },
       { skille: true, navn: "" },
       { navn: t("Vis alt"), tast: "Ctrl+Shift+H", gjor: () => kommando("tilpass") },
       { navn: t("Sol og skygge …"), haket: solPanel, gjor: () => { if (solPanel) { settSolPanel(false); tf.current?.settSol(null); } else { settModus("3d"); settSolPanel(true); } } },
       { navn: t("Snittboks i 3D"), haket: snittboks, gjor: () => { if (snittboks) tf.current?.settSnittboks(null); else { settModus("3d"); setTimeout(() => tf.current?.settSnittboks("modell"), 50); } } },
-      { navn: t("Snittboks rundt valgte deler"), av: !valgt.length, gjor: () => { settModus("3d"); setTimeout(() => tf.current?.snittboksRundtValgte(), 50); } },
+      { navn: t("3D av valgte deler"), tast: "F5", av: !valgt.length, gjor: () => { settModus("3d"); setTimeout(() => tf.current?.snittboksRundtValgte(), 50); } },
       { skille: true, navn: "" },
       ...[1, 1.25, 1.5, 1.75, 2].map((z) => ({ navn: t("Grensesnitt {0} %", Math.round(z * 100)), haket: Math.abs(uiZoom - z) < 0.01, gjor: () => settUiZoom(z) })),
       { navn: t("Standard panelbredder"), gjor: () => { settVerktoyB(84); settSideB(300); } },
@@ -1446,10 +1461,7 @@ export default function App() {
         { navn: t("Fjern"), gjor: async () => { const r = await kjor("fjernAnalytiskModell", {}); if (r) { settVisAnalytisk(false); settMelding(t("Den analytiske modellen er fjernet.")); } } },
       ] }] },
     { navn: t("Dokument"), punkter: [
-      { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
-      { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
-      { navn: t("Fylltyper …"), gjor: () => settFtDlg(true) },
-      { navn: t("Hent attributter fra prosjekt …"), gjor: async () => { const sti = await window.vidde.velgFil([{ name: "ViddeArch / IFC", extensions: ["vidarch", "ifc"] }]); if (sti) settAttrDlg(sti); } },
+      { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
       { navn: t("Bruk linjetype på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("linjetyper"); settSporsmal({ tittel: t("Linjetype"), tekst: t("Navnet på linjetypen: {0}", r.typer.map((x: any) => t(x.navn)).join(", ")), verdi: "Stiplet", ok: (v) => kjor("settLinjetype", { ids: valgt, linjetype: v.trim() }) }); } },
       { navn: t("Bruk tekststil på valgte …"), av: !valgt.length, gjor: async () => { const r = await motor("tekststiler"); settSporsmal({ tittel: t("Tekststil"), tekst: t("Navnet på stilen: {0}", r.stiler.map((x: any) => x.navn).join(", ")), verdi: r.stiler[0]?.navn || "", ok: (v) => kjor("settTekststil", { ids: valgt, stil: v.trim() }) }); } },
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
@@ -1469,8 +1481,34 @@ export default function App() {
       { navn: t("Tegninger til byggesøknad …"), gjor: () => settSoknadDialog(true) },
       { navn: t("Sjekk mot norske krav"), tast: "F6", gjor: () => settModus("kontroll") },
     ] },
+    { navn: t("Alternativer"), punkter: [
+      { navn: t("Elementattributter"), under: [
+          { navn: t("Laginnstillinger …"), gjor: () => settLagDialog(true) },
+          { navn: t("Linjetyper …"), gjor: () => settLtDlg(true) },
+          { navn: t("Fylltyper …"), gjor: () => settFtDlg(true) },
+          { navn: t("Pennsett og overstyringer …"), gjor: () => settGrafDialog(true) },
+          { navn: t("Bygningsmaterialer …"), gjor: () => settBmatDialog(true) },
+          { navn: t("Komplekse profiler …"), gjor: () => settProfbeh(true) },
+          { navn: t("Tekststiler …"), gjor: () => settTstDlg(true) },
+      ] },
+      { navn: t("Hent attributter fra prosjekt …"), gjor: async () => { const sti = await window.vidde.velgFil([{ name: "ViddeArch / IFC", extensions: ["vidarch", "ifc"] }]); if (sti) settAttrDlg(sti); } },
+      { navn: t("Egenskapsbehandler …"), av: !status, gjor: () => settEgbeh(true) },
+      { skille: true, navn: "" },
+      { navn: t("Prosjektinnstillinger"), under: [
+          { navn: t("Enheter"), under: [
+            { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
+            { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
+          ] },
+          { navn: t("Regelsett for kontroll"), under: [
+            { navn: t("Automatisk (etter enhetene)"), haket: (status as any)?.regelvalg === "auto", gjor: () => kjor("settRegelsett", { valg: "auto" }) },
+            { navn: t("Norge (TEK17-veiledning)"), haket: (status as any)?.regelvalg === "norge", gjor: () => kjor("settRegelsett", { valg: "norge" }) },
+            { navn: t("USA (IRC, boliger)"), haket: (status as any)?.regelvalg === "usa", gjor: () => kjor("settRegelsett", { valg: "usa" }) },
+          ] },
+      ] },
+      { navn: t("Innstillinger for verktøyet …"), tast: "Ctrl+T", gjor: () => { if (tf.current?.valgt.size) settElInnst(true); else settInnstillinger(true); } },
+    ] },
     { navn: t("Hjelp"), punkter: [
-      { navn: t("Søk etter funksjon …"), tast: "Ctrl+K", gjor: () => settKommandoSok(true) },
+      { navn: t("Søk etter funksjon …"), tast: "Ctrl+Shift+K", gjor: () => settKommandoSok(true) },
       { navn: t("Hurtigtaster"), tast: "F1", gjor: () => settTaster(true) },
       { navn: t("Se etter oppdatering"), gjor: () => window.vidde.update.check(true) },
       { skille: true, navn: "" },
@@ -1896,7 +1934,7 @@ export default function App() {
               <button className={"va-verktoy-seksjon" + (lukket ? " lukket" : "")} onClick={() => vekslKat(kat.id)} title={lukket ? t("Vis verktøyene") : t("Skjul verktøyene")}>
                 <i>{lukket ? "▸" : "▾"}</i>{t(kat.navn)}{lukket && <small>{kat.poster.length}</small>}</button>
               {synlige.map((p) => { const i = info(p); return (
-                <button key={kat.id + i.id} className={aktiv(p) ? "på" : ""} onClick={() => brukPalett(p)} title={`${t(i.navn)}${i.tast ? ` (${i.tast})` : ""}${i.tips ? " – " + t(i.tips) : ""}`}>
+                <button key={kat.id + i.id} className={aktiv(p) ? "på" : ""} onClick={() => brukPalett(p)} title={`${t(i.navn)}${i.tast ? ` (${i.tast})` : ""}${ARCHICAD_NAVN[i.id] && ARCHICAD_NAVN[i.id] !== t(i.navn) ? ` · ${t("I ArchiCAD: {0}", ARCHICAD_NAVN[i.id])}` : ""}${i.tips ? " – " + t(i.tips) : ""}`}>
                   <Ikon d={i.ikon} /><span>{t(i.navn)}</span>
                 </button>); })}
             </Fragment>;
@@ -2220,7 +2258,7 @@ export default function App() {
             <h3>{t("Hurtigtaster")}</h3>
             <div className="va-taster">
               {[["Ctrl+N", "Nytt prosjekt"], ["Ctrl+O", "Åpne"], ["Ctrl+S", "Lagre"], ["Ctrl+Z", "Angre"], ["Ctrl+Shift+Z", "Gjør om"], ["Ctrl+Shift+H", "Vis alt"], ["Del", "Slett"], ["Esc", "Avbryt tegning / fjern valg"],
-                ["Tab", "Bytt mellom lengde og vinkel"], ["Shift", "Lås til 45°"], ["Enter", "Lukk formen"], ["F2", "Plan"], ["F3", "3D-vindu"], ["F4", "Tegninger"], ["F5", "Lister"], ["F6", "Kontroll"], ["F7", "Render"],
+                ["Tab", "Bytt mellom lengde og vinkel"], ["Shift", "Lås til 45°"], ["Enter", "Lukk formen"], ["F2", "Plan"], ["F3", "3D-vindu"], ["F4", "Tegninger"], ["F5", "3D av valgte deler"], ["F8", "Lister"], ["Ctrl+D", "Dra"], ["Ctrl+Shift+D", "Dra en kopi"], ["Ctrl+E", "Roter"], ["Ctrl+M", "Speil"], ["Ctrl+K", "Endre størrelse"], ["Ctrl+9", "Hev"], ["Ctrl+U", "Multipliser"], ["Ctrl+T", "Innstillinger for verktøy eller valgte deler"], ["F6", "Kontroll"], ["F7", "Render"],
                 ...VERKTOY.filter((v) => v.tast).map((v) => [v.tast, v.navn])].map(([k, n]) => <div key={k + n}><span>{t(n)}</span><kbd>{k}</kbd></div>)}
             </div>
             <div className="va-dialog-knapper"><button className="hoved" onClick={() => settTaster(false)}>{t("Lukk")}</button></div>
