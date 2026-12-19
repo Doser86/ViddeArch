@@ -144,3 +144,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | IFC-kvalitet per mottaker | Egne sjekklister for konstruktør, tekniske fag, entreprenør og FDV, med rapport | ✓ |
 | IDS-krav og eksport for mottaker | IDS-fil fra sjekklisten og pakke med IFC, IDS og kvalitetsrapport | ✓ |
 | Forslag i IFC-kvalitet | Navn og adresse, romkategori fra romnavn og bærende foreslås og godkjennes | ✓ |
+| Verktøypekere | Musepekeren viser verktøyet (pipette, malebøtte, saks …) | ✓ |
