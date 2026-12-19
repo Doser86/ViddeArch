@@ -102,8 +102,11 @@ class Stenderverk:
             return None
         U = unary_union(pol)
 
+        ux0, _uz0, ux1, _uz1 = U.bounds
+
         def topp(x):
-            x = min(max(x, 1e-4), L - 1e-4)
+            # innenfor veggens virkelige form (veggen kan være kortere enn aksen der den møter en annen vegg i hjørnet)
+            x = min(max(x, max(1e-4, ux0 + 1e-4)), min(L, ux1) - 1e-4)
             S = U.intersection(LineString([(x, -1.0), (x, H + 50.0)]))
             z = [c[1] for g in getattr(S, "geoms", [S]) for c in getattr(g, "coords", [])]
             return max(z) if z else H

@@ -416,3 +416,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.5: Elementtegningene har egen kolonne «Kapp» med kappvinkel for skrå deler (gavlstendere, skrå toppsvill, sperrer).
 - 0.219.6: Stående lekter i gavler kappes skrått etter overkanten (3D, IFC og kappvinkel i kapplista).
 - 0.219.7: Lekten ved mønet i gavlen får spiss topp etter begge takflatene.
+- 0.219.8: Veggens overkant (brukt til stenderverk, åpninger og regelkontroll) leses bare innenfor veggens virkelige form – ga før feil høyde (4,78 m) helt i enden av en gavlvegg som er kortet av i hjørnet.
