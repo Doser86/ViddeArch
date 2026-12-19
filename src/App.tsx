@@ -3050,8 +3050,8 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
     <h3>{t("Kappliste for trevirke")}</h3>
     {!d.stykker && !(d.plater || []).length && <p className="va-tom">{t("Ingen stenderverk eller sperrer i modellen ennå. Legg dem inn med Stenderverk og Sperrer i verktøykassa.")}</p>}
     {(!!d.stykker || !!(d.plater || []).length) && <>
-      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
-        {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
+      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th title={t("Loddsnitt i endene av skrå deler, i grader fra rett kapp")}>{t("Kappvinkel")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
+        {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.vinkel ? `${n(r.vinkel)}°` : "–"}</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
       </tbody></table>}
       {!!(d.perKilde || []).length && <><h4>{t("Fordelt på bygningsdel")}</h4>
       <table className="va-tabell"><thead><tr><th>{t("Del")}</th><th>{t("Stykker")}</th><th>{t("Netto")}</th><th>{t("Volum")}</th></tr></thead><tbody>

@@ -408,3 +408,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.218.1: Navn på ferdige vegg-, dekke- og taktyper, sjiktmaterialer og typegrupper (Skrå tak, Flate tak) er oversatt til engelsk, tysk og polsk i grensesnittet (IFC-navnene er uendret).
 - 0.218.2: Typevelgeren i verktøyfeltet viser oversatte typenavn og finner dem i søk på begge språk.
 - 0.218.3: Liggende lekter i vegger (installasjonslekter og lekter for stående kledning) skjøtes over en stender når de er lengre enn 5,7 m, forskjøvet annenhver rad.
+- 0.219.0: Kapplista viser kappvinkel (loddsnitt i grader) for skrå deler – sperrer, sløyfer, gradsperrer, overgurter og gavlstiger. Med i dialogen, Excel og CSV.

@@ -2450,6 +2450,8 @@ const O: Record<string, [string, string, string]> = {
   "Torv": ["Turf", "Grassoden", "Darń"],
   "Drensmatte": ["Drainage mat", "Drainagematte", "Mata drenażowa"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
+  "Kappvinkel": ["Cut angle", "Schnittwinkel", "Kąt cięcia"],
+  "Loddsnitt i endene av skrå deler, i grader fra rett kapp": ["Plumb cut at the ends of sloping members, in degrees from a square cut", "Lotschnitt an den Enden schräger Bauteile, in Grad gegenüber dem rechtwinkligen Schnitt", "Cięcie pionowe na końcach elementów skośnych, w stopniach od cięcia prostego"],
   "Skrå tak": ["Pitched roofs", "Steildächer", "Dachy spadziste"],
   "Flate tak": ["Flat roofs", "Flachdächer", "Dachy płaskie"],
   "{0} bjelker ({1} biter, skjøtt over vegg)": ["{0} joists ({1} pieces, spliced over wall)", "{0} Balken ({1} Stücke, über der Wand gestoßen)", "{0} belek ({1} elementów, łączone nad ścianą)"],

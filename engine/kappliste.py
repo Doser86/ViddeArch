@@ -2,6 +2,7 @@
 # gruppert på dimensjon og lengde, og et bestillingsforslag i handelslengder (kappet med minst mulig svinn).
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import csv
+import math
 import re
 import io
 import ifcopenshell.util.element as uel
@@ -122,6 +123,26 @@ class Kappliste:
 
     def _kappdeler(self):
         """(kilde, del, dimensjon, lengde) for hvert stykke i stenderverk og sperrer."""
+        return [x[:4] for x in self._kappdeler_v()]
+
+    @staticmethod
+    def _kappvinkel(m):
+        """Helning i grader for skrå deler (sperrer, gradsperrer, overgurter, gavlstiger): loddsnittet i endene er
+        så mange grader fra rett kapp. None for vannrette og loddrette deler."""
+        try:
+            for r in m.Representation.Representations:
+                for it in r.Items:
+                    if it.is_a("IfcExtrudedAreaSolid") and it.Position.RefDirection is not None:
+                        x = [float(c) for c in it.Position.RefDirection.DirectionRatios]
+                        n = math.sqrt(sum(c * c for c in x)) or 1.0
+                        a = math.degrees(math.asin(min(1.0, abs(x[2]) / n)))
+                        return round(a * 2) / 2 if 1.0 < a < 89.0 else None
+        except Exception:
+            return None
+        return None
+
+    def _kappdeler_v(self):
+        """(kilde, del, dimensjon, lengde, vinkel) for hvert stykke."""
         ut = []
         for a in self.f.by_type("IfcElementAssembly"):
             ps = uel.get_psets(a) or {}
@@ -145,7 +166,7 @@ class Kappliste:
                     L = self.tilm(L) if L else L
                     if L:
                         d_ = (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Dimensjon") or dim or ""
-                        ut.append((kilde, m.Name or "", d_, float(L)))
+                        ut.append((kilde, m.Name or "", d_, float(L), self._kappvinkel(m)))
         return ut
 
     @staticmethod
@@ -226,13 +247,14 @@ class Kappliste:
         return [{"beslag": n, "kilde": k, "antall": a} for (n, k), a in sorted(teller.items())]
 
     def kappliste(self):
-        deler = self._kappdeler()
+        deler_v = self._kappdeler_v()
+        deler = [x[:4] for x in deler_v]
         grupper = {}
-        for kilde, navn, dim, L in deler:
-            k = (dim, kilde, navn, round(L, 3))
+        for kilde, navn, dim, L, vk in deler_v:
+            k = (dim, kilde, navn, round(L, 3), vk)
             grupper[k] = grupper.get(k, 0) + 1
-        rader = [{"dimensjon": d, "kilde": k, "del": n, "lengde": L, "antall": a, "lm": round(L * a, 2)}
-                 for (d, k, n, L), a in sorted(grupper.items(), key=lambda x: (x[0][0], x[0][1], x[0][2], -x[0][3]))]
+        rader = [{"dimensjon": d, "kilde": k, "del": n, "lengde": L, "vinkel": vk, "antall": a, "lm": round(L * a, 2)}
+                 for (d, k, n, L, vk), a in sorted(grupper.items(), key=lambda x: (x[0][0], x[0][1], x[0][2], -x[0][3], x[0][4] or 0))]
         bestilling = []
         priser = self._priser()
         for dim in sorted({d for _k, _n, d, _L in deler}):
@@ -272,9 +294,9 @@ class Kappliste:
         d = self.kappliste()
         b = io.StringIO()
         w = csv.writer(b, delimiter=";")
-        w.writerow(["Dimensjon", "Fra", "Del", "Lengde (mm)", "Antall", "Løpemeter"])
+        w.writerow(["Dimensjon", "Fra", "Del", "Lengde (mm)", "Kappvinkel (°)", "Antall", "Løpemeter"])
         for r in d["rader"]:
-            w.writerow([r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], str(r["lm"]).replace(".", ",")])
+            w.writerow([r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), str(r.get("vinkel") or "").replace(".", ","), r["antall"], str(r["lm"]).replace(".", ",")])
         w.writerow([])
         w.writerow(["Bestilling", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Volum m³", "Vekt kg"])
         for x in d["bestilling"]:
@@ -305,8 +327,8 @@ TETTHET_TRE = 450  # kg/m³, konstruksjonsvirke C24 med vanlig fuktighet (anslag
 
 def kappliste_ark(d):
     """Kapplista som ark til Excel: kappliste, bestilling, plater og isolasjon."""
-    ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Antall", "Løpemeter"],
-            "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5]},
+    ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Kappvinkel (°)", "Antall", "Løpemeter"],
+            "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r.get("vinkel") or "", r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5, 6]},
            {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm", "Volum m³", "Vekt kg", "Pris kr/lm", "Sum kr"],
             "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"], b.get("volum", 0), b.get("vekt", 0),
                        (b.get("prisLm") or "") if i == 0 else "", (b.get("pris") or "") if i == 0 else ""]
