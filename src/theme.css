@@ -103,7 +103,7 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-etiketter div { position: absolute; transform: translate(-50%, -50%); text-align: center; font-size: 11px; line-height: 1.25; color: var(--text); text-shadow: 0 0 3px var(--sunken), 0 0 3px var(--sunken); white-space: nowrap; }
 .va-etiketter b { display: block; font-weight: 600; }
 .va-etiketter span { color: var(--muted); }
-.va-etiketter div.anno { color: var(--cyan); font-weight: 600; }
+.va-etiketter div.anno { color: var(--text); font-weight: 600; }
 .va-tegning { display: grid; grid-template-columns: 240px 1fr; min-width: 0; min-height: 0; background: var(--sunken); }
 .va-tegning-liste { background: var(--surface); border-right: 1px solid var(--border); padding: 10px 12px; overflow-y: auto; }
 .va-tegning-liste h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); font-weight: 600; }

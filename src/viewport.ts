@@ -335,6 +335,7 @@ export class Tegneflate {
   settTema(mork: boolean) {
     this.mork = mork;
     if (this.planData) this.settPlanvisning(this.planData);
+    if (this.annoListe?.length) this.settAnnotasjoner(this.annoListe as any);  // mål og 2D får strekfargen for temaet
     this.renderer.setClearColor(mork ? 0x131521 : 0xf8fafc);
     this.himmel = this.lagHimmel(mork); if (this.modus === "3d") this.scene.background = this.himmel;
     this.taake.color.set(mork ? 0xd9dcd8 : 0xf3f1ec);
@@ -1095,7 +1096,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.hjelp.remove(this.annoGruppe);
     this.annoGruppe.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
     this.annoGruppe = new THREE.Group(); this.annoTekster = [];
-    const z = (this.etasje?.kote ?? 0) + 0.05; const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
+    const z = (this.etasje?.kote ?? 0) + 0.05; const mat = new THREE.LineBasicMaterial({ color: this.mork ? 0xe5e7eb : 0x111111, depthTest: false });  // sort på lys bakgrunn, lys på mørk
     const rodMat = new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false });
     const linjeRod = (a: number[], b: number[]) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], a[1], z), new THREE.Vector3(b[0], b[1], z)]), rodMat); l.renderOrder = 8; this.annoGruppe.add(l); };
     const valgtMat = new THREE.LineBasicMaterial({ color: 0x6366f1, depthTest: false });

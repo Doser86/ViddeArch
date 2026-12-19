@@ -465,3 +465,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.256.0: Parkeringsplasser – rader langs kjørebanen (bredde, lengde, side, HC-plasser først), PARKING-rom i IFC med nummer, omriss og HC-merke i planen, telling per rad.
 - 0.257.0: Bruksanvisning i programmet (Hjelp → Bruksanvisning, F1) med søk i titler og tekst, uthevede treff, kapitler for hele programmet og «?» ved verktøyene som åpner riktig avsnitt; treff vises også i funksjonssøket. Programnavn fjernet fra funksjonslista og engelsk tekst.
 - 0.258.0: Bruksanvisningen på engelsk, tysk og polsk – følger språket i appen, med de samme menynavnene som appen bruker; egen kontroll i porten (samme kapitler, avsnitt og verktøykoblinger, menynavn fra oversettelsene).
+- 0.258.1: Mål og 2D-merknader i tegneflaten er sorte på lys bakgrunn og lyse i mørk modus (var lyseblå); tekstene i vanlig tekstfarge.
