@@ -766,3 +766,13 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-dialog label.va-kval-mottaker select { width: auto; flex: 0 0 260px; }
 .va-kval-varsel { color: #b45309; margin: 8px 0 0; }
 .va-kval .va-dialog-knapper { flex-wrap: wrap; }
+.va-kval-forslag { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow: auto; }
+.va-dialog .va-kval-forslag label { display: flex; flex-direction: row; align-items: center; gap: 6px; text-align: left; }
+.va-kval-forslag s { color: var(--subtle); }
+
+/* knapper som ikke skal gå inn i hverandre: fanene i prosjektkartet brytes til flere rader når panelet er smalt,
+   og knappene i båndet blir så brede som det lengste ordet (ord deles aldri midt i) */
+.va-navigator .va-segment.va-full { flex-wrap: wrap; overflow: visible; border: 0; gap: 2px; }
+.va-navigator .va-segment.va-full button { flex: 1 1 auto; min-width: max-content; overflow: visible; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; }
+.va-band-knapper button { max-width: none; min-width: 52px; width: max-content; }
+.va-band-knapper button span { word-break: normal; overflow-wrap: normal; max-width: 9em; }

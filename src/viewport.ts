@@ -1,6 +1,7 @@
 // Tegneflaten: plan og 3D med three.js. Z peker opp, som i IFC, og alle mål er i meter.
 // Tegner bare når noe har endret seg, så den er rolig på svake PC-er.
 import * as THREE from "three";
+import { kursorFor } from "./kursor";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -1313,7 +1314,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
 
   // ---------- verktøy ----------
   settVerktoy(v: Verktoy) { this.skjulAvstandshjelp();
-    this.verktoy = v; this.avsluttTegning(); this.grep = null; if (this.grepPalett) this.grepPalett.style.display = "none";
+    this.verktoy = v; try { this.renderer.domElement.style.cursor = kursorFor(v); } catch { /* */ } this.avsluttTegning(); this.grep = null; if (this.grepPalett) this.grepPalett.style.display = "none";
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.h.hint(v);
   }

@@ -1843,6 +1843,24 @@ _qk2 = _Q.ids_kontroll(_qx["ids"])
 assert all(s["ok"] for s in _qk2["spesifikasjoner"] if s["gjelder"] and "Wall" in s["navn"] and "materiale" in s["navn"]), _qk2
 print("IDS-krav fra IFC-kvalitet ok")
 
+# forslag i IFC-kvalitet: navn og adresse fra prosjektinformasjonen, romkategori fra romnavnet, godkjennes før de brukes
+_F = _ML()
+_F.ny()
+_fe = _F.etasjer()[0]["id"]
+_fg = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+_fb = _fg(_F.rom([(0, 0), (3, 0), (3, 3), (0, 3)], _fe, "Bad"))
+_fs = _fg(_F.rom([(3, 0), (7, 0), (7, 3), (3, 3)], _fe, "Stue"))
+_F.sett_prosjektinfo({"byggnavn": "Eksempelhuset", "adresse": "Eksempelveien 1"})
+_fn = _F.ifc_kvalitet_forslag("navn")["forslag"]
+assert {x["navn"] for x in _fn} == {"Prosjektnavn", "Byggnavn", "Adresse i IFC"}, _fn
+_F.bruk_ifc_kvalitet_forslag("navn", [x["id"] for x in _fn if x["navn"] == "Byggnavn"])
+assert _F.f.by_type("IfcBuilding")[0].Name == "Eksempelhuset" and _F.f.by_type("IfcProject")[0].Name != "Eksempelhuset"
+_fk = {x["id"]: x["kode"] for x in _F.ifc_kvalitet_forslag("romkategori")["forslag"]}
+assert _fk == {_fb: "BAD", _fs: "OPP"}, _fk
+_F.bruk_ifc_kvalitet_forslag("romkategori", [_fb])
+assert _F.sone_info(_F.f.by_guid(_fb))["kategori"] == "BAD" and list(x["id"] for x in _F.ifc_kvalitet_forslag("romkategori")["forslag"]) == [_fs]
+print("Forslag i IFC-kvalitet ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

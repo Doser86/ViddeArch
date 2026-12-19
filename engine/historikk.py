@@ -4,6 +4,7 @@
 STEGNAVN = {
     "plasserSnusirkler": "Plasser snusirkler",
     "ifcKvalitetFiks": "Rett IFC-kvalitet",
+    "brukIfcKvalitetForslag": "Bruk forslag fra IFC-kvalitet",
     "vegg": "Vegg", "buetVegg": "Buet vegg", "glassfasade": "Glassfasade", "soyle": "Søyle", "profilsoyle": "Søyle",
     "bjelke": "Bjelke", "profilbjelke": "Bjelke", "dekke": "Dekke", "tak": "Tak", "takvindu": "Takvindu", "trapp": "Trapp",
     "trappLop": "Trapp", "rekkverk": "Rekkverk", "rampe": "Rampe", "himling": "Himling", "terreng": "Terreng",

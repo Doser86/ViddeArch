@@ -8,6 +8,8 @@ type Steg = { id: string; navn: string; punkter: Punkt[]; ok: number; totalt: nu
 export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: string, a?: any) => Promise<any>; gjor: (p: Punkt) => Promise<boolean>; vis: (ids: string[]) => void; lukk: () => void; oversett: (s: string) => string }) {
   const [d, settD] = useState<{ steg: Steg[]; prosent: number; klar: boolean; mottakere: { id: string; navn: string }[]; idsNavn: string[] } | null>(null);
   const [varsel, settVarsel] = useState("");
+  const [fs, settFs] = useState<{ punkt: string; art: string; forslag: any[]; valgt: Set<string> } | null>(null);
+  const visForslag = async (p: Punkt) => { const art = (p.fiks || "").slice(8); const r = await motor("ifcKvalitetForslag", { art }); settFs({ punkt: p.id, art, forslag: r.forslag || [], valgt: new Set((r.forslag || []).map((x: any) => x.id)) }); };
   const [mottaker, settMottaker] = useState<string>(() => { try { return localStorage.getItem("va-kval-mottaker") || "alle"; } catch { return "alle"; } });
   const [opptatt, settOpptatt] = useState("");
   const [apen, settApen] = useState<string>("");
@@ -43,7 +45,15 @@ export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: s
                     {!p.ok && <div className="va-vhint-knapper">
                       {p.ids.length > 0 && <button onClick={() => vis(p.ids)}>{t("Vis")}</button>}
                       {p.fiks && p.knapp && p.fiks !== "velg" && <button className="hoved" disabled={opptatt === p.id} onClick={async () => {
-                        settOpptatt(p.id); try { if (await gjor(p)) await last(); } finally { settOpptatt(""); } }}>{t(p.knapp)}</button>}
+                        settOpptatt(p.id); try { if (p.fiks!.startsWith("forslag:")) await visForslag(p); else if (await gjor(p)) await last(); } finally { settOpptatt(""); } }}>{t(p.knapp)}</button>}
+                    </div>}
+                    {!p.ok && fs && fs.punkt === p.id && <div className="va-kval-forslag">
+                      {!fs.forslag.length ? <small>{t("Ingen forslag – rett dette selv.")}</small> : <>
+                        {fs.forslag.map((x) => <label key={x.id}><input type="checkbox" checked={fs.valgt.has(x.id)} onChange={(e) => { const v = new Set(fs.valgt); if (e.target.checked) v.add(x.id); else v.delete(x.id); settFs({ ...fs, valgt: v }); }} />
+                          <span>{t(x.navn)}{x.fra ? <> <s>{x.fra}</s></> : null} → <b>{t(x.til)}</b></span></label>)}
+                        <div className="va-vhint-knapper"><button className="hoved" disabled={!fs.valgt.size || opptatt === "fs"} onClick={async () => {
+                          settOpptatt("fs"); try { await gjor({ ...p, fiks: "bruk:" + fs.art, ids: [...fs.valgt] }); settFs(null); await last(); } finally { settOpptatt(""); } }}>{t("Bruk de valgte ({0})", fs.valgt.size)}</button>
+                          <button onClick={() => settFs(null)}>{t("Avbryt")}</button></div></>}
                     </div>}</div>
                 </div>))}
             </div>))}

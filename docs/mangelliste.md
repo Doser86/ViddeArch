@@ -477,3 +477,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.267.0: IFC-kvalitet – sjekkliste i sju steg med prosent, Vis og Rett automatisk, «Klar for IFC»; IFC-sjekken gir ikke lenger falske funn for stenderverk; bruksanvisningen oppdatert.
 - 0.268.0: IFC-kvalitet per mottaker (konstruktør, VVS/elektro, entreprenør/kalkyle, FDV) og rapport; bruksanvisningen oppdatert.
 - 0.269.0: IDS-krav fra IFC-kvalitet per mottaker, og Eksporter IFC for mottaker (IFC, IDS og rapport side om side, med varsel om røde punkter); bruksanvisningen oppdatert.
+- 0.270.0: Fanene i prosjektkartet og knappene i båndet går ikke lenger inn i hverandre (fanene brytes til flere rader, ord deles ikke); Se forslag i IFC-kvalitet for navn/adresse, romkategori og bærende; bruksanvisningen oppdatert.

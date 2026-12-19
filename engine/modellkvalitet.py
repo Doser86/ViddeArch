@@ -68,8 +68,13 @@ class Modellkvalitet:
         deler = self._deler()
         # 1 grunnlag
         prosj = f.by_type("IfcProject")[0]
+        try:
+            har_navneforslag = bool(self.ifc_kvalitet_forslag("navn")["forslag"])
+        except Exception:
+            har_navneforslag = False
+        navnefiks, navneknapp = ("forslag:navn", "Se forslag") if har_navneforslag else ("dialog:prosjektinfo", "Fyll ut")
         p("grunnlag", "prosjektnavn", bool(prosj.Name and prosj.Name not in ("Nytt prosjekt", "Prosjekt")), "Prosjektet har et eget navn",
-          "Navnet følger IFC-fila inn i alle andres programmer og gjør det lett å se hvilket prosjekt modellen hører til.", fiks="dialog:prosjektinfo", knapp="Fyll ut")
+          "Navnet følger IFC-fila inn i alle andres programmer og gjør det lett å se hvilket prosjekt modellen hører til.", fiks=navnefiks, knapp=navneknapp)
         try:
             pi = self.prosjektinfo()
             p("grunnlag", "adresse", bool(pi.get("adresse") and pi.get("gnrbnr")), "Adresse og gnr./bnr. er fylt ut",
@@ -84,7 +89,7 @@ class Modellkvalitet:
             pass
         bygg = f.by_type("IfcBuilding")
         p("grunnlag", "byggnavn", bool(bygg and bygg[0].Name and bygg[0].Name not in ("Bygg", "Bygning")), "Bygget har et navn",
-          "Når flere bygg samles i én modell, skiller navnet dem fra hverandre.", fiks="dialog:prosjektinfo", knapp="Fyll ut", vekt=0.5)
+          "Når flere bygg samles i én modell, skiller navnet dem fra hverandre.", fiks=navnefiks, knapp=navneknapp, vekt=0.5)
         # 2 struktur og etasjer
         et = self.etasjer()
         koter = [e["kote"] for e in et]
@@ -115,8 +120,8 @@ class Modellkvalitet:
           fiks="kjor:ifcKvalitetFiks", knapp="Rett automatisk")
         baer = [d.GlobalId for d in deler if d.is_a() in ("IfcWall", "IfcSlab", "IfcColumn", "IfcBeam") and self._felles(d, "LoadBearing") is None]
         p("egenskaper", "loadbearing", not baer, "Vegger, dekker, søyler og bjelker er merket bærende eller ikke-bærende",
-          "Konstruktøren bruker merket til å finne de bærende delene. Søyler og bjelker merkes bærende automatisk, de andre må du ta stilling til.", baer,
-          fiks="kjor:ifcKvalitetFiks", knapp="Rett det som kan rettes")
+          "Konstruktøren bruker merket til å finne de bærende delene. Programmet foreslår bærende for søyler, bjelker, yttervegger og dekker – du godkjenner, og tar stilling til innerveggene selv.", baer,
+          fiks="forslag:baerende", knapp="Se forslag")
         aapn = [d.GlobalId for d in deler if d.is_a() in ("IfcDoor", "IfcWindow") and not (d.OverallWidth and d.OverallHeight)]
         p("egenskaper", "aapningsmaal", not aapn, "Dører og vinduer har bredde og høyde", "Mål brukes i dør- og vinduslister og til bestilling.", aapn, fiks="velg", knapp="Vis delene")
         if self.f.by_type("IfcZone") and any((uel.get_pset(z, "ViddeArch_Brann") or {}) for z in self.f.by_type("IfcZone")):
@@ -151,7 +156,7 @@ class Modellkvalitet:
                     lave.append(r.GlobalId)
             p("rom", "romhoyde", not lave, "Rommene har høyde", "Rør, kanaler og ventilasjon dimensjoneres ut fra romvolumet, og himlingshøyden styrer føringene.", lave, fiks="velg", knapp="Vis rommene")
             uten_kat = [r.GlobalId for r in rom if not (uel.get_pset(r, "ViddeArch_Rom") or {}).get("Kategori")]
-            p("rom", "romkategori", not uten_kat, "Rommene har kategori", "Kategorien gir arealtype etter NS 3940, krav til rommet og riktig farge på planene.", uten_kat, fiks="velg", knapp="Vis rommene")
+            p("rom", "romkategori", not uten_kat, "Rommene har kategori", "Kategorien gir arealtype etter NS 3940, krav til rommet og riktig farge på planene.", uten_kat, fiks="forslag:romkategori", knapp="Se forslag")
             bolig = any((uel.get_pset(r, "ViddeArch_Rom") or {}).get("Kategori") in ("OPP", "SOV", "KJK", "BAD") for r in rom)
             if bolig:
                 try:
@@ -288,3 +293,84 @@ class ModellkvalitetIds:
         r = self.ifc_kvalitet_ids(base + " - krav.ids", mottaker, tekster)
         h = self.ifc_kvalitet_rapport(base + " - kvalitet.html", mottaker, tekster)
         return {"ifc": ifc, "ids": r["sti"], "rapport": h["sti"], "prosent": h["prosent"], "mappe": os.path.dirname(ifc)}
+
+
+# romnavn → kategori (ord i navnet; første treff gjelder)
+ROMORD = [("BAD", ("bad", "våtrom", "vaatrom", "dusj")), ("WC", ("wc", "toalett", "do ")), ("VSK", ("vask",)), ("KJK", ("kjøkken", "kjokken")),
+          ("SOV", ("sov", "soverom")), ("ENT", ("entré", "entre", "vindfang", "hall")), ("GNG", ("gang", "korridor")), ("TRP", ("trapp",)),
+          ("SPB", ("sportsbod", "kjellerbod")), ("BOD", ("bod", "garderobe")), ("KTR", ("kontor",)), ("MØT", ("møte", "mote")),
+          ("TEK", ("teknisk", "tekn.", "fyrrom", "el-rom", "inntak")), ("LAG", ("lager",)), ("GAR", ("garasje",)),
+          ("IGB", ("innglasset",)), ("BAL", ("balkong", "terrasse", "veranda")), ("OPP", ("stue", "opphold", "allrom", "tv", "spisestue"))]
+
+
+def kategori_fra_navn(navn):
+    n = f" {(navn or '').lower()} "
+    for kode, ord_ in ROMORD:
+        if any(o in n for o in ord_):
+            return kode
+    return None
+
+
+class ModellkvalitetForslag:
+    def ifc_kvalitet_forslag(self, art):
+        """Forslag brukeren godkjenner før de brukes. art: navn | romkategori | baerende."""
+        ut = []
+        if art == "navn":
+            pi = self.prosjektinfo()
+            prosj = self.f.by_type("IfcProject")[0]
+            byggnavn = pi.get("byggnavn") or pi.get("adresse") or ""
+            if byggnavn and (not prosj.Name or prosj.Name in ("Nytt prosjekt", "Prosjekt")):
+                ut.append({"id": "prosjekt", "navn": "Prosjektnavn", "fra": prosj.Name or "", "til": byggnavn})
+            for b in self.f.by_type("IfcBuilding"):
+                til = byggnavn or (prosj.Name if prosj.Name not in ("Nytt prosjekt", "Prosjekt") else "")
+                if til and (not b.Name or b.Name in ("Bygg", "Bygning")):
+                    ut.append({"id": b.GlobalId, "navn": "Byggnavn", "fra": b.Name or "", "til": til})
+                if pi.get("adresse") and not getattr(b, "BuildingAddress", None):
+                    ut.append({"id": "adresse:" + b.GlobalId, "navn": "Adresse i IFC", "fra": "", "til": pi["adresse"]})
+        elif art == "romkategori":
+            for r in self.f.by_type("IfcSpace"):
+                if (uel.get_pset(r, "ViddeArch_Rom") or {}).get("Kategori"):
+                    continue
+                k = kategori_fra_navn(r.LongName or r.Name)
+                if k:
+                    from soner import KATEGORIER
+                    ut.append({"id": r.GlobalId, "navn": f"{r.Name or ''} {r.LongName or ''}".strip(), "fra": "", "til": KATEGORIER[k][0], "kode": k})
+        elif art == "baerende":
+            for e in self._deler():
+                if self._felles(e, "LoadBearing") is not None:
+                    continue
+                if e.is_a() in ("IfcColumn", "IfcBeam"):
+                    ut.append({"id": e.GlobalId, "navn": e.Name or e.is_a()[3:], "fra": "", "til": "Bærende", "verdi": True})
+                elif e.is_a("IfcWall") and self._felles(e, "IsExternal") is True:
+                    ut.append({"id": e.GlobalId, "navn": e.Name or "Vegg", "fra": "", "til": "Bærende (yttervegg)", "verdi": True})
+                elif e.is_a("IfcSlab"):
+                    pt = getattr(e, "PredefinedType", None)
+                    ut.append({"id": e.GlobalId, "navn": e.Name or "Dekke", "fra": "", "til": "Bærende" if pt in ("FLOOR", "BASESLAB", "ROOF", None) else "Ikke bærende",
+                               "verdi": pt in ("FLOOR", "BASESLAB", "ROOF", None)})
+        return {"art": art, "forslag": ut}
+
+    def bruk_ifc_kvalitet_forslag(self, art, ids):
+        """Bruker de valgte forslagene (ids)."""
+        valgt = set(ids or [])
+        fs = [x for x in self.ifc_kvalitet_forslag(art)["forslag"] if x["id"] in valgt]
+        if art == "romkategori":
+            for x in fs:
+                self.endre_sone(x["id"], {"kategori": x["kode"]})
+            return {"brukt": len(fs)}
+
+        def fn():
+            for x in fs:
+                if art == "navn":
+                    if x["id"] == "prosjekt":
+                        self.f.by_type("IfcProject")[0].Name = x["til"]
+                    elif x["id"].startswith("adresse:"):
+                        b = self.f.by_guid(x["id"][8:])
+                        b.BuildingAddress = self.f.createIfcPostalAddress(Purpose="SITE", AddressLines=[x["til"]], Country="Norge")
+                    else:
+                        self.f.by_guid(x["id"]).Name = x["til"]
+                elif art == "baerende":
+                    e = self.f.by_guid(x["id"])
+                    k = e.is_a()[3:].replace("StandardCase", "")
+                    self._pset(e, f"Pset_{k}Common", {"LoadBearing": bool(x["verdi"])})
+            return {"brukt": len(fs)}, set()
+        return self.kjor(fn)[0]

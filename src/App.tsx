@@ -2424,6 +2424,7 @@ export default function App() {
           if (f === "dialog:etasjer") { settEtasjeDialog2(true); return false; }
           if (f === "verktoy:rom") { settKvalDlg(false); settModus("plan"); settVerktoy("rom" as any); return false; }
           if (f.startsWith("liste:")) { settKvalDlg(false); settModus("lister"); return false; }
+          if (f.startsWith("bruk:")) { const r = await kjor("brukIfcKvalitetForslag", { art: f.slice(5), ids: p.ids }); if (r) await lastHele(); return !!r; }
           if (f.startsWith("ifc:")) { const r = await kjor("ifcFiks", { valg: [f.slice(4)] }); if (r) { brukStatus(r.status); await lastHele(); } return !!r; }
           if (f === "kjor:skrivMengder") { const r = await kjor("skrivMengder", { ns: true }); return !!r; }
           if (f.startsWith("kjor:")) { const r = await kjor(f.slice(5), {}); return !!r; }
