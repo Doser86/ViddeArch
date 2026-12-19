@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "fliser" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
+type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "fliser" | "boyeliste" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -27,6 +27,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [rs, settRs] = useState<any>(null);
   const [lk, settLk] = useState<any>(null);
   const [fh, settFh] = useState<any>(null);
+  const [bl, settBl] = useState<any>(null);
   const [valgte, settValgte] = useState<string[]>([]);
   const [etasje, settEtasje] = useState("");
   const [netto, settNetto] = useState(true);
@@ -45,6 +46,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       const [i, j, k] = await Promise.all([motor("mobelliste"), motor("romskjema"), motor("landskapsliste")]);
       settFfe(i); settRs(j); settLk(k);
       settFh(await motor("fliserOgHimling"));
+      settBl(await motor("boyeliste", {}));
     } catch (e) { settMelding(String((e as Error).message)); }
     settLaster(false);
   }, [motor]);
@@ -86,6 +88,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     if (rs) ark.push({ navn: t("Farger og romkrav"), kolonner: [t("Nummer"), t("Navn"), t("Etasje"), t("Gulv"), t("Vegg"), t("Himling"), t("List"), t("Bruk av rommet"), t("Belysning (lux)"), t("Lydkrav"), t("Temperatur"), t("Merknad"), t("Møbler")],
       rader: filt(rs.rader).map((r: any) => [r.nummer, r.navn, r.etasje, ...["gulv", "vegg", "himling", "list"].map((f) => [r.overflater[f] ? t(r.overflater[f]) : "", r.farger[f].kode].filter(Boolean).join(" – ")),
         r.krav.bruk, r.krav.lux, r.krav.lyd, r.krav.temperatur, r.krav.merknad, r.mobler.map((m: any) => `${m.antall} × ${t(m.navn)}`).join(", ")]) });
+    if (bl?.rader?.length) ark.push({ navn: t("Bøyeliste"), kolonner: [t("Pos"), t("Del"), "Ø", t("Form"), t("Lengde") + " m", t("Antall"), t("Lengde") + " " + t("totalt") + " m", t("Vekt") + " kg"], tall: [2, 4, 5, 6, 7],
+      rader: bl.rader.map((r: any) => [r.pos, t(r.del), r.diameter, t(r.form), r.lengde, r.antall, r.totalLengde, r.vekt]) });
     if (fh) {
       ark.push({ navn: t("Fliser"), kolonner: [t("Rom"), t("Gulvfliser"), t("Hele fliser"), t("Kappede fliser"), t("Bestilling"), t("Veggfliser"), t("Areal") + " m²", t("Hele fliser"), t("Kappede fliser"), t("Bestilling")], tall: [2, 3, 4, 6, 7, 8, 9],
         rader: fh.fliser.map((r: any) => [r.rom, r.gulv ? `${mm(r.gulv.bredde)} × ${mm(r.gulv.lengde)}` : "", r.gulv?.hele, r.gulv?.kappede, r.gulv?.bestilling, r.vegg ? `${mm(r.vegg.bredde)} × ${mm(r.vegg.lengde)}` : "", r.vegg?.areal, r.vegg?.hele, r.vegg?.kappede, r.vegg?.bestilling]) });
@@ -148,7 +152,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["fliser", "Fliser og himling"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["fliser", "Fliser og himling"], ["boyeliste", "Bøyeliste"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -235,6 +239,10 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
             <tbody>{(fh.himling as any[]).map((r) => <tr key={r.id} onClick={() => visDel(r.id)}><td>{r.rom}</td><td>{r.himling ? t(r.himling) : ""}</td><td className="tall">{mm(r.hoyde)}</td><td className="tall">{n1(r.areal, 1)}</td>
               <td>{r.raster ? `${mm(r.raster.bredde)} × ${mm(r.raster.lengde)}` : ""}</td><td className="tall">{r.plater ? `${r.plater.hele} + ${r.plater.kappede}` : ""}</td></tr>)}</tbody></table>
         </>}
+        {fane === "boyeliste" && bl && (!bl.rader.length ? <p className="va-tom va-sentrert">{t("Ingen armering ennå. Velg en betongdel og trykk «Legg inn armering».")}</p> : <>
+          <table className="va-tabell"><thead><tr><th>{t("Pos")}</th><th>{t("Del")}</th><th className="tall">Ø</th><th>{t("Form")}</th><th className="tall">{t("Lengde")} m</th><th className="tall">{t("Antall")}</th><th className="tall">{t("Lengde")} {t("totalt")} m</th><th className="tall">{t("Vekt")} kg</th></tr></thead>
+            <tbody>{(bl.rader as any[]).map((r) => <tr key={r.pos}><td>{r.pos}</td><td>{t(r.del)}</td><td className="tall">{r.diameter}</td><td>{t(r.form)}</td><td className="tall">{n1(r.lengde)}</td><td className="tall">{r.antall}</td><td className="tall">{n1(r.totalLengde, 1)}</td><td className="tall">{n1(r.vekt, 1)}</td></tr>)}</tbody>
+            <tfoot><tr><td colSpan={7}>{t("Sum")} – {Object.entries(bl.perDiameter).map(([d, v]) => `Ø${d}: ${n1(v as number, 1)} kg`).join(", ")}</td><td className="tall">{n1(bl.vekt, 1)}</td></tr></tfoot></table></>)}
         {fane === "landskap" && lk && <>
           <table className="va-tabell"><thead><tr><th>{t("Art")}</th><th className="tall">{t("Antall")}</th><th className="tall">{t("Lengde")} m</th></tr></thead>
             <tbody>{(lk.planter as any[]).map((r) => <tr key={r.art}><td>{t(r.navn)}</td><td className="tall">{r.antall || ""}</td><td className="tall">{r.lengde ? n1(r.lengde, 1) : ""}</td></tr>)}</tbody></table>

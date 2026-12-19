@@ -37,7 +37,7 @@ def _terreng(el):
     return el.is_a("IfcGeographicElement") and (bool(uel.get_pset(el, "ViddeArch_Terreng")) or getattr(el, "PredefinedType", None) == "TERRAIN")
 
 
-UTEN_KUTT = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcSite", "IfcGrid", "IfcVirtualElement", "IfcGeographicElement")
+UTEN_KUTT = ("IfcSpace", "IfcOpeningElement", "IfcAnnotation", "IfcSite", "IfcGrid", "IfcVirtualElement", "IfcGeographicElement", "IfcReinforcingBar")
 
 
 def _fyll(klasse):

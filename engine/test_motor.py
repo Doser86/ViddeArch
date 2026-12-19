@@ -1442,6 +1442,33 @@ assert any(p.get("farge") == "#dc2626" for p in _F._terrengfall_plan())
 assert not any(p.get("fall") for p in _F.tegn_plan(_fe)["prim"]), "fall vises bare i situasjonsplanen"
 print("Fallanalyse ok")
 
+# armering: bjelke (lengdejern fra spennkontrollen og bøyler), dekke og vegg med nett; bøyeliste og IFC
+_A = _ML()
+_A.ny()
+_ae = _A.etasjer()[0]["id"]
+_aty = {t["navn"]: t["id"] for t in _A.status()["typer"]}
+_ab = _A.bjelke((0, 0), (6, 0), _ae, 0.25, 0.4, None, "betong")[0]["id"]
+_A.sett_bjelkelast(_ab, lastbredde=4)
+_ar = _A.armer(_ab)[0]
+_g = {(r["diameter"], r["form"]): r for r in _ar["liste"]["rader"]}
+assert _g[(12, "rett")]["antall"] == 5 and _g[(10, "rett")]["antall"] == 2 and _g[(8, "bøyle")]["antall"] == 30, _ar
+_lj = [b for b in _A.f.by_type("IfcReinforcingBar") if b.Name == "Lengdejern"]
+_zmin = min(float(_A._mesh(b)[0][:, 2].min()) for b in _lj)
+assert abs(_zmin - (2.6 + 0.035 + 0.008)) < 0.002, _zmin
+_ad = _A.dekke([(0, 0), (5, 0), (5, 4), (0, 4)], _ae, _aty["Dekke betong 250"])[0]["id"]
+assert _A.armer(_ad, topp=True)[0]["stenger"] == 90
+_aw = _A.vegg((0, 6), (4, 6), _ae, _aty["Betongvegg 200"])[0]["id"]
+assert _A.armer(_aw)[0]["stenger"] == 70
+assert _A.boyeliste()["vekt"] > 400
+_A.fjern_armering(_ab)
+assert not _A._armering_for(_ab)
+try:
+    _A.armer(_A.bjelke((0, 9), (3, 9), _ae, 0.1, 0.2, None, "tre")[0]["id"])
+    raise AssertionError("tre skal ikke armeres")
+except ValueError:
+    pass
+print("Armering ok")
+
 # interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
 _I = _ML()
 _I.ny()

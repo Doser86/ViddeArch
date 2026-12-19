@@ -2573,6 +2573,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcBeam" && <Bjelkekontroll id={e.id} kjor={kjor} />}
+      {/^Ifc(Beam|Slab|Wall|WallStandardCase)$/.test(e.klasse) && <Armeringsfelt id={e.id} klasse={e.klasse} kjor={kjor} />}
       {/^Ifc(Furniture|FurnishingElement|SystemFurnitureElement|SanitaryTerminal|LightFixture)$/.test(e.klasse) && <Produktfelt id={e.id} kjor={kjor} />}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Klaringsfelt id={e.id} dor={e.klasse === "IfcDoor"} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
@@ -4127,6 +4128,40 @@ function Flisefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknow
         {t("Bruk «{0}» – ingen kapp under en tredjedel av flisen", t(f.forslag.start === "senter" ? "Flis midt i rommet" : f.forslag.start === "fuge_senter" ? "Fuge midt i rommet" : "Hel flis i hjørnet"))}</button></div>}
       {f.smal && !f.forslag && <div className="va-rad"><small>{t("Smale kapp kan ikke unngås med disse flisene – vurder et annet flisemål")}</small></div>}
     </>}
+  </>;
+}
+
+/** Armering i betongdeler: overdekning, jern og senteravstand, med bøyeliste og vekt. Vises bare for betong. */
+function Armeringsfelt({ id, klasse, kjor }: { id: string; klasse: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [o, settO] = useState<any>(null);
+  const [liste, settListe] = useState<any>(null);
+  const [betong, settBetong] = useState(false);
+  useEffect(() => { void window.vidde.motor("armeringsoppsett", { id }).then((r: any) => { settO(r?.ok ? r.result : null); settBetong(!!r?.result?.betong); });
+    void window.vidde.motor("boyeliste", { id }).then((r: any) => settListe(r?.ok ? r.result : null)); }, [id]);
+  if (!o || !betong) return null;
+  const bjelke = klasse === "IfcBeam";
+  const n = (x: number) => String(x).replace(".", ",");
+  const jern = [6, 8, 10, 12, 16, 20, 25, 32];
+  const armer = async (ekstra: Record<string, unknown> = {}) => { const r = await kjor("armer", { id, oppsett: { ...o, ...ekstra } }); if (r) { settListe(r.liste); settO({ ...o, ...ekstra }); } };
+  return <>
+    <h4 title={t("Lengdejern og bøyler i bjelker, armeringsnett i dekker og vegger. Veiledende – armeringen prosjekteres av statiker.")}>{t("Armering")}</h4>
+    <label><span>{t("Overdekning")}</span><Lengde verdi={o.dekning} steg={5} sett={(v) => settO({ ...o, dekning: v })} /></label>
+    {bjelke ? <>
+      <label><span>{t("Underkant")}</span><input value={o.ub || ""} placeholder={t("fra spennkontrollen")} onChange={(x) => settO({ ...o, ub: x.target.value || null })} /></label>
+      <label><span>{t("Overkant")}</span><input value={o.ob || ""} onChange={(x) => settO({ ...o, ob: x.target.value })} /></label>
+      <label><span>{t("Bøyler")}</span><select value={o.boyle} onChange={(x) => settO({ ...o, boyle: Number(x.target.value) })}>{jern.slice(0, 4).map((d) => <option key={d} value={d}>Ø{d}</option>)}</select>
+        <Lengde verdi={o.boyleCc} steg={25} sett={(v) => settO({ ...o, boyleCc: v })} /></label>
+    </> : <>
+      <label><span>{t("Nett")}</span><select value={o.nett} onChange={(x) => settO({ ...o, nett: Number(x.target.value) })}>{jern.map((d) => <option key={d} value={d}>Ø{d}</option>)}</select>
+        <Lengde verdi={o.nettCc} steg={25} sett={(v) => settO({ ...o, nettCc: v })} /></label>
+      {klasse === "IfcSlab" && <label className="va-avkryss"><input type="checkbox" checked={!!o.topp} onChange={(x) => settO({ ...o, topp: x.target.checked })} />{t("Nett i overkant også")}</label>}
+    </>}
+    <div className="va-rad"><button onClick={() => void armer()}>{liste?.rader?.length ? t("Oppdater armering") : t("Legg inn armering")}</button>
+      {!!liste?.rader?.length && <button onClick={async () => { const r = await kjor("fjernArmering", { id }); if (r) settListe(null); }}>{t("Fjern")}</button>}</div>
+    {!!liste?.rader?.length && <>
+      <table className="va-tabell"><thead><tr><th>{t("Pos")}</th><th>Ø</th><th>{t("Form")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>{t("Vekt")}</th></tr></thead>
+        <tbody>{liste.rader.map((r: any) => <tr key={r.pos}><td>{r.pos}</td><td>{r.diameter}</td><td>{t(r.form)}</td><td>{n(r.lengde)} m</td><td>{r.antall}</td><td>{n(r.vekt)} kg</td></tr>)}</tbody></table>
+      <div className="va-rad"><small>{t("Totalt {0} kg armering", n(liste.vekt))}</small></div></>}
   </>;
 }
 
