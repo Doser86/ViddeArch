@@ -2360,6 +2360,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRailing" && (e as any).rekkverk && <Rekkverkfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
+      {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Klaringsfelt id={e.id} dor={e.klasse === "IfcDoor"} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcWall" && <Paneltypefelt e={e} kjor={kjor} />}
@@ -3143,7 +3144,7 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       <table className="va-tabell"><thead><tr><th>{t("Tykkelse")}</th><th>{t("Netto")}</th><th>{t("Plater 565 × 1170")}</th></tr></thead><tbody>
         {d.isolasjon.map((x: any) => <tr key={x.tykkelse}><td>{x.tykkelse} mm</td><td>{n(x.netto)} m²</td><td>{x.plater}</td></tr>)}
       </tbody></table></>}
-      {!!(d.raahull || []).length && <><h4 title={t("Karmmål pluss 10 mm klaring til kiler og fuging på sidene og over (og under vinduer)")}>{t("Råhull for dører og vinduer")}</h4>
+      {!!(d.raahull || []).length && <><h4 title={t("Karmmål pluss klaring til kiler og fuging på sidene og over (og under vinduer)")}>{t("Råhull for dører og vinduer")}</h4>
       <table className="va-tabell"><thead><tr><th>{t("Merke")}</th><th>{t("Dør/vindu")}</th><th>{t("Element")}</th><th>{t("Karm")}</th><th>{t("Råhull")}</th><th>{t("Underkant råhull")}</th></tr></thead><tbody>
         {d.raahull.map((r: any) => <tr key={r.id}><td>{r.merke || "–"}</td><td>{t(r.art)}</td><td>{r.element || "–"}</td><td>{Math.round(r.karmB * 1000)} × {Math.round(r.karmH * 1000)}</td><td>{Math.round(r.raaB * 1000)} × {Math.round(r.raaH * 1000)}</td><td>{Math.round(r.underkant * 1000)} mm</td></tr>)}
       </tbody></table></>}
@@ -3806,6 +3807,23 @@ function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?
       <button onClick={() => lagRammeplan(id, t("Bjelkelagsplan"))}>{t("Bjelkelagsplan (PDF)")}</button>
       <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></div>
       <Spennkontroll id={id} nokkel={`${d.dimensjon}|${d.cc}|${d.lopemeter}`} kjor={kjor} /></>}
+  </>;
+}
+
+/** Klaring mellom karm og råhull (til kiler og fuging): per dør/vindu eller prosjektets standard. */
+function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [k, settK] = useState<any>(null);
+  useEffect(() => { void window.vidde.motor("klaring", { id }).then((r: any) => settK(r?.ok ? r.result : null)); }, [id]);
+  if (!k) return null;
+  const sett = async (felt: string, mm: number) => { const r = await kjor("settKlaring", { ids: [id], [felt]: mm / 1000 }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } };
+  const f = (felt: string, navn: string) => <label className="va-tf" key={felt}><span>{t(navn)}</span>
+    <input type="number" min={0} max={100} step={1} defaultValue={Math.round(k[felt] * 1000)} key={`${felt}${k[felt]}`} onBlur={(x) => { const v = Number(x.target.value); if (v !== Math.round(k[felt] * 1000)) void sett(felt, v); }} /><small>mm</small></label>;
+  return <>
+    <h4 title={t("Glippen mellom karmen og råhullet i stenderverket, til kiler, drevmasse og fuging. Råhullsliste og stenderverk følger.")}>{t("Klaring mot råhull")}</h4>
+    {f("side", "Sidene")}{f("topp", "Over")}{!dor && f("bunn", "Under")}
+    <div className="va-rad">
+      <button onClick={async () => { const r = await kjor("settKlaring", { ids: null, side: k.side, topp: k.topp, bunn: k.bunn }); if (r) window.dispatchEvent(new Event("va-last-hele")); }}>{t("Bruk som standard i prosjektet")}</button>
+      {k.egen && <button onClick={async () => { const r = await kjor("settKlaring", { ids: [id], fjern: true }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Bruk prosjektets standard")}</button>}</div>
   </>;
 }
 

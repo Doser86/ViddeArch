@@ -1300,3 +1300,20 @@ M.sett_laster(nyttelast=4.0)
 assert any(f["id"] == "bjelke-spenn" for f in M.regelkontroll()["funn"]), "høyere nyttelast gjør spennet for langt"
 print("Spennkontroll ok")
 
+# klaring mellom karm og råhull: per vindu og prosjektets standard; stenderverk og råhullsliste følger
+M.ny()
+_st = M.status(); _e = _st["etasjer"][0]["id"]; _ty = {x["navn"]: x["id"] for x in _st["typer"]}
+_kw = M.vegg((0, 0), (6, 0), _e, _ty["Yttervegg bindingsverk 198"])[0]["id"]
+M.aapning(_kw, 3, 1.2, 1.2, 0.9, "vindu")
+_kwin = M.f.by_type("IfcWindow")[0].GlobalId
+assert abs(M.raahull()[0]["raaB"] - 1.22) < 1e-3
+M.sett_klaring([_kwin], 0.015, 0.02, 0.005)
+_rk = M.raahull()[0]
+assert abs(_rk["raaB"] - 1.23) < 1e-3 and abs(_rk["raaH"] - 1.225) < 1e-3, _rk
+_ds = sorted(float(M._mesh(m)[0][:, 0].min()) for a in M._stenderverk_for(M.f.by_guid(_kw)) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Dobbeltstender")
+assert abs(_ds[0] - (2.4 - 0.015 - 0.048)) < 2e-3, _ds
+M.sett_klaring([_kwin], fjern=True)
+M.sett_klaring(None, 0.012)
+assert abs(M.raahull()[0]["raaB"] - 1.224) < 1e-3, M.raahull()[0]
+print("Klaring rundt karm ok")
+

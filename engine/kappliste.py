@@ -273,8 +273,8 @@ class Kappliste:
         return [{"beslag": n, "kilde": k, "antall": a} for (n, k), a in sorted(teller.items())]
 
     def raahull(self):
-        """Råhull for dører og vinduer i vegger med stenderverk: karmmål og råhull (10 mm klaring til kiler og fuging
-        på sidene og over, og under vinduer), med veggelement og høyde fra gulv til underkant råhull."""
+        """Råhull for dører og vinduer i vegger med stenderverk: karmmål og råhull (klaring til kiler og fuging på sidene og
+        over, og under vinduer – 10 mm som standard, kan settes per dør/vindu og for prosjektet), med veggelement og høyde fra gulv til underkant råhull."""
         ut = []
         nr = self.elementnummer() if hasattr(self, "elementnummer") else {}
         for w in self.f.by_type("IfcWall"):
@@ -292,16 +292,16 @@ class Kappliste:
                     continue
                 b = a1 - a0
                 dor = el.is_a("IfcDoor") or br < 0.05
-                kl = 0.01
-                rb = b + 2 * kl
-                rh = h + kl + (0.0 if dor else kl)
+                kl_ = self.klaring(el) if hasattr(self, "klaring") else {"side": 0.01, "topp": 0.01, "bunn": 0.01}
+                rb = b + 2 * kl_["side"]
+                rh = h + kl_["topp"] + (0.0 if dor else kl_["bunn"])
                 elnr = nr.get(w.GlobalId, "")
                 if sk and elnr:
                     i_ = 1 + sum(1 for s_ in sk if s_ <= (a0 + a1) / 2)
                     elnr = f"{elnr}-{i_}"
                 ut.append({"id": el.GlobalId, "merke": getattr(el, "Tag", None) or "", "art": "Dør" if dor else "Vindu", "element": elnr,
                            "karmB": round(b, 3), "karmH": round(h, 3), "raaB": round(rb, 3), "raaH": round(rh, 3),
-                           "underkant": round(max(0.0, br - (0.0 if dor else kl)), 3)})
+                           "underkant": round(max(0.0, br - (0.0 if dor else kl_["bunn"])), 3), "klaring": kl_})
         ut.sort(key=lambda r: (r["element"], r["merke"]))
         return ut
 

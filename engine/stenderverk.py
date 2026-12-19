@@ -82,6 +82,51 @@ class Stenderverk:
         q = API("pset.add_qto", self.f, product=el, name="Qto_MemberBaseQuantities")
         API("pset.edit_qto", self.f, qto=q, properties={"Length": self.tilp(float(lengde))})
 
+    def klaring(self, el=None):
+        """Klaring mellom karm og råhull (m): side, topp og bunn (bunn bare for vinduer). Egen verdi på døren/vinduet,
+        ellers prosjektets standard, ellers 10 mm."""
+        p = self.f.by_type("IfcProject")[0]
+        d = dict(uel.get_pset(p, "ViddeArch_Klaring") or {})
+        if el is not None:
+            d.update({k: v for k, v in (uel.get_pset(el, "ViddeArch_Klaring") or {}).items() if k in ("Side", "Topp", "Bunn") and v is not None})
+        return {"side": float(d.get("Side", KLARING)), "topp": float(d.get("Topp", KLARING)), "bunn": float(d.get("Bunn", KLARING)),
+                "egen": bool(el is not None and uel.get_pset(el, "ViddeArch_Klaring"))}
+
+    def sett_klaring(self, ids=None, side=None, topp=None, bunn=None, fjern=False):
+        """Setter klaringen for dørene/vinduene (ids) eller prosjektets standard (ids=None), og bygger stenderverket på nytt."""
+        for v in (side, topp, bunn):
+            if v is not None and not (0.0 <= float(v) <= 0.1):
+                raise ValueError("Klaringen må være mellom 0 og 100 mm")
+        verdi = {k: float(v) for k, v in (("Side", side), ("Topp", topp), ("Bunn", bunn)) if v is not None}
+
+        def fn():
+            berort = set()
+            if ids:
+                els = [self.f.by_guid(g) for g in ids]
+                for el in els:
+                    if fjern:
+                        ps = (uel.get_psets(el) or {}).get("ViddeArch_Klaring")
+                        if ps:
+                            API("pset.remove_pset", self.f, product=el, pset=self.f.by_id(ps["id"]))
+                    else:
+                        self._pset(el, "ViddeArch_Klaring", verdi)
+                vegger = set()
+                for el in els:
+                    for fv in getattr(el, "FillsVoids", []) or []:
+                        for vv in getattr(fv.RelatingOpeningElement, "VoidsElements", []) or []:
+                            vegger.add(vv.RelatingBuildingElement)
+            else:
+                self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Klaring", verdi)
+                vegger = {w for w in self.f.by_type("IfcWall") if self._stenderverk_for(w)}
+            for w in vegger:
+                if self._stenderverk_for(w):
+                    try:
+                        berort |= self._bygg_stenderverk(w, (self.stenderverk_data(w) or {}).get("cc"))
+                    except ValueError:
+                        pass
+            return {"klaring": self.klaring(self.f.by_guid(ids[0]) if ids else None)}, berort
+        return self.kjor(fn)[0]
+
     def _topprofil(self, w, O, X, L, H):
         """Veggens overkant langs aksen, fra 3D-formen (følger taket når veggen er tilpasset et skrått tak).
         Gir (topp(x), knekkpunkter); None hvis toppen er vannrett i høyden H."""
@@ -377,9 +422,10 @@ class Stenderverk:
             except Exception:
                 continue
             sm_ = midt * rm / r0
-            halv = math.asin(min(0.999, (bb / 2) / min(r0, rm))) * rm + KLARING
+            kl_ = self.klaring(el)
+            halv = math.asin(min(0.999, (bb / 2) / min(r0, rm))) * rm + kl_["side"]
             dor = el.is_a("IfcDoor") or br < 0.05
-            aap.append((max(0.0, sm_ - halv), min(bl, sm_ + halv), max(0.0, br - (0 if dor else KLARING)), min(H - (1 + ntopp) * b, br + h + KLARING), dor))
+            aap.append((max(0.0, sm_ - halv), min(bl, sm_ + halv), max(0.0, br - (0 if dor else kl_["bunn"])), min(H - (1 + ntopp) * b, br + h + kl_["topp"]), dor))
         aap.sort()
         ztopp = H - ntopp * b
         flat = []  # (navn, predef, s0, s1, z0, z1) i utbrettet buelengde
@@ -709,14 +755,15 @@ class Stenderverk:
             except Exception:
                 continue
             dor = el.is_a("IfcDoor") or br < 0.05
-            a0, a1 = max(0.0, a0 - KLARING), min(L, a1 + KLARING)
+            kl_ = self.klaring(el)
+            a0, a1 = max(0.0, a0 - kl_["side"]), min(L, a1 + kl_["side"])
             # toppen av åpningen begrenses av toppsvillen akkurat der åpningen står (gavlvegg: høyere mot mønet),
             # ikke av det laveste punktet på hele veggen
             if prof is not None:
                 lok = min([zt(a0 - b), zt(a1 + b)] + [zt(x_) for x_ in kn if a0 - b < x_ < a1 + b])
             else:
                 lok = ztopp
-            aap.append((a0, a1, max(0.0, br - (0 if dor else KLARING)), min(lok - b, br + h + KLARING), dor))
+            aap.append((a0, a1, max(0.0, br - (0 if dor else kl_["bunn"])), min(lok - b, br + h + kl_["topp"]), dor))
         aap.sort()
 
         # elementskjøter: lange vegger deles i elementer på høyst maks lengde (transport/kran), aldri i en åpning
