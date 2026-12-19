@@ -1,7 +1,7 @@
 // ViddeArch – veilederen i skjermbildet: rolige hint om det som mangler for riktige tegninger, IFC og kalkyle.
 // Reglene ligger i motoren (veileder.py). Hvert hint kan vise delene det gjelder og rette det med én knapp.
 import { useState } from "react";
-import { t } from "./i18n";
+import { t, finnes } from "./i18n";
 
 export type Hint = { id: string; alvor: "viktig" | "anbefalt" | "info"; tekst: string; hvorfor: string; ids: string[]; antall: number; handling: string | null; knapp: string | null; args: any };
 
@@ -17,11 +17,13 @@ function tekstAv(s: string) {
   if (k) return t("{0}: ingen rom", k[1]);
   const g = s.match(/^Bygget står (.+) m fra eiendomsgrensen \(krav (.+) m\)$/);
   if (g) return t("Bygget står {0} m fra eiendomsgrensen (krav {1} m)", g[1], g[2]);
-  // regelkontroll: tall byttes ut med {0}, {1} … og teksten slås opp
+  // regelkontroll: tall byttes ut med {0}, {1} … og teksten slås opp; ellers bare det første tallet (antallet)
+  const forste = s.match(/^(\d+) /);
+  if (forste && finnes(s.replace(/^\d+/, "{0}"))) return t(s.replace(/^\d+/, "{0}"), forste[1]);
   const mal = s.replace(/\d+/g, "#");
-  if (/^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|Rekkverket på|# dører|# oppholdsrom|# soverom|Grenseverdi fra)/.test(s)) {
+  {
     const tall = s.match(/\d+/g) || []; let i = 0; const nokkel = mal.replace(/#/g, () => `{${i++}}`);
-    return t(nokkel, ...tall);
+    if (tall.length && (finnes(nokkel) || /^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|Rekkverket på|# dører|# oppholdsrom|# soverom|Grenseverdi fra)/.test(s))) return t(nokkel, ...tall);
   }
   const p = s.match(/^Prosjektinformasjon mangler: (.+)$/);
   if (p) return t("Prosjektinformasjon mangler: {0}", p[1].split(", ").map((x) => t(x)).join(", "));

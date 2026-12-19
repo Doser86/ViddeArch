@@ -1570,6 +1570,8 @@ const O: Record<string, [string, string, string]> = {
   "{0} dører har fri bredde under {1} mm (anslått bredde minus karm)": ["{0} doors have a clear width below {1} mm (estimated width minus frame)", "{0} Türen haben eine lichte Breite unter {1} mm (geschätzt: Breite minus Zarge)", "{0} drzwi ma szerokość w świetle poniżej {1} mm (szacunkowo szerokość minus ościeżnica)"],
   "{0} oppholdsrom er lavere enn {1} mm": ["{0} habitable rooms are lower than {1} mm", "{0} Aufenthaltsräume sind niedriger als {1} mm", "{0} pomieszczeń mieszkalnych jest niższych niż {1} mm"],
   "{0} oppholdsrom har lysflate under {1} % av gulvarealet": ["{0} habitable rooms have glazing below {1} % of the floor area", "{0} Aufenthaltsräume haben eine Lichtfläche unter {1} % der Bodenfläche", "{0} pomieszczeń mieszkalnych ma przeszklenie poniżej {1} % powierzchni podłogi"],
+  "Tommelfingerregel for trevirket. Verdiene er veiledende – kontroller med statiker eller leverandør.": ["Rule of thumb for timber framing. The values are guidance – check with a structural engineer or the supplier.", "Faustregel für den Holzbau. Die Werte sind Richtwerte – mit Tragwerksplaner oder Hersteller prüfen.", "Reguła praktyczna dla konstrukcji drewnianych. Wartości są orientacyjne – sprawdź u konstruktora lub dostawcy."],
+  "Kontroll av modellen: åpningen er høyere enn veggen der den står.": ["Model check: the opening is taller than the wall where it stands.", "Modellprüfung: Die Öffnung ist höher als die Wand an dieser Stelle.", "Kontrola modelu: otwór jest wyższy niż ściana w tym miejscu."],
   "Grenseverdi fra Norge (TEK{0}-veiledning). Verdiene er veiledende – kontroller mot gjeldende regler for tiltaket.": ["Limit from Norway (TEK{0} guidance). The values are indicative – check against the rules that apply to the project.", "Grenzwert aus Norwegen (TEK{0}-Leitfaden). Die Werte sind Richtwerte – prüfen Sie die geltenden Regeln.", "Wartość graniczna z Norwegii (wytyczne TEK{0}). Wartości orientacyjne – sprawdź obowiązujące przepisy."],
   "Grenseverdi fra USA (IRC, boliger). Verdiene er veiledende – kontroller mot gjeldende regler for tiltaket.": ["Limit from the USA (IRC, dwellings). The values are indicative – check against the rules that apply to the project.", "Grenzwert aus den USA (IRC, Wohngebäude). Die Werte sind Richtwerte – prüfen Sie die geltenden Regeln.", "Wartość graniczna z USA (IRC, budynki mieszkalne). Wartości orientacyjne – sprawdź obowiązujące przepisy."],
   "Regelsett for kontroll": ["Rule set for checks", "Regelwerk für Prüfung", "Zbiór reguł do kontroli"],
@@ -2884,6 +2886,8 @@ const O: Record<string, [string, string, string]> = {
 let aktiv: Sprak = "nb";
 export function settSprak(s: Sprak) { aktiv = s; document.documentElement.lang = s === "nb" ? "nb" : s; }
 export function sprak() { return aktiv; }
+/** Om teksten finnes i oversettelsestabellen. */
+export function finnes(s: string) { return Object.prototype.hasOwnProperty.call(O, s); }
 export function t(s: string, ...a: (string | number)[]) {
   const o = O[s];
   let u = aktiv === "nb" || !o ? s : o[{ en: 0, de: 1, pl: 2 }[aktiv as "en" | "de" | "pl"]];

@@ -284,8 +284,13 @@ class Veileder:
         try:
             rk = self.regelkontroll()
             for f_ in rk["funn"]:
-                legg("regel-" + f_["id"], "viktig" if f_["id"].startswith(("trapp", "rekkverk")) else "anbefalt", f_["tekst"],
-                     f"Grenseverdi fra {rk['regelsett']}. Verdiene er veiledende – kontroller mot gjeldende regler for tiltaket.", f_["ids"])
+                if f_["id"] in ("stender-hoyde", "sperre-spenn", "bjelke-spenn"):
+                    under = "Tommelfingerregel for trevirket. Verdiene er veiledende – kontroller med statiker eller leverandør."
+                elif f_["id"] == "aapning-over-topp":
+                    under = "Kontroll av modellen: åpningen er høyere enn veggen der den står."
+                else:
+                    under = f"Grenseverdi fra {rk['regelsett']}. Verdiene er veiledende – kontroller mot gjeldende regler for tiltaket."
+                legg("regel-" + f_["id"], "viktig" if f_["id"].startswith(("trapp", "rekkverk")) else "anbefalt", f_["tekst"], under, f_["ids"])
         except Exception:
             pass
 
