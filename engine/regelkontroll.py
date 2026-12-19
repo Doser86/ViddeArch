@@ -232,6 +232,35 @@ class Regelkontroll:
                 tn = (ty.Name or "") if ty else ""
                 if wc.get("LoadBearing") or wc.get("IsExternal") or tn.startswith(("Yttervegg", "Bærevegg")):
                     hoye.append(d["Vegg"])
+        # dører og vinduer som stikker opp over veggens overkant (typisk i en gavl eller under et skrått tak)
+        over = []
+        try:
+            import ifcopenshell.util.placement as _upl
+            for w in self.f.by_type("IfcWall"):
+                la = list(self._aapninger_i_vegg(w)) if hasattr(self, "_aapninger_i_vegg") else []
+                if not la:
+                    continue
+                m = _upl.get_local_placement(w.ObjectPlacement)
+                O = m[:3, 3] * self.skala
+                X = m[:3, 0] / np.linalg.norm(m[:3, 0])
+                ak = self._akse_c(w)
+                if ak is None:
+                    continue
+                L, H = float(ak[2]), float(self._vegg_hoyde(w))
+                prof = self._topprofil(w, O, X, L, H)
+                topp = prof[0] if prof else (lambda _x: H)
+                for el, a0, a1 in la:
+                    try:
+                        _v, _mid, _bb, h, br = self._aapning_data(el)
+                    except Exception:
+                        continue
+                    lok = min(topp(max(0.0, a0 - 0.05)), topp(min(L, a1 + 0.05)))
+                    if br + h > lok + 0.01:
+                        over.append(el.GlobalId)
+        except Exception:
+            over = []
+        if over:
+            legg("aapning-over-topp", f"{len(over)} dører/vinduer går over veggens overkant – senk dem eller gjør dem lavere, så det blir plass til overligger og toppsvill", over)
         if hoye:
             legg("stender-hoyde", f"{len(hoye)} vegger har høyere stendere enn vanlig for dimensjonen (ca. 30 × stenderdybden) – kontroller knekking med statiker eller velg større dimensjon", hoye)
         if lange_s:

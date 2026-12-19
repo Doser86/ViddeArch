@@ -1184,5 +1184,8 @@ _ov = [M._mesh(m)[0] for m in _gd if m.Name == "Overligger"]
 assert _ov and float(_ov[0][:, 2].min()) >= 3.8, [float(v_[:, 2].min()) for v_ in _ov]
 _lo = [M._mesh(m)[0] for m in _gd if m.Name == "Losholt"]
 assert _lo and float(_lo[0][:, 2].max()) <= 3.0, "losholt under vinduet"
+assert not any(f["id"] == "aapning-over-topp" for f in M.regelkontroll()["funn"]), "vinduet i gavlen får plass"
+M.aapning(_kw[1], 1.5, 1.0, 1.0, 3.2, "vindu")
+assert any(f["id"] == "aapning-over-topp" for f in M.regelkontroll()["funn"]), "vindu over veggtoppen skal varsles"
 print("Vindu i gavl ok")
 

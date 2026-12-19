@@ -399,3 +399,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.214.2: Kapplistedialogen: lange lengdelister brytes over flere linjer, så dialogen ikke må rulles sidelengs.
 - 0.215.0: Ikke-bærende innervegger (LoadBearing = nei) får ikke overligger og dobbeltstendere over åpninger – karmstenderne står rett mot råhullet med et liggende losholt over. Bærende og utvendige vegger er som før. Også testet: kappet vegg med vindu gir riktig netto- og bruttoareal.
 - 0.215.1: Feilretting: vinduer høyt oppe i gavlvegger fikk overligger og losholt under vinduet, fordi åpningen ble begrenset av veggens laveste topp (ved takfoten). Nå begrenses den av toppsvillen der vinduet står.
+- 0.216.0: Regelkontroll: varsler når en dør eller et vindu går over veggens overkant der det står (f.eks. for høyt i en gavl), så det ikke blir plass til overligger og toppsvill.
