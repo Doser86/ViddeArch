@@ -415,3 +415,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.4: Skjøting i handelslengder gir omtrent like lange biter (f.eks. 6 m svill → 3 + 3 m, ikke 5,45 + 0,29 m), og skjøtene i annenhver rad og mellom bunn- og toppsvill er forskjøvet langs hele delen.
 - 0.219.5: Elementtegningene har egen kolonne «Kapp» med kappvinkel for skrå deler (gavlstendere, skrå toppsvill, sperrer).
 - 0.219.6: Stående lekter i gavler kappes skrått etter overkanten (3D, IFC og kappvinkel i kapplista).
+- 0.219.7: Lekten ved mønet i gavlen får spiss topp etter begge takflatene.

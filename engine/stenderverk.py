@@ -992,18 +992,20 @@ class Stenderverk:
                 # stående lekt opp til en skrå overkant: kappes skrått etter overkanten
                 if prof is not None and z1 - z0 > x1 - x0:
                     za_, zb_ = topp_x(x0), topp_x(x1)
-                    if abs(z1 - max(za_, zb_)) < 0.08 and abs(za_ - zb_) > 0.002 and min(za_, zb_) > z0 + 0.05:
+                    topp_l = [k_ for k_ in kn if x0 + 0.002 < k_ < x1 - 0.002 and topp_x(k_) > max(za_, zb_) + 0.001]
+                    if abs(z1 - max([za_, zb_] + [topp_x(k_) for k_ in topp_l])) < 0.08 and (abs(za_ - zb_) > 0.002 or topp_l) and min(za_, zb_) > z0 + 0.05:
                         P_ = self.tilp
                         N_ = np.cross(X, np.array([0.0, 0.0, 1.0]))
                         N_ = N_ / np.linalg.norm(N_)
-                        pts = [(x0, z0), (x1, z0), (x1, zb_), (x0, za_)]
+                        pts = [(x0, z0), (x1, z0), (x1, zb_)] + [(k_, topp_x(k_)) for k_ in reversed(topp_l)] + [(x0, za_)]
                         pos_ = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([P_(float(c)) for c in (O + Y * lm_ - N_ * (lt / 2))]),
                                                                self.f.createIfcDirection([float(c) for c in N_]), self.f.createIfcDirection([float(c) for c in X]))
                         pl_ = self.f.createIfcPolyline([self.f.createIfcCartesianPoint([P_(float(px)), P_(float(pz))]) for px, pz in pts + [pts[0]]])
                         item_l = self.f.createIfcExtrudedAreaSolid(self.f.createIfcArbitraryClosedProfileDef("AREA", None, pl_), pos_,
                                                                    self.f.createIfcDirection([0.0, 0.0, 1.0]), P_(lt))
-                        z1 = max(za_, zb_)
-                        vk_l = round(math.degrees(math.atan(abs(zb_ - za_) / max(x1 - x0, 1e-6))) * 2) / 2
+                        z1 = max([za_, zb_] + [topp_x(k_) for k_ in topp_l])
+                        hl_ = (abs(z1 - za_) / max(topp_l[0] - x0, 1e-6)) if topp_l else abs(zb_ - za_) / max(x1 - x0, 1e-6)
+                        vk_l = round(math.degrees(math.atan(hl_)) * 2) / 2
                 API("geometry.assign_representation", self.f, product=el,
                     representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item_l]))
                 API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
