@@ -3047,6 +3047,10 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Fra")}</th><th>{t("Del")}</th><th>{t("Lengde")}</th><th>{t("Antall")}</th><th>lm</th></tr></thead><tbody>
         {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
       </tbody></table>}
+      {!!(d.perKilde || []).length && <><h4>{t("Fordelt på bygningsdel")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Del")}</th><th>{t("Stykker")}</th><th>{t("Netto")}</th><th>{t("Volum")}</th></tr></thead><tbody>
+        {d.perKilde.map((k: any) => <tr key={k.kilde}><td>{t(k.kilde)}</td><td>{k.stykker}</td><td>{n(k.lm)} lm</td><td>{n(k.volum)} m³</td></tr>)}
+      </tbody></table></>}
       {!!d.stykker && <h4>{t("Bestilling i handelslengder")}</h4>}
       {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th><th>{t("Volum")}</th><th>{t("Vekt")}</th><th>{t("kr/lm")}</th><th>{t("Sum")}</th></tr></thead><tbody>
         {d.bestilling.map((b: any) => <tr key={b.dimensjon}><td>{b.dimensjon}</td><td>{b.lengder.map((l: any) => `${l.antall} × ${n(l.lengde)} m`).join(", ")}{b.skjotes ? ` · ${t("skjøtes")}: ${n(b.skjotes)} lm` : ""}</td>

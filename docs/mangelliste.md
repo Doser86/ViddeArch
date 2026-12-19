@@ -375,3 +375,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.203.1) Trevirket i takopplett går ikke lenger inn i hovedtaket: sperrene i opplettets tak og svillene langs vangene kortes inn der de møter hovedtaket (1 cm klaring). Kollisjonskontrollen gir 0 treff mot hovedtaket for saltak, pulttak og flatt opplett.
 - ✓ (0.204.0) Elementtegning per element: når veggene er delt i elementer, gir «Elementtegninger for alle vegger» én side per element (V1-1, V1-2 …) med egne mål, kappliste og vekt. Stenderne i delte vegger regnes nå c/c fra hvert elementkant, så plateskjøtene treffer stendere (0 røde skjøter i testen, før 2).
 - ✓ (0.204.1) Knappen «Elementtegning (PDF)» på en delt vegg gir én side per element i samme PDF.
+- ✓ (0.205.0) Kapplista viser trevirket fordelt på bygningsdel (stenderverk, bjelkelag, sperrer, takstoler, lekter, takopplett): stykker, løpemeter og volum.

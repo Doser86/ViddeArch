@@ -224,7 +224,17 @@ class Kappliste:
                                "prisLm": pris_lm, "pris": round(pris_lm * brutto, 2) if pris_lm else None,
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
-        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler),
+        # summert per kilde (stenderverk, bjelkelag, sperrer …): løpemeter og volum
+        perk = {}
+        for kilde, _n, dim, L in deler:
+            tall = [float(x) for x in re.findall(r"\d+(?:[.,]\d+)?", str(dim).replace(",", "."))[:2]]
+            v_ = tall[0] * tall[1] / 1e6 * L if len(tall) == 2 else 0.0
+            q = perk.setdefault(kilde, {"kilde": kilde, "stykker": 0, "lm": 0.0, "volum": 0.0})
+            q["stykker"] += 1
+            q["lm"] += L
+            q["volum"] += v_
+        per_kilde = [{**q, "lm": round(q["lm"], 2), "volum": round(q["volum"], 3)} for q in sorted(perk.values(), key=lambda q: -q["lm"])]
+        return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "perKilde": per_kilde,
                 "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)),
                 "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(),
                 "elementer": self.elementliste() if hasattr(self, "elementliste") else []}

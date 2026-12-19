@@ -1074,3 +1074,6 @@ assert "fra elementkanten" in _es[1]["svg"]
 print("Elementtegning per element ok")
 assert len(M.elementtegninger_vegg(_ew2)["sider"]) == 3
 print("Elementtegninger for én vegg ok")
+_pk = M.kappliste()["perKilde"]
+assert _pk and abs(sum(k["lm"] for k in _pk) - sum(r["lm"] for r in M.kappliste()["rader"])) < 0.1
+print("Per bygningsdel ok")

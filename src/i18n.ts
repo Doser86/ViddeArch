@@ -2535,6 +2535,8 @@ const O: Record<string, [string, string, string]> = {
   "kr/lm": ["NOK/m", "NOK/lfm", "NOK/mb"],
   "Egen pris i kr per løpemeter for denne dimensjonen": ["Your own price in NOK per running metre for this size", "Eigener Preis in NOK pro laufendem Meter für diesen Querschnitt", "Własna cena w NOK za metr bieżący dla tego przekroju"],
   "Prisen må være et positivt tall (kr per løpemeter)": ["The price must be a positive number (NOK per running metre)", "Der Preis muss eine positive Zahl sein (NOK pro laufendem Meter)", "Cena musi być liczbą dodatnią (NOK za metr bieżący)"],
+  "Fordelt på bygningsdel": ["By building part", "Nach Bauteil", "Według elementu budynku"],
+  "Stykker": ["Pieces", "Stück", "Sztuki"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
