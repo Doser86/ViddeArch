@@ -1006,3 +1006,16 @@ assert not any(m.Name == "Installasjonslekt" for x in _la for r in x.IsDecompose
 _ld2 = M.stenderverk_data(M.f.by_guid(_lv))
 assert _ld2["dimensjon"].startswith("2 × ") and _ld2["stendere"] >= 14, _ld2
 print("Doble stendere ok")
+# dobbel bjelke under en vegg som står på bjelkelaget parallelt med bjelkene; borte igjen når veggen slettes
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_e2 = M.status()["etasjer"][1]["id"]
+_dd = M.dekke([(0, 0), (8, 0), (8, 4), (0, 4)], _e2, _sty["Trebjelkelag 250"])[0]["id"]
+_bx = lambda: sorted(round(float(M._mesh(m)[0][:, 0].mean()), 3) for a in M._bjelkelag_for(_dd) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Bjelke")
+_n0 = len(_bx())
+_vw = M.vegg((3.0, 0.2), (3.0, 3.8), _e2, _sty["Innervegg 98"])[0]["id"]
+_x1 = _bx()
+assert len(_x1) == _n0 + 1 and any(abs(a - b - 0.048) < 0.002 for a, b in zip(_x1[1:], _x1)), _x1
+M.slett([_vw])
+assert len(_bx()) == _n0
+print("Dobbel bjelke under vegg ok")

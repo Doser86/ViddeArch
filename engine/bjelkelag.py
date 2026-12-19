@@ -126,6 +126,16 @@ class Bjelkelag:
             pos.append(u0 + k * cc)
             k += 1
         pos.append(u1 - b / 2)
+        # dobbel bjelke under vegger som står på dekket parallelt med bjelkene (bærer veggen og gir spikerslag)
+        under_vegg = []
+        for _w, A, B_, T in self._vegger_paa(dekke, pol, ztopp):
+            d2 = (B_ - A)[:2]
+            if abs(float(d2 @ opp2) / np.linalg.norm(d2)) < 0.98:
+                continue
+            mid = (A[:2] + B_[:2]) / 2 + np.array([-d2[1], d2[0]]) / np.linalg.norm(d2) * (T / 2)
+            under_vegg.append(float(mid @ u2))
+        for xw in under_vegg:
+            pos = [x for x in pos if abs(x - xw) > 1.5 * b] + [xw - b / 2, xw + b / 2]
         veks = []
         for h in hull:
             h0, _a, h1, _b = h.bounds
@@ -227,11 +237,43 @@ class Bjelkelag:
         self._pset(dekke, PSET, {"Signatur": self._bjelke_signatur(dekke)})
         return berort | {asm.GlobalId, dekke.GlobalId} | {e.GlobalId for e in barn}, {"bjelker": nb, "vekslinger": nv, "lopemeter": round(lm, 2)}
 
+    def _vegger_paa(self, dekke, pol=None, ztopp=None):
+        """Veggene som står på dekket: [(vegg, start, slutt, tykkelse)] (meter)."""
+        from shapely.geometry import Point
+        if pol is None:
+            fl = self._dekkeflate(dekke)
+            if fl is None:
+                return []
+            pol, ztopp = fl
+        inne = pol.buffer(-0.05)
+        ut = []
+        for w in self.f.by_type("IfcWall"):
+            try:
+                ak = self._vegg_akse(w)
+                if ak is None:
+                    continue
+                A, B_ = np.asarray(ak[0], float), np.asarray(ak[1], float)
+                d2 = (B_ - A)[:2]
+                if np.linalg.norm(d2) < 0.5:
+                    continue
+                T = float(ak[3] or 0.1)
+                mid = (A[:2] + B_[:2]) / 2 + np.array([-d2[1], d2[0]]) / np.linalg.norm(d2) * (T / 2)
+                if not inne.contains(Point(*mid)):
+                    continue
+                mf = self._mesh(w)
+                if mf is None or abs(float(mf[0][:, 2].min()) - ztopp) > 0.15:
+                    continue
+                ut.append((w, A, B_, T))
+            except Exception:
+                continue
+        return ut
+
     def _bjelke_signatur(self, dekke):
         try:
             fl = self._dekkeflate(dekke)
             sj = self._bjelkesjikt(dekke)
-            return repr((round(fl[1], 3), fl[0].wkt if fl else None, (sj[1], sj[2]) if sj else None))[:4000]
+            vg = sorted((round(float(A[0]), 3), round(float(A[1]), 3), round(float(B_[0]), 3), round(float(B_[1]), 3)) for _w, A, B_, _t in self._vegger_paa(dekke, *fl)) if fl else []
+            return repr((round(fl[1], 3), fl[0].wkt if fl else None, (sj[1], sj[2]) if sj else None, vg))[:4000]
         except Exception:
             return ""
 
@@ -276,7 +318,16 @@ class Bjelkelag:
             except RuntimeError:
                 ut |= self._fjern_samling(a)
         auto = self.rammeverk_innstillinger()["auto"]
-        for g in list(berort):
+        kandidater = list(berort)
+        # en vegg er lagt til, flyttet eller slettet: dekker med bjelkelag sjekkes (dobbel bjelke under veggen)
+        def _vegg_eller_borte(g):
+            try:
+                return self.f.by_guid(g).is_a("IfcWall")
+            except RuntimeError:
+                return True
+        if any(_vegg_eller_borte(g) for g in berort):
+            kandidater += [x.GlobalId for x in self.f.by_type("IfcSlab") if self._bjelkelag_for(x.GlobalId)]
+        for g in dict.fromkeys(kandidater):
             try:
                 d = self.f.by_guid(g)
             except RuntimeError:
