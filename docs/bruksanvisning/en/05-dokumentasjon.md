@@ -15,6 +15,9 @@ Text, labels that read properties from the element, lines, arcs, circles, spline
 <!-- verktøy: snitt, fasade, innvendig, detalj -->
 Draw **Section** and **Elevation** as lines in the plan. **Interior elevation** shows the walls of a room. **Detail** frames a part in a large scale. Elevations and sections can show colours and level dimensions.
 
+## Area plan
+Each storey with rooms gets an **Area plan** in the Project Map: the rooms coloured by area type (BRA-i, BRA-e, BRA-b and ALH according to NS 3940) with measurable area, and a table with the total per area type and the usable area of the storey. The area type follows the room category.
+
 ## Saved views and view templates
 **View → Save view …** remembers storey, camera, visible layers, pen set and cut height. **View → View templates …** makes templates of layers, pen set, scale, cut height and phase that are used on many views; the views follow the template until you change them yourself.
 

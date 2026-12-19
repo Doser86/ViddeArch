@@ -15,6 +15,9 @@ Tekst, etiketter som henter egenskaper fra delen, linjer, buer, sirkler, spline,
 <!-- verktøy: snitt, fasade, innvendig, detalj -->
 Tegn **Snitt** og **Fasade** som linjer i planen. **Innvendig oppriss** viser veggene i et rom. **Detalj** rammer inn et utsnitt i stor målestokk. Fasader og snitt kan vise farger og høydemål.
 
+## Arealplan
+Hver etasje med rom får en **Arealplan** i prosjektkartet: rommene i farger etter arealtype (BRA-i, BRA-e, BRA-b og ALH etter NS 3940) med måleverdig areal, og en tabell med sum per arealtype og BRA for etasjen. Arealtypen følger kategorien til rommet.
+
 ## Lagrede visninger og visningsmaler
 **Vis → Lagre visning …** husker etasje, kamera, synlige lag, pennsett og snitthøyde. **Vis → Visningsmaler …** lager maler av lag, pennsett, målestokk, snitthøyde og fase som brukes på mange visninger; visningene følger malen til du endrer dem selv.
 

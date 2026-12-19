@@ -1808,6 +1808,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.arealplan_defs()
+        except Exception:
+            pass
+        try:
             ut += self.romkort_defs()
         except Exception:
             pass
@@ -2004,6 +2008,8 @@ class Tegning:
             return self.tegn_hullplan(def_["etasje"])
         if def_["type"] == "enhetsplan":
             return self.tegn_enhetsplan(def_["etasje"])
+        if def_["type"] == "arealplan":
+            return self.tegn_arealplan(def_["etasje"], def_.get("skala", 100))
         if def_["type"] == "romkort":
             return self.tegn_romkort(def_["rom"], def_.get("skala", 50))
         if def_["type"] == "skygge":

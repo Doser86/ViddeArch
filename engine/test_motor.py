@@ -1775,6 +1775,18 @@ _rp = _R2.tegn({**_rk[0], "skala": 50})["prim"]
 assert any(p.get("tekst") == "Bruk: Kontor" for p in _rp) and any(p.get("tekst") == "01 Kontor" for p in _rp)
 print("Romkort ok")
 
+# arealplan: rommene i farger etter arealtype og sum per type
+_A2 = _ML()
+_A2.ny()
+_a2e = _A2.etasjer()[0]["id"]
+_a2g = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+_a21 = _a2g(_A2.rom([(0, 0), (6, 0), (6, 5), (0, 5)], _a2e, "Stue"))
+_a22 = _a2g(_A2.rom([(6, 0), (9, 0), (9, 5), (6, 5)], _a2e, "Bod"))
+_A2.endre_sone(_a22, {"kategori": "SPB"})
+_as = _A2.tegn({"id": "areal-" + _a2e, "type": "arealplan", "etasje": _a2e, "skala": 100})["summer"]
+assert abs(_as["BRA-i"] - 30.0) < 0.6 and abs(_as["BRA-e"] - 15.0) < 0.6, _as
+print("Arealplan ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

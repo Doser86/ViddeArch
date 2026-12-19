@@ -138,3 +138,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Lydkontroll mellom bruksenheter | Lydklasse på vegger og dekker, kontroll av skiller mot krav | ✓ |
 | Nøkkelplan på ark | Fotavtrykk med utsnittene markert, av/på per ark | ✓ |
 | Romkort | Planutsnitt og romdata per rom, på ark | ✓ |
+| Arealplan | Rom i farger etter arealtype (NS 3940) med sum per etasje | ✓ |

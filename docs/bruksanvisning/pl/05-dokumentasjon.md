@@ -15,6 +15,9 @@ Tekst, etykiety odczytujące właściwości elementu, linie, łuki, okręgi, spl
 <!-- verktøy: snitt, fasade, innvendig, detalj -->
 Narysuj **Przekrój** i **Elewacja** jako linie na rzucie. **Widok wnętrza** pokazuje ściany pomieszczenia. **Detal** obejmuje fragment w dużej skali. Elewacje i przekroje mogą pokazywać kolory i wymiary wysokości.
 
+## Plan powierzchni
+Każda kondygnacja z pomieszczeniami otrzymuje **Plan powierzchni** w mapie projektu: pomieszczenia w kolorach według typu powierzchni (BRA-i, BRA-e, BRA-b i ALH wg NS 3940) z powierzchnią mierzalną oraz tabelę z sumą dla każdego typu i powierzchnią użytkową kondygnacji. Typ powierzchni wynika z kategorii pomieszczenia.
+
 ## Zapisane widoki i szablony widoków
 **Widok → Zapisz widok …** zapamiętuje kondygnację, kamerę, widoczne warstwy, zestaw pisaków i wysokość cięcia. **Widok → Szablony widoków …** tworzy szablony warstw, zestawu pisaków, skali, wysokości cięcia i fazy, używane w wielu widokach; widoki podążają za szablonem, dopóki sam ich nie zmienisz.
 

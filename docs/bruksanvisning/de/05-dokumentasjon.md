@@ -15,6 +15,9 @@ Text, Beschriftungen mit Eigenschaften des Bauteils, Linien, Bögen, Kreise, Spl
 <!-- verktøy: snitt, fasade, innvendig, detalj -->
 Zeichnen Sie **Schnitt** und **Ansicht** als Linien im Grundriss. **Innenansicht** zeigt die Wände eines Raumes. **Detail** rahmt einen Ausschnitt in großem Maßstab. Ansichten und Schnitte können Farben und Höhenmaße zeigen.
 
+## Flächenplan
+Jedes Geschoss mit Räumen erhält einen **Flächenplan** in der Projektmappe: die Räume farbig nach Flächenart (BRA-i, BRA-e, BRA-b und ALH nach NS 3940) mit messbarer Fläche und eine Tabelle mit der Summe je Flächenart und der Nutzfläche des Geschosses. Die Flächenart folgt der Raumkategorie.
+
 ## Gespeicherte Ansichten und Ansichtsvorlagen
 **Ansicht → Ansicht speichern …** merkt sich Geschoss, Kamera, sichtbare Ebenen, Stiftsatz und Schnitthöhe. **Ansicht → Ansichtsvorlagen …** erstellt Vorlagen aus Ebenen, Stiftsatz, Maßstab, Schnitthöhe und Phase für viele Ansichten; die Ansichten folgen der Vorlage, bis Sie sie selbst ändern.
 
