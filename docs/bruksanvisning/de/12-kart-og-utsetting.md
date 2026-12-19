@@ -14,3 +14,7 @@ Ist das Koordinatensystem eingestellt, erhält die Projektmappe einen **Abstecku
 ## Achsen
 <!-- verktøy: akse, aksesystem -->
 **Achse** und **Rastersystem** ergeben das Raster. Die Achsen erscheinen in allen Grundrissen, und ihre Schnittpunkte gehen in die Absteckung ein.
+
+## Norden
+<!-- verktøy: nord -->
+**Norden zeigen** (unter Beschriften und in den Projekteinstellungen) legt Norden mit zwei Klicks im Grundriss fest: Klicken Sie auf einen Punkt und dann auf einen Punkt genau nach Norden – zum Beispiel entlang des Nordpfeils oder Gitters einer Kartenunterlage oder entlang einer Grenze mit bekannter Richtung. Der Winkel wird im Projekt gespeichert, und Nordpfeil, Sonnen- und Schattenstudie sowie das Koordinatensystem verwenden ihn. **Norden ist oben** setzt Norden mit einem Klick gerade nach oben im Grundriss.

@@ -485,3 +485,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.274.0: Hjelpetekst i statuslinja for alle verktøy i båndet (Glassfasade, Akse, Hjelpelinje, soner, Kotemål, Linje, Bue, Skravur, Etikett, Nordpil manglet; Parkering viste feil tekst); tomme lister forklarer hva du gjør (Dører og vinduer, Romskjema, Fliser og himling, Elektro, VVS).
 - 0.275.0: Tomt prosjekt viser en starttekst midt i planen; statuslinja teller bare bygningsdeler (ikke etasjer, tomt og bygg).
 - 0.276.0: «Se etter oppdatering» sier fra når du har nyeste versjon eller når tjenesten ikke svarer (før skjedde ingenting); andre programmer er ikke lenger nevnt ved navn i eksport og lister (regneark (.xlsx) i stedet).
+- 0.277.0: Pek ut nord med to klikk i planen og Nord er opp; nordpilen starter med prosjektets nord; Esc lukker den øverste dialogen i hele programmet; bruksanvisningen oppdatert.

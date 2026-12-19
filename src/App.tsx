@@ -123,6 +123,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "bilde", navn: "Bilde i tegningen", tast: "", ikon: "M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15 9a1.5 1.5 0 1 0 .01 0", gruppe: 3 },
   { id: "detalj", navn: "Detalj", tast: "", ikon: "M4 4h10v10H4z M14 14l6 6 M17 13a4 4 0 1 1 0 .01", gruppe: 3 },
   { id: "nordpil", navn: "Nordpil", tast: "", ikon: "M12 2l4 14-4-3-4 3z M12 21v1", gruppe: 3 },
+  { id: "nord", navn: "Pek ut nord", tast: "", ikon: "M12 3v18 M12 3l-4 5 M12 3l4 5 M6 19h12", gruppe: 3 },
   // Rediger
   { id: "flytt", navn: "Flytt", tast: "M", ikon: "M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3", gruppe: 4 },
   { id: "kopier", navn: "Kopier", tast: "K", ikon: "M8 8h12v12H8z M4 16V4h12", gruppe: 4 },
@@ -243,7 +244,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
   { id: "mer", navn: "Merknader", grupper: [
     { navn: "Mål", poster: ["maal", "automaal", "vinkelmaal", "radiusmaal", "kote"] },
     { navn: "Detalj", poster: ["linje", "bue", "sirkel", "spline", "skravur", "sky", "bilde"] },
-    { navn: "Tekst og merker", poster: ["tekst", "etikett", "hotspot", "nordpil"] }] },
+    { navn: "Tekst og merker", poster: ["tekst", "etikett", "hotspot", "nordpil", "nord"] }] },
   { id: "vis", navn: "Visning", grupper: [
     { navn: "Opprett", poster: ["snitt", "fasade", "innvendig", "detalj", "maal3d"] },
     { navn: "Vinduer", poster: [{ id: "_plan", navn: "Plan", ikon: "M4 4h16v16H4z", gjor: "plan" }, { id: "_3d", navn: "3D-vindu", ikon: "M12 3l8 4.5v9L12 21l-8-4.5v-9z", gjor: "3d" },
@@ -773,6 +774,13 @@ export default function App() {
         await kjor("vegg", { p1, p2, etasje: etasjeRef.current, type: p.veggType || null, hoyde: p.hoyde > 0 ? p.hoyde : null, ref: p.veggRef }); },
       ferdig: async (v, pkt) => {
         const p = paramRef.current; const etasje = etasjeRef.current;
+        if ((v as string) === "nord") {
+          // vinkelen fra prosjektets y-akse til nord, mot klokka (samme regel som sann nord i IFC)
+          const [a, b] = pkt; const vinkel = Math.round(((Math.atan2(-(b[0] - a[0]), b[1] - a[1]) * 180) / Math.PI) * 10) / 10;
+          const r = await kjor("settProsjektinfo", { verdier: { nordvinkel: vinkel } });
+          if (r) { settParam((q) => ({ ...q, nordVinkel: vinkel })); settVerktoy("velg"); window.dispatchEvent(new Event("va-last-hele")); setTimeout(() => settMelding(t("Nord er satt: {0}° fra opp, mot klokka. Nordpil, sol og skygge bruker den nå.", String(vinkel).replace(".", ","))), 300); }
+          return;
+        }
         if (v === "dekke") await kjor("dekke", { punkter: pkt, etasje, type: p.dekkeType || null });
         else if (v === "carport") {
           const r = await kjor("carport", { p1: pkt[0], p2: pkt[1], etasje, hoyde: p.cpH / 1000, tak: p.cpTak, vinkel: p.cpTak === "saltak" ? 22 : 3 });
@@ -1201,6 +1209,8 @@ export default function App() {
   }, [underlag, motor]);
   useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); }
     // Mal flate virker bare i 3D: bytt til 3D-vinduet i stedet for at klikkene i planen ikke gjør noe
+    // nordpilen starter med prosjektets nord, så pilen og sol/skygge peker samme vei
+    if (verktoy === "nordpil") void motor("prosjektinfo").then((pi: any) => { if (pi && pi.nordvinkel != null) settParam((q) => ({ ...q, nordVinkel: Number(pi.nordvinkel) || 0 })); }).catch(() => {});
     if ((verktoy as string) === "malflate" && modus === "plan") { settModus("3d"); settMelding(t("Mal flate virker i 3D-vinduet – byttet dit.")); }
   }, [verktoy]);
   const [snudd, settSnudd] = useState(false);
@@ -1405,6 +1415,7 @@ export default function App() {
       case "etikett": return np ? t("Klikk der etiketten skal stå.") : t("Klikk på delen etiketten skal vise.");
       case "kote": return t("Klikk der kotemålet skal stå. Høyden hentes fra modellen.");
       case "nordpil": return t("Klikk der nordpilen skal stå. Retningen følger prosjektets nordvinkel.");
+      case "nord" as any: return np ? t("Klikk et punkt rett mot nord.") : t("Pek ut nord: klikk et punkt, så et punkt rett mot nord (for eksempel langs nordpilen på kartunderlaget).");
       case "bue": return [t("Klikk startpunktet for buen."), t("Klikk et punkt på buen."), t("Klikk sluttpunktet for buen.")][np] || "";
       case "linje": return param.linjeForm === "polylinje" ? t("Klikk punktene langs linjen. Trykk Enter for å avslutte.") : param.linjeForm === "rotert" ? [t("Klikk starten på en kant."), t("Klikk slutten på kanten."), t("Klikk bredden.")][np] || "" : (np ? t("Klikk det motsatte hjørnet.") : t("Klikk det første hjørnet."));
       case "skravur": return t("Klikk hjørnene i flaten som skal skraveres. Klikk første punkt eller Enter for å lukke.");
@@ -1650,6 +1661,8 @@ export default function App() {
       { skille: true, navn: "" },
       { navn: t("Prosjektinnstillinger"), under: [
           { navn: t("Koordinatsystem og nullpunkt …"), av: !status, gjor: () => settGeoDlg(true) },
+          { navn: t("Pek ut nord i planen"), av: !status, gjor: () => { settModus("plan"); settVerktoy("nord" as any); } },
+          { navn: t("Nord er opp"), av: !status, gjor: async () => { const r = await kjor("settProsjektinfo", { verdier: { nordvinkel: 0 } }); if (r) { settParam((q) => ({ ...q, nordVinkel: 0 })); settMelding(t("Nord er satt rett opp i planen.")); window.dispatchEvent(new Event("va-last-hele")); } } },
           { navn: t("Stikningsdata (CSV) …"), av: !status || !geo?.satt, gjor: async () => {
             try { const r = await motor("utsettingCsv"); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Stikningsdata")}.csv`);
               if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); settMelding(t("{0} punkter lagret ({1}).", r.antall, r.system)); } }

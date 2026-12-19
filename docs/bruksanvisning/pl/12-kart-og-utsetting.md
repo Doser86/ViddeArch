@@ -14,3 +14,7 @@ Gdy układ współrzędnych jest ustawiony, mapa projektu otrzymuje **Plan tycze
 ## Osie
 <!-- verktøy: akse, aksesystem -->
 **Oś** i **System osi** tworzą siatkę. Osie są widoczne na wszystkich rzutach, a ich przecięcia wchodzą do tyczenia.
+
+## Północ
+<!-- verktøy: nord -->
+**Wskaż północ** (w Adnotacjach i w ustawieniach projektu) ustawia północ dwoma kliknięciami na rzucie: kliknij punkt, a potem punkt dokładnie na północ – na przykład wzdłuż strzałki północy lub siatki na podkładzie mapy albo wzdłuż granicy o znanym kierunku. Kąt jest zapisywany w projekcie, a strzałka północy, studium nasłonecznienia i cieni oraz układ współrzędnych go używają. **Północ jest u góry** ustawia północ prosto do góry na rzucie jednym kliknięciem.
