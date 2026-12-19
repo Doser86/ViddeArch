@@ -1794,7 +1794,7 @@ export default function App() {
       <Faner faner={faner} aktiv={aktivFane} velg={apneFane} lukk={lukkFane} />
       {oppsett === "band" && <div className="va-band">
         <div className="va-band-faner">{BAND.map((f) => <button key={f.id} className={(bandFane === f.id ? "på" : "") + (f.id === "endre" ? " va-band-kontekst" : "")} onClick={() => { settBandFane(f.id); bandForrige.current = f.id; }}>{t(f.navn)}</button>)}</div>
-        <div className="va-band-innhold">{(BAND.find((f) => f.id === bandFane) || BAND[0]).grupper.map((g) => <div key={g.navn} className="va-band-gruppe">
+        <div className="va-band-innhold" onWheel={(e) => { const el = e.currentTarget; if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY; }}>{(BAND.find((f) => f.id === bandFane) || BAND[0]).grupper.map((g) => <div key={g.navn} className="va-band-gruppe">
           <div className="va-band-knapper">{g.poster.map((b) => {
             if (typeof b !== "string" && "gjor" in b) return <button key={b.id} onClick={() => bandHandling(b.gjor)} title={t(b.navn)}><Ikon d={b.ikon} /><span>{t(b.navn)}</span></button>;
             const p = postAv(b as string); if (!p) return null;
