@@ -102,3 +102,11 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Takstoler (Truss Maker) | W-takstoler på saltak fra takets geometri, c/c, i kapplista | ✓ |
 - ✓ (0.186.0) Prefab-veggelementer: elementskjøter etter største elementlengde, elementliste og elementtegning per vegg.
 - ✓ (0.191.0) Trevirke i takopplett: stendere, sviller, karm og overligger i front/vanger og sperrer i opplettets tak.
+- ✓ (0.188–0.190) Stenderverk, åpninger og lekter i buede vegger.
+- ✓ (0.193.0) N-takstoler på pulttak.
+- ✓ (0.194–0.196) Symboler i plan for bjelkelag, sperrer og takstoler (spennretning, dimensjon, c/c).
+- ✓ (0.198.0) Doble stendere i lydvegger (én rad per stendersjikt).
+- ✓ (0.199.0/0.207.0) Dobbel bjelke under vegger på bjelkelaget, bjelke over vegger under dekket (parallelle med bjelkene).
+- ✓ (0.200–0.202) Kubbing bak liggende plateskjøter, raftekubbing over vegglinja, hanebjelker.
+- ✓ (0.203.0) Egne priser (kr/lm) i kapplista med sum.
+- ✓ (0.204.0) Elementtegning per prefab-element, c/c fra elementkanten.
