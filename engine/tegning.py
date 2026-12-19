@@ -374,6 +374,13 @@ class Tegning:
         except Exception:
             pass
         dekket = unary_union(kuttfelt) if kuttfelt else None
+        # det kuttede området krympes én gang (ikke for hver kant) og forberedes for raske treff-tester
+        dekket_inn = dekket.buffer(-1e-4) if dekket is not None else None
+        if dekket_inn is not None and dekket_inn.is_empty:
+            dekket_inn = None
+        if dekket_inn is not None:
+            from shapely.prepared import prep as _prep
+            dekket_pr = _prep(dekket_inn)
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
         # Projeksjon: det som ligger under kuttet, sett ovenfra
@@ -423,8 +430,8 @@ class Tegning:
                 if np.linalg.norm(a[:2] - b[:2]) < 1e-4:
                     continue
                 ls = LineString([tuple(a[:2]), tuple(b[:2])])
-                if dekket is not None:
-                    ls = ls.difference(dekket.buffer(-1e-4))
+                if dekket_inn is not None and dekket_pr.intersects(ls):
+                    ls = ls.difference(dekket_inn)
                 for g in getattr(ls, "geoms", [ls]):
                     if g.length > 1e-4 and g.geom_type == "LineString":
                         c = list(g.coords)
