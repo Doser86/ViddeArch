@@ -1026,3 +1026,8 @@ assert len(_kz) >= 8 and all(abs(z - (M._mesh(M.f.by_guid(_kh))[0][:, 2].min() +
 _k3 = M.vegg((0, 40), (6, 40), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"], 3.0)[0]["id"]
 assert not any(m.Name == "Kubbing" for a in M._stenderverk_for(M.f.by_guid(_k3)) for r in a.IsDecomposedBy for m in r.RelatedObjects)
 print("Kubbing ok")
+# raftekubbing mellom sperrene over vegglinja (takfoten minus utstikket)
+_rt = M.lag_med_type(lambda: M.tak([(3000, 0), (3010, 0), (3010, 8), (3000, 8)], M.status()["etasjer"][0]["id"], "saltak", 38, 0.35), "tak", "Saltak, takstein, sperretak 223")[0]["id"]
+_rk = [M._mesh(m)[0] for a in M._sperrer_for(_rt) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Raftekubbing"]
+assert len(_rk) >= 30 and sorted({round(float(V[:, 1].mean()), 1) for V in _rk}) == [0.0, 8.0] or len({round(float(V[:, 1].mean()), 2) for V in _rk}) == 2, len(_rk)
+print("Raftekubbing ok")

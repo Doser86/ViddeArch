@@ -179,6 +179,8 @@ class Sperrer:
         if not flater:
             raise ValueError("Fant ingen takflater")
         deler = []  # (navn, predef, sentrum, x, y, lx, ly, lz, lengde)
+        td_ = self.tak_data(tak) if hasattr(self, "tak_data") else None
+        utstikk_ = float(td_["utstikk"]) if td_ and td_.get("utstikk") is not None else 0.0
         skraa = [f_ for f_ in flater if f_[1] is not None]
         kanter = self._takkanter_mellom(skraa)  # (A, B, i, j, konveks)
         for fi, (nn, opp, u, Q0, pol) in enumerate(flater):
@@ -220,6 +222,7 @@ class Sperrer:
                 if hu1_ - hu0_ >= 0.1:
                     pos = [x for x in pos if abs(x - (hu0_ - b / 2)) > b and abs(x - (hu1_ + b / 2)) > b] + [hu0_ - b / 2, hu1_ + b / 2]
             pos.sort()
+            hele = []  # (x, ya, yb) for sperrene i flaten, til raftekubbingen
             for x in pos:
                 # vekslingssperrene går forbi hullet: kapp mot omrisset uten hull
                 hel = Polygon(pol.exterior) if any(abs(x - (Polygon(h).bounds[0] - b / 2)) < 1e-6 or abs(x - (Polygon(h).bounds[2] + b / 2)) < 1e-6 for h in getattr(pol, "interiors", [])) else pol
@@ -233,8 +236,20 @@ class Sperrer:
                     ya, yb = self._kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, dybde + tyk, naboer)
                     if yb - ya < 0.2:
                         continue
+                    hele.append((x, ya, yb))
                     sentrum = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
                     deler.append(("Sperre", "RAFTER", sentrum, opp, -u if float(np.cross(opp, -u) @ n_) > 0 else u, yb - ya, b, tyk, yb - ya))
+            # raftekubbing over vegglinja: tetter mellom sperrene der de krysser ytterveggen (takutstikket innenfor)
+            oh = float(np.linalg.norm(np.asarray(opp, float)[:2]))
+            if utstikk_ > 0.05 and oh > 0.05 and ki is not None:
+                ov = o0 + utstikk_ / oh
+                krysser = sorted(x for x, ya, yb in hele if ya + 0.05 < ov < yb - 0.05)
+                xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
+                for xa_, xb_ in zip(krysser, krysser[1:]):
+                    gap = xb_ - xa_ - b
+                    if 0.05 < gap < 1.3:
+                        sentrum = Q0 + u * ((xa_ + xb_) / 2) + opp * ov - n_ * (dybde + tyk)
+                        deler.append(("Raftekubbing", "MEMBER", sentrum, xx, opp, gap, b, tyk, gap))
             # vekslinger over og under hull i flaten
             for h in getattr(pol, "interiors", []):
                 hu0, ho0, hu1, ho1 = Polygon(h).bounds
