@@ -162,7 +162,8 @@ class Elementtegning:
                     zs = V[:, 2] - O[2]
                     pts = np.unique(np.round(np.c_[xs, zs], 4), axis=0)
                     L_ = self.tilm(uel_lengde(d)) if uel_lengde(d) else 0.0
-                    deler.append((d.Name or "", pts, L_, self._kappdim(d, a)))
+                    vk_ = self._kappvinkel(d) if hasattr(self, "_kappvinkel") else None
+                    deler.append((d.Name or "", pts, L_, self._kappdim(d, a) + (f" ∠{vk_:g}°" if vk_ else "")))
         H = max(float(p[:, 1].max()) for _n, p, _l, _d in deler)
         aap = []
         for el, a0, a1 in self._aapninger_i_vegg(w):
@@ -281,15 +282,18 @@ class Elementtegning:
         tx, ty = 232.0, 32.0
         ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Kappliste</text>')
         ty += 5
-        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 26}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
-                  f'<text x="{tx + 44}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 21}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
+                  f'<text x="{tx + 38}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 46}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Kapp</text>'
+                  f'<text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
         for (nv, dim, ln), n in sorted(rad.items(), key=lambda x: (x[0][0], -x[0][2])):
             ty += 3.6
             if ty > ARK_H - 14:
                 ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">…</text>')
                 break
-            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 26}" y="{ty}" font-size="2.4">{escape(dim)}</text>'
-                      f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
+            dim_, _sep, vk_ = dim.partition(" ∠")
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 21}" y="{ty}" font-size="2.4">{escape(dim_)}</text>'
+                      f'<text x="{tx + 38}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 46}" y="{ty}" font-size="2.4" text-anchor="end">{escape(vk_ or "–")}</text>'
+                      f'<text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
         # anslått vekt på elementet (sjiktene med stendere og isolasjon) – til kranløft og transport
         try:
             vekt = sum(r.get("vekt") or 0 for r in self.materialmengder(w))
@@ -442,15 +446,18 @@ class Rammeplan:
         tx, ty = 232.0, 32.0
         ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Kappliste</text>')
         ty += 5
-        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 26}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
-                  f'<text x="{tx + 44}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
+        ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Del</text><text x="{tx + 21}" y="{ty}" font-size="2.4" fill="#555">Dim.</text>'
+                  f'<text x="{tx + 38}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text><text x="{tx + 46}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Kapp</text>'
+                  f'<text x="{tx + 54}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Ant.</text>')
         for (nv, dim, ln), n in sorted(rad.items(), key=lambda x: (x[0][0], -x[0][2])):
             ty += 3.6
             if ty > ARK_H - 14:
                 ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">…</text>')
                 break
-            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 26}" y="{ty}" font-size="2.4">{escape(dim)}</text>'
-                      f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
+            dim_, _sep, vk_ = dim.partition(" ∠")
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(nv)}</text><text x="{tx + 21}" y="{ty}" font-size="2.4">{escape(dim_)}</text>'
+                      f'<text x="{tx + 38}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 46}" y="{ty}" font-size="2.4" text-anchor="end">{escape(vk_ or "–")}</text>'
+                      f'<text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
         ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm til senter. Lengder er kappmål fra modellen. Dimensjoner er veiledende og skal kontrolleres av statiker.</text>')
         ut.append("</svg>")
         return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk}
