@@ -1214,5 +1214,8 @@ _sv = [m for a in M._stenderverk_for(M.f.by_guid(_lw[0])) for r in a.IsDecompose
 _bj = sorted(round(float(M._mesh(m)[0][:, 0].max()), 2) for m in _sv if m.Name == "Bunnsvill")[:-1]
 _tj = sorted(round(float(M._mesh(m)[0][:, 0].max()), 2) for m in _sv if m.Name == "Toppsvill")[:-1]
 assert _bj and _tj and not set(_bj) & set(_tj), (_bj, _tj)
+_iw2 = M.vegg((0, 30), (14, 30), _e, _ty["Yttervegg bindingsverk 198 + 48 installasjon"])[0]["id"]
+_il = [float(M.mengde(m)[0].get("lengde") or 0) for a in M._stenderverk_for(M.f.by_guid(_iw2)) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Installasjonslekt"]
+assert _il and max(_il) <= 5.7, max(_il)
 print("Skjøting i handelslengder ok")
 

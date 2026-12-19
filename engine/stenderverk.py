@@ -293,6 +293,26 @@ class Stenderverk:
                     for zm in ([br - 0.024] if not dor else []) + [tp + 0.024]:
                         lekter_d.append((navn_l, a0, a1, zm - 0.024, zm + 0.024, lm_, lt))
 
+        # liggende lekter lengre enn største handelslengde skjøtes over en stender, forskjøvet annenhver rad
+        ut_, rad = [], 0
+        for d_ in lekter_d:
+            navn_l, x0_, x1_, z0_, z1_, lm_, lt = d_
+            if x1_ - x0_ > 5.7 and (z1_ - z0_) < 0.1:
+                gr, a_ = [x0_], x0_
+                forsk = 0.6 if rad % 2 else 0.0
+                while x1_ - a_ > 5.7:
+                    kand = [q for q in pos if a_ + 1.0 < q <= a_ + 5.7 - forsk]
+                    if not kand:
+                        break
+                    a_ = kand[-1]
+                    gr.append(a_)
+                    forsk = 0.0
+                gr.append(x1_)
+                ut_ += [(navn_l, p_, q_, z0_, z1_, lm_, lt) for p_, q_ in zip(gr, gr[1:])]
+                rad += 1
+            else:
+                ut_.append(d_)
+        lekter_d = ut_
         return lekter_d
 
     def _bygg_stenderverk_bue(self, w, cc=None):
