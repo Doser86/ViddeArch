@@ -1317,3 +1317,15 @@ M.sett_klaring(None, 0.012)
 assert abs(M.raahull()[0]["raaB"] - 1.224) < 1e-3, M.raahull()[0]
 print("Klaring rundt karm ok")
 
+# import av trekantnett fra andre programmer: STL, PLY, Collada (med enhet og nodeflytting) og 3DS
+import nett_testdata as _nt  # noqa: E402
+import importer as _im  # noqa: E402
+_nd = _nt.lag(tempfile.mkdtemp())
+for _x in ("stl", "ply", "dae", "3ds"):
+    _V, _F = _im.les_nett(os.path.join(_nd, "k." + _x))
+    assert len(_V) == 8 and len(_F) == 12, (_x, _V.shape, _F.shape)
+_V, _F = _im.les_nett(os.path.join(_nd, "k.dae"))
+assert abs(float(_V[:, 0].min()) - 1.0) < 1e-6 and abs(float(_V.max(axis=0)[1]) - 0.01) < 1e-6, (_V.min(axis=0), _V.max(axis=0))
+assert M.importer_forhandsvis(os.path.join(_nd, "k.stl"))["trekanter"] == 12
+print("Import STL, PLY, Collada og 3DS ok")
+

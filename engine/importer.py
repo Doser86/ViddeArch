@@ -14,7 +14,7 @@ import ifcopenshell.util.element as uel
 import ifcopenshell.util.placement as upl
 
 API = ifcopenshell.api.run
-FORMATER = (".ifc", ".obj", ".glb", ".gltf", ".dwg", ".dxf")
+FORMATER = (".ifc", ".obj", ".glb", ".gltf", ".stl", ".dae", ".3ds", ".ply", ".dwg", ".dxf")
 CAD = (".dwg", ".dxf")
 KLASSER = ("IfcFurniture", "IfcFurnishingElement", "IfcSanitaryTerminal", "IfcElectricAppliance", "IfcLightFixture", "IfcBuildingElementProxy",
            "IfcSystemFurnitureElement", "IfcFlowTerminal", "IfcDoor", "IfcWindow")
@@ -33,6 +33,261 @@ def les_obj(sti):
                 for k in range(1, len(idx) - 1):
                     fl.append([idx[0], idx[k], idx[k + 1]])
     return np.array(v, float), np.array(fl, int)
+
+
+def les_stl(sti):
+    """STL, binær eller tekst: trekanter (like hjørner slås sammen)."""
+    import struct
+    with open(sti, "rb") as f:
+        data = f.read()
+    tri = []
+    if len(data) >= 84:
+        n = struct.unpack_from("<I", data, 80)[0]
+        if 84 + n * 50 == len(data):
+            a = np.frombuffer(data, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=n, offset=84)
+            tri = a["v"].astype(float)
+    if not len(tri):
+        pts = []
+        for linje in data.decode("utf-8", "ignore").splitlines():
+            d = linje.strip().split()
+            if len(d) == 4 and d[0] == "vertex":
+                pts.append([float(d[1]), float(d[2]), float(d[3])])
+        tri = np.array(pts[: len(pts) // 3 * 3], float).reshape(-1, 3, 3)
+    if not len(tri):
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    V, inv = np.unique(np.round(tri.reshape(-1, 3), 6), axis=0, return_inverse=True)
+    return V, inv.reshape(-1, 3)
+
+
+def les_ply(sti):
+    """PLY (tekst eller binær little/big endian): hjørner og flater (flater med flere hjørner deles i trekanter)."""
+    import struct
+    with open(sti, "rb") as f:
+        data = f.read()
+    slutt = data.find(b"end_header")
+    if slutt < 0:
+        raise ValueError("Ugyldig PLY-fil")
+    hode = data[:slutt].decode("ascii", "ignore").splitlines()
+    pos = data.index(b"\n", slutt) + 1
+    fmt = "ascii"
+    elementer = []
+    for l in hode:
+        d = l.split()
+        if not d:
+            continue
+        if d[0] == "format":
+            fmt = d[1]
+        elif d[0] == "element":
+            elementer.append({"navn": d[1], "n": int(d[2]), "prop": []})
+        elif d[0] == "property" and elementer:
+            elementer[-1]["prop"].append(d[1:])
+    T = {"char": "b", "uchar": "B", "short": "h", "ushort": "H", "int": "i", "uint": "I", "float": "f", "double": "d",
+         "int8": "b", "uint8": "B", "int16": "h", "uint16": "H", "int32": "i", "uint32": "I", "float32": "f", "float64": "d"}
+    V, F = [], []
+    if fmt == "ascii":
+        tok = data[pos:].decode("ascii", "ignore").split()
+        i = 0
+        for el in elementer:
+            for _ in range(el["n"]):
+                rad = []
+                for pr in el["prop"]:
+                    if pr[0] == "list":
+                        k = int(float(tok[i]))
+                        i += 1
+                        rad.append([int(float(x)) for x in tok[i:i + k]])
+                        i += k
+                    else:
+                        rad.append(float(tok[i]))
+                        i += 1
+                if el["navn"] == "vertex":
+                    V.append(rad[:3])
+                elif el["navn"] == "face":
+                    ix = rad[0]
+                    F += [[ix[0], ix[k], ix[k + 1]] for k in range(1, len(ix) - 1)]
+    else:
+        e = "<" if "little" in fmt else ">"
+        o = pos
+        for el in elementer:
+            for _ in range(el["n"]):
+                rad = []
+                for pr in el["prop"]:
+                    if pr[0] == "list":
+                        (k,) = struct.unpack_from(e + T[pr[1]], data, o)
+                        o += struct.calcsize(T[pr[1]])
+                        ix = struct.unpack_from(e + T[pr[2]] * k, data, o)
+                        o += struct.calcsize(T[pr[2]]) * k
+                        rad.append(list(ix))
+                    else:
+                        (x,) = struct.unpack_from(e + T[pr[0]], data, o)
+                        o += struct.calcsize(T[pr[0]])
+                        rad.append(x)
+                if el["navn"] == "vertex":
+                    V.append(rad[:3])
+                elif el["navn"] == "face":
+                    ix = rad[0]
+                    F += [[ix[0], ix[k], ix[k + 1]] for k in range(1, len(ix) - 1)]
+    return np.array(V, float).reshape(-1, 3), np.array(F, int).reshape(-1, 3)
+
+
+def les_dae(sti):
+    """Collada (.dae, XML): trekanter og polygoner fra alle geometrier, med nodenes matriser og enheten i fila."""
+    import xml.etree.ElementTree as ET
+    rot = ET.parse(sti).getroot()
+    ns = rot.tag.split("}")[0] + "}" if rot.tag.startswith("{") else ""
+    q = lambda t: ns + t  # noqa: E731
+    enh = 1.0
+    u = rot.find(f"{q('asset')}/{q('unit')}")
+    if u is not None and u.get("meter"):
+        enh = float(u.get("meter"))
+    opp = (rot.findtext(f"{q('asset')}/{q('up_axis')}") or "Y_UP").strip()
+    kilder = {}
+    for src in rot.iter(q("source")):
+        fa = src.find(q("float_array"))
+        if fa is not None and fa.text:
+            kilder[src.get("id")] = np.array([float(x) for x in fa.text.split()], float)
+    geo = {}
+    for g in rot.iter(q("geometry")):
+        mesh = g.find(q("mesh"))
+        if mesh is None:
+            continue
+        pos_id = None
+        vert = mesh.find(q("vertices"))
+        if vert is not None:
+            for inp in vert.findall(q("input")):
+                if inp.get("semantic") == "POSITION":
+                    pos_id = inp.get("source", "").lstrip("#")
+        Vs, Fs, n0 = [], [], 0
+        for prim in list(mesh):
+            tag = prim.tag.replace(ns, "")
+            if tag not in ("triangles", "polylist", "polygons"):
+                continue
+            inps = prim.findall(q("input"))
+            stride = max(int(i.get("offset", 0)) for i in inps) + 1 if inps else 1
+            voff = next((int(i.get("offset", 0)) for i in inps if i.get("semantic") == "VERTEX"), 0)
+            P = kilder.get(pos_id)
+            if P is None:
+                continue
+            P = P.reshape(-1, 3)
+            if tag == "polygons":
+                liste = [np.array([int(x) for x in p_.text.split()], int) for p_ in prim.findall(q("p")) if p_.text]
+                grupper = [(a[voff::stride]) for a in liste]
+            else:
+                pt = prim.find(q("p"))
+                if pt is None or not pt.text:
+                    continue
+                idx = np.array([int(x) for x in pt.text.split()], int)[voff::stride]
+                if tag == "triangles":
+                    grupper = list(idx.reshape(-1, 3))
+                else:
+                    vc = prim.find(q("vcount"))
+                    tall = [int(x) for x in vc.text.split()] if vc is not None and vc.text else []
+                    grupper, k = [], 0
+                    for c in tall:
+                        grupper.append(idx[k:k + c])
+                        k += c
+            for gidx in grupper:
+                for k in range(1, len(gidx) - 1):
+                    Fs.append([gidx[0] + n0, gidx[k] + n0, gidx[k + 1] + n0])
+            Vs.append(P)
+            n0 += len(P)
+        if Vs:
+            geo[g.get("id")] = (np.vstack(Vs), np.array(Fs, int))
+    V, F, n0 = [], [], 0
+
+    def matrise(node):
+        M = np.eye(4)
+        for c in node:
+            tag = c.tag.replace(ns, "")
+            if tag == "matrix":
+                M = M @ np.array([float(x) for x in c.text.split()]).reshape(4, 4)
+            elif tag == "translate":
+                T_ = np.eye(4)
+                T_[:3, 3] = [float(x) for x in c.text.split()]
+                M = M @ T_
+            elif tag == "scale":
+                S = np.eye(4)
+                S[0, 0], S[1, 1], S[2, 2] = [float(x) for x in c.text.split()]
+                M = M @ S
+            elif tag == "rotate":
+                x, y, z, a = [float(t) for t in c.text.split()]
+                a = np.radians(a)
+                k = np.array([x, y, z]) / (np.linalg.norm([x, y, z]) or 1)
+                K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+                R = np.eye(4)
+                R[:3, :3] = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+                M = M @ R
+        return M
+
+    def gaa(node, M):
+        nonlocal n0
+        M = M @ matrise(node)
+        for ig in node.findall(q("instance_geometry")):
+            g = geo.get(ig.get("url", "").lstrip("#"))
+            if g:
+                P = np.c_[g[0], np.ones(len(g[0]))] @ M.T
+                V.append(P[:, :3])
+                F.append(g[1] + n0)
+                n0 += len(P)
+        for c in node.findall(q("node")):
+            gaa(c, M)
+    scener = list(rot.iter(q("visual_scene")))
+    if scener:
+        for nd in scener[0].findall(q("node")):
+            gaa(nd, np.eye(4))
+    if not V:  # ingen scene: bare geometriene
+        for g in geo.values():
+            V.append(g[0])
+            F.append(g[1] + n0)
+            n0 += len(g[0])
+    if not V:
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    Vt = np.vstack(V) * enh
+    if opp == "Y_UP":
+        Vt = np.c_[Vt[:, 0], -Vt[:, 2], Vt[:, 1]]
+    elif opp == "X_UP":
+        Vt = np.c_[Vt[:, 1], Vt[:, 2], Vt[:, 0]]
+    return Vt, np.vstack(F)
+
+
+def les_3ds(sti):
+    """3D Studio (.3ds): alle trekantnett (MESH-blokker) med lokale koordinater."""
+    import struct
+    with open(sti, "rb") as f:
+        data = f.read()
+    V, F, n0 = [], [], 0
+
+    def blokk(o, slutt):
+        nonlocal n0
+        while o + 6 <= slutt:
+            cid, ln = struct.unpack_from("<HI", data, o)
+            if ln < 6 or o + ln > slutt:
+                return
+            inn = o + 6
+            if cid in (0x4D4D, 0x3D3D, 0x4100):
+                blokk(inn, o + ln)
+            elif cid == 0x4000:  # objekt: navn (null-terminert) og så underblokker
+                e = data.index(b"\0", inn)
+                blokk(e + 1, o + ln)
+            elif cid == 0x4110:
+                (n,) = struct.unpack_from("<H", data, inn)
+                V.append(np.frombuffer(data, "<f4", n * 3, inn + 2).reshape(-1, 3).astype(float))
+            elif cid == 0x4120:
+                (n,) = struct.unpack_from("<H", data, inn)
+                fl = np.frombuffer(data, "<u2", n * 4, inn + 2).reshape(-1, 4)[:, :3].astype(int)
+                F.append(fl + n0)
+                if V:
+                    n0 += len(V[-1])
+            o += ln
+    blokk(0, len(data))
+    if not V or not F:
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    return np.vstack(V), np.vstack(F)
+
+
+def les_nett(sti):
+    """Trekantnett fra OBJ, glTF/GLB, STL, PLY, Collada og 3DS."""
+    ext = os.path.splitext(sti)[1].lower()
+    return {".obj": les_obj, ".stl": les_stl, ".ply": les_ply, ".dae": les_dae, ".3ds": les_3ds}.get(ext, les_gltf)(sti)
 
 
 def les_gltf(sti):
@@ -275,7 +530,7 @@ class Import:
                     if uel.get_type(el) is None:
                         ut.append({"id": el.GlobalId, "navn": el.Name or el.is_a(), "klasse": el.is_a(), "type": False})
             return {"format": "ifc", "objekter": ut[:400]}
-        v, fl = (les_obj(sti) if ext == ".obj" else les_gltf(sti))
+        v, fl = les_nett(sti)
         if not len(v):
             raise ValueError("Fant ingen trekanter i filen")
         st = (v.max(axis=0) - v.min(axis=0)).tolist()
@@ -283,7 +538,7 @@ class Import:
 
     def _mesh_type(self, sti, navn, enhet=1.0, opp="z", klasse="IfcFurnitureType"):
         ext = os.path.splitext(sti)[1].lower()
-        v, fl = (les_obj(sti) if ext == ".obj" else les_gltf(sti))
+        v, fl = les_nett(sti)
         v = v * float(enhet)
         if opp == "y":  # glTF og mange OBJ-filer har y opp: (x, y, z) -> (x, -z, y)
             v = np.c_[v[:, 0], -v[:, 2], v[:, 1]]

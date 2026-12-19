@@ -21,7 +21,7 @@ export function Importer({ motor, start, lukk, plasser }: { motor: Motor; start?
   const [hoyde, settHoyde] = useState("900");
   const cad = info && (info.format === "dwg" || info.format === "dxf");
   const velg = async () => {
-    const s = await window.vidde.velgFil([{ name: t("3D-objekter"), extensions: ["ifc", "dwg", "dxf", "glb", "gltf", "obj"] }]);
+    const s = await window.vidde.velgFil([{ name: t("3D-objekter"), extensions: ["ifc", "dwg", "dxf", "glb", "gltf", "obj", "stl", "dae", "3ds", "ply"] }]);
     if (s) settSti(s);
   };
   useEffect(() => { if (!start) velg(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
