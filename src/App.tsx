@@ -470,6 +470,7 @@ export default function App() {
   const aapneMulti = (ids: string[]) => { const c = tf.current?.kontekstPunkt || tf.current?.valgtSenter() || [0, 0]; settMulti({ ids, art: "rekke", antall: "3", dx: "1200", dy: "0", vinkel: "90", cx: String(Math.round(c[0] * 1000)), cy: String(Math.round(c[1] * 1000)), fordel: false }); };
   aapneMultiRef.current = aapneMulti;
   const valgteIdsA = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
+  const [malDlg, settMalDlg] = useState(false);
   const brukVisningRef = useRef<(v: any) => Promise<void>>(async () => {});
   const lagreVisningRef = useRef<() => void>(() => {});
   const hevRef = useRef<() => void>(() => {});
@@ -992,6 +993,7 @@ export default function App() {
     tf.current = flate;
     (window as any).__vaFlate = flate;
     (window as any).__vaKjor = (c: string, a?: unknown) => kjorRef.current?.(c, a);
+    (window as any).__vaVisningsmaler = () => settMalDlg(true);
     (window as any).__vaModellInfo = () => { const st: any = statusRef.current; return st ? `${st.skjema || "IFC"} · ${st.antall ?? "?"} deler · ${st.etasjer?.length ?? 0} etasjer` : "ingen modell"; };
     window.vidde.onMotor((m) => {
       if (m.event === "meshes") flate.leggTil(m.data.elementer);
@@ -1516,6 +1518,7 @@ export default function App() {
         { skille: true, navn: "" },
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
+      { navn: t("Visningsmaler …"), av: !status, gjor: () => settMalDlg(true) },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
       { navn: t("Skyggediagram på ark …"), av: !status, gjor: () => settSkyggeDlg(true) },
       { navn: t("Mål fra planen i 3D"), haket: maalI3d, gjor: () => { const v = !maalI3d; settMaalI3d(v); try { localStorage.setItem("va-maal3d", v ? "1" : "0"); } catch { /* */ } } },
@@ -2326,6 +2329,7 @@ export default function App() {
             ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
+      {malDlg && <VisningsmalDialog lukk={() => settMalDlg(false)} endret={(v) => settVisninger(v)} />}
       {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
       {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
         <h3>{t("IFC-sjekk og reparasjon")}</h3>
@@ -4228,6 +4232,34 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function VisningsmalDialog({ lukk, endret }: { lukk: () => void; endret: (v: any[]) => void }) {
+  const [maler, settMaler] = useState<any[]>([]); const [vis, settVis] = useState<any[]>([]);
+  const [valgtMal, settValgtMal] = useState(""); const [kryss, settKryss] = useState<string[]>([]);
+  const [nyFra, settNyFra] = useState(""); const [nyNavn, settNyNavn] = useState(""); const [feil, settFeil] = useState("");
+  const svar = (r: any) => { if (!r?.ok) { settFeil(String(r?.error || "")); return; } settFeil(""); if (r.result?.maler) settMaler(r.result.maler); if (r.result?.visninger) { settVis(r.result.visninger); endret(r.result.visninger); } };
+  useEffect(() => { void window.vidde.motor("visningsmaler", {}).then(svar); void window.vidde.motor("visninger", {}).then((r: any) => r?.ok && settVis(r.result.visninger)); }, []);
+  const m = maler.find((x) => x.navn === valgtMal);
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 640 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Visningsmaler")}</h3>
+    <p className="va-tom">{t("En mal holder synlige lag, pennsett, målestokk og snitthøyde. Visninger som bruker malen, følger den når malen endres. Endrer du en visning selv, slipper den malen.")}</p>
+    <div className="va-rad"><label>{t("Ny mal fra visning")} <select value={nyFra} onChange={(e) => settNyFra(e.target.value)}><option value="">–</option>{vis.map((v) => <option key={v.navn} value={v.navn}>{v.navn}</option>)}</select></label>
+      <input placeholder={t("Navn på malen")} value={nyNavn} onChange={(e) => settNyNavn(e.target.value)} />
+      <button disabled={!nyFra || !nyNavn.trim()} onClick={async () => { svar(await window.vidde.motor("malFraVisning", { visning: nyFra, navn: nyNavn.trim() })); settValgtMal(nyNavn.trim()); settNyNavn(""); }}>{t("Opprett")}</button></div>
+    <div className="va-rad"><label>{t("Mal")} <select value={valgtMal} onChange={(e) => { settValgtMal(e.target.value); const mm = maler.find((x) => x.navn === e.target.value); settKryss(mm ? mm.brukes : []); }}><option value="">–</option>{maler.map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</select></label>
+      {m && <span className="va-tom">{t("1:{0} · {1} lag · pennsett {2}", m.skala || 100, (m.synligeLag || []).length, m.pennsett || "–")}</span>}
+      {m && <button onClick={async () => { svar(await window.vidde.motor("slettVisningsmal", { navn: m.navn })); settValgtMal(""); }}>{t("Slett")}</button>}</div>
+    {m && <>
+      <div style={{ maxHeight: 220, overflow: "auto", border: "1px solid var(--va-kant)", padding: 6 }}>
+        {vis.map((v) => <label key={v.navn} style={{ display: "block" }}><input type="checkbox" checked={kryss.includes(v.navn)} onChange={(e) => settKryss(e.target.checked ? [...kryss, v.navn] : kryss.filter((x) => x !== v.navn))} /> {v.navn}{v.mal ? <i> · {t("mal")}: {v.mal}</i> : null}</label>)}
+      </div>
+      <div className="va-rad"><button className="hoved" disabled={!kryss.length} onClick={async () => svar(await window.vidde.motor("brukVisningsmal", { navn: m.navn, visninger: kryss }))}>{t("Bruk malen på {0} visninger", kryss.length)}</button>
+        <button disabled={!kryss.length} onClick={async () => svar(await window.vidde.motor("brukVisningsmal", { navn: null, visninger: kryss }))}>{t("Koble fra malen")}</button></div>
+    </>}
+    {feil && <p style={{ color: "#dc2626" }}>{t(feil)}</p>}
+    <div className="va-rad" style={{ justifyContent: "flex-end" }}><button onClick={lukk}>{t("Lukk")}</button></div>
+  </div></div>;
+}
+
 function ByggegropFane() {
   const [d, settD] = useState<any>(undefined);
   const [bk, settBk] = useState(-0.3); const [ar, settAr] = useState(0.5); const [sk, settSk] = useState(1.0);

@@ -1491,6 +1491,23 @@ _G.fjern_byggegrop()
 assert _G.byggegrop_data() is None and abs(_G.terrenghoyde(5, 4)) < 0.01
 print("Byggegrop ok")
 
+# visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
+_V = _ML()
+_V.ny()
+_ve = _V.etasjer()[0]["id"]
+_V.lagre_visning({"navn":"A","modus":"plan","etasje":_ve,"synligeLag":["Vegger"],"skala":50,"kutt":1.2})
+_V.lagre_visning({"navn":"B","modus":"plan","etasje":_ve,"synligeLag":["Vegger","Møbler"],"skala":100})
+_V.lagre_visning({"navn":"C","modus":"3d"})
+r=_V.mal_fra_visning("A","Arbeidstegning"); assert r["maler"][0]["skala"]==50
+r=_V.bruk_visningsmal("Arbeidstegning",["B","C"])
+vb={v["navn"]:v for v in r["visninger"]}; assert vb["B"]["skala"]==50 and vb["B"]["mal"]=="Arbeidstegning" and vb["B"]["synligeLag"]==["Vegger"], vb
+r=_V.lagre_visningsmal({"navn":"Arbeidstegning","skala":20,"synligeLag":["Vegger"]})
+vb={v["navn"]:v for v in r["visninger"]}; assert vb["B"]["skala"]==20 and vb["C"]["skala"]==20
+assert sorted(_V.visningsmaler()["maler"][0]["brukes"])==["A","B","C"]
+_V.lagre_visning({**vb["B"],"skala":75}); vb={v["navn"]:v for v in _V.visninger()["visninger"]}; assert "mal" not in vb["B"] and vb["C"]["mal"]=="Arbeidstegning"
+_V.slett_visningsmal("Arbeidstegning"); assert not _V.visningsmaler()["maler"] and all("mal" not in v for v in _V.visninger()["visninger"])
+print("Visningsmaler ok")
+
 # interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
 _I = _ML()
 _I.ny()

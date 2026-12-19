@@ -453,3 +453,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.244.0: liten redigeringsmeny ved markøren når et hjørne eller en kant tas tak i: flytt eller slett hjørnet, sett inn punkt, forskyv eller bue kanten (velges med klikk i stedet for Shift/Alt)
 - 0.245.0: armering i betong: lengdejern (fra spennkontrollen) og bøyler i bjelker, nett i dekker (under/over) og vegger (begge sider) som IfcReinforcingBar; bøyeliste per del og for prosjektet (Lister og Excel) med posisjon, Ø, form, lengde, antall og vekt
 - 0.246.0: Byggegrop – terrenget graves ut under bygget med flat bunn, arbeidsrom og skråning; uttaksvolumet vises og tas med i masseberegningen.
+- 0.247.0: Visningsmaler – lag, pennsett, målestokk og snitthøyde lagres som mal og brukes på mange visninger; visningene følger malen til de endres selv.
