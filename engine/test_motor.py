@@ -1255,3 +1255,12 @@ _iv.validate(M.f, _lg)
 assert not _lg.statements, _lg.statements[:3]
 print("Konvertering av IFC fra annet program ok")
 
+# plantegning (DXF) til vegger: linjepar blir vegger, hjørner kobles, gap med slagbue blir dør, glasslinje ikke vegg
+import plan_testdata as _pt  # noqa: E402
+M.ny()
+_pr = M.plan_til_vegger(_pt.lag(os.path.join(tempfile.mkdtemp(), "plan.dxf")), M.status()["etasjer"][0]["id"])
+assert _pr["vegger"] == 5 and _pr["dorer"] == 1 and _pr["vinduer"] == 1, _pr
+_pl = sorted(round(M._vegg_akse(w)[2], 2) for w in M.f.by_type("IfcWall"))
+assert _pl == [6.75, 6.75, 6.75, 9.75, 9.75], _pl
+print("Vegger fra plantegning ok")
+

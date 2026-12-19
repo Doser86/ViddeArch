@@ -1256,6 +1256,12 @@ export default function App() {
     { navn: t("Fil"), punkter: [
       { navn: t("Nytt prosjekt"), tast: "Ctrl+N", gjor: () => kommando("ny") },
       { navn: t("Åpne …"), tast: "Ctrl+O", gjor: () => kommando("aapne") },
+      { navn: t("Vegger fra plantegning (DWG/DXF) …"), gjor: async () => {
+        if (!etasjeId) return;
+        const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "DWG, DXF", extensions: ["dwg", "dxf"] }]); if (!sti) return;
+        settMelding(t("Finner vegger i tegningen …"));
+        const r = await kjor("planTilVegger", { sti, etasje: etasjeId }); settMelding("");
+        if (r) { brukStatus(r.status); await lastHele(); settMelding(t("{0} vegger, {1} dører og {2} vinduer fra plantegningen.", r.vegger, r.dorer, r.vinduer)); setTimeout(() => settMelding(""), 6000); } } },
       { navn: t("Åpne IFC fra annet program og konverter …"), gjor: async () => {
         const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "IFC", extensions: ["ifc"] }]); if (!sti) return;
         try { settMelding(t("Leser fila …")); const a = await motor("ifcAnalyse", { sti }); settMelding(""); settKonvDlg({ sti, analyse: a }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } } },
