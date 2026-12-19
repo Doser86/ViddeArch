@@ -499,6 +499,8 @@ class Import:
 
     def plansymbol(self, el):
         """2D-symbolet fra produsentens tegning, i verdens koordinater (meter), eller None."""
+        if hasattr(self, "landskap_symbol") and (el.ObjectType or "") in ("KANTSTEIN", "STOTTEMUR", "GJERDE"):
+            return self.landskap_symbol(el)
         t = uel.get_type(el)
         d = (uel.get_pset(t, "ViddeArch_Plansymbol") or {}) if t is not None else {}
         if not d.get("Linjer"):

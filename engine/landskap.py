@@ -279,3 +279,58 @@ class Landskap:
         return {"planter": rund(sorted(planter.values(), key=lambda r: r["navn"]), "lengde"),
                 "flater": rund(sorted(flater.values(), key=lambda r: -r["areal"]), "areal"),
                 "linjer": rund(sorted(linjer.values(), key=lambda r: (r["type"], r["navn"])), "lengde", "areal")}
+
+    # ---------- 2D-symbol i plan ----------
+    def landskap_symbol(self, el):
+        """Rene linjer i plan for kantstein, mur og gjerde (i stedet for formen sett ovenfra): polylinjer i meter, eller None."""
+        d = uel.get_pset(el, PSET) or {}
+        if not d.get("Punkter"):
+            return None
+        from shapely.geometry import LineString
+        p = [tuple(map(float, x.split(","))) for x in str(d["Punkter"]).split(";") if x]
+        if len(p) < 2:
+            return None
+        ls = LineString(p)
+        ot = el.ObjectType or ""
+        ut = []
+
+        def kurve(g):
+            for q in getattr(g, "geoms", [g]):
+                if not q.is_empty:
+                    ut.append(np.array(q.coords))
+        if ot == "KANTSTEIN":
+            b = KANTSTEIN.get(d.get("Art"), KANTSTEIN["granitt"])[1]
+            b = max(b, 0.02)
+            kurve(ls.offset_curve(b / 2))
+            kurve(ls.offset_curve(-b / 2))
+            # endestreker og streker for hver meter (steinlengde)
+            for s_ in [0.0] + [x for x in np.arange(1.0, ls.length, 1.0)] + [ls.length]:
+                q = np.array(ls.interpolate(s_).coords[0])
+                q2 = np.array(ls.interpolate(min(ls.length, s_ + 0.01)).coords[0]) if s_ < ls.length else q - (np.array(ls.interpolate(s_ - 0.01).coords[0]) - q)
+                u = q2 - q
+                u = u / max(np.linalg.norm(u), 1e-9)
+                n = np.array([-u[1], u[0]])
+                ut.append(np.array([q - n * b / 2, q + n * b / 2]))
+        elif ot == "STOTTEMUR":
+            t = float(d.get("Tykkelse") or 0.25)
+            ytre = ls.offset_curve(t)   # venstre side (mot terrenget) er der muren ligger
+            kurve(ls)
+            kurve(ytre)
+            for a_, b_ in ((p[0], ytre.coords[0] if not ytre.is_empty else p[0]), (p[-1], ytre.coords[-1] if not ytre.is_empty else p[-1])):
+                ut.append(np.array([a_, b_]))
+        elif ot == "GJERDE":
+            kurve(ls)
+            cc = GJERDER.get(d.get("Art"), GJERDER["staket"])[1]
+            st = GJERDER.get(d.get("Art"), GJERDER["staket"])[2]
+            s0 = 0.0
+            for a_, b_ in zip(p, p[1:]):
+                L = math.dist(a_, b_)
+                n = max(1, math.ceil(L / cc))
+                for i in range(n + 1):
+                    q = np.array(a_) + (np.array(b_) - np.array(a_)) * i / n
+                    h = st / 2
+                    ut.append(np.array([q + (-h, -h), q + (h, -h), q + (h, h), q + (-h, h), q + (-h, -h)]))
+                s0 += L
+        else:
+            return None
+        return ut

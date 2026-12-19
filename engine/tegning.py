@@ -457,6 +457,11 @@ class Tegning:
                 prim += self._terrengflater_plan() + self._vegetasjon_plan()  # flater, trær, busker og hekker sett ovenfra
             except Exception:
                 pass
+        if hasattr(self, "_fliser_plan"):
+            try:
+                prim += self._fliser_plan(e)
+            except Exception:
+                pass
         for d in [x for x in elementer if x.is_a("IfcDoor") or x.is_a("IfcWindow")]:
             prim += self._merke_plan(d)
         # Elektro: symboler i stedet for selve boksene. VVS: omriss sett ovenfra, stiplet over kuttet

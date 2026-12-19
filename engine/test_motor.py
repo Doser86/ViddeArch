@@ -1434,3 +1434,16 @@ except ValueError:
     pass
 print("Interiørarkitekt ok")
 
+# fliseplan: hele og kappede fliser, minste kapp og forslag til start som unngår smale kapp; linjer i plan
+_fr = _I.rom([(10, 0), (12.3, 0), (12.3, 1.9), (10, 1.9)], _ie, "Bad", "102")[0]["id"]
+_fp = _I.sett_fliseplan([_fr], 0.6, 0.6, 0.003, "hjorne")["fliser"][0]
+assert _fp["hele"] == 9 and _fp["kappede"] == 7 and abs(_fp["minsteKapp"] - 0.091) < 0.002 and _fp["smal"] and _fp["forslag"], _fp
+_fp2 = _I.sett_fliseplan([_fr], 0.6, 0.6, 0.003, _fp["forslag"]["start"], 0, _fp["forslag"]["forskyv"])["fliser"][0]
+assert not _fp2["smal"], _fp2
+assert any(q.get("el") == _fr for q in _I._fliser_plan(_I.f.by_guid(_ie))), "flisene tegnes i plan"
+_I.sett_fliseplan([_fr], fjern=True)
+assert _I.fliseplan(_I.f.by_guid(_fr)) is None
+# landskap: rene 2D-symboler i plan
+assert len(_L.landskap_symbol(_L.f.by_guid(_kid))) >= 4
+print("Fliseplan ok")
+

@@ -3,6 +3,7 @@
 # Fargekodene er fri tekst (for eksempel en kode fra fargekartet arkitekten bruker) med en visningsfarge ved siden av –
 # ViddeArch har ingen egne fargekart.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
+import math
 import re
 
 import ifcopenshell.api
@@ -13,6 +14,8 @@ API = ifcopenshell.api.run
 PSET_P = "ViddeArch_Produkt"
 PSET_F = "ViddeArch_Farger"
 PSET_K = "ViddeArch_Romkrav"
+PSET_FL = "ViddeArch_Fliser"
+STARTER = ("senter", "fuge_senter", "hjorne")
 PRODUKTFELT = {"produsent": "Produsent", "produkt": "Produkt", "artikkelnr": "Artikkelnr", "farge": "Farge", "leverandor": "Leverandor",
                "pris": "Pris", "lenke": "Lenke", "merknad": "Merknad"}
 KRAVFELT = {"bruk": "Bruk", "lux": "Belysning", "lyd": "Lydkrav", "temperatur": "Temperatur", "merknad": "Merknad"}
@@ -216,3 +219,137 @@ class Interiorark:
             rader.append({**r, "farger": self.romfarger(sp), "krav": self.romkrav(sp),
                           "mobler": [{"navn": k, "antall": v} for k, v in sorted(mob.items())]})
         return {"rader": rader}
+
+    # ---------- fliseplan ----------
+    def fliseoppsett(self, sp):
+        d = uel.get_pset(sp, PSET_FL) or {}
+        if not d.get("Bredde"):
+            return None
+        return {"bredde": float(d["Bredde"]), "lengde": float(d.get("Lengde") or d["Bredde"]), "fuge": float(d.get("Fuge") or 0.003),
+                "start": d.get("Start") or "senter", "vinkel": float(d.get("Vinkel") or 0.0), "forskyv": float(d.get("Forskyv") or 0.0)}
+
+    def sett_fliseplan(self, ids, bredde=None, lengde=None, fuge=0.003, start="senter", vinkel=0.0, forskyv=0.0, fjern=False):
+        """Fliseplan på gulvet i rommene: flisemål (m), fuge, start (senter = flis midt i rommet, fuge_senter = fuge midt i
+        rommet, hjorne = hel flis i hjørnet), vinkel og forskyvning av annenhver rad (0–0,5 av flisen, forbandt)."""
+        if not fjern:
+            b, l = float(bredde or 0), float(lengde or bredde or 0)
+            if not (0.02 <= b <= 3 and 0.02 <= l <= 3):
+                raise ValueError("Flisemålene må være mellom 20 og 3000 mm")
+            if not (0 <= float(fuge) <= 0.03):
+                raise ValueError("Fugen må være mellom 0 og 30 mm")
+            if start not in STARTER:
+                raise ValueError("Ukjent startpunkt")
+            if not (0 <= float(forskyv) <= 0.5):
+                raise ValueError("Forskyvningen må være mellom 0 og en halv flis")
+        rom = [self.f.by_guid(g) for g in ids or []]
+
+        def fn():
+            for sp in rom:
+                if fjern:
+                    d = uel.get_pset(sp, PSET_FL, should_inherit=False)
+                    if d:
+                        API("pset.remove_pset", self.f, product=sp, pset=self.f.by_id(d["id"]))
+                    continue
+                self._pset(sp, PSET_FL, {"Bredde": b, "Lengde": l, "Fuge": float(fuge), "Start": start, "Vinkel": float(vinkel or 0), "Forskyv": float(forskyv or 0)})
+            return {"antall": len(rom)}, {sp.GlobalId for sp in rom}
+        self.kjor(fn)
+        return {"fliser": [self.fliseplan(sp) for sp in rom if not fjern]}
+
+    def _fliser_beregn(self, poly, o, start, forskyv, med_linjer=False):
+        from shapely.geometry import box
+        from shapely import affinity
+        b, l, fu, v = o["bredde"], o["lengde"], o["fuge"], o["vinkel"]
+        c = poly.centroid
+        p = affinity.rotate(poly, -v, origin=c, use_radians=False)
+        x0, y0, x1, y1 = p.bounds
+        mb, ml = b + fu, l + fu
+        if start == "hjorne":
+            ox, oy = x0, y0
+        elif start == "fuge_senter":
+            ox, oy = c.x - fu / 2, c.y - fu / 2
+        else:
+            ox, oy = c.x - b / 2, c.y - l / 2
+        nx0, nx1 = math.floor((x0 - ox) / mb) - 1, math.ceil((x1 - ox) / mb) + 1
+        ny0, ny1 = math.floor((y0 - oy) / ml) - 1, math.ceil((y1 - oy) / ml) + 1
+        if (nx1 - nx0) * (ny1 - ny0) > 40000:
+            raise ValueError("Flisene er for små for rommet")
+        hele = kapp = 0
+        minste = None
+        stykker = []
+        for j in range(ny0, ny1):
+            sx = (forskyv * mb) if (j % 2) else 0.0
+            for i in range(nx0, nx1 + 1):
+                f = box(ox + sx + i * mb, oy + j * ml, ox + sx + i * mb + b, oy + j * ml + l)
+                if not f.intersects(p):
+                    continue
+                st = f.intersection(p)
+                if st.is_empty or st.area < 1e-6:
+                    continue
+                if st.area >= f.area * 0.999:
+                    hele += 1
+                else:
+                    kapp += 1
+                    bx0, by0, bx1, by1 = st.bounds
+                    m = min(bx1 - bx0 if bx1 - bx0 < b - 1e-4 else 9, by1 - by0 if by1 - by0 < l - 1e-4 else 9)
+                    if m < 9:
+                        minste = m if minste is None else min(minste, m)
+                if med_linjer:
+                    stykker.append(affinity.rotate(st, v, origin=c, use_radians=False))
+        return hele, kapp, minste, stykker
+
+    def fliseplan(self, sp, med_linjer=False):
+        o = self.fliseoppsett(sp)
+        if o is None:
+            return None
+        poly, _z0, _z1 = self._rom_omriss(sp)
+        if poly is None or poly.is_empty:
+            return None
+        hele, kapp, minste, stykker = self._fliser_beregn(poly, o, o["start"], o["forskyv"], med_linjer)
+        grense = min(o["bredde"], o["lengde"]) / 3
+        smal = minste is not None and minste < grense
+        forslag = None
+        if smal:
+            beste = None
+            for st in STARTER:
+                for fs in sorted({o["forskyv"], 0.0, 0.5}):
+                    if st == o["start"] and fs == o["forskyv"]:
+                        continue
+                    h2, k2, m2, _ = self._fliser_beregn(poly, o, st, fs)
+                    if m2 is None or m2 >= grense:
+                        kand = (k2, -(m2 or 9), st, fs)
+                        if beste is None or kand < beste:
+                            beste = kand
+            if beste:
+                forslag = {"start": beste[2], "forskyv": beste[3], "kapp": beste[0]}
+        info = self.rom_info(sp)["rom"]
+        ut = {"id": sp.GlobalId, "rom": f"{info['nummer']} {info['navn']}".strip(), **o, "areal": round(poly.area, 2), "hele": hele, "kappede": kapp,
+              "minsteKapp": round(minste, 3) if minste is not None else None, "smal": smal, "forslag": forslag,
+              "bestilling": math.ceil((hele + kapp) * 1.1)}
+        if med_linjer:
+            ut["_stykker"] = stykker
+        return ut
+
+    def fliseliste(self):
+        return {"rader": [r for r in (self.fliseplan(sp) for sp in self.alle("IfcSpace")) if r]}
+
+    def _fliser_plan(self, etasje):
+        """Flisene som tynne linjer i plan for rommene i etasjen som har fliseplan."""
+        prim = []
+        for sp in self.alle("IfcSpace"):
+            if not uel.get_pset(sp, PSET_FL):
+                continue
+            beh = sp.Decomposes[0].RelatingObject if getattr(sp, "Decomposes", None) else self._beholder(sp)
+            if beh is not None and etasje is not None and beh.id() != etasje.id():
+                continue
+            try:
+                r = self.fliseplan(sp, med_linjer=True)
+            except Exception:
+                continue
+            for st in (r or {}).get("_stykker", []):
+                for g in getattr(st, "geoms", [st]):
+                    if g.geom_type != "Polygon":
+                        continue
+                    k = list(g.exterior.coords)
+                    for a, b_ in zip(k, k[1:]):
+                        prim.append({"t": "linje", "a": a, "b": b_, "lag": "projeksjon", "tynn": True, "el": sp.GlobalId})
+        return prim

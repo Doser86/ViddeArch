@@ -2392,6 +2392,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
         <option value="">–</option><option value="NEW">{t("Ny")}</option><option value="EXISTING">{t("Eksisterende")}</option><option value="DEMOLISH">{t("Rives")}</option><option value="TEMPORARY">{t("Midlertidig")}</option></select></label>
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
+      {e.klasse === "IfcSpace" && <Flisefelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcChimney" && (e as any).skorstein && <Skorsteinfelt id={e.id} d={(e as any).skorstein} kjor={kjor} />}
       {e.klasse === "IfcStair" && (e as any).trapp && <Trappfelt e={e} kjor={kjor} />}
@@ -3871,6 +3872,38 @@ function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd:
     <div className="va-rad">
       <button onClick={async () => { const r = await kjor("settKlaring", { ids: null, side: k.side, topp: k.topp, bunn: k.bunn }); if (r) window.dispatchEvent(new Event("va-last-hele")); }}>{t("Bruk som standard i prosjektet")}</button>
       {k.egen && <button onClick={async () => { const r = await kjor("settKlaring", { ids: [id], fjern: true }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Bruk prosjektets standard")}</button>}</div>
+  </>;
+}
+
+/** Fliseplan på gulvet i rommet: flisemål, fuge, start, vinkel og forbandt – med antall, minste kapp og forslag. */
+function Flisefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [f, settF] = useState<any>(undefined);
+  const [b, settB] = useState(0.6); const [l, settL] = useState(0.6); const [fu, settFu] = useState(0.003);
+  const [st, settSt] = useState("senter"); const [v, settV] = useState(0); const [fs, settFs] = useState(0);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  useEffect(() => { void window.vidde.motor("fliseplan", { id }).then((r: any) => { const x = r?.ok ? r.result : null; settF(x);
+    if (x) { settB(x.bredde); settL(x.lengde); settFu(x.fuge); settSt(x.start); settV(x.vinkel); settFs(x.forskyv); } }); }, [id]);
+  if (f === undefined) return null;
+  const bruk = async (o: Record<string, unknown> = {}) => { const r = await kjor("settFliseplan", { ids: [id], bredde: b, lengde: l, fuge: fu, start: st, vinkel: v, forskyv: fs, ...o });
+    if (r) { const x = r.fliser[0]; settF(x); if (x) { settSt(x.start); settFs(x.forskyv); } window.dispatchEvent(new Event("va-last-hele")); } };
+  return <>
+    <h4>{t("Fliseplan")}</h4>
+    <label><span>{t("Flis")}</span><Lengde verdi={b} steg={10} sett={settB} /><span>×</span><Lengde verdi={l} steg={10} sett={settL} /></label>
+    <label><span>{t("Fuge")}</span><Lengde verdi={fu} steg={1} sett={settFu} /></label>
+    <label><span>{t("Start")}</span><select value={st} onChange={(x) => settSt(x.target.value)}>
+      <option value="senter">{t("Flis midt i rommet")}</option><option value="fuge_senter">{t("Fuge midt i rommet")}</option><option value="hjorne">{t("Hel flis i hjørnet")}</option></select></label>
+    <label><span>{t("Forbandt")}</span><select value={String(fs)} onChange={(x) => settFs(Number(x.target.value))}>
+      <option value="0">{t("Rett (kryssfuge)")}</option><option value="0.5">{t("Halv forskyvning")}</option><option value="0.333">{t("Tredjedels forskyvning")}</option></select></label>
+    <label><span>{t("Vinkel")}</span><input type="number" step={5} value={v} onChange={(x) => settV(Number(x.target.value) || 0)} /><i>°</i></label>
+    <div className="va-rad"><button onClick={() => void bruk()}>{f ? t("Oppdater fliseplan") : t("Legg fliseplan")}</button>
+      {f && <button onClick={async () => { const r = await kjor("settFliseplan", { ids: [id], fjern: true }); if (r) { settF(null); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Fjern")}</button>}</div>
+    {f && <>
+      <div className="va-rad"><small>{t("{0} hele og {1} kappede fliser – bestill {2} med 10 % svinn", f.hele, f.kappede, f.bestilling)}</small></div>
+      {f.minsteKapp != null && <div className="va-rad"><span style={{ color: f.smal ? "#dc2626" : "var(--ok, #16a34a)" }}>{f.smal ? "⚠ " : "✓ "}{t("Minste kapp {0} mm", Math.round(f.minsteKapp * 1000))}</span></div>}
+      {f.smal && f.forslag && <div className="va-rad"><button onClick={() => { settSt(f.forslag.start); settFs(f.forslag.forskyv); void bruk({ start: f.forslag.start, forskyv: f.forslag.forskyv }); }}>
+        {t("Bruk «{0}» – ingen kapp under en tredjedel av flisen", t(f.forslag.start === "senter" ? "Flis midt i rommet" : f.forslag.start === "fuge_senter" ? "Fuge midt i rommet" : "Hel flis i hjørnet"))}</button></div>}
+      {f.smal && !f.forslag && <div className="va-rad"><small>{t("Smale kapp kan ikke unngås med disse flisene – vurder et annet flisemål")}</small></div>}
+    </>}
   </>;
 }
 
