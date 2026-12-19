@@ -900,4 +900,7 @@ assert _ai == [(2.5, 3.5), (7.55, 8.45)], _ai
 from collections import Counter as _C
 _bn = _C(m.Name for r in M._stenderverk_for(M.f.by_guid(_bw))[0].IsDecomposedBy for m in r.RelatedObjects)
 assert _bn["Overligger"] == 2 and _bn["Karmstender"] == 4 and _bn["Losholt"] == 1, _bn
+_bi = M.buet_vegg((2200, 0), (2203, 2), (2206, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198 + 48 installasjon"])[0]["id"]
+_bn2 = _C(m.Name for r in M._stenderverk_for(M.f.by_guid(_bi))[0].IsDecomposedBy for m in r.RelatedObjects)
+assert _bn2["Lekt utvendig"] >= 10 and _bn2["Installasjonslekt"] >= 10, _bn2
 print("Buet stenderverk ok")

@@ -165,7 +165,7 @@ class Stenderverk:
                         aap_.append((round(mi_, 3), round(bb_, 3), round(h_, 3), round(br_, 3)))
                     except Exception:
                         pass
-                return repr(("bue", sorted(aap_), sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
+                return repr(("bue", (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type"), sorted(aap_), sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
                              (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None,
                              np.round(upl.get_local_placement(w.ObjectPlacement)[:3, :], 4).tolist()))
             except Exception:
@@ -204,6 +204,60 @@ class Stenderverk:
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
+
+    def _lekter_flat(self, w, pos, aap, zt, ntopp, b, H, xa0, xb0):
+        """Lektene i veggen i utbrettet x (fra veggstart) og z: [(navn, x0, x1, z0, z1, y-midt, tykkelse)]."""
+        lekter_d = []
+        kled = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type") or ""
+        try:
+            from paneltyper import PANELTYPER
+            retning = (PANELTYPER.get(kled) or {}).get("retning", "liggende")
+        except Exception:
+            retning = "liggende"
+        for side, ly0, ly1, lt in self._lektesjikt_vegg(w):
+            lm_ = (ly0 + ly1) / 2
+            staende = side == "ute" and retning != "staende"
+            navn_l = "Lekt utvendig" if side == "ute" else "Installasjonslekt"
+            if staende:
+                for xm in pos:
+                    zs = [(0.0, zt(xm) + ntopp * b)]
+                    for a0, a1, br, tp, dor in aap:
+                        if a0 - 0.024 < xm < a1 + 0.024:
+                            nz = []
+                            for z0_, z1_ in zs:
+                                if br > z0_:
+                                    nz.append((z0_, min(br, z1_)))
+                                if tp < z1_:
+                                    nz.append((max(tp, z0_), z1_))
+                            zs = nz
+                    for z0_, z1_ in zs:
+                        if z1_ - z0_ > 0.1:
+                            lekter_d.append((navn_l, xm - 0.024, xm + 0.024, z0_, z1_, lm_, lt))
+                for a0, a1, br, tp, dor in aap:
+                    for xm in (a0 - 0.024, a1 + 0.024):
+                        lekter_d.append((navn_l, xm - 0.024, xm + 0.024, br, tp, lm_, lt))
+            else:
+                z = 0.05
+                while z < H - 0.05:
+                    xs_ = [(xa0, xb0)]
+                    for a0, a1, br, tp, dor in aap:
+                        if br - 0.024 < z < tp + 0.024:
+                            nx = []
+                            for x0_, x1_ in xs_:
+                                if a0 > x0_:
+                                    nx.append((x0_, min(a0, x1_)))
+                                if a1 < x1_:
+                                    nx.append((max(a1, x0_), x1_))
+                            xs_ = nx
+                    for x0_, x1_ in xs_:
+                        if x1_ - x0_ > 0.1 and z < zt((x0_ + x1_) / 2) + ntopp * b - 0.03:
+                            lekter_d.append((navn_l, x0_, x1_, z - 0.024, z + 0.024, lm_, lt))
+                    z += 0.6
+                for a0, a1, br, tp, dor in aap:
+                    for zm in ([br - 0.024] if not dor else []) + [tp + 0.024]:
+                        lekter_d.append((navn_l, a0, a1, zm - 0.024, zm + 0.024, lm_, lt))
+
+        return lekter_d
 
     def _bygg_stenderverk_bue(self, w, cc=None):
         """Stenderverk i en buet vegg: stendere radielt langs buen (c/c målt langs stendersenteret) og bunn- og toppsvill
@@ -316,6 +370,25 @@ class Stenderverk:
                 tan = np.array([-math.sin(mid), math.cos(mid), 0.0]) * ret
                 rad = np.array([math.cos(mid), math.sin(mid), 0.0]) * -ret
                 deler.append((navn, predef, pkt(mid, rk, z0), tan, rad, korde, dy, z1 - z0, korde))
+        # lekter i luftespalten og installasjonssjiktet, på sin egen radius
+        for navn, x0, x1, z0, z1, lm_, lt in self._lekter_flat(w, pos, aap, lambda _x: ztopp, ntopp, b, H, 0.0, bl):
+            rl = r0 - ret * lm_
+            if x1 - x0 < 0.1:  # stående lekt
+                ang = vinkel((x0 + x1) / 2)
+                tan = np.array([-math.sin(ang), math.cos(ang), 0.0]) * ret
+                rad = np.array([math.cos(ang), math.sin(ang), 0.0]) * -ret
+                deler.append((navn, "LEKT", pkt(ang, rl, z0), tan, rad, x1 - x0, lt, z1 - z0, z1 - z0))
+                continue
+            gr = [x0] + [q for q in staende if x0 + 0.05 < q < x1 - 0.05] + [x1]
+            for ga, gb in zip(gr, gr[1:]):
+                A_, B_ = vinkel(ga), vinkel(gb)
+                da = abs(B_ - A_)
+                mid = (A_ + B_) / 2
+                korde = 2 * rl * math.sin(da / 2)
+                rk = rl * math.cos(da / 2) + (rl - rl * math.cos(da / 2)) / 2
+                tan = np.array([-math.sin(mid), math.cos(mid), 0.0]) * ret
+                rad = np.array([math.cos(mid), math.sin(mid), 0.0]) * -ret
+                deler.append((navn, "LEKT", pkt(mid, rk, z0), tan, rad, korde, lt, z1 - z0, korde))
 
         def fn_bygg():
             beh = self._beholder(w)
@@ -333,6 +406,19 @@ class Stenderverk:
             barn, lm, ant = [], 0.0, 0
             for navn, predef, sentrum, X, Y, lx, ly, lz, lengde in deler:
                 el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+                if predef == "LEKT":
+                    el.PredefinedType = "MEMBER"
+                    API("geometry.assign_representation", self.f, product=el,
+                        representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(sentrum, X, Y, lx, ly, lz)]))
+                    API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+                    self._sett_materiale(el, "Lekter, impregnert" if navn == "Lekt utvendig" else virke, "wood", (0.72, 0.66, 0.48))
+                    self._qto_lengde(el, round(lengde, 4))
+                    ldim = f"{round(ly * 1000)}×48"
+                    self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {ldim}"})
+                    self._pset(el, "ViddeArch_Kapp", {"Dimensjon": ldim})
+                    barn.append(el)
+                    lm += lengde
+                    continue
                 if predef in GYLDIG:
                     el.PredefinedType = predef
                 else:
@@ -645,55 +731,7 @@ class Stenderverk:
 
         # lekter: utvendig i luftespalten (stående over stenderne for liggende kledning, liggende for stående kledning)
         # og liggende installasjonslekter innvendig; avbrutt i åpninger, med lekter rundt åpningene
-        lekter_d = []  # (navn, x0, x1, z0, z1, ym, dy)
-        kled = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type") or ""
-        try:
-            from paneltyper import PANELTYPER
-            retning = (PANELTYPER.get(kled) or {}).get("retning", "liggende")
-        except Exception:
-            retning = "liggende"
-        for side, ly0, ly1, lt in self._lektesjikt_vegg(w):
-            lm_ = (ly0 + ly1) / 2
-            staende = side == "ute" and retning != "staende"
-            navn_l = "Lekt utvendig" if side == "ute" else "Installasjonslekt"
-            if staende:
-                for xm in pos:
-                    zs = [(0.0, zt(xm) + ntopp * b)]
-                    for a0, a1, br, tp, dor in aap:
-                        if a0 - 0.024 < xm < a1 + 0.024:
-                            nz = []
-                            for z0_, z1_ in zs:
-                                if br > z0_:
-                                    nz.append((z0_, min(br, z1_)))
-                                if tp < z1_:
-                                    nz.append((max(tp, z0_), z1_))
-                            zs = nz
-                    for z0_, z1_ in zs:
-                        if z1_ - z0_ > 0.1:
-                            lekter_d.append((navn_l, xm - 0.024, xm + 0.024, z0_, z1_, lm_, lt))
-                for a0, a1, br, tp, dor in aap:
-                    for xm in (a0 - 0.024, a1 + 0.024):
-                        lekter_d.append((navn_l, xm - 0.024, xm + 0.024, br, tp, lm_, lt))
-            else:
-                z = 0.05
-                while z < H - 0.05:
-                    xs_ = [(xa0, xb0)]
-                    for a0, a1, br, tp, dor in aap:
-                        if br - 0.024 < z < tp + 0.024:
-                            nx = []
-                            for x0_, x1_ in xs_:
-                                if a0 > x0_:
-                                    nx.append((x0_, min(a0, x1_)))
-                                if a1 < x1_:
-                                    nx.append((max(a1, x0_), x1_))
-                            xs_ = nx
-                    for x0_, x1_ in xs_:
-                        if x1_ - x0_ > 0.1 and z < zt((x0_ + x1_) / 2) + ntopp * b - 0.03:
-                            lekter_d.append((navn_l, x0_, x1_, z - 0.024, z + 0.024, lm_, lt))
-                    z += 0.6
-                for a0, a1, br, tp, dor in aap:
-                    for zm in ([br - 0.024] if not dor else []) + [tp + 0.024]:
-                        lekter_d.append((navn_l, a0, a1, zm - 0.024, zm + 0.024, lm_, lt))
+        lekter_d = self._lekter_flat(w, pos, aap, zt, ntopp, b, H, xa0, xb0)
 
         def fn_bygg():
             beh = self._beholder(w)

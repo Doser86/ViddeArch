@@ -353,3 +353,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.187.1) Liggende lekter (installasjonslekter og utvendige lekter for stående kledning) deles også ved elementskjøtene.
 - ✓ (0.188.0) Stenderverk i buede vegger: stendere radielt langs buen (c/c målt på stendersenteret), bunn- og toppsvill i korte rette stykker mellom stenderne. Følger ny radius, kommer med i kappliste, elementtegning (brettet ut langs buen) og montasjeplan.
 - ✓ (0.189.0) Dører og vinduer i buede vegger: åpningen settes rett (tangentielt) der du klikker langs buen og skjærer gjennom hele krumningen, og stenderverket får karm- og dobbeltstendere, overligger, losholt og kortstendere rundt åpningen.
+- ✓ (0.190.0) Lekter i buede vegger: utvendige lekter (stående eller liggende etter kledningen) og installasjonslekter på riktig radius, avbrutt i åpningene med lekter rundt. Dør/vindu i buet vegg kan endres og flyttes langs buen.
