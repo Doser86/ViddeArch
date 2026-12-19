@@ -1050,3 +1050,14 @@ assert any("Sum kr" in a["kolonner"] for a in __import__("kappliste").kappliste_
 M.sett_pris(_dm, None)
 assert M.kappliste()["pris"] is None
 print("Priser ok")
+# trevirket i takopplett (saltak, pulttak, flatt) går ikke inn i hovedtaket
+for _tp in ("saltak", "pulttak", "flatt"):
+    M.ny()
+    _te = M.status()["etasjer"][0]["id"]
+    _tt = M.lag_med_type(lambda: M.tak([(0, 0), (10, 0), (10, 8), (0, 8)], _te, "saltak", 38, 0.35), "tak", "Saltak, takstein, sperretak 223")[0]["id"]
+    _to = M.takopplett((5, 1.0), _tt, fronthoyde=1.4, taktype=_tp)[0]["id"]
+    _ti = {x.GlobalId for a in M._opplettsverk_for(_to) for r in a.IsDecomposedBy for x in r.RelatedObjects}
+    _td = {x.GlobalId for rel in M._opplett_gruppe(_to).IsGroupedBy for x in rel.RelatedObjects}
+    _tk = [k for k in M.kollisjoner("alle", "alle")["kollisjoner"] if (k["a"] in _ti or k["b"] in _ti) and not (k["a"] in _ti | _td and k["b"] in _ti | _td)]
+    assert not _tk, (_tp, [(M.f.by_guid(k["a"]).Name, M.f.by_guid(k["b"]).Name) for k in _tk])
+print("Opplettsverk mot hovedtaket ok")

@@ -86,6 +86,17 @@ class Opplettsverk:
             deler += list(rel.RelatedObjects)
         stykker = []  # (navn, predef, sentrum, X, Y, lx, ly, lz, lengde, dim)
         opp = np.array([0.0, 0.0, 1.0])
+        # hovedtakets normal der opplettet står (til å kappe sperrene mot hovedtaket)
+        hoved_n, hoved_p = None, None
+        try:
+            gd = uel.get_pset(g, "ViddeArch_Takopplett") or {}
+            px_, py_ = map(float, str(gd.get("Punkt")).split(","))
+            fl_ = self._takflate_ved(self.f.by_guid(gd["Tak"]), px_, py_)
+            if fl_:
+                hoved_n = np.asarray(fl_[1], float) / np.linalg.norm(fl_[1])
+                hoved_p = np.asarray(fl_[0], float)
+        except Exception:
+            hoved_n = None
         # retningen inn fra fronten (vannrett), til å regne sperrene fra fronten
         front_pkt, front_inn = None, None
         for el in deler:
@@ -146,8 +157,24 @@ class Opplettsverk:
                     X3, Y3 = E, nz
                     if np.cross(X3, Y3) @ (ax * inn[0] + ay * inn[1]) < 0:
                         X3 = -E
-                    m2 = (a + b) / 2
                     vann = abs(e2 @ vz) < 0.05
+                    # kanter som ikke ligger på hovedtaket: kort inn endene som ellers går ned i hovedtaket
+                    if hoved_n is not None and hoved_p is not None:
+                        def hz(q2):
+                            q3 = V(*q2) + midt
+                            return q3[2] - (hoved_p[2] - (hoved_n[0] * (q3[0] - hoved_p[0]) + hoved_n[1] * (q3[1] - hoved_p[1])) / hoved_n[2])
+                        if hz((a + b) / 2 + inn * B / 2) > 0.1:
+                            def under2(q2):
+                                return min(hz(q2), hz(q2 + inn * B)) < 0.012
+                            for _k in range(200):
+                                if under2(a) and L > 0.3:
+                                    a = a + e2 * 0.02
+                                elif under2(b) and L > 0.3:
+                                    b = b - e2 * 0.02
+                                else:
+                                    break
+                                L = float(np.linalg.norm(b - a))
+                    m2 = (a + b) / 2
                     navn = ("Bunnsvill" if (m2 @ vz) < float((hus @ vz).mean()) else "Toppsvill") if vann else "Skråsvill"
                     stykker.append((navn, "PLATE", V(*m2) + midt, X3, Y3, L, t, B, L, dim))
                 # stendere c/c fra den ene enden, endestendere i begge ender
@@ -204,9 +231,40 @@ class Opplettsverk:
                 u0, u1 = float(us.min()), float(us.max())
                 pos = [u0 + B / 2 + 0.02] + [u0 + k * CC for k in range(1, int((u1 - u0) / CC) + 1) if u0 + 0.3 < u0 + k * CC < u1 - 0.3] + [u1 - B / 2 - 0.02]
                 hdim = min(t, 0.198)
+                # sperrene kappes mot hovedtaket der opplettets tak møter det (oversiden skal ikke gå inn i hovedtaket)
+                kapp = 0.0
+                if hoved_n is not None:
+                    cosd = abs(float(np.asarray(hoved_n, float) @ nz))
+                    vin = math.acos(max(-1.0, min(1.0, cosd)))
+                    if vin > math.radians(3):
+                        kapp = min(0.6, hdim / math.tan(vin))
                 for p in pos:
                     s = _snitt(hull, p, du)
                     if s is None or s[1] - s[0] < 0.2:
+                        continue
+                    bak_forst = np.array([-du[1], du[0]]) @ dv2 > 0
+                    s = (s[0] + kapp, s[1]) if bak_forst else (s[0], s[1] - kapp)
+                    # kort inn bakenden til hele sperra (også hjørnene) ligger over hovedtakets overside
+                    if hoved_n is not None and hoved_p is not None:
+                        dvv = np.array([-du[1], du[0]])
+
+                        def under(sv):
+                            for side in (-B / 2, B / 2):
+                                q3 = V(*(du * (p + side) + dvv * sv))
+                                zt_ = hoved_p[2] - (hoved_n[0] * (q3[0] - hoved_p[0]) + hoved_n[1] * (q3[1] - hoved_p[1])) / hoved_n[2]
+                                if q3[2] < zt_ + 0.012:
+                                    return True
+                            return False
+                        a_, c_ = s
+                        for _k in range(300):
+                            if under(a_) and a_ < c_ - 0.2:
+                                a_ += 0.02
+                            elif under(c_) and c_ > a_ + 0.2:
+                                c_ -= 0.02
+                            else:
+                                break
+                        s = (a_, c_)
+                    if s[1] - s[0] < 0.3:
                         continue
                     L = s[1] - s[0]
                     mid = du * p + np.array([-du[1], du[0]]) * ((s[0] + s[1]) / 2)
