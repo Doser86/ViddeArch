@@ -937,9 +937,11 @@ class Stenderverk:
                                     N_ = np.cross(X, Up)
                                     N_ = N_ / np.linalg.norm(N_)
                                     pts = [(x0, z0), (x1, z0), (x1, zb_), (x0, za_)]
-                                    if xm_ - b / 2 < max(kn, key=lambda k_: topp_x(k_)) < xm_ + b / 2:
-                                        km_ = max(kn, key=lambda k_: topp_x(k_))
-                                        pts = [(x0, z0), (x1, z0), (x1, zb_), (km_, ztopp_side(km_)), (x0, za_)]
+                                    topper_ = [k_ for k_ in kn if x0 + 0.002 < k_ < x1 - 0.002 and topp_x(k_) > max(topp_x(x0), topp_x(x1)) + 0.001]
+                                    if topper_:
+                                        km_ = topper_[0]
+                                        sv_ = abs(topp_x(km_) - topp_x(km_ - 0.02)) / 0.02
+                                        pts = [(x0, z0), (x1, z0), (x1, zb_), (km_, topp_x(km_) - ntopp * b / max(math.cos(math.atan(sv_)), 0.2)), (x0, za_)]
                                     pos_ = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([P_(float(c)) for c in (O + Y * ym - N_ * (dy / 2))]),
                                                                            self.f.createIfcDirection([float(c) for c in N_]), self.f.createIfcDirection([float(c) for c in X]))
                                     pl_ = self.f.createIfcPolyline([self.f.createIfcCartesianPoint([P_(float(px)), P_(float(pz))]) for px, pz in pts + [pts[0]]])

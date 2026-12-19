@@ -411,3 +411,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.0: Kapplista viser kappvinkel (loddsnitt i grader) for skrå deler – sperrer, sløyfer, gradsperrer, overgurter og gavlstiger. Med i dialogen, Excel og CSV.
 - 0.219.1: Stendere opp til skrå toppsvill (gavler) får kappvinkel i kapplista, og lengden måles på den lange siden.
 - 0.219.2: Stendere under skrå toppsvill kappes skrått også i 3D-formen og IFC (ingen glipe under svillen på den høye siden); stenderen ved mønet får spiss topp.
+- 0.219.3: Stenderen ved mønet går nå helt opp til undersiden av toppsvillene (var ca. 14 mm for lav).
