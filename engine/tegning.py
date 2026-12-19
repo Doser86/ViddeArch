@@ -1791,6 +1791,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.brannplan_defs()
+        except Exception:
+            pass
+        try:
             if self.georeferanse().get("satt"):
                 ut += self.utsettingsplan_defs()  # utsettingsplanen vises når prosjektet er knyttet til kartet
         except Exception:
@@ -1970,6 +1974,8 @@ class Tegning:
             return self.tegn_himlingsplan(def_["etasje"])
         if def_["type"] == "utsetting":
             return self.tegn_utsettingsplan()
+        if def_["type"] == "brannplan":
+            return self.tegn_brannplan(def_["etasje"])
         if def_["type"] == "skygge":
             return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":
@@ -2074,7 +2080,7 @@ class Tegning:
                 if p.get("w"):
                     w = float(p["w"])
                 ww = max(float(w) * 2.5, 0.35) if p.get("tykk") else w  # skråstreken på mål er tykkere (ISO 129)
-                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{farge}" stroke-width="{ww}" stroke-linecap="round"{st}/>')
+                ut.append(f'<line x1="{X(p["a"][0]):.3f}" y1="{Y(p["a"][1]):.3f}" x2="{X(p["b"][0]):.3f}" y2="{Y(p["b"][1]):.3f}" stroke="{p.get('farge') or farge}" stroke-width="{ww}" stroke-linecap="round"{st}/>')
             elif p["t"] == "sirkel" and (p.get("linjetype") or p.get("w")) and not p.get("stiplet_bare"):
                 m = self.linjemonster(p.get("linjetype")) if p.get("linjetype") and hasattr(self, "linjemonster") else None
                 st = f' stroke-dasharray="{" ".join(f"{v:g}" for v in m)}"' if m else ""

@@ -2618,6 +2618,8 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Flisefelt id={e.id} kjor={kjor} />}
+      {e.klasse === "IfcSpace" && <Branncellefelt id={e.id} kjor={kjor} />}
+      {/^Ifc(Wall|WallStandardCase|Slab|Door|Window|CurtainWall)$/.test(e.klasse) && <Brannklassefelt id={e.id} klasse={e.klasse} verdi={(e.psets && Object.entries(e.psets).find(([k]) => /Common$/.test(k))?.[1] as any)?.FireRating || ""} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Veggflisefelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Himlingsrasterfelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
@@ -4307,6 +4309,31 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function Branncellefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [d, settD] = useState<any>(null); const [alle, settAlle] = useState<any>(null);
+  const hent = () => { void window.vidde.motor("brannCelleFor", { id }).then((r: any) => settD(r?.ok ? r.result : null)); void window.vidde.motor("brannceller", {}).then((r: any) => settAlle(r?.ok ? r.result : null)); };
+  useEffect(hent, [id]);
+  if (!d || !alle) return null;
+  const sett = async (ny: any) => { const v = { ...d, ...ny }; await kjor("settBranncelle", { ids: [id], celle: v.celle, type: v.type, klasse: v.klasse }); hent(); };
+  return <>
+    <h4>{t("Branncelle")}</h4>
+    <label><span>{t("Celle")}</span><input list={"bc-" + id} defaultValue={d.celle} key={d.celle} placeholder={t("f.eks. BC1")} onBlur={(x) => x.target.value !== d.celle && void sett({ celle: x.target.value })} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} />
+      <datalist id={"bc-" + id}>{alle.celler.map((c: any) => <option key={c.celle} value={c.celle} />)}</datalist></label>
+    {d.celle && <>
+      <label><span>{t("Type")}</span><select value={d.type} onChange={(x) => void sett({ type: x.target.value })}>{alle.typer.map((k: string) => <option key={k} value={k}>{t(k)}</option>)}</select></label>
+      <label><span>{t("Brannmotstand")}</span><select value={d.klasse} onChange={(x) => void sett({ klasse: x.target.value })}><option value="">–</option>{alle.klasser.map((k: string) => <option key={k}>{k}</option>)}</select></label>
+    </>}
+  </>;
+}
+
+function Brannklassefelt({ id, klasse, verdi, kjor }: { id: string; klasse: string; verdi: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [v, settV] = useState(verdi);
+  useEffect(() => settV(verdi), [id, verdi]);
+  const liste = /Door|Window/.test(klasse) ? ["EI2 30-Sa", "EI2 30-CSa", "EI2 60-Sa", "EI2 60-CSa", "EI2 90-CSa", "E 30-Sa", "EI 30", "EI 60"] : ["EI 15", "EI 30", "EI 60", "EI 90", "EI 120", "REI 30", "REI 60", "REI 90", "REI 120"];
+  return <label><span>{t("Brannklasse")}</span><select value={v} onChange={async (x) => { settV(x.target.value); await kjor("settBrannklasse", { ids: [id], klasse: x.target.value }); }}>
+    <option value="">–</option>{[...new Set([...(v && !liste.includes(v) ? [v] : []), ...liste])].map((k) => <option key={k}>{k}</option>)}</select></label>;
+}
+
 function Fasefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const [d, settD] = useState<any>(null);
   const hent = () => void window.vidde.motor("faseFor", { id }).then((r: any) => settD(r?.ok ? r.result : null));

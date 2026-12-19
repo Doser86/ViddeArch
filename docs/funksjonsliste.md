@@ -128,3 +128,5 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Faser | Bygges/rives i fase, filter per tegning, visning og 3D, IFC-status i takt | ✓ |
 | Koordinatsystem og nullpunkt | EUREF89 UTM/NTM og NN2000 i IFC, N/Ø i statuslinjen | ✓ |
 | Utsettingsplan og stikningsdata | Hjørner, søyler og aksekryss i N/Ø, tegning og CSV | ✓ |
+| Brannceller og brannplan | Celler av rom, brannklasse på deler, kontroll av skiller, brannplan per etasje | ✓ |
+| Terreng fra målepunkter | CSV/XYZ/LandXML, kartkoordinater omregnet, flaten gjennom punktene | ✓ |

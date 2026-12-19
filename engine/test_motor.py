@@ -1612,6 +1612,33 @@ _T.terreng_fra_punkter(_tx)
 assert abs(_T.terrenghoyde(10, 20) - 1.0) < 0.05 and abs(_T.terrenghoyde(10, 0)) < 0.05
 print("Terreng fra målepunkter ok")
 
+# brannceller: rom i celler, skillevegg og dør mellom cellene sjekkes, ytterveggene regnes ikke som skiller
+_B = _ML()
+_B.ny()
+_be = _B.etasjer()[0]["id"]
+_bt = {x["navn"]: x["id"] for x in _B.status()["typer"]}
+for _a, _b in [((0, 0), (10, 0)), ((10, 0), (10, 6)), ((10, 6), (0, 6)), ((0, 6), (0, 0))]:
+    _B.vegg(_a, _b, _be, _bt["Yttervegg bindingsverk 198"])
+_bw = _B.vegg((5, 0), (5, 6), _be, _bt["Innervegg 98"])
+_bw = (_bw[0] if isinstance(_bw, tuple) else _bw)["id"]
+_bd = _B.aapning(_bw, 3.0, 0.9, 2.1, 0.0, "dor", _bt["Innerdør 9×21"])[0]["id"]
+_bg = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+_br1 = _bg(_B.rom([(0.2, 0.2), (4.95, 0.2), (4.95, 5.8), (0.2, 5.8)], _be, "Leilighet A"))
+_br2 = _bg(_B.rom([(5.05, 0.2), (9.8, 0.2), (9.8, 5.8), (5.05, 5.8)], _be, "Leilighet B"))
+_B.sett_branncelle([_br1], "BC1", "Boenhet", "EI 60")
+_B.sett_branncelle([_br2], "BC2", "Boenhet", "EI 60")
+_bk = _B.brannkontroll()
+assert [(f["del"], f["ok"]) for f in _bk["funn"]] == [("vegg", False), ("dør", False)], _bk
+_B.sett_brannklasse([_bw], "EI 30")
+assert _B.brannkontroll()["funn"][0]["melding"] == "Lavere enn EI 60"
+_B.sett_brannklasse([_bw], "EI 60")
+_B.sett_brannklasse([_bd], "EI2 30-Sa")
+assert _B.brannkontroll()["feil"] == 0
+assert any(x["type"] == "brannplan" for x in _B.tegninger())
+_bp = _B.tegn({"id": "brann-" + _be, "type": "brannplan", "etasje": _be, "skala": 100})["prim"]
+assert any(p.get("tekst") == "BC1 EI 60" for p in _bp) and any(p.get("farge") == "#dc2626" and p["t"] == "linje" for p in _bp)
+print("Brannceller ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
