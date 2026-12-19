@@ -654,9 +654,18 @@ class Stenderverk:
         if maks and xb0 - xa0 > maks + 0.01:
             start = xa0
             while xb0 - start > maks + 0.01:
-                kand, valgt = start + maks, None
+                valgt = None
+                fri = lambda x_: not any(a0 - 3.5 * b - 1e-6 < x_ < a1 + 3.5 * b + 1e-6 for a0, a1, *_ in aap)
+                # helst i platerytmen (hele 600 mm fra elementkanten, så platene går opp), ellers nærmeste ledige punkt
+                kand = start + math.floor((maks + 1e-6) / 0.6) * 0.6
                 while kand > start + 1.0:
-                    if not any(a0 - 3.5 * b - 1e-6 < kand < a1 + 3.5 * b + 1e-6 for a0, a1, *_ in aap):
+                    if fri(kand):
+                        valgt = kand
+                        break
+                    kand -= 0.6
+                kand = start + maks
+                while valgt is None and kand > start + 1.0:
+                    if fri(kand):
                         valgt = kand
                         break
                     kand -= 0.01
