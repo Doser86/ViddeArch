@@ -196,9 +196,11 @@ class Dokument:
 
     def _renover_prim(self, prim, filt):
         """Tegnestil for renovering: eksisterende i grått, rives stiplet uten fyll, nytt som vanlig.
-        filt: alle | eksisterende (før) | ny (etter, uten det som rives)."""
+        filt: alle | eksisterende (før) | ny (etter, uten det som rives) | fase:<nr>:<filter>."""
         if not filt:
             return prim
+        if str(filt).startswith("fase:") and hasattr(self, "_fase_prim"):
+            return self._fase_prim(prim, str(filt))
         cache = {}
 
         def st(gid):

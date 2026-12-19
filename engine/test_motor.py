@@ -1515,6 +1515,35 @@ except ValueError:
     pass
 print("Flatemaling ok")
 
+# faser: bygges/rives i fase, status i hver fase etter filter, tegnestil i planen og IFC-status i takt
+_P = _ML()
+_P.ny()
+_pe = _P.etasjer()[0]["id"]
+_pt = {x["navn"]: x["id"] for x in _P.status()["typer"]}
+_pw = []
+for _a, _b in [((0, 0), (5, 0)), ((5, 0), (5, 4)), ((5, 4), (0, 4))]:
+    _r = _P.vegg(_a, _b, _pe, _pt["Yttervegg bindingsverk 198"])
+    _pw.append((_r[0] if isinstance(_r, tuple) else _r)["id"])
+assert _P.faser()["faser"] == ["Eksisterende", "Ny"]
+_P.sett_faser(["Eksisterende", "Fase 1", "Fase 2"], 2)
+_P.sett_fase([_pw[0]], 0)
+_P.sett_fase([_pw[1]], 0, 1)
+_P.sett_fase([_pw[2]], 1)
+assert [_P.status_for(_P.f.by_guid(g)) for g in _pw] == ["EXISTING", "DEMOLISH", "NEW"]
+assert [_P.fase_status(1, "vis")["status"].get(g) for g in _pw] == ["EXISTING", "DEMOLISH", "NEW"]
+assert [_P.fase_status(1, "ferdig")["status"].get(g) for g in _pw] == ["EXISTING", None, "NEW"]
+assert [_P.fase_status(2, "vis")["status"].get(g) for g in _pw] == ["EXISTING", None, "EXISTING"]
+assert [_P.fase_status(0, "vis")["status"].get(g) for g in _pw] == ["EXISTING", "EXISTING", None]
+_pp = _P.tegn_plan(_pe, 1.2, False, "fase:1:vis")["prim"]
+assert any(p.get("stiplet") and p.get("el") == _pw[1] for p in _pp)
+assert not any(p.get("el") == _pw[1] for p in _P.tegn_plan(_pe, 1.2, False, "fase:1:ferdig")["prim"])
+try:
+    _P.sett_fase([_pw[0]], 2, 1)
+    raise AssertionError("rives før bygget skal feile")
+except ValueError:
+    pass
+print("Faser ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

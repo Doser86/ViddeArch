@@ -456,3 +456,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.247.0: Visningsmaler – lag, pennsett, målestokk og snitthøyde lagres som mal og brukes på mange visninger; visningene følger malen til de endres selv.
 - 0.248.0: Låste mål og lik avstand (EQ) – segmenter i målekjeder låses til en lengde, eller fordeles likt; delene flyttes langs målet og målene holdes etter senere endringer.
 - 0.249.0: Mal flate – én flate på en del får eget materiale og farge i 3D uten å endre delen; følger delen ved flytting og rotasjon; malt areal i Lister → Malte flater og Excel.
+- 0.250.0: Faser – prosjektet deles i faser i rekkefølge; hver del bygges og rives i en fase; tegninger, lagrede visninger, visningsmaler og 3D velger fase og filter (alt med stil, ferdig, før, bare nytt); IFC-statusen følger med.

@@ -472,6 +472,9 @@ export default function App() {
   aapneMultiRef.current = aapneMulti;
   const valgteIdsA = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
   const [malDlg, settMalDlg] = useState(false);
+  const [faseDlg, settFaseDlg] = useState(false);
+  const [faseInfo, settFaseInfo] = useState<any>(null);
+  const [fase3d, settFase3d] = useState("");
   const brukVisningRef = useRef<(v: any) => Promise<void>>(async () => {});
   const lagreVisningRef = useRef<() => void>(() => {});
   const hevRef = useRef<() => void>(() => {});
@@ -493,6 +496,7 @@ export default function App() {
   const [eksportDialog, settEksportDialog] = useState(false);
   const [larkDlg, settLarkDlg] = useState<string | null>(null);
   const [sjekkDlg, settSjekkDlg] = useState<{ auto: any[]; manuelt: any[]; valg: string[]; rettet?: Record<string, any>; opptatt?: boolean } | null>(null);
+  useEffect(() => { if (status) void motor("faser").then(settFaseInfo).catch(() => {}); }, [status?.antall, status?.kanAngre, status?.sti]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const h = () => { void lastHele(); }; window.addEventListener("va-last-hele", h); return () => window.removeEventListener("va-last-hele", h); }); // eslint-disable-line react-hooks/exhaustive-deps
   const aapneSjekk = async () => { try { settMelding(t("Sjekker modellen …")); const r = await motor("ifcSjekk", {}); settMelding(""); settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } };
   const [konvDlg, settKonvDlg] = useState<{ sti: string; analyse: any; rapport?: any; opptatt?: boolean } | null>(null);
@@ -1523,9 +1527,20 @@ export default function App() {
           const r = await kjor("lagreVisning", { visning: { ...v, skala: n } }); if (r?.visninger) settVisninger(r.visninger);
         } }) })),
         { skille: true, navn: "" },
+        ...visninger.filter((v: any) => v.modus === "plan").map((v: any) => ({ navn: t("Renovering og fase for «{0}»", v.navn), under: [
+          ...([["", "Alt, uten tegnestil"], ["alle", "Alt med tegnestil"], ["eksisterende", "Før (eksisterende og rives)"], ["ny", "Etter (eksisterende og nytt)"]] as const).map(([k, n]) => ({ navn: t(n), haket: (v.renovering || "") === k, gjor: async () => { const r = await kjor("lagreVisning", { visning: { ...v, renovering: k } }); if (r?.visninger) settVisninger(r.visninger); } })),
+          ...((faseInfo?.faser || []) as string[]).flatMap((fn, i) => (["vis", "ferdig", "for", "ny"] as const).map((fl) => ({ navn: `${fn}: ${t(faseInfo.filtre[fl])}`, haket: v.renovering === `fase:${i}:${fl}`,
+            gjor: async () => { const r = await kjor("lagreVisning", { visning: { ...v, renovering: `fase:${i}:${fl}` } }); if (r?.visninger) settVisninger(r.visninger); } }))),
+        ] })),
+        { skille: true, navn: "" },
         ...visninger.map((v: any) => ({ navn: t("Slett «{0}»", v.navn), gjor: async () => { const r = await kjor("slettVisning", { navn: v.navn }); if (r?.visninger) settVisninger(r.visninger); } })),
       ] },
       { navn: t("Visningsmaler …"), av: !status, gjor: () => settMalDlg(true) },
+      { navn: t("Fase i 3D"), av: !status || !faseInfo, under: [
+        { navn: t("Alle deler"), haket: !fase3d, gjor: () => { settFase3d(""); (tf.current as any)?.settModellvisning?.([]); } },
+        ...((faseInfo?.faser || []) as string[]).flatMap((fn, i) => (["ferdig", "vis", "for", "ny"] as const).map((fl) => ({ navn: `${fn}: ${t(faseInfo.filtre[fl])}`, haket: fase3d === `${i}:${fl}`,
+          gjor: async () => { const r = await motor("faseStatus", { fase: i, filter: fl }); settFase3d(`${i}:${fl}`); (tf.current as any)?.settModellvisning?.(r.skjul); } }))),
+      ] },
       { navn: t("Plansymboler"), haket: plan2d, gjor: () => settPlan2d(!plan2d) },
       { navn: t("Skyggediagram på ark …"), av: !status, gjor: () => settSkyggeDlg(true) },
       { navn: t("Mål fra planen i 3D"), haket: maalI3d, gjor: () => { const v = !maalI3d; settMaalI3d(v); try { localStorage.setItem("va-maal3d", v ? "1" : "0"); } catch { /* */ } } },
@@ -1586,6 +1601,7 @@ export default function App() {
       ] },
       { navn: t("Hent attributter fra prosjekt …"), gjor: async () => { const sti = await window.vidde.velgFil([{ name: "ViddeArch / IFC", extensions: ["vidarch", "ifc"] }]); if (sti) settAttrDlg(sti); } },
       { navn: t("Egenskapsbehandler …"), av: !status, gjor: () => settEgbeh(true) },
+      { navn: t("Faser …"), av: !status, gjor: () => settFaseDlg(true) },
       { skille: true, navn: "" },
       { navn: t("Prosjektinnstillinger"), under: [
           { navn: t("Enheter"), under: [
@@ -2342,6 +2358,7 @@ export default function App() {
             ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
+      {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}
       {malDlg && <VisningsmalDialog lukk={() => settMalDlg(false)} endret={(v) => settVisninger(v)} />}
       {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
       {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
@@ -2579,6 +2596,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       </>}
       <label><span>{t("Renovering")}</span><select value={statusAv(e)} onChange={(x) => kjor("settStatus", { ids: [e.id], status: x.target.value })}>
         <option value="">–</option><option value="NEW">{t("Ny")}</option><option value="EXISTING">{t("Eksisterende")}</option><option value="DEMOLISH">{t("Rives")}</option><option value="TEMPORARY">{t("Midlertidig")}</option></select></label>
+      <Fasefelt id={e.id} kjor={kjor} />
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Flisefelt id={e.id} kjor={kjor} />}
@@ -2697,6 +2715,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const dra = useRef<[number, number, number, number] | null>(null);
   const [kanDwg, settKanDwg] = useState(false);
   const [renovering, settRenovering] = useState("");
+  const [faserT, settFaserT] = useState<any>(null);
+  useEffect(() => { void motor("faser").then(settFaserT).catch(() => {}); }, [status?.kanAngre]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sjikt, settSjikt] = useState<"auto" | "alltid" | "aldri">("auto");
   const [konstruksjon, settKonstruksjon] = useState<"hele" | "kjerne">("hele");
   const [markor, settMarkor] = useState("iso");
@@ -2844,7 +2864,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           <label className="va-hake" title={t("Fasader og snitt i farger: flatene får fargen til materialet som vender mot deg (kledning, vinduer, tak), med delenes egne farger. Gjelder hele prosjektet.")}><input type="checkbox" checked={fargeFasade} onChange={async (e) => { const v = e.target.checked; settFargeFasade(v); await kjor("settMarkorer", { farger: v }); settOppfrisk((x: number) => x + 1); }} />{t("Farger")}</label>
           <label className="va-hake" title={t("Automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.")}><input type="checkbox" checked={hoydemaal} onChange={async (e) => { const v = e.target.checked; settHoydemaal(v); await kjor("settMarkorer", { hoydemaal: v }); settOppfrisk((x: number) => x + 1); }} />{t("Høydemål")}</label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
-            <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
+            <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option>
+            {(faserT?.faser || []).map((fn: string, i: number) => <optgroup key={i} label={t("Fase: {0}", fn)}>{(["vis", "ferdig", "for", "ny"] as const).map((fl) => <option key={fl} value={`fase:${i}:${fl}`}>{fn} – {t(faserT.filtre[fl])}</option>)}</optgroup>)}</select></label>
           <span className="va-skille" />
           <button onClick={() => eksporterPdf(false)} disabled={!def}>PDF</button>
           <button onClick={() => eksporterCad("dxf", false)} disabled={!def}>DXF</button>
@@ -4268,6 +4289,38 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function Fasefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [d, settD] = useState<any>(null);
+  const hent = () => void window.vidde.motor("faseFor", { id }).then((r: any) => settD(r?.ok ? r.result : null));
+  useEffect(hent, [id]);
+  if (!d) return null;
+  const sett = async (a: any) => { await kjor("settFase", { ids: [id], ...a }); hent(); };
+  return <>
+    <label><span>{t("Bygges i fase")}</span><select value={d.opprettet} onChange={(x) => void sett({ opprettet: Number(x.target.value), ...(d.revet != null && d.revet < Number(x.target.value) ? { revet: null } : {}) })}>
+      {d.faser.map((f: string, i: number) => <option key={i} value={i}>{f}</option>)}</select></label>
+    <label><span>{t("Rives i fase")}</span><select value={d.revet ?? ""} onChange={(x) => void sett({ revet: x.target.value === "" ? null : Number(x.target.value) })}>
+      <option value="">{t("Rives ikke")}</option>{d.faser.map((f: string, i: number) => i >= d.opprettet ? <option key={i} value={i}>{f}</option> : null)}</select></label>
+  </>;
+}
+
+function FaseDialog({ lukk, kjor, endret }: { lukk: () => void; kjor: (cmd: string, args?: unknown) => Promise<any>; endret: (v: any) => void }) {
+  const [liste, settListe] = useState<string[]>([]); const [aktiv, settAktiv] = useState(0); const [feil, settFeil] = useState("");
+  useEffect(() => { void window.vidde.motor("faser", {}).then((r: any) => { if (r?.ok) { settListe(r.result.faser); settAktiv(r.result.aktiv); } }); }, []);
+  const lagre = async () => { settFeil(""); const r = await kjor("settFaser", { faser: liste, aktiv }); if (r) { endret(r); lukk(); } else settFeil(t("Kunne ikke lagre fasene")); };
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 520 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Faser")}</h3>
+    <p className="va-tom">{t("Fasene i rekkefølge. Hver del bygges i én fase og kan rives i en senere. Nye deler havner i den aktive fasen. Tegninger og visninger velger fase og filter under Renovering.")}</p>
+    {liste.map((f, i) => <div key={i} className="va-rad">
+      <label title={t("Aktiv fase")}><input type="radio" checked={aktiv === i} onChange={() => settAktiv(i)} /></label>
+      <input value={f} onChange={(e) => settListe(liste.map((x, j) => j === i ? e.target.value : x))} style={{ flex: 1 }} />
+      {i === liste.length - 1 && liste.length > 1 && <button onClick={() => { settListe(liste.slice(0, -1)); settAktiv(Math.min(aktiv, liste.length - 2)); }}>{t("Fjern")}</button>}
+    </div>)}
+    <div className="va-rad"><button onClick={() => settListe([...liste, t("Fase {0}", liste.length)])}>{t("Ny fase")}</button></div>
+    {feil && <p style={{ color: "#dc2626" }}>{feil}</p>}
+    <div className="va-rad" style={{ justifyContent: "flex-end" }}><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={() => void lagre()}>{t("Lagre")}</button></div>
+  </div></div>;
+}
+
 function VisningsmalDialog({ lukk, endret }: { lukk: () => void; endret: (v: any[]) => void }) {
   const [maler, settMaler] = useState<any[]>([]); const [vis, settVis] = useState<any[]>([]);
   const [valgtMal, settValgtMal] = useState(""); const [kryss, settKryss] = useState<string[]>([]);

@@ -41,6 +41,8 @@ class Visninger:
         ren = {"navn": navn, "modus": visning["modus"], "etasje": visning.get("etasje"), "synligeLag": visning.get("synligeLag"),
                "pennsett": visning.get("pennsett"), "kamera": visning.get("kamera"), "kutt": visning.get("kutt"),
                "skala": int(visning.get("skala") or 100)}
+        if visning.get("renovering"):
+            ren["renovering"] = str(visning["renovering"])
         if visning.get("mal"):
             ren["mal"] = visning["mal"]
         liste = [v for v in self.visninger()["visninger"] if v.get("navn") != navn] + [ren]
@@ -51,7 +53,7 @@ class Visninger:
         return self._lagre_visninger(liste)
 
     # ---------- visningsmaler: lag, pennsett, målestokk og snitthøyde brukt på mange visninger ----------
-    MAL_FELT = ("synligeLag", "pennsett", "skala", "kutt")
+    MAL_FELT = ("synligeLag", "pennsett", "skala", "kutt", "renovering")
 
     def visningsmaler(self):
         p = self.f.by_type("IfcProject")[0]
@@ -139,5 +141,6 @@ class Visninger:
             except Exception:
                 continue
             ut.append({"id": "visning-" + v["navn"], "type": "plan", "navn": v["navn"], "etasje": v["etasje"], "kutt": float(v.get("kutt") or 1.2),
-                       "lag": v.get("synligeLag"), "skala": int(v.get("skala") or 100), "visning": True})
+                       "lag": v.get("synligeLag"), "skala": int(v.get("skala") or 100), "visning": True,
+                       **({"renovering": v["renovering"]} if v.get("renovering") else {})})
         return ut
