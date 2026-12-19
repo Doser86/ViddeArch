@@ -58,7 +58,7 @@ class Bjelkelag:
         if not a:
             return None
         d = uel.get_pset(a[0], PSET) or {}
-        return {"roter": bool((uel.get_pset(dekke, PSET) or {}).get("Roter")), "cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
+        return {"roter": bool((uel.get_pset(dekke, PSET) or {}).get("Roter")), "cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "kubbinger": d.get("Kubbinger") or 0, "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
 
     def _dekkeflate(self, dekke):
         """(omriss i plan med hull, kote for oversiden) fra 3D-formen."""
@@ -213,6 +213,26 @@ class Bjelkelag:
                 c = Q0 + u * ((h0 + h1) / 2) + opp * o - n_ * (dybde + tyk)
                 xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
                 deler.append(("Veksling", "MEMBER", c, xx, opp, h1 - h0, b, tyk, h1 - h0))
+        # kubbing midt i spennet (tommelfingerregel: spenn over 4 m får én rad, over 6,5 m to rader)
+        # – holder bjelkene rette og fordeler lasten; kubbene forskyves litt annenhver gang så de kan spikres
+        spenn = o1 - o0
+        rader = 0 if spenn <= 4.0 else (1 if spenn <= 6.5 else 2)
+        if rader:
+            from shapely.geometry import Point
+            xs = sorted(set(round(x, 6) for x in pos))
+            xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
+            for r_ in range(1, rader + 1):
+                ob = o0 + spenn * r_ / (rader + 1)
+                for i_, (xa, xb) in enumerate(zip(xs, xs[1:])):
+                    lx_ = (xb - xa) - b
+                    if lx_ < 0.05:
+                        continue
+                    o = ob + (b / 2 if i_ % 2 else -b / 2)
+                    pm = Point((xa + xb) / 2, o)
+                    if not lp.contains(pm) or any(h.buffer(b).contains(pm) for h in hull):
+                        continue
+                    c = Q0 + u * ((xa + xb) / 2) + opp * o - n_ * (dybde + tyk)
+                    deler.append(("Kubbing", "MEMBER", c, xx, opp, lx_, b, tyk, lx_))
         if not deler:
             raise ValueError("Fant ingen plass til bjelker i dekket")
         beh = self._beholder(dekke)
@@ -224,7 +244,7 @@ class Bjelkelag:
             API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
         virke = r.get("virke") or "Konstruksjonsvirke C24"
         dim = f"{round(b * 1000)}×{round(tyk * 1000)}"
-        barn, lm, nb, nv = [], 0.0, 0, 0
+        barn, lm, nb, nv, nk = [], 0.0, 0, 0, 0
         for navn, predef, c, x, y, lx, ly, lz, lengde in deler:
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
             el.PredefinedType = predef
@@ -241,10 +261,11 @@ class Bjelkelag:
             lm += lengde
             nb += navn == "Bjelke"
             nv += navn == "Veksling"
+            nk += navn == "Kubbing"
         API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
-        self._pset(asm, PSET, {"Dekke": dekke.GlobalId, "Cc": cc, "Bjelker": nb, "Vekslinger": nv, "Lopemeter": round(lm, 2), "Dimensjon": dim})
+        self._pset(asm, PSET, {"Dekke": dekke.GlobalId, "Cc": cc, "Bjelker": nb, "Vekslinger": nv, "Kubbinger": nk, "Lopemeter": round(lm, 2), "Dimensjon": dim})
         self._pset(dekke, PSET, {"Signatur": self._bjelke_signatur(dekke)})
-        return berort | {asm.GlobalId, dekke.GlobalId} | {e.GlobalId for e in barn}, {"bjelker": nb, "vekslinger": nv, "lopemeter": round(lm, 2)}
+        return berort | {asm.GlobalId, dekke.GlobalId} | {e.GlobalId for e in barn}, {"bjelker": nb, "vekslinger": nv, "kubbinger": nk, "lopemeter": round(lm, 2)}
 
     def _vegger_paa(self, dekke, pol=None, ztopp=None, under=False):
         """Veggene som står på dekket (eller, med under=True, som dekket hviler på / går over): [(vegg, start, slutt, tykkelse)]."""

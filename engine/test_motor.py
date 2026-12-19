@@ -720,6 +720,14 @@ assert (_V[:, 1].max() - _V[:, 1].min()) > 4.5 and (_V[:, 0].max() - _V[:, 0].mi
 M.hull([(903, 1.5), (904.1, 1.5), (904.1, 4), (903, 4)], M.status()["etasjer"][0]["id"])
 _bd = [x.GlobalId for x in M.f.by_type("IfcSlab") if abs(float(M._mesh(x)[0][:, 0].min()) - 900) < 0.01][0]
 assert M.bjelkelag_data(M.f.by_guid(_bd))["vekslinger"] == 2
+# kubbing midt i spennet (5 m > 4 m): én rad mellom bjelkene, ikke inne i hullet
+_bk = [m for a in M._bjelkelag_for(_bd) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Kubbing"]
+_bdk = M.bjelkelag_data(M.f.by_guid(_bd))
+assert _bdk["kubbinger"] == len(_bk) and 8 <= len(_bk) <= 14, (_bdk, len(_bk))
+for _m in _bk:
+    _V = M._mesh(_m)[0]
+    assert 2.3 < float(_V[:, 1].mean()) < 2.7 and not (903 < float(_V[:, 0].mean()) < 904.1), "kubbing midt i spennet, utenfor hullet"
+print("Kubbing i bjelkelag ok")
 print("Bjelkelag ok")
 _ew = M.vegg((1000, 0), (1006, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
 M.aapning(_ew, 3.0, 1.8, 1.2, 0.9, "vindu")

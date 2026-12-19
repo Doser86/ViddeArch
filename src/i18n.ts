@@ -2383,6 +2383,7 @@ const O: Record<string, [string, string, string]> = {
   "Fjern sperrer": ["Remove rafters", "Sparren entfernen", "Usuń krokwie"],
   "sperrer": ["rafters", "Sparren", "krokwi"],
   "vekslinger": ["trimmers", "Wechsel", "wymianów"],
+  "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "{0} sperrer og {1} vekslinger, {2} lm.": ["{0} rafters and {1} trimmers, {2} lm.", "{0} Sparren und {1} Wechsel, {2} lfm.", "{0} krokwi i {1} wymianów, {2} mb."],
   "Velg taket. Sperrer c/c og vekslinger rundt takvinduer og piper legges inn etter taktypen.": ["Select the roof. Rafters at spacing and trimmers around roof windows and chimneys are added from the roof type.", "Dach wählen. Sparren im Achsabstand und Wechsel um Dachfenster und Schornsteine werden nach dem Dachtyp eingefügt.", "Wybierz dach. Krokwie w rozstawie i wymiany wokół okien dachowych i kominów są dodawane według typu dachu."],
   "Taktypen har ikke noe sjikt med sperrer (velg en taktype med sperrer)": ["The roof type has no rafter layer (choose a roof type with rafters)", "Der Dachtyp hat keine Sparrenschicht (wählen Sie einen Dachtyp mit Sparren)", "Typ dachu nie ma warstwy krokwi (wybierz typ dachu z krokwiami)"],
