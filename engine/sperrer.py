@@ -493,15 +493,9 @@ class Sperrer:
                     if s_.geom_type == "LineString" and s_.length > 0.2:
                         xa, xb = sorted((s_.coords[0][0], s_.coords[-1][0]))
                         # lange lekter skjøtes over en sløyfe/sperre (høyst 5,7 m per stykke), forskjøvet annenhver rad
-                        biter, x0_ = [], xa
-                        while xb - x0_ > 5.7:
-                            grense = x0_ + 5.7 - (scc if rad % 2 else 0.0)
-                            kand = [q for q in xs if x0_ + 1.0 < q <= grense]
-                            if not kand:
-                                break
-                            biter.append((x0_, kand[-1]))
-                            x0_ = kand[-1]
-                        biter.append((x0_, xb))
+                        from stenderverk import skjotepunkter
+                        gr_ = skjotepunkter(xa, xb, xs, forsk=scc if rad % 2 else 0.0)
+                        biter = list(zip(gr_, gr_[1:]))
                         for xa2, xb2 in biter:
                             c = Q0 + u * ((xa2 + xb2) / 2) + opp * o - n_ * (dybde + tl)
                             deler.append(("Lekt", c, xx, opp, xb2 - xa2, LEKT[1], tl, xb2 - xa2))

@@ -412,3 +412,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.1: Stendere opp til skrå toppsvill (gavler) får kappvinkel i kapplista, og lengden måles på den lange siden.
 - 0.219.2: Stendere under skrå toppsvill kappes skrått også i 3D-formen og IFC (ingen glipe under svillen på den høye siden); stenderen ved mønet får spiss topp.
 - 0.219.3: Stenderen ved mønet går nå helt opp til undersiden av toppsvillene (var ca. 14 mm for lav).
+- 0.219.4: Skjøting i handelslengder gir omtrent like lange biter (f.eks. 6 m svill → 3 + 3 m, ikke 5,45 + 0,29 m), og skjøtene i annenhver rad og mellom bunn- og toppsvill er forskjøvet langs hele delen.

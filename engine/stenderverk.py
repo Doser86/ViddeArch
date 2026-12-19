@@ -27,6 +27,36 @@ KLARING = 0.01
 SPIKERSLAG = 0.098  # høyde på kubbing for innfesting (48×98 liggende mellom stenderne)  # råhullet er 10 mm større enn karmen på hver side og over (til kiler og fuging)
 
 
+
+def skjotepunkter(a, b, kand, maks=5.7, forsk=0.0, minst=1.0):
+    """Skjøter for en del fra a til b som er lengre enn maks: punkter blant kand (stender- eller sløyfesentre), så
+    hver bit er høyst maks og bitene blir omtrent like lange (ingen korte stumper). forsk flytter alle skjøtene
+    (forskjøvne skjøter mellom rader). Gir [a, s1, s2, …, b]."""
+    import math as _m
+    if b - a <= maks:
+        return [a, b]
+    n = int(_m.ceil((b - a) / maks))
+    gr, x = [a], a
+    for i in range(1, n):
+        mal = a + (b - a) * i / n - forsk
+        rest_n = n - i
+        ok = [q for q in kand if x + minst <= q <= x + maks and b - q <= maks * rest_n + 1e-6]
+        if not ok:
+            ok = [q for q in kand if x + minst <= q <= x + maks]
+        if not ok:
+            break
+        x = min(ok, key=lambda q: abs(q - mal))
+        gr.append(x)
+    if b - gr[-1] > maks + 1e-6:
+        # fant ikke nok punkter: fyll på grådig
+        while b - gr[-1] > maks:
+            ok = [q for q in kand if gr[-1] + minst <= q <= gr[-1] + maks]
+            if not ok:
+                break
+            gr.append(ok[-1])
+    gr.append(b)
+    return gr
+
 class Stenderverk:
     def _akse_c(self, w):
         """Veggaksen, husket mens stenderverket oppdateres (mange vegger slås opp mange ganger)."""
@@ -298,16 +328,7 @@ class Stenderverk:
         for d_ in lekter_d:
             navn_l, x0_, x1_, z0_, z1_, lm_, lt = d_
             if x1_ - x0_ > 5.7 and (z1_ - z0_) < 0.1:
-                gr, a_ = [x0_], x0_
-                forsk = 0.6 if rad % 2 else 0.0
-                while x1_ - a_ > 5.7:
-                    kand = [q for q in pos if a_ + 1.0 < q <= a_ + 5.7 - forsk]
-                    if not kand:
-                        break
-                    a_ = kand[-1]
-                    gr.append(a_)
-                    forsk = 0.0
-                gr.append(x1_)
+                gr = skjotepunkter(x0_, x1_, pos, forsk=0.6 if rad % 2 else 0.0)
                 ut_ += [(navn_l, p_, q_, z0_, z1_, lm_, lt) for p_, q_ in zip(gr, gr[1:])]
                 rad += 1
             else:
@@ -856,16 +877,7 @@ class Stenderverk:
         for d_ in deler:
             n_, pd_, x0_, x1_, z0_, z1_ = d_
             if n_ in ("Bunnsvill", "Toppsvill") and x1_ - x0_ > 5.7:
-                forsk = cc if n_ == "Toppsvill" else 0.0
-                gr, a_ = [x0_], x0_
-                while x1_ - a_ > 5.7:
-                    kand = [q for q in stc if a_ + 1.0 < q <= a_ + 5.7 - forsk]
-                    if not kand:
-                        break
-                    a_ = kand[-1]
-                    gr.append(a_)
-                    forsk = 0.0
-                gr.append(x1_)
+                gr = skjotepunkter(x0_, x1_, stc, forsk=cc if n_ == "Toppsvill" else 0.0)
                 ny += [(n_, pd_, p_, q_, z0_, z1_) for p_, q_ in zip(gr, gr[1:])]
             else:
                 ny.append(d_)
@@ -876,15 +888,7 @@ class Stenderverk:
             if xb - xa <= 5.7:
                 ny_s.append((xa, za, xb, zb, k))
                 continue
-            gr, a_, forsk = [xa], xa, cc
-            while xb - a_ > 5.7:
-                kand = [q for q in stc if a_ + 1.0 < q <= a_ + 5.7 - forsk]
-                if not kand:
-                    break
-                a_ = kand[-1]
-                gr.append(a_)
-                forsk = 0.0
-            gr.append(xb)
+            gr = skjotepunkter(xa, xb, stc, forsk=cc)
             zf = lambda x_: za + (zb - za) * (x_ - xa) / (xb - xa)  # noqa: E731
             ny_s += [(p_, zf(p_), q_, zf(q_), k) for p_, q_ in zip(gr, gr[1:])]
         skraa_svill[:] = ny_s
