@@ -1469,6 +1469,28 @@ except ValueError:
     pass
 print("Armering ok")
 
+# byggegrop: terrenget graves ut under bygget med arbeidsrom og skråning, volumet følger masseberegningen
+_G = _ML()
+_G.ny()
+_ge = _G.etasjer()[0]["id"]
+_gt = {x["navn"]: x["id"] for x in _G.status()["typer"]}
+for _a, _b in [((0, 0), (10, 0)), ((10, 0), (10, 8)), ((10, 8), (0, 8)), ((0, 8), (0, 0))]:
+    _G.vegg(_a, _b, _ge, _gt["Yttervegg bindingsverk 198"])
+try:
+    _G.byggegrop(None, -2.0)
+    raise AssertionError("byggegrop uten terreng skal feile")
+except ValueError:
+    pass
+_G.terreng([(-20, -20), (30, -20), (30, 30), (-20, 30)], [(-20, -20, 0), (30, -20, 0), (30, 30, 0), (-20, 30, 0)])
+_gr = _G.byggegrop(None, -2.0, 0.5, 1.0)[0]
+_gf = 2 / 3 * (99 + 195 + (99 * 195) ** 0.5)
+assert abs(_gr["volum"] - _gf) / _gf < 0.03, _gr
+assert abs(_G.terrenghoyde(5, 4) + 2) < 0.01 and abs(_G.terrenghoyde(11.5, 4) + 1) < 0.1 and abs(_G.terrenghoyde(14, 4)) < 0.05
+assert any(r["art"] == "byggegrop" for r in _G.masseberegning()["rader"])
+_G.fjern_byggegrop()
+assert _G.byggegrop_data() is None and abs(_G.terrenghoyde(5, 4)) < 0.01
+print("Byggegrop ok")
+
 # interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
 _I = _ML()
 _I.ny()

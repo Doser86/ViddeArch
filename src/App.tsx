@@ -199,6 +199,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "masseberegning", navn: "Masseberegning", ikon: "M3 17l6-6 4 4 8-8 M3 21h18", handling: "masseberegning" },
     { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" },
     { id: "fallanalyse", navn: "Fall og overvann", ikon: "M4 6l8 12 8-12 M12 18v3", handling: "fallanalyse" },
+    { id: "byggegrop", navn: "Byggegrop", ikon: "M2 8h4l4 8h4l4-8h4 M10 16h4", handling: "byggegrop" },
     { id: "mua", navn: "Uteoppholdsareal (MUA)", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M9 20v-5h6v5", handling: "mua" },
     { id: "utemobler", navn: "Utemøbler og lek", ikon: "M3 13h18 M5 13v6 M19 13v6 M6 9h12", base: "objekt", param: { objekt: "Piknikbord med benker" } }] },
   { id: "uu", navn: "Universell utforming", poster: [{ id: "snusirkel", navn: "Snusirkel", ikon: IK.snu, base: "sone", param: { soneType: "snusirkel" } },
@@ -233,7 +234,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "Terreng", poster: ["terreng", "terrengpunkt", "terrengflate"] },
     { navn: "Landskap", poster: ["vegetasjon", "kantstein", "stottemur", "gjerde", "utemobler"] },
     { navn: "Tomt", poster: ["grense", "nabobygg", "vei"] },
-    { navn: "Analyse", poster: ["masseberegning", "fallanalyse", "mua", "landskapsliste"] }] },
+    { navn: "Analyse", poster: ["byggegrop", "masseberegning", "fallanalyse", "mua", "landskapsliste"] }] },
   { id: "mer", navn: "Merknader", grupper: [
     { navn: "Mål", poster: ["maal", "automaal", "vinkelmaal", "radiusmaal", "kote"] },
     { navn: "Detalj", poster: ["linje", "bue", "sirkel", "spline", "skravur", "sky", "bilde"] },
@@ -532,7 +533,7 @@ export default function App() {
         await kjor("kantbord", { id: tak, forkant: h === "forkantbord" ? true : !!kb.forkant, vindski: h === "vindski" ? true : !!kb.vindski }); settMelding(t("{0} er lagt på. Bredde og tykkelse endres i egenskapene til taket.", t(p.navn))); }
       else if (h === "snofanger") { if (!trengTak()) return; const r = await kjor("snofangere", { id: tak }); if (r) settMelding(t("Snøfangere langs takfoten: {0} m, {1} konsoller.", String(r.lengde).replace(".", ","), r.konsoller)); }
       else if (h === "stigetrinn") { if (!trengTak()) return; const r = await kjor("stigetrinn", { id: tak }); if (r) settMelding(t("{0} stigetrinn opp til pipa{1}.", r.trinn, r.plattform ? t(" med plattform") : "")); }
-      else if (h === "masseberegning" || h === "landskapsliste" || h === "mua" || h === "fallanalyse") { settLarkDlg(h); return; }
+      else if (h === "masseberegning" || h === "landskapsliste" || h === "mua" || h === "fallanalyse" || h === "byggegrop") { settLarkDlg(h); return; }
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
@@ -4227,6 +4228,28 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function ByggegropFane() {
+  const [d, settD] = useState<any>(undefined);
+  const [bk, settBk] = useState(-0.3); const [ar, settAr] = useState(0.5); const [sk, settSk] = useState(1.0);
+  const [feil, settFeil] = useState("");
+  const n = (x: number) => String(x).replace(".", ",");
+  const hent = () => void window.vidde.motor("byggegropData", {}).then((r: any) => { const v = r?.ok ? r.result : null; settD(v); if (v) { settBk(v.bunnkote); settAr(v.arbeidsrom); settSk(v.skraning); } });
+  useEffect(hent, []);
+  if (d === undefined) return null;
+  const lag = async () => { settFeil(""); const r = await window.vidde.motor("byggegrop", { bunnkote: bk, arbeidsrom: ar, skraning: sk });
+    if (!r?.ok) { settFeil(String(r?.error || t("Kunne ikke lage byggegropen"))); return; } window.dispatchEvent(new Event("va-last-hele")); hent(); };
+  return <>
+    <p className="va-tom">{t("Terrenget graves ut under bygget med flat bunn, arbeidsrom rundt og skråninger opp til terrenget. Skråningen er horisontal lengde per meter høyde (1 = 1:1). Geoteknikeren bestemmer skråningene.")}</p>
+    <div className="va-rad"><label>{t("Bunnkote")} <input type="number" step={0.05} value={bk} style={{ width: 80 }} onChange={(x) => settBk(Number(x.target.value))} /> m</label>
+      <label>{t("Arbeidsrom")} <input type="number" step={0.1} value={ar} style={{ width: 70 }} onChange={(x) => settAr(Number(x.target.value))} /> m</label>
+      <label>{t("Skråning 1:")} <input type="number" step={0.1} value={sk} style={{ width: 70 }} onChange={(x) => settSk(Number(x.target.value))} /></label></div>
+    <div className="va-rad"><button className="hoved" onClick={() => void lag()}>{d ? t("Oppdater byggegropen") : t("Lag byggegrop under bygget")}</button>
+      {d && <button onClick={async () => { await window.vidde.motor("fjernByggegrop", {}); window.dispatchEvent(new Event("va-last-hele")); hent(); }}>{t("Fjern")}</button>}</div>
+    {feil && <p style={{ color: "#dc2626" }}>{t(feil)}</p>}
+    {d && <p>{t("Uttak {0} m³ (faste masser) · bunn {1} m² · åpning i terrenget {2} m²", n(d.volum), n(d.areal), n(d.toppareal))}</p>}
+  </>;
+}
+
 function FallFane() {
   const [a, settA] = useState<any>(null);
   const [minfall, settMinfall] = useState(2); const [bredde, settBredde] = useState(3);
@@ -4286,7 +4309,9 @@ function Larkdialog({ fane: start, lukk }: { fane: string; lukk: () => void }) {
     <div className="va-rad"><button className={fane === "masseberegning" ? "hoved" : ""} onClick={() => settFane("masseberegning")}>{t("Masseberegning")}</button>
       <button className={fane === "landskapsliste" ? "hoved" : ""} onClick={() => settFane("landskapsliste")}>{t("Beplantning og mengder")}</button>
       <button className={fane === "mua" ? "hoved" : ""} onClick={() => settFane("mua")}>{t("Uteoppholdsareal (MUA)")}</button>
-      <button className={fane === "fallanalyse" ? "hoved" : ""} onClick={() => settFane("fallanalyse")}>{t("Fall og overvann")}</button></div>
+      <button className={fane === "fallanalyse" ? "hoved" : ""} onClick={() => settFane("fallanalyse")}>{t("Fall og overvann")}</button>
+      <button className={fane === "byggegrop" ? "hoved" : ""} onClick={() => settFane("byggegrop")}>{t("Byggegrop")}</button></div>
+    {fane === "byggegrop" && <ByggegropFane />}
     {fane === "mua" && <MuaFane vis={vis} />}
     {fane === "fallanalyse" && <FallFane />}
     {fane === "masseberegning" && m && <>

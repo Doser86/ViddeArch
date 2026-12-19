@@ -243,6 +243,10 @@ class Landskap:
                     skj += -dz * r * r
             rader.append({"id": el.GlobalId, "navn": el.Name, "art": d.get("Art"), "areal": round(poly.area, 2), "planert": round(zp, 3),
                           "skjaering": round(skj, 1), "fylling": round(fyl, 1), "utenTerreng": uten > 0})
+        bg = self.byggegrop_data() if hasattr(self, "byggegrop_data") else None
+        if bg and bg.get("volum"):
+            rader.append({"id": None, "navn": "Byggegrop", "art": "byggegrop", "areal": bg["areal"], "planert": round(bg["bunnkote"], 3),
+                          "skjaering": bg["volum"], "fylling": 0.0, "utenTerreng": False})
         return {"rader": rader, "skjaering": round(sum(r["skjaering"] for r in rader), 1), "fylling": round(sum(r["fylling"] for r in rader), 1),
                 "netto": round(sum(r["fylling"] - r["skjaering"] for r in rader), 1)}
 

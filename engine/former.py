@@ -300,6 +300,9 @@ class Former:
                     alle.append((x, y, hoyde(x, y)))
                 y += steg
             x += steg
+        # byggegrop: punkter langs bunnen og skråningene, og terrenget senkes ned til gropen der den ligger lavere
+        if hasattr(self, "_byggegrop_juster"):
+            alle = self._byggegrop_juster(alle, hoyde, poly)
         tri = delaunay_triangles(MultiPoint([(a, b) for a, b, _ in alle]))
         indeks = {(round(a, 6), round(b, 6)): i for i, (a, b, _) in enumerate(alle)}
         topp = []
