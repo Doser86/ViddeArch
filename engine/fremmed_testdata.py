@@ -40,7 +40,7 @@ def lag(sti, schema="IFC2X3"):
         mtx=np.eye(4); mtx[:3,0]=[d[0],d[1],0]; mtx[:3,1]=[-d[1],d[0],0]; mtx[:3,3]=[a[0],a[1],0]
         api("geometry.edit_object_placement", f, product=w, matrix=mtx)
         if brep:
-            # trekantet nett (som Revit/SketchUp-eksport ofte gir)
+            # trekantet nett (som eksport fra andre programmer ofte gir)
             V=[(0,-T/2,0),(L,-T/2,0),(L,T/2,0),(0,T/2,0),(0,-T/2,h),(L,-T/2,h),(L,T/2,h),(0,T/2,h)]
             F=[(0,1,2),(0,2,3),(4,6,5),(4,7,6),(0,4,5),(0,5,1),(1,5,6),(1,6,2),(2,6,7),(2,7,3),(3,7,4),(3,4,0)]
             pts=[f.createIfcCartesianPoint(v) for v in V]

@@ -209,6 +209,50 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
   { id: "annet", navn: "Annet", poster: ["objekt", { id: "hjelpelinje", navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6", base: "hjelpelinje", tips: "Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket." }, "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
 ];
+/** Arbeidsoppsett «Bånd og egenskapspanel»: faner med store knapper øverst, egenskaper og prosjektkart til venstre. */
+type Bandknapp = string | { id: string; navn: string; ikon: string; gjor: string };
+const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandknapp[] }[] }[] = [
+  { id: "ark", navn: "Arkitektur", grupper: [
+    { navn: "Bygg", poster: ["vegg", "dor", "vindu", "objekt", "soyle", "tak", "himling", "dekke", "glassfasade"] },
+    { navn: "Sirkulasjon", poster: ["trapp", "rekkverk", "rampe"] },
+    { navn: "Modell", poster: ["morph", "skall"] },
+    { navn: "Rom og areal", poster: ["rom", "sonegrense"] },
+    { navn: "Åpning", poster: ["utsparing", "hull", "sjakt", "takvindu", "hjornevindu"] },
+    { navn: "Tak og fasade", poster: ["takopplett", "vindski", "forkantbord", "kassebord", "takrenner", "paneltype"] },
+    { navn: "Referanse", poster: ["akse", "hjelpelinje"] }] },
+  { id: "kon", navn: "Konstruksjon", grupper: [
+    { navn: "Konstruksjon", poster: ["bjelke", "soyle", "dekke", "balkong", "pipe", "carport"] },
+    { navn: "Trevirke", poster: ["stenderverk", "bjelkelag", "mellombjelker", "sperrer", "takstoler", "lekter"] }] },
+  { id: "sys", navn: "Systemer", grupper: [
+    { navn: "Elektro", poster: ["elektro", "lampe", "kabel"] },
+    { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "ventil", "aggregat", "fall"] }] },
+  { id: "int", navn: "Interiør", grupper: [
+    { navn: "Innredning", poster: ["kjokken", "garderobe", "bad", "mobler", "sanitaer", "lamper", "gulvdekke"] },
+    { navn: "Universell utforming", poster: ["snusirkel", "snurektangel", "wcplass", "uudor", "uuterskel", "uurampe", "uusoner"] }] },
+  { id: "tomt", navn: "Tomt og landskap", grupper: [
+    { navn: "Terreng", poster: ["terreng", "terrengpunkt", "terrengflate"] },
+    { navn: "Landskap", poster: ["vegetasjon", "kantstein", "stottemur", "gjerde", "utemobler"] },
+    { navn: "Tomt", poster: ["grense", "nabobygg", "vei"] },
+    { navn: "Analyse", poster: ["masseberegning", "fallanalyse", "mua", "landskapsliste"] }] },
+  { id: "mer", navn: "Merknader", grupper: [
+    { navn: "Mål", poster: ["maal", "automaal", "vinkelmaal", "radiusmaal", "kote"] },
+    { navn: "Detalj", poster: ["linje", "bue", "sirkel", "spline", "skravur", "sky", "bilde"] },
+    { navn: "Tekst og merker", poster: ["tekst", "etikett", "hotspot", "nordpil"] }] },
+  { id: "vis", navn: "Visning", grupper: [
+    { navn: "Opprett", poster: ["snitt", "fasade", "innvendig", "detalj", "maal3d"] },
+    { navn: "Vinduer", poster: [{ id: "_plan", navn: "Plan", ikon: "M4 4h16v16H4z", gjor: "plan" }, { id: "_3d", navn: "3D-vindu", ikon: "M12 3l8 4.5v9L12 21l-8-4.5v-9z", gjor: "3d" },
+      { id: "_tegn", navn: "Tegninger", ikon: "M5 3h11l3 3v15H5z M8 9h8 M8 13h8", gjor: "tegning" }, { id: "_lister", navn: "Lister", ikon: "M4 6h16 M4 12h16 M4 18h16", gjor: "lister" },
+      { id: "_kontroll", navn: "Kontroll", ikon: "M5 12l4 4 10-10", gjor: "kontroll" }, { id: "_render", navn: "Render", ikon: "M12 3v2 M12 19v2 M4 12H2 M22 12h-2 M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10z", gjor: "render" }] }] },
+  { id: "endre", navn: "Endre", grupper: [
+    { navn: "Endre", poster: ["flytt", "kopier", "roter", "speil", "del", "forleng", "trim"] },
+    { navn: "Egenskaper", poster: ["pipette", "sproyte"] },
+    { navn: "Mer", poster: [{ id: "_hev", navn: "Hev …", ikon: "M12 20V4 M6 10l6-6 6 6", gjor: "hev" }, { id: "_storr", navn: "Endre størrelse …", ikon: "M4 20L20 4 M14 4h6v6 M10 20H4v-6", gjor: "storrelse" },
+      { id: "_multi", navn: "Multipliser …", ikon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z", gjor: "multi" }, { id: "_slett", navn: "Slett", ikon: "M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13", gjor: "slett" }] }] },
+];
+/** Hurtigtaster med to bokstaver i båndoppsettet: bokstavene skrives etter hverandre. */
+const TOBOKSTAV: Record<string, string> = { WA: "vegg", DR: "dor", WN: "vindu", CL: "soyle", BM: "bjelke", RM: "rom", CM: "objekt", DI: "maal", TX: "tekst", EL: "kote",
+  GR: "akse", RP: "hjelpelinje", LI: "linje", DL: "linje", TG: "etikett", MV: "flytt", CO: "kopier", CC: "kopier", RO: "roter", MM: "speil", TR: "forleng", SL: "del",
+  MA: "pipette", DE: "!slett", AR: "!multi", ZA: "!tilpass", ZE: "!tilpass", ZF: "!tilpass", VV: "!modellvisning", SE: "snitt", EV: "fasade" };
 const VERKTOYKAT = [{ id: "bygg", navn: "Bygningsdeler" }, { id: "aapning", navn: "Åpninger og objekter" }, { id: "rom", navn: "Rom og tomt" }, { id: "tekn", navn: "Tekniske fag" }, { id: "dok", navn: "Dokumentasjon" }, { id: "red", navn: "Rediger" }];
 function kategoriAv(v: { id: string; gruppe: number }) {
   if (v.gruppe === 1) return ROM_OG_TOMT.has(v.id) ? "rom" : AAPNINGER.has(v.id) ? "aapning" : "bygg";
@@ -316,6 +360,13 @@ export default function App() {
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
   // «Mer»: Design og Dokumentasjon åpne, tilleggsgruppene foldet sammen til de åpnes
+  const [oppsett, settOppsettS] = useState<"verktoykasse" | "band">(() => { try { return (localStorage.getItem("va.ui.oppsett") as any) || "verktoykasse"; } catch { return "verktoykasse"; } });
+  const [oppsettValgt, settOppsettValgt] = useState(() => { try { return !!localStorage.getItem("va.ui.oppsett"); } catch { return true; } });
+  const settOppsett = (o: "verktoykasse" | "band") => { settOppsettS(o); settOppsettValgt(true); try { localStorage.setItem("va.ui.oppsett", o); } catch { /* ok */ } };
+  const oppsettRef = useRef(oppsett); oppsettRef.current = oppsett;
+  const toBokstav = useRef({ tegn: "", tid: 0 });
+  const [bandFane, settBandFane] = useState("ark");
+  const bandForrige = useRef("ark");
   const [paletter, settPaletter] = useState<Record<string, boolean>>(() => { try { return { verktoy: true, info: true, navigator: true, egenskaper: true, ...JSON.parse(localStorage.getItem("va.ui.paletter") || "{}") }; } catch { return { verktoy: true, info: true, navigator: true, egenskaper: true }; } });
   const vekslPalett = (k: string, v?: boolean) => settPaletter((p) => { const n = { ...p, [k]: v ?? !p[k] }; try { localStorage.setItem("va.ui.paletter", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [lukkedeKat, settLukkedeKat] = useState<string[]>(() => { try { const v = localStorage.getItem("va.ui.lukkedeKat2"); return v ? JSON.parse(v) : ["byggdeler", "trevirke", "takfasade", "interior", "lark", "uu", "tekn", "annet"]; } catch { return []; } });
@@ -447,6 +498,18 @@ export default function App() {
   const [aktivVariant, settAktivVariant] = useState<string | null>(null);
   useEffect(() => { if (aktivVariant) { const p = PALETT.flatMap((k) => k.poster).find((x) => typeof x !== "string" && x.id === aktivVariant) as any; if (!p || p.base !== verktoy) settAktivVariant(null); } }, [verktoy]);
   /** Klikk på en post i verktøykassa: verktøy, verktøy med forhåndsvalg, eller en handling på det som er valgt. */
+  useEffect(() => { if (oppsett !== "band") return;
+    if (valgt.length && bandFane !== "endre") { bandForrige.current = bandFane; settBandFane("endre"); }
+    else if (!valgt.length && bandFane === "endre") settBandFane(bandForrige.current === "endre" ? "ark" : bandForrige.current); }, [valgt.length, oppsett]);
+  const postAv = (id: string): Palettpost | null => { for (const k of PALETT) for (const p of k.poster) { if ((typeof p === "string" ? p : p.id) === id) return p; } return VERKTOY.some((v) => v.id === id) ? id : null; };
+  const bandHandling = (h: string) => {
+    const ids = tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : [];
+    if (h === "plan" || h === "3d" || h === "tegning" || h === "lister" || h === "kontroll" || h === "render") { settModus(h as any); return; }
+    if (h === "hev") hevRef.current(); else if (h === "storrelse") endreStorrelseRef.current();
+    else if (h === "multi") { if (ids.length) aapneMulti(ids); } else if (h === "slett") kommando("slett");
+    else if (h === "tilpass") tf.current?.tilpass(); else if (h === "modellvisning") settMvoDialog(true);
+  };
+  const bandRef = useRef<{ postAv: typeof postAv; bandHandling: typeof bandHandling; brukPalett: (p: Palettpost) => void }>({ postAv, bandHandling, brukPalett: () => {} });
   const brukPalett = async (p: Palettpost) => {
     if (typeof p === "string") { settAktivVariant(null); if (p === "maal3d") settModus("3d"); else if (modus !== "plan" && modus !== "3d") settModus("plan"); settVerktoy(p as Verktoy); return; }
     if (p.base) {
@@ -1194,6 +1257,18 @@ export default function App() {
       if (mod || e.altKey) return;
       if ((e.key === "Delete" || (e.key === "Backspace" && tf.current?.verktoy === "velg")) && tf.current?.valgt.size && !tf.current?.holderHjorne()) { e.preventDefault(); kommandoRef.current("slett"); return; }
       if (tf.current && tf.current.verktoy !== "velg" && /^[0-9,]$/.test(e.key)) return; // lengde skrives inn
+      if (oppsettRef.current === "band") {
+        if (!/^[a-z]$/.test(k)) return;
+        const naa = Date.now(); const b = toBokstav.current;
+        const kode = (b.tid && naa - b.tid < 1500 ? b.tegn : "") + k.toUpperCase();
+        if (kode.length === 2) {
+          toBokstav.current = { tegn: "", tid: 0 }; settBuffer("");
+          const m = TOBOKSTAV[kode]; if (!m) return;
+          if (m.startsWith("!")) bandRef.current.bandHandling(m.slice(1));
+          else { const p = bandRef.current.postAv(m); if (p) bandRef.current.brukPalett(p); }
+        } else { toBokstav.current = { tegn: kode, tid: naa }; }
+        return;
+      }
       const v = VERKTOY.find((x) => x.tast.toLowerCase() === k); if (v) { settVerktoy(v.id); }
     };
     window.addEventListener("keydown", tast);
@@ -1297,6 +1372,7 @@ export default function App() {
     for (const v of VERKTOY) if (!ut.some((k) => k.navn === t(v.navn))) ut.push({ navn: t(v.navn), sti: t("Verktøy"), tast: v.tast || undefined, gjor: () => { settModus(v.id === "maal3d" ? "3d" : "plan"); settVerktoy(v.id); } });
     return ut;
   };
+  bandRef.current = { postAv, bandHandling, brukPalett: (p) => void brukPalett(p) };
   brukVisningRef.current = async (v: any) => {
           if (v.etasje) settEtasjeId(v.etasje);
           if (typeof v.kutt === "number") settKuttHoyde(v.kutt);
@@ -1509,6 +1585,11 @@ export default function App() {
       { navn: t("Innstillinger for verktøyet …"), tast: "Ctrl+T", gjor: () => { if (tf.current?.valgt.size) settElInnst(true); else settInnstillinger(true); } },
     ] },
     { navn: t("Vindu"), punkter: [
+      { navn: t("Arbeidsoppsett"), under: [
+        { navn: t("Verktøykasse og infoboks"), haket: oppsett === "verktoykasse", gjor: () => settOppsett("verktoykasse") },
+        { navn: t("Bånd og egenskapspanel"), haket: oppsett === "band", gjor: () => settOppsett("band") },
+      ] },
+      { skille: true, navn: "" },
       { navn: t("Paletter"), under: [
         { navn: t("Verktøykasse"), haket: paletter.verktoy, gjor: () => vekslPalett("verktoy") },
         { navn: t("Infoboks"), haket: paletter.info, gjor: () => vekslPalett("info") },
@@ -1587,7 +1668,7 @@ export default function App() {
   };
 
   return (
-    <div className="va" style={paletter.info ? undefined : { gridTemplateRows: "40px 30px 0px 1fr 34px 28px" }}>
+    <div className={"va" + (oppsett === "band" ? " va-bandoppsett" : "")} style={{ gridTemplateRows: `40px 30px ${oppsett === "band" ? "104px " : ""}${paletter.info ? "48px" : "0px"} 1fr 34px 28px` }}>
       <header className="va-topp">
         <div className="va-merke"><img src="./icon.png" alt="" /><span>ViddeArch</span></div>
         <Menylinje menyer={menyer} />
@@ -1612,6 +1693,19 @@ export default function App() {
         <button className="va-ikonknapp" onClick={() => kommando("tema")} title={mork ? t("Lyst tema") : t("Mørkt tema")}><Ikon d={mork ? "M12 4V2 M12 22v-2 M4 12H2 M22 12h-2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5 M12 8a4 4 0 1 0 .01 0" : "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"} /></button>
       </header>
       <Faner faner={faner} aktiv={aktivFane} velg={apneFane} lukk={lukkFane} />
+      {oppsett === "band" && <div className="va-band">
+        <div className="va-band-faner">{BAND.map((f) => <button key={f.id} className={(bandFane === f.id ? "på" : "") + (f.id === "endre" ? " va-band-kontekst" : "")} onClick={() => { settBandFane(f.id); bandForrige.current = f.id; }}>{t(f.navn)}</button>)}</div>
+        <div className="va-band-innhold">{(BAND.find((f) => f.id === bandFane) || BAND[0]).grupper.map((g) => <div key={g.navn} className="va-band-gruppe">
+          <div className="va-band-knapper">{g.poster.map((b) => {
+            if (typeof b !== "string" && "gjor" in b) return <button key={b.id} onClick={() => bandHandling(b.gjor)} title={t(b.navn)}><Ikon d={b.ikon} /><span>{t(b.navn)}</span></button>;
+            const p = postAv(b as string); if (!p) return null;
+            const i = typeof p === "string" ? vInfo(p) : { ...p, tast: "" };
+            const aktivt = typeof p === "string" ? verktoy === p && !aktivVariant : (p.base ? verktoy === p.base && aktivVariant === p.id : false);
+            const kode = Object.entries(TOBOKSTAV).find(([, v]) => v === (typeof p === "string" ? p : p.id))?.[0];
+            return <button key={i.id} className={aktivt ? "på" : ""} onClick={() => void brukPalett(p)} title={`${t(i.navn)}${kode ? ` (${kode})` : ""}${(i as any).tips ? " – " + t((i as any).tips) : ""}`}><Ikon d={i.ikon} /><span>{t(i.navn)}</span></button>;
+          })}</div>
+          <div className="va-band-gruppenavn">{t(g.navn)}</div></div>)}</div>
+      </div>}
       {kontekstArk && <Kontekstmeny x={kontekstArk.x} y={kontekstArk.y} lukk={() => settKontekstArk(null)} punkter={[
         { navn: t("Gi nytt navn …"), gjor: () => { const a = kontekstArk; settSporsmal({ tittel: t("Gi nytt navn"), tekst: t("Navnet på arbeidsarket."), verdi: a.navn, ok: (v) => kjor("endreArbeidsark", { id: a.id, navn: v }) }); } },
         { navn: t("Slett arbeidsark"), gjor: async () => {
@@ -1941,9 +2035,10 @@ export default function App() {
         {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}
       </div>
 
-      <div className="va-midt" style={{ ["--va-verktoy-b" as any]: (paletter.verktoy ? verktoyB : 0) + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
-        {paletter.verktoy && <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={280} />}
-        {modus !== "kontroll" && modus !== "render" && (paletter.navigator || paletter.egenskaper) && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
+      <div className="va-midt" style={{ ...(oppsett === "band" ? { gridTemplateColumns: (paletter.navigator || paletter.egenskaper) && modus !== "kontroll" && modus !== "render" ? "var(--va-side-b, 300px) 1fr 0px" : "0px 1fr 0px" } : {}), ["--va-verktoy-b" as any]: (paletter.verktoy ? verktoyB : 0) + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
+        {oppsett !== "band" && paletter.verktoy && <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={280} />}
+        {oppsett === "band" && modus !== "kontroll" && modus !== "render" && (paletter.navigator || paletter.egenskaper) && <DraKant side="venstre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
+        {oppsett !== "band" && modus !== "kontroll" && modus !== "render" && (paletter.navigator || paletter.egenskaper) && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
         <nav className={"va-verktoy" + (verktoyStil === "liste" ? " liste" : verktoyB >= 140 ? " to-kolonner" : "")} style={paletter.verktoy ? undefined : { width: 0, minWidth: 0, padding: 0, border: "none", overflow: "hidden", visibility: "hidden" }}>
           <button className="va-elementknapp" onClick={() => settElementDlg(true)} title={t("Alle elementer: se, bruk, rediger, lag nye og egne grupper")}><Ikon d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z" /><span>{t("Elementer")}</span></button>
           {PALETT.map((kat) => {
@@ -2217,6 +2312,14 @@ export default function App() {
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
       {kappDialog && <Kapplistedialog motor={motor} lukk={() => settKappDialog(false)} melding={settMelding} />}
       {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
+      {!oppsettValgt && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 720 }}>
+        <h3>{t("Velg arbeidsoppsett")}</h3>
+        <p className="va-tom">{t("Velg oppsettet du kjenner deg best igjen i. Du kan bytte når som helst under Vindu → Arbeidsoppsett.")}</p>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          {([["verktoykasse", "Verktøykasse og infoboks", "Verktøykassen til venstre, infoboks med verktøyets innstillinger øverst og navigator med egenskaper til høyre. Hurtigtaster med Ctrl (Ctrl+D dra, Ctrl+E roter …)."],
+            ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
+            <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
+        </div></div></div>}
       {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
       {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
         <h3>{t("IFC-sjekk og reparasjon")}</h3>

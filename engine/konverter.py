@@ -1,4 +1,4 @@
-# ViddeArch – konvertering av IFC fra andre programmer (Revit, Tekla, SketchUp-eksport …) til et rent IFC4-
+# ViddeArch – konvertering av IFC fra andre programmer til et rent IFC4-
 # prosjekt med redigerbare ViddeArch-elementer: vegger, dekker, dører og vinduer bygges på nytt med sjikt og typer
 # (så stenderverk, mengder og kappliste virker), resten kopieres med form, navn og egenskaper. Kilden endres ikke.
 # Bare egen kode (IfcOpenShell brukes som i resten av programmet).

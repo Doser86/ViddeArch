@@ -658,7 +658,7 @@ class DwgLeser:
         sig = self.data[:6].decode("ascii", "replace")
         if sig not in VERSJONER:
             if sig.startswith("AC10"):
-                raise DwgFeil("DWG-versjonen er for gammel (før AutoCAD 2000). Lagre fila som DWG 2000 eller nyere, eller som DXF.")
+                raise DwgFeil("DWG-versjonen er for gammel (eldre enn DWG 2000). Lagre fila som DWG 2000 eller nyere, eller som DXF.")
             raise DwgFeil("Fila er ikke en DWG-fil")
         self.ver = VERSJONER[sig]
         self.vedlikehold = self.data[0x0B]

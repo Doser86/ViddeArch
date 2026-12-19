@@ -5,7 +5,7 @@ import math
 
 
 def _tekst_dxf(s):
-    """R12 er ikke Unicode: tegn over ASCII skrives som \\U+XXXX, som AutoCAD og andre leser."""
+    """R12 er ikke Unicode: tegn over ASCII skrives som \\U+XXXX, slik DXF-lesere forstår."""
     s = str(s).replace("\n", " ")
     return "".join(c if 32 <= ord(c) < 127 else f"\\U+{ord(c):04X}" for c in s)
 
