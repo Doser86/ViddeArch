@@ -2393,6 +2393,8 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {vegg && <label className="va-hake"><span></span><input type="checkbox" checked={!!e.psets?.ViddeArch_Topp?.TilEtasjenOver} onChange={(x) => kjor("toppkobling", { ids: [e.id], kobling: x.target.checked })} />{t("Topp følger etasjen over")}</label>}
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Flisefelt id={e.id} kjor={kjor} />}
+      {e.klasse === "IfcSpace" && <Veggflisefelt id={e.id} kjor={kjor} />}
+      {e.klasse === "IfcSpace" && <Himlingsrasterfelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcRoof" && (e as any).tak && <Takfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcChimney" && (e as any).skorstein && <Skorsteinfelt id={e.id} d={(e as any).skorstein} kjor={kjor} />}
       {e.klasse === "IfcStair" && (e as any).trapp && <Trappfelt e={e} kjor={kjor} />}
@@ -2638,7 +2640,7 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           <label title={t("Som ArchiCAD: forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
           <label title={t("Som ArchiCADs delvis visning av konstruksjon: «Bare kjerne» viser bare stendere, isolasjon, betong og mur – uten gips, kledning og membraner")}>{t("Konstruksjon")}<select value={konstruksjon} onChange={(e) => settKonstruksjon(e.target.value as any)}>
-            <option value="hele">{t("Hele")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
+            <option value="hele">{t("Hele fliser")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
           <label title={t("Hvordan snittlinjer vises i planene: ISO 128 (strek-prikk-linje med tykke ender og piler), bare endene med piler, eller sirkel med bokstav (som ArchiCAD). Gjelder hele prosjektet.")}>{t("Snittmarkør")}<select value={markor} onChange={async (e) => { const v = e.target.value; settMarkor(v); await kjor("settMarkorer", { snitt: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
           <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer (som ArchiCAD), eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
@@ -3872,6 +3874,52 @@ function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd:
     <div className="va-rad">
       <button onClick={async () => { const r = await kjor("settKlaring", { ids: null, side: k.side, topp: k.topp, bunn: k.bunn }); if (r) window.dispatchEvent(new Event("va-last-hele")); }}>{t("Bruk som standard i prosjektet")}</button>
       {k.egen && <button onClick={async () => { const r = await kjor("settKlaring", { ids: [id], fjern: true }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Bruk prosjektets standard")}</button>}</div>
+  </>;
+}
+
+/** Veggfliser i rommet (våtrom): flisemål, fuge, flisehøyde og start – antall per vegg minus dører og vinduer. */
+function Veggflisefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [f, settF] = useState<any>(undefined);
+  const [b, settB] = useState(0.3); const [l, settL] = useState(0.6); const [fu, settFu] = useState(0.002);
+  const [hel, settHel] = useState(true); const [h, settH] = useState(2.4); const [st, settSt] = useState("hjorne");
+  useEffect(() => { void window.vidde.motor("veggfliser", { id }).then((r: any) => { const x = r?.ok ? r.result : null; settF(x);
+    if (x) { settB(x.bredde); settL(x.lengde); settFu(x.fuge); settHel(x.hoyde == null); if (x.hoyde != null) settH(x.hoyde); settSt(x.start); } }); }, [id]);
+  if (f === undefined) return null;
+  const bruk = async () => { const r = await kjor("settVeggfliser", { ids: [id], bredde: b, lengde: l, fuge: fu, hoyde: hel ? null : h, start: st }); if (r) settF(r.veggfliser[0]); };
+  return <>
+    <h4>{t("Veggfliser")}</h4>
+    <label><span>{t("Flis")}</span><Lengde verdi={b} steg={10} sett={settB} /><span>×</span><Lengde verdi={l} steg={10} sett={settL} /></label>
+    <label><span>{t("Fuge")}</span><Lengde verdi={fu} steg={1} sett={settFu} /></label>
+    <label><span>{t("Flisehøyde")}</span><label className="va-avkryss"><input type="checkbox" checked={hel} onChange={(x) => settHel(x.target.checked)} />{t("Til himlingen")}</label>
+      {!hel && <Lengde verdi={h} steg={50} sett={settH} />}</label>
+    <label><span>{t("Start")}</span><select value={st} onChange={(x) => settSt(x.target.value)}>
+      <option value="hjorne">{t("Hel flis fra gulvet i hjørnet")}</option><option value="fuge_senter">{t("Fuge midt på veggen")}</option><option value="senter">{t("Flis midt på veggen")}</option></select></label>
+    <div className="va-rad"><button onClick={() => void bruk()}>{f ? t("Oppdater veggfliser") : t("Legg veggfliser")}</button>
+      {f && <button onClick={async () => { const r = await kjor("settVeggfliser", { ids: [id], fjern: true }); if (r) settF(null); }}>{t("Fjern")}</button>}</div>
+    {f && <>
+      <table className="va-tabell"><thead><tr><th>{t("Vegg")}</th><th>{t("Areal")}</th><th>{t("Hele fliser")}</th><th>{t("Kappede fliser")}</th><th>{t("Minste kapp")}</th></tr></thead>
+        <tbody>{f.vegger.map((v: any) => <tr key={v.vegg}><td>{v.vegg}</td><td>{String(v.areal).replace(".", ",")} m²</td><td>{v.hele}</td><td>{v.kappede}</td><td>{v.minsteKapp != null ? Math.round(v.minsteKapp * 1000) + " mm" : ""}</td></tr>)}</tbody></table>
+      <div className="va-rad"><small>{t("{0} hele og {1} kappede fliser – bestill {2} med 10 % svinn", f.hele, f.kappede, f.bestilling)}</small></div>
+      {f.smal && <div className="va-rad"><span style={{ color: "#dc2626" }}>⚠ {t("Minste kapp {0} mm", Math.round(f.minsteKapp * 1000))} – {t("prøv en annen start")}</span></div>}
+    </>}
+  </>;
+}
+
+/** Raster for himlingsplater i rommet: tas fra himlingstypen, eller settes her. */
+function Himlingsrasterfelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [r, settR] = useState<any>(undefined);
+  const [b, settB] = useState(0.6); const [l, settL] = useState(0.6); const [st, settSt] = useState("fuge_senter");
+  const hent = () => void window.vidde.motor("himlingsraster", { id }).then((x: any) => { const v = x?.ok ? x.result : null; settR(v); if (v) { settB(v.bredde); settL(v.lengde); settSt(v.start); } });
+  useEffect(hent, [id]);
+  if (r === undefined) return null;
+  return <>
+    <h4 title={t("Vises i himlingsplanen. Uten eget raster brukes målene i himlingstypen, for eksempel «Himlingsplater 600 × 600».")}>{t("Himlingsraster")}</h4>
+    <label><span>{t("Plate")}</span><Lengde verdi={b} steg={50} sett={settB} /><span>×</span><Lengde verdi={l} steg={50} sett={settL} /></label>
+    <label><span>{t("Start")}</span><select value={st} onChange={(x) => settSt(x.target.value)}>
+      <option value="fuge_senter">{t("Fuge midt i rommet")}</option><option value="senter">{t("Flis midt i rommet")}</option><option value="hjorne">{t("Hel flis i hjørnet")}</option></select></label>
+    <div className="va-rad"><button onClick={async () => { const x = await kjor("settHimlingsraster", { ids: [id], bredde: b, lengde: l, start: st }); if (x) hent(); }}>{r?.egen ? t("Oppdater raster") : t("Bruk eget raster")}</button>
+      {r?.egen && <button onClick={async () => { const x = await kjor("settHimlingsraster", { ids: [id], fjern: true }); if (x) hent(); }}>{t("Bruk himlingstypen")}</button>}</div>
+    {!r && <div className="va-rad"><small>{t("Ingen raster – himlingen er ikke av plater")}</small></div>}
   </>;
 }
 

@@ -1460,3 +1460,16 @@ _I.sett_himlingsraster([_rid], 1.2, 0.6, "hjorne")
 assert _I.himlingsraster(_I.f.by_guid(_rid))["egen"]
 print("Himlingsplan ok")
 
+# veggfliser: per vegg minus døren, bestilling med svinn, og samleliste for Lister
+_vw = [_I.vegg(a, b, _ie, _ity["Innervegg 98"], None, "midt")[0]["id"] for a, b in [((20, 0), (22.4, 0)), ((22.4, 0), (22.4, 2)), ((22.4, 2), (20, 2)), ((20, 2), (20, 0))]]
+_I.aapning(_vw[0], 0.8, 0.8, 2.1, 0, "dor")
+_vr = _I.rom([(20, 0), (22.4, 0), (22.4, 2), (20, 2)], _ie, "Bad", "103")[0]["id"]
+_vf = _I.sett_veggfliser([_vr], 0.3, 0.6, 0.002, None, "hjorne")["veggfliser"][0]
+assert [v["vegg"] for v in _vf["vegger"]] == ["A", "B", "C", "D"], _vf
+assert abs(_vf["areal"] - (2 * (2.4 + 2.0) * _vf["flisehoyde"] - 0.8 * 2.1)) < 0.05, _vf
+assert _vf["bestilling"] >= _vf["hele"] + _vf["kappede"]
+_vf2 = _I.sett_veggfliser([_vr], 0.3, 0.6, 0.002, 2.1, "hjorne")["veggfliser"][0]
+assert _vf2["flisehoyde"] == 2.1 and _vf2["areal"] < _vf["areal"]
+assert any(r["id"] == _vr and r["vegg"] for r in _I.fliser_og_himling()["fliser"])
+print("Veggfliser ok")
+

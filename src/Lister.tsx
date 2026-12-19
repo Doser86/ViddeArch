@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
+type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "fliser" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -26,6 +26,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [ffe, settFfe] = useState<any>(null);
   const [rs, settRs] = useState<any>(null);
   const [lk, settLk] = useState<any>(null);
+  const [fh, settFh] = useState<any>(null);
   const [valgte, settValgte] = useState<string[]>([]);
   const [etasje, settEtasje] = useState("");
   const [netto, settNetto] = useState(true);
@@ -43,6 +44,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       settDv(a); settRom(b); settMg(c); settEl(d); settVvs(e); settEn(f); settOf(g); settAr(h);
       const [i, j, k] = await Promise.all([motor("mobelliste"), motor("romskjema"), motor("landskapsliste")]);
       settFfe(i); settRs(j); settLk(k);
+      settFh(await motor("fliserOgHimling"));
     } catch (e) { settMelding(String((e as Error).message)); }
     settLaster(false);
   }, [motor]);
@@ -84,6 +86,12 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     if (rs) ark.push({ navn: t("Farger og romkrav"), kolonner: [t("Nummer"), t("Navn"), t("Etasje"), t("Gulv"), t("Vegg"), t("Himling"), t("List"), t("Bruk av rommet"), t("Belysning (lux)"), t("Lydkrav"), t("Temperatur"), t("Merknad"), t("Møbler")],
       rader: filt(rs.rader).map((r: any) => [r.nummer, r.navn, r.etasje, ...["gulv", "vegg", "himling", "list"].map((f) => [r.overflater[f] ? t(r.overflater[f]) : "", r.farger[f].kode].filter(Boolean).join(" – ")),
         r.krav.bruk, r.krav.lux, r.krav.lyd, r.krav.temperatur, r.krav.merknad, r.mobler.map((m: any) => `${m.antall} × ${t(m.navn)}`).join(", ")]) });
+    if (fh) {
+      ark.push({ navn: t("Fliser"), kolonner: [t("Rom"), t("Gulvfliser"), t("Hele fliser"), t("Kappede fliser"), t("Bestilling"), t("Veggfliser"), t("Areal") + " m²", t("Hele fliser"), t("Kappede fliser"), t("Bestilling")], tall: [2, 3, 4, 6, 7, 8, 9],
+        rader: fh.fliser.map((r: any) => [r.rom, r.gulv ? `${mm(r.gulv.bredde)} × ${mm(r.gulv.lengde)}` : "", r.gulv?.hele, r.gulv?.kappede, r.gulv?.bestilling, r.vegg ? `${mm(r.vegg.bredde)} × ${mm(r.vegg.lengde)}` : "", r.vegg?.areal, r.vegg?.hele, r.vegg?.kappede, r.vegg?.bestilling]) });
+      ark.push({ navn: t("Himling"), kolonner: [t("Rom"), t("Himling"), t("Himlingshøyde") + " mm", t("Areal") + " m²", t("Himlingsraster"), t("Plater")], tall: [2, 3],
+        rader: fh.himling.map((r: any) => [r.rom, r.himling ? t(r.himling) : "", Math.round(r.hoyde * 1000), r.areal, r.raster ? `${mm(r.raster.bredde)} × ${mm(r.raster.lengde)}` : "", r.plater ? r.plater.hele + r.plater.kappede : null]) });
+    }
     if (lk) {
       ark.push({ navn: t("Beplantning"), kolonner: [t("Art"), t("Antall"), t("Lengde") + " m"], tall: [1, 2], rader: lk.planter.map((r: any) => [t(r.navn), r.antall, r.lengde]) });
       ark.push({ navn: t("Landskap"), kolonner: [t("Del"), t("Antall"), t("Lengde") + " m", t("Areal") + " m²"], tall: [1, 2, 3],
@@ -140,7 +148,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["fliser", "Fliser og himling"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -217,6 +225,16 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
               onBlur={(e) => { if (e.target.value !== r.krav[k]) void kjor("settRomkrav", { ids: [r.id], verdier: { [k]: e.target.value } }); }} /></td>)}
           </tr>)}</tbody></table>)}
         {fane === "farger" && rs && !!rs.rader.length && <p className="va-tom">{t("Fargekoden er fri tekst fra fargekartet du bruker. Visningsfargen brukes på gulvbelegg og himling når de lages fra overflatene.")}</p>}
+        {fane === "fliser" && fh && <>
+          <table className="va-tabell"><thead><tr><th>{t("Rom")}</th><th>{t("Gulvfliser")}</th><th className="tall">{t("Hele fliser")}</th><th className="tall">{t("Kappede fliser")}</th><th className="tall">{t("Bestilling")}</th>
+            <th>{t("Veggfliser")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Hele fliser")}</th><th className="tall">{t("Kappede fliser")}</th><th className="tall">{t("Bestilling")}</th></tr></thead>
+            <tbody>{(fh.fliser as any[]).map((r) => <tr key={r.id} onClick={() => visDel(r.id)}><td>{r.rom}</td>
+              <td>{r.gulv ? `${mm(r.gulv.bredde)} × ${mm(r.gulv.lengde)}` : ""}</td><td className="tall">{r.gulv?.hele ?? ""}</td><td className="tall">{r.gulv?.kappede ?? ""}</td><td className="tall">{r.gulv?.bestilling ?? ""}</td>
+              <td>{r.vegg ? `${mm(r.vegg.bredde)} × ${mm(r.vegg.lengde)}` : ""}</td><td className="tall">{r.vegg ? n1(r.vegg.areal, 1) : ""}</td><td className="tall">{r.vegg?.hele ?? ""}</td><td className="tall">{r.vegg?.kappede ?? ""}</td><td className="tall">{r.vegg?.bestilling ?? ""}</td></tr>)}</tbody></table>
+          <table className="va-tabell"><thead><tr><th>{t("Rom")}</th><th>{t("Himling")}</th><th className="tall">{t("Himlingshøyde")}</th><th className="tall">{t("Areal")} m²</th><th>{t("Himlingsraster")}</th><th className="tall">{t("Plater")}</th></tr></thead>
+            <tbody>{(fh.himling as any[]).map((r) => <tr key={r.id} onClick={() => visDel(r.id)}><td>{r.rom}</td><td>{r.himling ? t(r.himling) : ""}</td><td className="tall">{mm(r.hoyde)}</td><td className="tall">{n1(r.areal, 1)}</td>
+              <td>{r.raster ? `${mm(r.raster.bredde)} × ${mm(r.raster.lengde)}` : ""}</td><td className="tall">{r.plater ? `${r.plater.hele} + ${r.plater.kappede}` : ""}</td></tr>)}</tbody></table>
+        </>}
         {fane === "landskap" && lk && <>
           <table className="va-tabell"><thead><tr><th>{t("Art")}</th><th className="tall">{t("Antall")}</th><th className="tall">{t("Lengde")} m</th></tr></thead>
             <tbody>{(lk.planter as any[]).map((r) => <tr key={r.art}><td>{t(r.navn)}</td><td className="tall">{r.antall || ""}</td><td className="tall">{r.lengde ? n1(r.lengde, 1) : ""}</td></tr>)}</tbody></table>

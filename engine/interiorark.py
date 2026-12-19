@@ -15,6 +15,7 @@ PSET_P = "ViddeArch_Produkt"
 PSET_F = "ViddeArch_Farger"
 PSET_K = "ViddeArch_Romkrav"
 PSET_FL = "ViddeArch_Fliser"
+PSET_VF = "ViddeArch_Veggfliser"
 STARTER = ("senter", "fuge_senter", "hjorne")
 PRODUKTFELT = {"produsent": "Produsent", "produkt": "Produkt", "artikkelnr": "Artikkelnr", "farge": "Farge", "leverandor": "Leverandor",
                "pris": "Pris", "lenke": "Lenke", "merknad": "Merknad"}
@@ -353,3 +354,111 @@ class Interiorark:
                     for a, b_ in zip(k, k[1:]):
                         prim.append({"t": "linje", "a": a, "b": b_, "lag": "projeksjon", "tynn": True, "el": sp.GlobalId})
         return prim
+
+    # ---------- veggfliser ----------
+    def veggflise_oppsett(self, sp):
+        d = uel.get_pset(sp, PSET_VF) or {}
+        if not d.get("Bredde"):
+            return None
+        return {"bredde": float(d["Bredde"]), "lengde": float(d.get("Lengde") or d["Bredde"]), "fuge": float(d.get("Fuge") or 0.002),
+                "hoyde": float(d["Hoyde"]) if d.get("Hoyde") not in (None, "") else None, "start": d.get("Start") or "hjorne", "vinkel": 0.0}
+
+    def sett_veggfliser(self, ids, bredde=None, lengde=None, fuge=0.002, hoyde=None, start="hjorne", fjern=False):
+        """Veggfliser i rommet: flisemål (bredde vannrett, lengde loddrett), fuge, flisehøyde (None = til himlingen)
+        og start (hjorne = hel flis fra gulvet i hjørnet, fuge_senter = fuge midt på veggen)."""
+        if not fjern:
+            b, l = float(bredde or 0), float(lengde or bredde or 0)
+            if not (0.02 <= b <= 3 and 0.02 <= l <= 3):
+                raise ValueError("Flisemålene må være mellom 20 og 3000 mm")
+            if not (0 <= float(fuge) <= 0.03):
+                raise ValueError("Fugen må være mellom 0 og 30 mm")
+            if hoyde is not None and not (0.1 <= float(hoyde) <= 10):
+                raise ValueError("Flisehøyden må være mellom 0,1 og 10 m")
+            if start not in STARTER:
+                raise ValueError("Ukjent startpunkt")
+        rom = [self.f.by_guid(g) for g in ids or []]
+
+        def fn():
+            for sp in rom:
+                d = uel.get_pset(sp, PSET_VF, should_inherit=False)
+                if fjern:
+                    if d:
+                        API("pset.remove_pset", self.f, product=sp, pset=self.f.by_id(d["id"]))
+                    continue
+                self._pset(sp, PSET_VF, {"Bredde": b, "Lengde": l, "Fuge": float(fuge), "Hoyde": float(hoyde) if hoyde is not None else None, "Start": start})
+            return {"antall": len(rom)}, set()
+        self.kjor(fn)
+        return {"veggfliser": [self.veggfliser(sp) for sp in rom if not fjern]}
+
+    def _aapninger_langs(self, a, b, kote, H):
+        """Dører og vinduer i veggen langs kanten a→b: [(s0, s1, z0, z1)] i veggens koordinater (s fra a, z fra gulvet)."""
+        import numpy as np
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        L = float(np.linalg.norm(b - a))
+        u = (b - a) / max(L, 1e-9)
+        n = np.array([-u[1], u[0]])
+        ut = []
+        for el in list(self.alle("IfcDoor")) + list(self.alle("IfcWindow")):
+            m = upl.get_local_placement(el.ObjectPlacement)
+            bb = self.tilm(el.OverallWidth or 0)
+            hh = self.tilm(el.OverallHeight or 0)
+            x, y, z = m[0][3] * self.skala, m[1][3] * self.skala, m[2][3] * self.skala
+            ux, uy = m[0][0], m[1][0]
+            midt = np.array([x + ux * bb / 2, y + uy * bb / 2])
+            d = midt - a
+            s_ = float(d @ u)
+            if abs(float(d @ n)) < 0.35 and -0.05 < s_ < L + 0.05 and kote - 0.1 <= z <= kote + H:
+                br = max(0.0, z - kote)
+                ut.append((max(0.0, s_ - bb / 2), min(L, s_ + bb / 2), br, br + hh))
+        return ut
+
+    def veggfliser(self, sp):
+        o = self.veggflise_oppsett(sp)
+        if o is None:
+            return None
+        from shapely.geometry import box
+        poly, kote, H = self._rom_polygon(sp)
+        if poly is None or poly.is_empty:
+            return None
+        g = getattr(poly, "geoms", None)
+        hoved = max(g, key=lambda p: p.area) if g else poly
+        Hf = min(o["hoyde"], H) if o["hoyde"] is not None else H
+        k = list(hoved.simplify(0.002).exterior.coords)
+        vegger = []
+        nr = 0
+        tot_h = tot_k = 0
+        tot_a = 0.0
+        minste = None
+        for i, (a, b) in enumerate(zip(k, k[1:])):
+            L = math.dist(a, b)
+            if L < 0.05:
+                continue
+            flate = box(0, 0, L, Hf)
+            for s0, s1, z0, z1 in self._aapninger_langs(a, b, kote, H):
+                flate = flate.difference(box(s0, z0, s1, z1))
+            if flate.is_empty or flate.area < 1e-4:
+                continue
+            h, kk, m, _ = self._fliser_beregn(flate, o, o["start"], 0.0)
+            vegger.append({"vegg": chr(65 + nr) if nr < 26 else str(nr + 1), "lengde": round(L, 3), "areal": round(flate.area, 2), "hele": h, "kappede": kk,
+                           "minsteKapp": round(m, 3) if m is not None else None})
+            nr += 1
+            tot_h += h
+            tot_k += kk
+            tot_a += flate.area
+            if m is not None:
+                minste = m if minste is None else min(minste, m)
+        info = self.rom_info(sp)["rom"]
+        grense = min(o["bredde"], o["lengde"]) / 3
+        return {"id": sp.GlobalId, "rom": f"{info['nummer']} {info['navn']}".strip(), **o, "flisehoyde": round(Hf, 3), "vegger": vegger, "areal": round(tot_a, 2),
+                "hele": tot_h, "kappede": tot_k, "minsteKapp": round(minste, 3) if minste is not None else None,
+                "smal": minste is not None and minste < grense, "bestilling": math.ceil((tot_h + tot_k) * 1.1)}
+
+    def fliser_og_himling(self):
+        """Samleliste for Lister: gulvfliser, veggfliser og himling per rom."""
+        rader = []
+        for sp in self.alle("IfcSpace"):
+            g = self.fliseplan(sp)
+            v = self.veggfliser(sp)
+            if g or v:
+                rader.append({"id": sp.GlobalId, "rom": (g or v)["rom"], "gulv": g, "vegg": v})
+        return {"fliser": rader, "himling": self.himlingsliste()["rader"] if hasattr(self, "himlingsliste") else []}
