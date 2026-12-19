@@ -48,6 +48,13 @@ class Elementtegning:
 
     def elementliste(self):
         """Oversikt over veggelementene: nummer, type, etasje, lengde, høyde og anslått vekt (til montasjeplan og kranløft)."""
+        self._uten_nr = True
+        try:
+            return self._elementliste()
+        finally:
+            self._uten_nr = False
+
+    def _elementliste(self):
         ut = []
         for g, n in sorted(self.elementnummer().items(), key=lambda x: (0, int(x[1][1:])) if x[1][1:].isdigit() else (1, x[1])):
             w = self.f.by_guid(g)

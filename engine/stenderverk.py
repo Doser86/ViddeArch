@@ -138,7 +138,20 @@ class Stenderverk:
         return ute + inne
 
     def _stenderverk_for(self, w):
-        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Vegg") == w.GlobalId]
+        # indeks vegg → stenderverk, bygget på nytt når samlingene i fila endres (mange kall i lister og tegninger)
+        alle = self.f.by_type("IfcElementAssembly")
+        nokkel = (id(self.f), len(alle), alle[-1].id() if alle else 0, alle[0].id() if alle else 0)
+        ix = getattr(self, "_sv_indeks", None)
+        if ix is None or ix[0] != nokkel:
+            d = {}
+            for a in alle:
+                g = (uel.get_pset(a, PSET) or {}).get("Vegg")
+                if g:
+                    d.setdefault(g, []).append(a)
+            ix = (nokkel, d)
+            self._sv_indeks = ix
+        ut = [a for a in ix[1].get(w.GlobalId, []) if a.id()]
+        return ut
 
     def _fjern_stenderverk(self, w):
         b = set()
@@ -166,7 +179,8 @@ class Stenderverk:
         return {"cc": float(d.get("Cc") or 0.6), "stendere": q.get("Stendere"), "lopemeter": q.get("Lopemeter"),
                 "dimensjon": q.get("Dimensjon"), "deler": q.get("Deler"), "maksElement": self._maks_element(),
                 "skjoter": [float(x) for x in str(q.get("Skjoter") or "").split(";") if x],
-                "elementnr": (self.elementnummer().get(w.GlobalId) if hasattr(self, "elementnummer") else None), "egetNr": bool(d.get("Elementnr"))}
+                "elementnr": (self.elementnummer().get(w.GlobalId) if hasattr(self, "elementnummer") and not getattr(self, "_uten_nr", False) else None),
+                "egetNr": bool(d.get("Elementnr"))}
 
     def _stender_signatur(self, w):
         """Det stenderverket avhenger av: plassering, lengde, høyde, sjiktet og åpningene. Endres den, bygges det på nytt."""

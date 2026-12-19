@@ -1103,3 +1103,14 @@ assert [x["nr"] for x in M.elementtegninger()["sider"]] == ["V2", "A7"]
 M.sett_elementnummer(_n1, "")
 assert M.elementnummer()[_n1] == "V1"
 print("Eget elementnummer ok")
+# ytelse: elementliste/kappliste skal ikke vokse kvadratisk med antall vegger
+import time as _time
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+for _i in range(40):
+    M.vegg((_i * 10, 0), (_i * 10 + 8, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])
+_t0 = _time.time()
+M.elementliste()
+M.kappliste()
+assert _time.time() - _t0 < 5, _time.time() - _t0
+print("Ytelse lister ok")

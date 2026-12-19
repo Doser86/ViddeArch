@@ -386,3 +386,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.208.1) Elementskjøtene legges helst i platerytmen (hele 600 mm fra elementkanten), så platene går opp i hvert element – f.eks. 4200 + 6000 + 3800 i en 14 m vegg med vindu, i stedet for 4670 + 6000 + 3330.
 - ✓ (0.209.0) Eget elementnummer per vegg (f.eks. «A7») i stenderverk-panelet; brukes i plan, elementtegninger, elementliste og montasjeplan. Dobbelt nummer avvises, tomt felt gir automatisk nummer (V1, V2 …) igjen.
 - ✓ (0.209.1) Feltet «Elementnr.» i stenderverk-panelet får plass uten å kuttes (sjekket med skjermbilde).
+- ✓ (0.209.2) Ytelse (målt med 100 vegger): elementliste 48,5 s → 0,4 s, kappliste 48,7 s → 1,0 s, montasjeplan 96 s → 2,7 s. Årsak (bevist): oppslaget vegg → stenderverk gikk gjennom alle samlinger for hver vegg, og elementnummeret ble regnet på nytt for hver vegg. Nå brukes en indeks som bygges på nytt når samlingene endres.
