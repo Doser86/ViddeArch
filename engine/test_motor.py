@@ -1746,6 +1746,22 @@ _L2.sett_lydkrav(56)
 assert [r["del"] for r in _L2.lydkontroll()["rader"] if not r["ok"]] == ["vegg"]
 print("Lydkontroll ok")
 
+# nøkkelplan på ark: fotavtrykket over tittelfeltet med utsnittet markert
+_N = _ML()
+_N.ny()
+_ne = _N.etasjer()[0]["id"]
+_nt = {x["navn"]: x["id"] for x in _N.status()["typer"]}
+for _a, _b in [((0, 0), (20, 0)), ((20, 0), (20, 10)), ((20, 10), (0, 10)), ((0, 10), (0, 0))]:
+    _N.vegg(_a, _b, _ne, _nt["Yttervegg bindingsverk 198"])
+_N.ny_layout("A-101", "A3", [{"tegning": [x for x in _N.tegninger() if x["type"] == "plan"][0]["id"], "skala": 100}])
+_nl = _N.layouter()["layouter"]
+assert "data-nokkelplan" not in _N.svg_layout(_nl[0]["id"])["svg"]
+_nl[0]["nokkelplan"] = True
+_N.sett_layouter(_nl)
+_ns = _N.svg_layout(_nl[0]["id"])["svg"]
+assert "data-nokkelplan" in _ns and "#fca5a5" in _ns
+print("Nøkkelplan ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

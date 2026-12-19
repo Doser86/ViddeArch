@@ -24,6 +24,9 @@ Die Zeichnungen werden im **Planbuch** auf Pläne gelegt. Der Plankopf hat mehre
 ## Listen und Excel
 **Listen** (F8) hat Registerkarten für Türen und Fenster, Räume, Oberflächen, Farben und Raumanforderungen, Möbel (FF&E), Fliesen und Decken, Biegeliste, gemalte Flächen, Brand, Landschaft, Flächen, Mengen, Materialien, Elektro, Sanitär und Energie. Alles kann nach Excel exportiert werden.
 
+## Schlüsselplan
+Aktivieren Sie **Schlüsselplan** in den Planeinstellungen, dann erhält der Plan einen kleinen Grundriss des ganzen Gebäudes über dem Plankopf. Die gezeigten Ausschnitte sind rot markiert.
+
 ## Revisionen und Planversand
 Revisionswolken und Revisionen je Plan. **Dokument → Planversand …** führt ein Protokoll darüber, welche Pläne wann an wen mit welcher Revision gesendet wurden.
 

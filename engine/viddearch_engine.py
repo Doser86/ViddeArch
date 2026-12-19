@@ -163,7 +163,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.262.0"
+VERSJON = "0.263.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending

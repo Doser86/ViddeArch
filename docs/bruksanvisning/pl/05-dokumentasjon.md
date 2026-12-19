@@ -24,6 +24,9 @@ Rysunki umieszcza się na arkuszach w **Księga arkuszy**. Tabliczka rysunkowa m
 ## Zestawienia i Excel
 **Zestawienia** (F8) mają karty dla drzwi i okien, pomieszczeń, wykończeń, kolorów i wymagań pomieszczeń, mebli (FF&E), płytek i sufitów, wykazu stali, pomalowanych powierzchni, pożaru, krajobrazu, powierzchni, ilości, materiałów, elektryki, instalacji sanitarnych i energii. Wszystko można wyeksportować do Excela.
 
+## Plan orientacyjny
+Zaznacz **Plan orientacyjny** w ustawieniach arkusza, a arkusz otrzyma mały rzut całego budynku nad tabliczką. Fragmenty pokazane na arkuszu są zaznaczone na czerwono.
+
 ## Rewizje i przekazania
 Chmurki rewizji i rewizje dla każdego arkusza. **Dokumentacja → Przekazania …** prowadzi rejestr, które arkusze wysłano komu, kiedy i z jaką rewizją.
 

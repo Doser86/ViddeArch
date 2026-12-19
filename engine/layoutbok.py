@@ -218,8 +218,46 @@ class Layoutbok:
                          f'width="{float(b.get("b", 80)):.2f}" height="{float(b.get("h", 60)):.2f}" preserveAspectRatio="xMidYMid meet"/>'
                          + (f'<text x="{float(b.get("x", 25)):.2f}" y="{float(b.get("y", 14)) + float(b.get("h", 60)) + 5:.2f}" font-size="3" fill="#111">{html.escape(str(b.get("tekst") or ""))}</text>' if b.get("tekst") else "")
                          + "</g>")
+        if lay.get("nokkelplan"):
+            try:
+                deler.append(self._nokkelplan_svg(ark, tegnet, alle))
+            except Exception:
+                pass
         i = ramme.rfind("</svg>")
         return {"svg": ramme[:i] + "".join(deler) + ramme[i:], "ark": ark, "navn": lay["navn"]}
+
+    def _nokkelplan_svg(self, ark, tegnet, alle):
+        """Nøkkelplan: fotavtrykket av bygget i liten målestokk over tittelfeltet, med utsnittene på arket markert."""
+        from shapely.geometry import box
+        fot = self.fotavtrykk() if hasattr(self, "fotavtrykk") else None
+        if fot is None or fot.is_empty:
+            return ""
+        W, H = ARKMAAL.get(ark, ARKMAAL["A3"])
+        bw, bh = 52.0, 38.0
+        bx, by = W - 12 - bw - 2, H - 12 - 66 - bh - 6
+        x0, y0, x1, y1 = fot.bounds
+        k = min((bw - 8) / max(x1 - x0, 1e-6), (bh - 12) / max(y1 - y0, 1e-6))
+        ox, oy = bx + (bw - (x1 - x0) * k) / 2, by + 8 + (bh - 12 - (y1 - y0) * k) / 2
+        X = lambda x: ox + (x - x0) * k
+        Y = lambda y: oy + (y1 - y) * k
+        ut = [f'<g data-nokkelplan="1"><rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bh:.2f}" fill="#fff" stroke="#111" stroke-width="0.35"/>',
+              f'<text x="{bx + 2:.2f}" y="{by + 4.5:.2f}" font-size="3" font-weight="600" fill="#111">Nøkkelplan</text>']
+        def sti(g):
+            return "M" + "L".join(f"{X(a):.2f},{Y(b):.2f}" for a, b in list(g.exterior.coords)) + "Z"
+        # utsnittene på arket (planer og detaljer har koordinater i plan)
+        for p, t in tegnet:
+            tdef = alle.get(p["tegning"]) or {}
+            if not tdef.get("etasje") and tdef.get("type") not in ("situasjon", "takplan", "utsetting"):
+                continue
+            ux0, uy0, ux1, uy1 = (tdef["boks"] if tdef.get("boks") else self._grenser(t["prim"], p["skala"]))
+            u = box(min(ux0, ux1), min(uy0, uy1), max(ux0, ux1), max(uy0, uy1)).intersection(fot.buffer(0.5))
+            for g in getattr(u, "geoms", [u]):
+                if hasattr(g, "exterior") and not g.is_empty:
+                    ut.append(f'<path d="{sti(g)}" fill="#fca5a5" fill-opacity="0.6" stroke="#dc2626" stroke-width="0.3"/>')
+        for g in getattr(fot, "geoms", [fot]):
+            ut.append(f'<path d="{sti(g)}" fill="none" stroke="#111" stroke-width="0.5"/>')
+        ut.append("</g>")
+        return "".join(ut)
 
     def _tegningstittel(self, stil, x, y, tittel, skala, nr, bredde):
         """Tegningstittel under hver tegning på arket. standard: tittel, strek og målestokk. nummer: sirkel med

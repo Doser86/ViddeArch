@@ -24,6 +24,9 @@ The drawings are placed on sheets in the **Layout Book**. The title block has se
 ## Schedules and Excel
 **Schedules** (F8) has tabs for doors and windows, rooms, finishes, colours and room requirements, furniture (FF&E), tiles and ceilings, bar schedule, painted surfaces, fire, landscape, areas, quantities, materials, electrical, plumbing and energy. Everything can be exported to Excel.
 
+## Key plan
+Tick **Key plan** in the sheet settings to get a small plan of the whole building above the title block. The parts shown on the sheet are highlighted in red.
+
 ## Revisions and transmittals
 Revision clouds and revisions per sheet. **Document → Transmittals …** keeps a log of which sheets were sent to whom, when and with which revision.
 

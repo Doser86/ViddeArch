@@ -24,6 +24,9 @@ Tegningene legges på ark i **Tegningsbok**. Tittelfeltet har flere maler som ka
 ## Lister og Excel
 **Lister** (F8) har faner for dører og vinduer, rom, overflater, farger og romkrav, møbler (FF&E), fliser og himling, bøyeliste, malte flater, brann, landskap, arealer, mengder, materialer, elektro, VVS og energi. Alt kan eksporteres til Excel.
 
+## Nøkkelplan
+Huk av **Nøkkelplan** i arkinnstillingene, så får arket en liten plan av hele bygget over tittelfeltet. Utsnittene som vises på arket, er markert i rødt.
+
 ## Revisjoner og oversendelser
 Revisjonsskyer og revisjoner per ark. **Dokument → Oversendelser …** fører logg over hvilke ark som er sendt til hvem, når og med hvilken revisjon.
 
