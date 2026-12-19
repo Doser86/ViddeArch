@@ -29,3 +29,6 @@ Revisjonsskyer og revisjoner per ark. **Dokument → Oversendelser …** fører 
 
 ## Spesialplaner
 Prosjektkartet viser egne planer når grunnlaget finnes: takplan, situasjonsplan, himlingsplan per etasje, brannplan og rømningsplan per etasje, og utsettingsplan når prosjektet er knyttet til kartet.
+
+## Bruksenheter og bruksenhetsplan
+**Fil → Bruksenheter …** samler rom i bruksenheter med nummer (for eksempel H0101), navn og type, og regner BRA-i, BRA-e og BRA-b. Når det finnes bruksenheter, får hver etasje en **Bruksenhetsplan** i prosjektkartet: hver enhet i egen farge med nummer, navn og BRA, og en arealtabell med sum. Planen kan legges på ark til salgsoppgaver og arealoversikter.

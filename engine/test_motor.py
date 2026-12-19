@@ -1685,6 +1685,24 @@ assert _H.lag_hull()[0]["laget"] == 2 and _H.hullforslag()["mangler"] == 0 and l
 assert any(x["type"] == "hullplan" for x in _H.tegninger())
 print("Hullplan ok")
 
+# bruksenhetsplan: enhetene i etasjen i farger med nummer og BRA, og tabell med sum
+_E = _ML()
+_E.ny()
+_ee = _E.etasjer()[0]["id"]
+_et = {x["navn"]: x["id"] for x in _E.status()["typer"]}
+_eg = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+for _a, _b in [((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)), ((0, 8), (0, 0))]:
+    _E.vegg(_a, _b, _ee, _et["Yttervegg bindingsverk 198"])
+_er1 = _eg(_E.rom([(0.2, 0.2), (5.95, 0.2), (5.95, 7.8), (0.2, 7.8)], _ee, "Stue A"))
+_er2 = _eg(_E.rom([(6.05, 0.2), (11.8, 0.2), (11.8, 7.8), (6.05, 7.8)], _ee, "Stue B"))
+assert not any(x["type"] == "enhetsplan" for x in _E.tegninger())
+_E.bruksenhet([_er1], "Leilighet A")
+_E.bruksenhet([_er2], "Leilighet B")
+assert any(x["type"] == "enhetsplan" for x in _E.tegninger())
+_ep = _E.tegn({"id": "enhet-" + _ee, "type": "enhetsplan", "etasje": _ee, "skala": 100})["prim"]
+assert {p.get("tekst") for p in _ep} >= {"H0101", "H0102", "Sum"} and sum(1 for p in _ep if p["t"] == "flate" and p.get("lag") == "sone") >= 4
+print("Bruksenhetsplan ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

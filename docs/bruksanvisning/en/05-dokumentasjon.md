@@ -29,3 +29,6 @@ Revision clouds and revisions per sheet. **Document → Transmittals …** keeps
 
 ## Special plans
 The Project Map shows special plans when the basis exists: roof plan, site plan, reflected ceiling plan per storey, fire plan and escape plan per storey, and the setting-out plan when the project is tied to the map.
+
+## Units and unit plan
+**File → Units …** groups rooms into units with a number (for example H0101), name and type, and calculates the usable areas BRA-i, BRA-e and BRA-b. When there are units, each storey gets a **Unit plan** in the Project Map: each unit in its own colour with number, name and area, and an area table with a total. The plan can be placed on sheets for sales material and area overviews.

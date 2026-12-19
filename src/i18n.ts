@@ -2988,6 +2988,8 @@ const O: Record<string, [string, string, string]> = {
   "Hullplan": ["Openings plan", "Durchbruchsplan", "Plan otworów"],
   "Klaringen må være mellom 0 og 500 mm": ["The clearance must be between 0 and 500 mm", "Das Spiel muss zwischen 0 und 500 mm liegen", "Luz musi wynosić od 0 do 500 mm"],
   "Nr": ["No.", "Nr.", "Nr"],
+  "Bruksenhetsplaner": ["Unit plans", "Einheitenpläne", "Plany lokali"],
+  "Bruksenhetsplan": ["Unit plan", "Einheitenplan", "Plan lokali"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],

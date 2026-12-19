@@ -29,3 +29,6 @@ Revisionswolken und Revisionen je Plan. **Dokument → Planversand …** führt 
 
 ## Besondere Pläne
 Die Projektmappe zeigt besondere Pläne, sobald die Grundlage vorhanden ist: Dachaufsicht, Lageplan, Deckenspiegel je Geschoss, Brandschutzplan und Fluchtwegplan je Geschoss sowie den Absteckungsplan, wenn das Projekt mit der Karte verknüpft ist.
+
+## Nutzungseinheiten und Einheitenplan
+**Datei → Nutzungseinheiten …** fasst Räume zu Einheiten mit Nummer (zum Beispiel H0101), Name und Art zusammen und berechnet die Flächen BRA-i, BRA-e und BRA-b. Gibt es Einheiten, erhält jedes Geschoss einen **Einheitenplan** in der Projektmappe: jede Einheit in eigener Farbe mit Nummer, Name und Fläche und eine Flächentabelle mit Summe. Der Plan kann für Verkaufsunterlagen und Flächenübersichten auf Pläne gelegt werden.

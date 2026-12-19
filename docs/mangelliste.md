@@ -467,3 +467,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.258.0: Bruksanvisningen på engelsk, tysk og polsk – følger språket i appen, med de samme menynavnene som appen bruker; egen kontroll i porten (samme kapitler, avsnitt og verktøykoblinger, menynavn fra oversettelsene).
 - 0.258.1: Mål og 2D-merknader i tegneflaten er sorte på lys bakgrunn og lyse i mørk modus (var lyseblå); tekstene i vanlig tekstfarge.
 - 0.259.0: Hullplan – rør og kanaler gjennom vegger får hullforslag med klaring (standard 50 mm), «Lag hullene som mangler» lager utsparinger, Lister → Hull for føringer og hullplan per etasje; bruksanvisningen oppdatert på fire språk.
+- 0.260.0: Bruksenhetsplan per etasje – enhetene i farger med nummer, navn og BRA og arealtabell med sum (salgsplaner, arealoversikt); bruksanvisningen oppdatert på fire språk.

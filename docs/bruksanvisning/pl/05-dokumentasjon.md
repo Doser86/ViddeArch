@@ -29,3 +29,6 @@ Chmurki rewizji i rewizje dla każdego arkusza. **Dokumentacja → Przekazania �
 
 ## Plany specjalne
 Mapa projektu pokazuje plany specjalne, gdy istnieją dane: plan dachu, plan sytuacyjny, rzut sufitu dla każdej kondygnacji, plan pożarowy i plan ewakuacji dla każdej kondygnacji oraz plan tyczenia, gdy projekt jest powiązany z mapą.
+
+## Lokale i plan lokali
+**Plik → Lokale …** łączy pomieszczenia w lokale z numerem (np. H0101), nazwą i typem oraz oblicza powierzchnie BRA-i, BRA-e i BRA-b. Gdy istnieją lokale, każda kondygnacja otrzymuje **Plan lokali** w mapie projektu: każdy lokal w innym kolorze z numerem, nazwą i powierzchnią oraz tabelę powierzchni z sumą. Plan można umieścić na arkuszach do materiałów sprzedażowych i zestawień powierzchni.
