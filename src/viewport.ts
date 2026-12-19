@@ -145,6 +145,7 @@ export class Tegneflate {
   private aapningForslag: { vegg: string; avstand: number; speil: boolean } | null = null;
   aapningBredde = 1.0;
   private merkelapp: HTMLDivElement;
+  private grepPalett: HTMLDivElement;
   private etiketter: HTMLDivElement;
   visRom3d = false;
   private romMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
@@ -223,6 +224,11 @@ export class Tegneflate {
     this.merkelapp = document.createElement("div");
     this.merkelapp.className = "va-merkelapp";
     vert.appendChild(this.merkelapp);
+    this.grepPalett = document.createElement("div");
+    this.grepPalett.className = "va-grep-palett";
+    this.grepPalett.style.display = "none";
+    this.grepPalett.addEventListener("pointerdown", (e) => e.stopPropagation());
+    vert.appendChild(this.grepPalett);
     this.etiketter = document.createElement("div");
     this.etiketter.className = "va-etiketter";
     vert.appendChild(this.etiketter);
@@ -1304,7 +1310,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
 
   // ---------- verktøy ----------
   settVerktoy(v: Verktoy) { this.skjulAvstandshjelp();
-    this.verktoy = v; this.avsluttTegning(); this.grep = null;
+    this.verktoy = v; this.avsluttTegning(); this.grep = null; if (this.grepPalett) this.grepPalett.style.display = "none";
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.h.hint(v);
   }
@@ -1914,7 +1920,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (this.verktoy === "velg") {
       if (this.grep) { await this.slippGrep(); return; }
       const g = this.grepVed(e);
-      if (g) { this.grep = g; this.grepNed = [e.clientX, e.clientY]; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.maal ? (g.maal.art === "linje" ? "maalLinje" : g.maal.art === "tekst" ? "maalTekst" : "maalPunkt") : g.node ? (g.node.bue ? "bueKant" : g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
+      if (g) { this.visGrepPalett(g, e); this.grep = g; this.grepNed = [e.clientX, e.clientY]; this.punkter = []; this.spor = []; this.fangCache = null; this.h.hint((g.maal ? (g.maal.art === "linje" ? "maalLinje" : g.maal.art === "tekst" ? "maalTekst" : "maalPunkt") : g.node ? (g.node.bue ? "bueKant" : g.node.forskyv ? "forskyvKant" : g.node.midt ? "nyttHjorne" : "flyttHjorne") : "strekk") as Verktoy); return; }
       this.velgVed(e); return;
     }
     if (this.verktoy === "trim") {
@@ -1926,11 +1932,36 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (e.shiftKey && !this.punkter.length && this.modus === "plan" && (this.annoVed(e) || this.treffId(e))) { this.velgVed(e); return; }
     await this.klikkVerktoy(e);
   }
+  /** Liten meny ved markøren når et hjørne eller en kant tas tak i: velg hva dragningen skal gjøre (kan også velges med Shift/Alt). */
+  private visGrepPalett(g: any, e: PointerEvent | MouseEvent) {
+    const P = this.grepPalett;
+    if (!g?.node || this.modus !== "plan") { P.style.display = "none"; return; }
+    const r = this.vert.getBoundingClientRect();
+    const knapper: [string, string, string, () => void][] = g.node.midt ? [
+      ["inn", t("Sett inn punkt"), "M4 12h16 M12 8v8", () => { g.node.forskyv = false; g.node.bue = false; }],
+      ["forskyv", t("Forskyv kanten (Alt)"), "M4 16h16 M4 8h16 M12 8v8", () => { g.node.forskyv = true; g.node.bue = false; }],
+      ["bue", t("Bue kanten (Shift)"), "M4 16C8 6 16 6 20 16", () => { g.node.bue = true; g.node.forskyv = false; }],
+    ] : [
+      ["flytt", t("Flytt hjørnet"), "M12 4v16 M4 12h16", () => {}],
+      ["slett", t("Slett hjørnet (Delete)"), "M6 6l12 12 M18 6L6 18", () => {
+        const gg = this.grep; const nd = gg?.node; if (!gg || !nd) return; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none"; P.style.display = "none";
+        void this.h.endreOmriss?.(gg.id, nd.pts.filter((_: any, i: number) => i !== nd.i)); }],
+    ];
+    const aktiv = g.node.midt ? (g.node.bue ? "bue" : g.node.forskyv ? "forskyv" : "inn") : "flytt";
+    P.innerHTML = "";
+    for (const [k, navn, d, gjor] of knapper) {
+      const b = document.createElement("button"); b.title = navn; b.className = k === aktiv ? "på" : "";
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${d}"/></svg>`;
+      b.addEventListener("click", (ev) => { ev.stopPropagation(); gjor(); for (const x of Array.from(P.children)) x.classList.remove("på"); if (k !== "slett") b.classList.add("på"); this.rendre(); });
+      P.appendChild(b);
+    }
+    P.style.left = `${e.clientX - r.left + 16}px`; P.style.top = `${e.clientY - r.top + 16}px`; P.style.display = "flex";
+  }
   /** Håndtaket slippes: endringen sendes til motoren. */
   private async slippGrep() {
     {
       {
-        const g = this.grep; this.grep = null; this.grepNed = null; this.settForhand(null); this.merkelapp.style.display = "none";
+        const g = this.grep; this.grep = null; this.grepNed = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.grepPalett.style.display = "none";
         if (!g) return;
         if (g.maal) {
           const a = this.annoListe.find((x) => x.id === g.id); const geo = a && maalGeo(a.punkter); if (!a || !geo) return;
@@ -2369,12 +2400,12 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (e.key === " " && TRYLLESTAV.includes(this.verktoy) && !(imperial && this.lengdeTekst)) { e.preventDefault(); if (!this.mellomrom) { this.mellomrom = true; this.vert.classList.add("va-tryllestav"); } return; }
     if ((e.key === "Delete" || e.key === "Backspace") && this.grep?.node && !this.grep.node.midt) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none";
+      const g = this.grep; this.grep = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.grepPalett.style.display = "none";
       const pts = g.node!.pts.filter((_, i) => i !== g.node!.i);
       void this.h.endreOmriss?.(g.id, pts); return;
     }
     if (e.key === "Escape" && this.verktoy === "maal3d") { this.nullstillMaal3d(); this.oppdaterEtiketter(); return; }
-    if (e.key === "Escape") { if (this.grep) { this.grep = null; this.grepNed = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else if (this.verktoy !== "velg") this.h.tilVelg?.(); else this.settValgt([]); return; }
+    if (e.key === "Escape") { if (this.grep) { this.grepPalett.style.display = "none"; this.grep = null; this.grepNed = null; this.settForhand(null); this.merkelapp.style.display = "none"; this.rendre(); return; } if (this.punkter.length) this.avsluttTegning(); else if (this.verktoy !== "velg") this.h.tilVelg?.(); else this.settValgt([]); return; }
     if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && this.verktoy === "velg" && this.valgt.size && !this.punkter.length) {
       e.preventDefault(); e.stopImmediatePropagation(); void this.h.snuValgte?.([...this.valgt].filter((i) => !i.startsWith("ref:")), e.shiftKey); return;
     }

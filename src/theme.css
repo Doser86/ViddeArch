@@ -720,3 +720,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-oppsettkort span { color: var(--muted); }
 .va-bandoppsett .va-midt > .va-side { display: flex; flex-direction: column; }
 .va-bandoppsett .va-midt > .va-side > .va-egenskaper { order: -1; border-bottom: 1px solid var(--border); }
+.va-grep-palett { position: absolute; z-index: 9; display: flex; gap: 2px; padding: 3px; background: var(--bg-raised); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+.va-grep-palett button { height: 26px; width: 28px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--text); border-radius: 5px; }
+.va-grep-palett button svg { width: 17px; height: 17px; }
+.va-grep-palett button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
