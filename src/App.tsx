@@ -247,12 +247,14 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "Endre", poster: ["flytt", "kopier", "roter", "speil", "del", "forleng", "trim"] },
     { navn: "Egenskaper", poster: ["pipette", "sproyte"] },
     { navn: "Mer", poster: [{ id: "_hev", navn: "Hev …", ikon: "M12 20V4 M6 10l6-6 6 6", gjor: "hev" }, { id: "_storr", navn: "Endre størrelse …", ikon: "M4 20L20 4 M14 4h6v6 M10 20H4v-6", gjor: "storrelse" },
-      { id: "_multi", navn: "Multipliser …", ikon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z", gjor: "multi" }, { id: "_slett", navn: "Slett", ikon: "M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13", gjor: "slett" }] }] },
+      { id: "_multi", navn: "Multipliser …", ikon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z", gjor: "multi" },
+      { id: "_forskyv", navn: "Forskyv …", ikon: "M4 18L18 4 M8 20L20 8", gjor: "forskyv" }, { id: "_grupper", navn: "Grupper", ikon: "M3 3h8v8H3z M13 13h8v8h-8z M11 7h6v6", gjor: "grupper" },
+      { id: "_opphev", navn: "Opphev gruppe", ikon: "M3 3h8v8H3z M13 13h8v8h-8z", gjor: "opphev" }, { id: "_3dvalgt", navn: "3D av valgte deler", ikon: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5", gjor: "3dvalgt" }, { id: "_slett", navn: "Slett", ikon: "M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13", gjor: "slett" }] }] },
 ];
 /** Hurtigtaster med to bokstaver i båndoppsettet: bokstavene skrives etter hverandre. */
 const TOBOKSTAV: Record<string, string> = { WA: "vegg", DR: "dor", WN: "vindu", CL: "soyle", BM: "bjelke", RM: "rom", CM: "objekt", DI: "maal", TX: "tekst", EL: "kote",
   GR: "akse", RP: "hjelpelinje", LI: "linje", DL: "linje", TG: "etikett", MV: "flytt", CO: "kopier", CC: "kopier", RO: "roter", MM: "speil", TR: "forleng", SL: "del",
-  MA: "pipette", DE: "!slett", AR: "!multi", ZA: "!tilpass", ZE: "!tilpass", ZF: "!tilpass", VV: "!modellvisning", SE: "snitt", EV: "fasade" };
+  MA: "pipette", OF: "!forskyv", GP: "!grupper", UG: "!opphev", DE: "!slett", AR: "!multi", ZA: "!tilpass", ZE: "!tilpass", ZF: "!tilpass", VV: "!modellvisning", SE: "snitt", EV: "fasade" };
 const VERKTOYKAT = [{ id: "bygg", navn: "Bygningsdeler" }, { id: "aapning", navn: "Åpninger og objekter" }, { id: "rom", navn: "Rom og tomt" }, { id: "tekn", navn: "Tekniske fag" }, { id: "dok", navn: "Dokumentasjon" }, { id: "red", navn: "Rediger" }];
 function kategoriAv(v: { id: string; gruppe: number }) {
   if (v.gruppe === 1) return ROM_OG_TOMT.has(v.id) ? "rom" : AAPNINGER.has(v.id) ? "aapning" : "bygg";
@@ -508,6 +510,9 @@ export default function App() {
     if (h === "hev") hevRef.current(); else if (h === "storrelse") endreStorrelseRef.current();
     else if (h === "multi") { if (ids.length) aapneMulti(ids); } else if (h === "slett") kommando("slett");
     else if (h === "tilpass") tf.current?.tilpass(); else if (h === "modellvisning") settMvoDialog(true);
+    else if (h === "forskyv") { if (ids.length) settForskyv({ ids, avstand: "100", kopi: false }); }
+    else if (h === "grupper") { if (ids.length > 1) void kjor("grupper", { ids }); } else if (h === "opphev") { if (ids.length) void kjor("opphevGruppe", { ids }); }
+    else if (h === "3dvalgt") { settModus("3d"); if (ids.length) setTimeout(() => tf.current?.snittboksRundtValgte(), 50); }
   };
   const bandRef = useRef<{ postAv: typeof postAv; bandHandling: typeof bandHandling; brukPalett: (p: Palettpost) => void }>({ postAv, bandHandling, brukPalett: () => {} });
   const brukPalett = async (p: Palettpost) => {
@@ -2068,7 +2073,7 @@ export default function App() {
         <aside className="va-side" style={modus === "kontroll" || modus === "render" || (!paletter.navigator && !paletter.egenskaper) ? { display: "none" } : undefined}>
           <section className="va-nav-seksjon" style={paletter.navigator ? undefined : { display: "none" }}>
             <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane}
-              visninger={visninger} brukVisning={(v) => void brukVisningRef.current(v)} lagreVisning={() => lagreVisningRef.current()}
+              kartNavn={oppsett === "band" ? "Prosjektleser" : undefined} visninger={visninger} brukVisning={(v) => void brukVisningRef.current(v)} lagreVisning={() => lagreVisningRef.current()}
               publiser={(art) => { settModus("tegning"); setTimeout(() => window.dispatchEvent(new CustomEvent("va-publiser", { detail: art })), 400); }}
               nyttArk={async () => { const r = await kjor("nyttArbeidsark", {}); if (r?.id) apneFane({ id: "plan:" + r.id, navn: r.navn, modus: "plan", etasje: r.id }); }}
               arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}

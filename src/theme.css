@@ -718,3 +718,5 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-oppsettkort:hover { border-color: var(--accent); }
 .va-oppsettkort b { font-size: 14px; }
 .va-oppsettkort span { color: var(--muted); }
+.va-bandoppsett .va-midt > .va-side { display: flex; flex-direction: column; }
+.va-bandoppsett .va-midt > .va-side > .va-egenskaper { order: -1; border-bottom: 1px solid var(--border); }

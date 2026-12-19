@@ -2810,6 +2810,7 @@ const O: Record<string, [string, string, string]> = {
   "Analyse": ["Analysis", "Analyse", "Analiza"],
   "Tekst og merker": ["Text and tags", "Text und Beschriftungen", "Tekst i oznaczenia"],
   "Mer": ["More", "Mehr", "Więcej"],
+  "Prosjektleser": ["Project Browser", "Projektbrowser", "Przeglądarka projektu"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],

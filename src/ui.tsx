@@ -272,8 +272,8 @@ export function AapningForhand({ b, h, brystning, dor, slag }: { b: number; h: n
 }
 
 /** Navigator: prosjektkart og tegningsbok. */
-export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0, nyttArk, arkMeny, visninger = [], brukVisning, lagreVisning, publiser }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number;
-  visninger?: any[]; brukVisning?: (v: any) => void; lagreVisning?: () => void; publiser?: (art: "pdf" | "dxf") => void; nyttArk?: () => void; arkMeny?: (id: string, navn: string, x: number, y: number) => void }) {
+export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0, nyttArk, arkMeny, visninger = [], brukVisning, lagreVisning, publiser, kartNavn }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number;
+  visninger?: any[]; brukVisning?: (v: any) => void; lagreVisning?: () => void; publiser?: (art: "pdf" | "dxf") => void; kartNavn?: string; nyttArk?: () => void; arkMeny?: (id: string, navn: string, x: number, y: number) => void }) {
   const [fane, settFane] = useState<"kart" | "visning" | "bok" | "publiser" | "veileder">("kart");
   const [lukket, settLukket] = useState<Record<string, boolean>>({});
   // rommenes interiøroppriss er lukket til de åpnes, alt annet er åpent
@@ -288,7 +288,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
   return (
     <div className="va-navigator">
       <div className="va-segment va-full">
-        <button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")} title={t("Prosjektkart")}>{t("Prosjektkart")}</button>
+        <button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")} title={t(kartNavn || "Prosjektkart")}>{t(kartNavn || "Prosjektkart")}</button>
         <button className={fane === "visning" ? "på" : ""} onClick={() => settFane("visning")} title={t("Visningskart: lagrede visninger med etasje, lag, pennsett og målestokk")}>{t("Visningskart")}</button>
         <button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")} title={t("Tegningsbok")}>{t("Tegningsbok")}</button>
         <button className={fane === "publiser" ? "på" : ""} onClick={() => settFane("publiser")} title={t("Publiseringssett")}>{t("Publiser")}</button>
