@@ -2,7 +2,7 @@
 
 ## Zaznaczanie
 <!-- verktøy: velg, ramme -->
-Kliknij, aby zaznaczyć, Shift+kliknięcie, aby dodać. Przeciągnij ramkę na rzucie, aby zaznaczyć wiele. **Edycja → Zaznacz wszystkie tego typu** i **Znajdź i zaznacz …** (Ctrl+F) zaznaczają według klasy, typu, materiału lub właściwości.
+Kliknij, aby zaznaczyć, Shift+kliknięcie, aby dodać. Przeciągnij ramkę na rzucie, aby zaznaczyć wiele. **Edycja → Zaznacz wszystkie tego typu** i **Znajdź i zaznacz …** (Ctrl+F) zaznaczają według klasy, typu, materiału lub właściwości. Element pod wskaźnikiem podświetla się na niebiesko i pokazuje swoją nazwę, zanim klikniesz, więc widzisz, co zostanie zaznaczone. Wskaźnik myszy pokazuje używane narzędzie: pipetę, strzykawkę, wiadro z farbą, nożyczki itd., a podczas rysowania krzyżyk.
 
 ## Przesuwanie, kopiowanie, obracanie i odbijanie
 <!-- verktøy: flytt, kopier, roter, speil -->

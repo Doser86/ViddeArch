@@ -2,7 +2,7 @@
 
 ## Selecting
 <!-- verktøy: velg, ramme -->
-Click to select, Shift+click to add. Drag a frame in the plan to select several. **Edit → Select all of the same type** and **Find and select …** (Ctrl+F) select by class, type, material or property.
+Click to select, Shift+click to add. Drag a frame in the plan to select several. **Edit → Select all of the same type** and **Find and select …** (Ctrl+F) select by class, type, material or property. The element under the pointer lights up blue and shows its name before you click, so you can see what will be selected. The mouse pointer shows the tool you are using: eyedropper, syringe, paint bucket, scissors and so on, and a crosshair when you draw.
 
 ## Moving, copying, rotating and mirroring
 <!-- verktøy: flytt, kopier, roter, speil -->

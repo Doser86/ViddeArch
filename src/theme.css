@@ -776,3 +776,4 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-navigator .va-segment.va-full button { flex: 1 1 auto; min-width: max-content; overflow: visible; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; }
 .va-band-knapper button { max-width: none; min-width: 52px; width: max-content; }
 .va-band-knapper button span { word-break: normal; overflow-wrap: normal; max-width: 9em; }
+.va-svevlapp { position: absolute; display: none; pointer-events: none; z-index: 8; padding: 2px 7px; border-radius: 5px; font-size: 11px; background: var(--bg-raised); color: var(--text); border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,.15); white-space: nowrap; }

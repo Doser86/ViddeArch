@@ -145,3 +145,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | IDS-krav og eksport for mottaker | IDS-fil fra sjekklisten og pakke med IFC, IDS og kvalitetsrapport | ✓ |
 | Forslag i IFC-kvalitet | Navn og adresse, romkategori fra romnavn og bærende foreslås og godkjennes | ✓ |
 | Verktøypekere | Musepekeren viser verktøyet (pipette, malebøtte, saks …) | ✓ |
+| Forhåndsmarkering | Delen under pekeren lyser opp og viser navnet før klikk | ✓ |

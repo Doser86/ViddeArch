@@ -286,6 +286,7 @@ export class Tegneflate {
 
     const c = this.renderer.domElement;
     c.addEventListener("pointermove", (e) => this.peker(e));
+    c.addEventListener("pointerleave", () => this.settSvev(null));
     c.addEventListener("pointerdown", (e) => this.klikk(e));
     // Hurtigmeny når høyre knapp slippes uten at musen er flyttet (i 3D panorerer høyre knapp når den dras)
     c.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -882,6 +883,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     if (!ja && this.farger) this.brukFarge(el);
   }
   settValgt(ids: string[]) {
+    this.settSvev(null);
     for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, false); }
     this.valgt = new Set(ids);
     for (const id of this.valgt) { const el = this.elementer.get(id); if (el) this.markerValgt(el, true); }
@@ -1178,6 +1180,38 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private planTekster: { p: THREE.Vector3; tekst: string; ramme: boolean }[] = [];
   private planFlater = new Map<string, THREE.Mesh[]>();
   private planValgtMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, depthTest: false, side: THREE.DoubleSide });
+  // forhåndsmarkering: delen under pekeren lyser svakt opp før du klikker, så du ser hva som blir valgt
+  private planSvevMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false, side: THREE.DoubleSide });
+  private svevMat = new THREE.MeshLambertMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.9 });
+  private svevId: string | null = null;
+  private svevTid = 0;
+  private svevLapp: HTMLDivElement | null = null;
+  private static SVEV_VERKTOY = new Set(["velg", "pipette", "sproyte", "malflate", "trim", "del", "flytt", "kopier", "roter", "speil", "forleng"]);
+  private settSvev(id: string | null, e?: PointerEvent) {
+    if (id && this.valgt.has(id)) id = null;
+    if (this.svevLapp) {
+      const el = id ? this.elementer.get(id) : null;
+      if (el && e) { const r = (this.svevLapp.offsetParent || this.renderer.domElement).getBoundingClientRect(); this.svevLapp.textContent = el.pakke.navn || el.pakke.klasse.replace(/^Ifc/, "");
+        this.svevLapp.style.left = (e.clientX - r.left + 14) + "px"; this.svevLapp.style.top = (e.clientY - r.top + 16) + "px"; this.svevLapp.style.display = "block"; }
+      else this.svevLapp.style.display = "none";
+    }
+    if (id === this.svevId) return;
+    const gammel = this.svevId; this.svevId = id;
+    for (const x of [gammel, id]) {
+      if (!x || this.valgt.has(x)) continue;
+      const pf = this.planFlater.get(x); if (pf) for (const m of pf) m.material = x === id ? this.planSvevMat : m.userData.base;
+      const el = this.elementer.get(x); const m0 = el?.masker[0];
+      if (m0 && !this.planFlater.get(x)) { if (x === id) { if (!m0.userData.svevOrig) m0.userData.svevOrig = m0.material; m0.material = this.svevMat; } else if (m0.userData.svevOrig) { m0.material = m0.userData.svevOrig; delete m0.userData.svevOrig; } }
+    }
+    this.rendre();
+  }
+  private svev(e: PointerEvent) {
+    if (e.buttons || !Tegneflate.SVEV_VERKTOY.has(this.verktoy) || this.punkter.length || this.grep) { if (this.svevId || this.svevLapp?.style.display === "block") this.settSvev(null); return; }
+    const naa = performance.now(); if (naa - this.svevTid < 40) return; this.svevTid = naa;
+    if (!this.svevLapp) { this.svevLapp = document.createElement("div"); this.svevLapp.className = "va-svevlapp"; this.renderer.domElement.parentElement?.appendChild(this.svevLapp); }
+    let id: string | undefined; try { id = this.annoVed(e) ? undefined : this.treffId(e); } catch { id = undefined; }
+    this.settSvev(id || null, e);
+  }
   private oppdaterPlanValg() {
     for (const [id, l] of this.planFlater) for (const m of l) m.material = this.valgt.has(id) ? this.planValgtMat : m.userData.base;
   }
@@ -1314,7 +1348,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
 
   // ---------- verktøy ----------
   settVerktoy(v: Verktoy) { this.skjulAvstandshjelp();
-    this.verktoy = v; try { this.renderer.domElement.style.cursor = kursorFor(v); } catch { /* */ } this.avsluttTegning(); this.grep = null; if (this.grepPalett) this.grepPalett.style.display = "none";
+    this.settSvev(null); this.verktoy = v; try { this.renderer.domElement.style.cursor = kursorFor(v); } catch { /* */ } this.avsluttTegning(); this.grep = null; if (this.grepPalett) this.grepPalett.style.display = "none";
     if (this.fangLapp) this.fangLapp.style.display = "none";
     this.h.hint(v);
   }
@@ -1662,7 +1696,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   }
 
   private peker(e: PointerEvent) {
-    this.shift = e.shiftKey;
+    this.shift = e.shiftKey; this.svev(e);
     const p0 = this.planPunkt(e); if (!p0) return;
     this.h.koordinat(p0.x, p0.y);
     if (this.verktoy === "velg" && this.grep) {

@@ -2,7 +2,7 @@
 
 ## Auswählen
 <!-- verktøy: velg, ramme -->
-Klicken zum Auswählen, Umschalt+Klick zum Hinzufügen. Ziehen Sie im Grundriss einen Rahmen, um mehrere auszuwählen. **Bearbeiten → Alle gleichen Typs wählen** und **Suchen und auswählen …** (Strg+F) wählen nach Klasse, Typ, Material oder Eigenschaft.
+Klicken zum Auswählen, Umschalt+Klick zum Hinzufügen. Ziehen Sie im Grundriss einen Rahmen, um mehrere auszuwählen. **Bearbeiten → Alle gleichen Typs wählen** und **Suchen und auswählen …** (Strg+F) wählen nach Klasse, Typ, Material oder Eigenschaft. Das Bauteil unter dem Zeiger leuchtet blau auf und zeigt seinen Namen, bevor Sie klicken, damit Sie sehen, was ausgewählt wird. Der Mauszeiger zeigt das verwendete Werkzeug: Pipette, Spritze, Farbeimer, Schere usw. und ein Fadenkreuz beim Zeichnen.
 
 ## Verschieben, kopieren, drehen und spiegeln
 <!-- verktøy: flytt, kopier, roter, speil -->
