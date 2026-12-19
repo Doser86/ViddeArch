@@ -3814,7 +3814,7 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
   const [k, settK] = useState<any>(null);
   const [lastDlg, settLastDlg] = useState(false);
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
-  useEffect(() => { let av = false; void window.vidde.motor("spennkontroll", { id }).then((r: any) => { if (!av) settK(r); }).catch(() => settK(null)); return () => { av = true; }; }, [id, nokkel]);
+  useEffect(() => { let av = false; void window.vidde.motor("spennkontroll", { id }).then((r: any) => { if (!av) settK(r?.ok ? r.result : null); }).catch(() => settK(null)); return () => { av = true; }; }, [id, nokkel]);
   if (!k) return null;
   const bruk = async (f: any) => { const r = await kjor("brukDimensjon", { id, dimensjon: f.dimensjon !== k.dimensjon ? f.dimensjon : undefined, cc: f.cc }); if (r) { settK(r.kontroll); window.dispatchEvent(new Event("va-last-hele")); } };
   return <>
@@ -3823,7 +3823,7 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
     {!k.ok && <div className="va-rad">{k.forslag.map((f: any, i: number) => <button key={i} onClick={() => void bruk(f)}>{f.cc && f.dimensjon === (k.dimensjon || f.dimensjon) && i > 0 ? t("Bruk c/c {0} ({1} m)", Math.round(f.cc * 1000), n(f.spenn)) : t("Bruk {0} ({1} m)", f.dimensjon, n(f.spenn))}</button>)}
       {k.trengerOpplegg && <span>{t("Ingen dimensjon i C24 holder – legg inn en bærevegg eller bjelke under, eller bruk limtre")}</span>}</div>}
     <div className="va-rad"><button className="va-lenke" onClick={() => settLastDlg(true)}>{t("Laster og spenntabell …")}</button></div>
-    {lastDlg && <Lastdialog lukk={() => { settLastDlg(false); void window.vidde.motor("spennkontroll", { id }).then(settK); }} kjor={kjor} />}
+    {lastDlg && <Lastdialog lukk={() => { settLastDlg(false); void window.vidde.motor("spennkontroll", { id }).then((r: any) => settK(r?.ok ? r.result : null)); }} kjor={kjor} />}
   </>;
 }
 
@@ -3835,8 +3835,8 @@ function Lastdialog({ lukk, kjor }: { lukk: () => void; kjor: (cmd: string, args
   const [vinkel, settVinkel] = useState(30);
   const [tab, settTab] = useState<any>(null);
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
-  useEffect(() => { void window.vidde.motor("laster", {}).then(settL); }, []);
-  useEffect(() => { void window.vidde.motor("spenntabell", { art, cc, vinkel }).then(settTab); }, [art, cc, vinkel, l]);
+  useEffect(() => { void window.vidde.motor("laster", {}).then((r: any) => settL(r?.ok ? r.result : null)); }, []);
+  useEffect(() => { void window.vidde.motor("spenntabell", { art, cc, vinkel }).then((r: any) => settTab(r?.ok ? r.result : null)); }, [art, cc, vinkel, l]);
   if (!l) return null;
   const felt = (k: string, navn: string, enhet: string) => <label className="va-tf" key={k}><span>{t(navn)}</span>
     <input type="number" step="0.1" defaultValue={l[k]} onBlur={async (x) => { const v = Number(x.target.value); if (v !== l[k]) { const r = await kjor("settLaster", { laster: { [k]: v } }); if (r) settL(r.laster); } }} /><small>{enhet}</small></label>;
