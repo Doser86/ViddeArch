@@ -6,7 +6,7 @@ Click to select, Shift+click to add. Drag a frame in the plan to select several.
 
 ## Moving, copying, rotating and mirroring
 <!-- verktøy: flytt, kopier, roter, speil -->
-- **Drag** (Ctrl+D) and **Drag a copy** (Ctrl+Shift+D)
+- **Drag** (Ctrl+D) and **Drag a copy** (Ctrl+Shift+D) If nothing is selected when you start Move, Copy, Rotate or Mirror, the first click selects the element under the pointer.
 - **Rotate** (Ctrl+E) and **Mirror** (Ctrl+M)
 - **Elevate …** (Ctrl+9) moves vertically
 - **Multiply …** (Ctrl+U) makes many copies along a line

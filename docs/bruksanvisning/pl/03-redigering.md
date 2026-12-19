@@ -6,7 +6,7 @@ Kliknij, aby zaznaczyć, Shift+kliknięcie, aby dodać. Przeciągnij ramkę na r
 
 ## Przesuwanie, kopiowanie, obracanie i odbijanie
 <!-- verktøy: flytt, kopier, roter, speil -->
-- **Przeciągnij** (Ctrl+D) i **Przeciągnij kopię** (Ctrl+Shift+D)
+- **Przeciągnij** (Ctrl+D) i **Przeciągnij kopię** (Ctrl+Shift+D) Jeśli nic nie jest zaznaczone przy uruchomieniu przesuwania, kopiowania, obracania lub odbijania, pierwsze kliknięcie zaznacza element pod wskaźnikiem.
 - **Obróć** (Ctrl+E) i **Lustro** (Ctrl+M)
 - **Podnieś …** (Ctrl+9) przesuwa w pionie
 - **Powiel …** (Ctrl+U) tworzy wiele kopii wzdłuż linii

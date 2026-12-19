@@ -2030,6 +2030,10 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   private sisteKlikk: PointerEvent | null = null;
   private async klikkVerktoy(e: PointerEvent) {
     this.sisteKlikk = e;
+    // flytt, kopier, roter og speil uten noe valgt: første klikk velger delen under pekeren, neste klikk starter handlingen
+    if (["flytt", "kopier", "roter", "speil"].includes(this.verktoy) && !this.valgt.size) {
+      const id = this.annoVed(e) || this.treffId(e); if (id) { this.settValgt([id]); this.h.hint(this.verktoy); } return;
+    }
     if (this.verktoy === "sproyte") {
       const id = this.treffId(e); if (!id) return;
       await this.h.sproyte?.(id, [...this.valgt]); return;

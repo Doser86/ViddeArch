@@ -6,7 +6,7 @@ Klicken zum Auswählen, Umschalt+Klick zum Hinzufügen. Ziehen Sie im Grundriss 
 
 ## Verschieben, kopieren, drehen und spiegeln
 <!-- verktøy: flytt, kopier, roter, speil -->
-- **Ziehen** (Strg+D) und **Kopie ziehen** (Strg+Umschalt+D)
+- **Ziehen** (Strg+D) und **Kopie ziehen** (Strg+Umschalt+D) Ist beim Start von Verschieben, Kopieren, Drehen oder Spiegeln nichts ausgewählt, wählt der erste Klick das Bauteil unter dem Zeiger.
 - **Drehen** (Strg+E) und **Spiegeln** (Strg+M)
 - **Anheben …** (Strg+9) verschiebt in der Höhe
 - **Vervielfältigen …** (Strg+U) erzeugt viele Kopien entlang einer Linie

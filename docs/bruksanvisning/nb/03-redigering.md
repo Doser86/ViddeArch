@@ -6,7 +6,7 @@ Klikk for å velge, Shift+klikk for å legge til. Dra en ramme i planen for å v
 
 ## Flytte, kopiere, rotere og speile
 <!-- verktøy: flytt, kopier, roter, speil -->
-- **Dra** (Ctrl+D) og **Dra en kopi** (Ctrl+Shift+D)
+- **Dra** (Ctrl+D) og **Dra en kopi** (Ctrl+Shift+D) Er ingenting valgt når du starter Flytt, Kopier, Roter eller Speil, velger første klikk delen under pekeren.
 - **Roter** (Ctrl+E) og **Speil** (Ctrl+M)
 - **Hev …** (Ctrl+9) flytter i høyden
 - **Multipliser …** (Ctrl+U) lager mange kopier langs en linje

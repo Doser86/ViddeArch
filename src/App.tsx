@@ -1199,7 +1199,10 @@ export default function App() {
     })();
     return () => { aktiv = false; };
   }, [underlag, motor]);
-  useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); } }, [verktoy]);
+  useEffect(() => { if (tf.current) { tf.current.settVerktoy(verktoy); }
+    // Mal flate virker bare i 3D: bytt til 3D-vinduet i stedet for at klikkene i planen ikke gjør noe
+    if ((verktoy as string) === "malflate" && modus === "plan") { settModus("3d"); settMelding(t("Mal flate virker i 3D-vinduet – byttet dit.")); }
+  }, [verktoy]);
   const [snudd, settSnudd] = useState(false);
   settImperial((status as any)?.enheter === "imperial");
   const lagreObjekt = (ids: string[]) => {
@@ -1363,7 +1366,7 @@ export default function App() {
       case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
       case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
       case "innmaal" as any: return t("Klikk to punkter på tvers av rommene. Alle veggflater linjen krysser, måles.");
-      case "landskap" as any: return param.lArt === "stottemur" ? t("Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen.") : param.lArt === "gjerde" ? t("Klikk punktene langs gjerdet. Enter avslutter.") : t("Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget.");
+      case "landskap" as any: return param.lArt === "stottemur" ? t("Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen.") : param.lArt === "gjerde" ? t("Klikk punktene langs gjerdet. Enter avslutter.") : param.lArt === "parkering" ? t("Klikk langs kjørebanen. Enter avslutter.") : t("Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget.");
       case "terrengflate" as any: return t("Klikk hjørnene i flaten. Klikk første punkt eller Enter for å lukke.");
       case "vegetasjon" as any: return param.vegArt === "hekk" ? t("Klikk start og slutt på hekken.") : t("Klikk der treet eller busken skal stå. Den settes på terrenget.");
       case "takopplett" as any: return t("Klikk på takflaten der fronten av opplettet skal stå (midten). Vanger, tak, vindu og åpning i taket lages automatisk.");
@@ -1382,7 +1385,9 @@ export default function App() {
       case "rom": return t("Klikk inne i et rom omsluttet av vegger.");
       case "objekt": return t("Klikk der objektet skal stå.");
       case "dor": case "vindu": return t("Pek på en vegg og klikk for å sette inn.");
-      case "flytt": case "kopier": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
+      case "flytt": return valgt.length ? (np ? t("Klikk punktet du flytter til.") : t("Klikk punktet du flytter fra.")) : t("Velg det som skal flyttes først.");
+      case "kopier": return valgt.length ? (np ? t("Klikk der kopien skal ligge.") : t("Klikk punktet du kopierer fra.")) : t("Velg det som skal kopieres først.");
+      case "speil": return valgt.length ? (np ? t("Klikk det andre punktet på speilaksen.") : t("Klikk det første punktet på speilaksen.")) : t("Velg det som skal speiles først.");
       case "maal": return [t("Klikk første punkt."), t("Klikk andre punkt. Hold Ctrl for å legge til flere punkter i en målekjede."), t("Klikk der målelinjen skal ligge – eller Ctrl-klikk neste punkt i kjeden.")][Math.min(np, 2)] || "";
       case "tekst": return t("Klikk der teksten skal stå.");
       case "sky": return t("Klikk hjørnene rundt det som er endret. Enter lukker skyen.");
@@ -1395,7 +1400,17 @@ export default function App() {
       case "ventil": return t("Klikk der ventilen skal sitte i taket.");
       case "stige" as any: return t("Klikk der stigeledningen skal gå. Den går fra gulvet i denne etasjen til taket i etasjen du har valgt.");
       case "aggregat": return t("Klikk der aggregatet skal stå.");
-      case "roter": return valgt.length ? [t("Klikk dreiepunktet."), t("Klikk retningen du dreier fra."), t("Klikk retningen du dreier til.")][np] || "" : t("Velg det som skal flyttes først.");
+      case "glassfasade": return np ? t("Klikk sluttpunktet for glassfasaden.") : t("Klikk startpunktet for glassfasaden.");
+      case "akse": return np ? t("Klikk sluttpunktet for aksen.") : t("Klikk startpunktet for aksen. Aksene nummereres fortløpende.");
+      case "etikett": return np ? t("Klikk der etiketten skal stå.") : t("Klikk på delen etiketten skal vise.");
+      case "kote": return t("Klikk der kotemålet skal stå. Høyden hentes fra modellen.");
+      case "nordpil": return t("Klikk der nordpilen skal stå. Retningen følger prosjektets nordvinkel.");
+      case "bue": return [t("Klikk startpunktet for buen."), t("Klikk et punkt på buen."), t("Klikk sluttpunktet for buen.")][np] || "";
+      case "linje": return param.linjeForm === "polylinje" ? t("Klikk punktene langs linjen. Trykk Enter for å avslutte.") : param.linjeForm === "rotert" ? [t("Klikk starten på en kant."), t("Klikk slutten på kanten."), t("Klikk bredden.")][np] || "" : (np ? t("Klikk det motsatte hjørnet.") : t("Klikk det første hjørnet."));
+      case "skravur": return t("Klikk hjørnene i flaten som skal skraveres. Klikk første punkt eller Enter for å lukke.");
+      case "sone": return param.soneType === "fri" || String(param.soneType).startsWith("band") ? (np ? t("Klikk det motsatte hjørnet av sonen.") : t("Klikk det første hjørnet av sonen.")) : t("Klikk der sonen skal ligge (midten).");
+      case "hjelpelinje": return t("Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket.");
+      case "roter": return valgt.length ? [t("Klikk dreiepunktet."), t("Klikk retningen du dreier fra."), t("Klikk retningen du dreier til.")][np] || "" : t("Velg det som skal roteres først.");
     }
   })();
 
