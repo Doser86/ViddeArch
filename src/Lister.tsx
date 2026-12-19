@@ -203,6 +203,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       </div>
 
       <div className="va-tabell-flate">
+        {fane === "dorvindu" && dv && !dv.rader.length && <p className="va-tom va-sentrert">{t("Ingen dører eller vinduer ennå. Sett dem inn i en vegg med Dør- eller Vindu-verktøyet.")}</p>}
         {fane === "dorvindu" && dv && <table className="va-tabell">
           <thead><tr><th>{t("Merke")}</th><th>{t("Art")}</th><th>{t("Type")}</th><th>{t("Etasje")}</th><th className="tall">{t("Bredde")}</th><th className="tall">{t("Høyde")}</th>
             <th>{t("Utvendig")}</th><th>{t("Brannklasse")}</th><th>{t("Lydklasse")}</th><th>U-verdi</th><th>{t("Slagretning")}</th><th>{t("Vegg")}</th></tr></thead>
@@ -246,6 +247,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
               onBlur={(e) => { if (e.target.value !== r.krav[k]) void kjor("settRomkrav", { ids: [r.id], verdier: { [k]: e.target.value } }); }} /></td>)}
           </tr>)}</tbody></table>)}
         {fane === "farger" && rs && !!rs.rader.length && <p className="va-tom">{t("Fargekoden er fri tekst fra fargekartet du bruker. Visningsfargen brukes på gulvbelegg og himling når de lages fra overflatene.")}</p>}
+        {fane === "fliser" && fh && !(fh.fliser || []).length && !(fh.himling || []).length && <p className="va-tom va-sentrert">{t("Ingen fliser eller himlingsraster ennå. Velg et rom og sett gulvfliser, veggfliser eller himlingsraster i egenskapene.")}</p>}
         {fane === "fliser" && fh && <>
           <table className="va-tabell"><thead><tr><th>{t("Rom")}</th><th>{t("Gulvfliser")}</th><th className="tall">{t("Hele fliser")}</th><th className="tall">{t("Kappede fliser")}</th><th className="tall">{t("Bestilling")}</th>
             <th>{t("Veggfliser")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Hele fliser")}</th><th className="tall">{t("Kappede fliser")}</th><th className="tall">{t("Bestilling")}</th></tr></thead>
@@ -301,6 +303,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
               {(lk.linjer as any[]).map((r) => <tr key={r.navn}><td>{t(r.navn)}</td><td className="tall">{r.antall}</td><td className="tall">{n1(r.lengde, 1)}</td><td className="tall">{r.areal ? n1(r.areal, 1) : ""}</td></tr>)}</tbody></table>
           {!lk.planter.length && !lk.flater.length && !lk.linjer.length && <p className="va-tom va-sentrert">{t("Ingen landskapsdeler ennå.")}</p>}
         </>}
+        {fane === "rom" && rom && !rom.rader.length && <p className="va-tom va-sentrert">{t("Ingen rom ennå. Tegn rom med Rom-verktøyet.")}</p>}
         {fane === "rom" && rom && <table className="va-tabell">
           <thead><tr><th>{t("Nummer")}</th><th>{t("Navn")}</th><th>{t("Etasje")}</th><th className="tall">{t("Areal")} m²</th><th className="tall">{t("Omkrets")} m</th><th className="tall">{t("Høyde")} m</th><th className="tall">{t("Volum")} m³</th><th>{t("Kilde")}</th></tr></thead>
           <tbody>{filt(rom.rader as any[]).map((r) => <Rad key={r.id} id={r.id}>
@@ -360,6 +363,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           <p className="va-tom">{t("* = NS 3451 foreslått ut fra delen (står ikke i fila). ⓑ = noen verdier er beregnet fra formen. Netto er uten dør- og vindusåpninger.")}</p>
         </>}
 
+        {fane === "elektro" && el && !(el.punkter || []).length && !(el.kabler || []).length && <p className="va-tom va-sentrert">{t("Ingen elektropunkter ennå. Tegn stikk, brytere og lamper med Elektro-verktøyet under Systemer.")}</p>}
         {fane === "elektro" && el && <>
           <table className="va-tabell">
             <thead><tr><th>{t("Tavle")}</th><th>{t("Kurs")}</th><th className="tall">{t("Sikring")} A</th><th>{t("Kabeltype")}</th><th>{t("Punkter")}</th><th className="tall">{t("Kabel")} m</th><th className="tall">{t("Trekkerør")} m</th></tr></thead>
@@ -377,7 +381,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
         </>}
       </div>
 
-      {fane === "vvs" && vvs && <div className="va-tabell-flate va-ekstra">
+      {fane === "vvs" && vvs && !(vvs.strekk || []).length && <p className="va-tom va-sentrert">{t("Ingen rør eller kanaler ennå. Tegn dem med Rør- eller Kanal-verktøyet under Systemer.")}</p>}
+        {fane === "vvs" && vvs && <div className="va-tabell-flate va-ekstra">
         <table className="va-tabell">
           <thead><tr><th>{t("System")}</th><th>{t("Art")}</th><th>{t("Dimensjon")}</th><th className="tall">{t("Lengde")} m</th><th className="tall">{t("Deler")}</th><th className="tall">{t("Bend")}</th></tr></thead>
           <tbody>{vvs.strekk.map((x: any, i: number) => <tr key={i}><td>{t(x.system)}</td><td>{t(x.art)}</td><td>{x.dimensjon}</td><td className="tall">{x.lengde ? n1(x.lengde) : ""}</td><td className="tall">{x.deler || ""}</td><td className="tall">{x.bend || ""}</td></tr>)}</tbody>
