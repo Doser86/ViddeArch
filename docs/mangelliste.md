@@ -359,3 +359,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.191.2) Gavlen over vinduet i et ark får kortstendere over overliggeren (og under losholtet når brystningen gir plass), på c/c-rytmen.
 - ✓ (0.192.0) Takopplett for nær en grat: feilmeldingen regner ut og sier hvor langt opplettet må flyttes sidelengs (f.eks. «minst 300 mm») – flyttet så langt går det. Over flere takflater kan et vanlig opplett ikke stå (taket møter aldri grat-flaten), så meldingen er riktig geometri.
 - ✓ (0.193.0) N-takstoler på pulttak: overgurt langs takflaten, undergurt, stender i den høye enden, vertikaler og diagonaler i tredjedelene, c/c 1200. Knappen finnes nå også for pulttak.
+- ✓ (0.194.0) Bjelkelagssymbol i plan (som ArchiCAD) når trevirket vises i 2D: pil i spennretningen med dimensjon og c/c midt på dekket. Elementnumrene står nå på innsiden av veggene, så de ikke kolliderer med målkjedene.

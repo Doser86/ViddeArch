@@ -274,17 +274,51 @@ class Tegning:
         if rammekutt and hasattr(self, "elementnummer"):
             try:
                 nr = self.elementnummer()
-                for w in [x for x in elementer if x.is_a("IfcWall") and x.GlobalId in nr]:
-                    a = self._vegg_akse(w)
+                vv = [x for x in elementer if x.is_a("IfcWall") and x.GlobalId in nr]
+                akser = {w.GlobalId: self._vegg_akse(w) for w in vv}
+                midt_ = [(np.asarray(a[0][:2], float) + np.asarray(a[1][:2], float)) / 2 for a in akser.values() if a]
+                sentrum_ = np.mean(midt_, axis=0) if midt_ else np.zeros(2)
+                for w in vv:
+                    a = akser[w.GlobalId]
                     if not a:
                         continue
                     m = (np.asarray(a[0][:2], float) + np.asarray(a[1][:2], float)) / 2
                     d = np.asarray(a[1][:2], float) - np.asarray(a[0][:2], float)
                     n = np.array([-d[1], d[0]]) / max(np.linalg.norm(d), 1e-9)
-                    p_ = m - n * (float(a[3] or 0.3) + 0.35)
+                    # nummeret på innsiden (mot midten av bygget), så det ikke kolliderer med målkjedene utenfor
+                    if (sentrum_ - m) @ n < 0:
+                        n = -n
+                    p_ = m + n * (float(a[3] or 0.3) + 0.45)
                     prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": nr[w.GlobalId], "h": 3.0, "lag": "tekst"})
             except Exception:
                 pass
+        # bjelkelagssymbol (som i ArchiCAD): pil i spennretningen og dimensjon/c-c midt på dekket, når trevirket vises i 2D
+        try:
+            if hasattr(self, "rammeverk_innstillinger") and self.rammeverk_innstillinger()["vis2d"]:
+                for d_ in [x for x in elementer if x.is_a("IfcSlab")]:
+                    for a_ in (self._bjelkelag_for(d_.GlobalId) if hasattr(self, "_bjelkelag_for") else []):
+                        bj = [m for r in a_.IsDecomposedBy or [] for m in r.RelatedObjects if m.Name == "Bjelke"]
+                        if not bj:
+                            continue
+                        V_ = self._mesh(bj[len(bj) // 2])[0][:, :2]
+                        ext = V_.max(0) - V_.min(0)
+                        akse = np.array([1.0, 0.0]) if ext[0] >= ext[1] else np.array([0.0, 1.0])
+                        alle = np.vstack([self._mesh(m)[0][:, :2] for m in bj])
+                        c_ = (alle.min(0) + alle.max(0)) / 2
+                        L_ = float(max(ext)) * 0.35
+                        A_, B_ = c_ - akse * L_, c_ + akse * L_
+                        prim.append({"t": "linje", "a": tuple(map(float, A_)), "b": tuple(map(float, B_)), "lag": "tekst"})
+                        nrm = np.array([-akse[1], akse[0]])
+                        for P_, sgn in ((A_, 1), (B_, -1)):
+                            for k_ in (1, -1):
+                                q_ = P_ + akse * sgn * 0.25 + nrm * k_ * 0.12
+                                prim.append({"t": "linje", "a": tuple(map(float, P_)), "b": tuple(map(float, q_)), "lag": "tekst"})
+                        dd = uel.get_pset(a_, "ViddeArch_Bjelkelag") or {}
+                        tekst_ = f"{dd.get('Dimensjon', '')} c/c {round(float(dd.get('Cc') or 0.6) * 1000)}"
+                        p_ = c_ + nrm * 0.3
+                        prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": tekst_, "h": 2.5, "lag": "tekst"})
+        except Exception:
+            pass
         dekket = unary_union(kuttfelt) if kuttfelt else None
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()

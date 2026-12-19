@@ -807,6 +807,7 @@ print("Lekter i vegg ok")
 M.sett_rammeverk(vis2d=True)
 _pt = M.tegn({**[x for x in M.tegninger() if x.get("type") == "plan"][0], "skala": 50})["prim"]
 assert any(q.get("t") == "tekst" and str(q.get("tekst", "")).startswith("V") and str(q["tekst"])[1:].isdigit() for q in _pt)
+assert any(q.get("t") == "tekst" and " c/c " in str(q.get("tekst", "")) and "×" in str(q.get("tekst", "")) for q in _pt), "bjelkelagssymbol i planen"
 M.sett_rammeverk(vis2d=False)
 print("Veggnumre ok")
 _iso = M.isolasjon()
