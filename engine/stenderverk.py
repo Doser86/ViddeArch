@@ -666,7 +666,13 @@ class Stenderverk:
                 continue
             dor = el.is_a("IfcDoor") or br < 0.05
             a0, a1 = max(0.0, a0 - KLARING), min(L, a1 + KLARING)
-            aap.append((a0, a1, max(0.0, br - (0 if dor else KLARING)), min(ztopp - b, br + h + KLARING), dor))
+            # toppen av åpningen begrenses av toppsvillen akkurat der åpningen står (gavlvegg: høyere mot mønet),
+            # ikke av det laveste punktet på hele veggen
+            if prof is not None:
+                lok = min([zt(a0 - b), zt(a1 + b)] + [zt(x_) for x_ in kn if a0 - b < x_ < a1 + b])
+            else:
+                lok = ztopp
+            aap.append((a0, a1, max(0.0, br - (0 if dor else KLARING)), min(lok - b, br + h + KLARING), dor))
         aap.sort()
 
         # elementskjøter: lange vegger deles i elementer på høyst maks lengde (transport/kran), aldri i en åpning

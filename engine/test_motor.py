@@ -1177,3 +1177,12 @@ _yn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kw[0])) for r in a.IsDeco
 assert "Overligger" in _yn and "Dobbeltstender" in _yn, "yttervegg (bærende) beholder overligger"
 print("Ikke-bærende vegg uten overligger ok")
 
+# vindu høyt oppe i gavlveggen: overliggeren skal over vinduet (begrenset av toppsvillen der vinduet står, ikke ved takfoten)
+M.aapning(_kw[3], 4.0, 0.8, 0.8, 3.0, "vindu")
+_gd = [m for a in M._stenderverk_for(M.f.by_guid(_kw[3])) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+_ov = [M._mesh(m)[0] for m in _gd if m.Name == "Overligger"]
+assert _ov and float(_ov[0][:, 2].min()) >= 3.8, [float(v_[:, 2].min()) for v_ in _ov]
+_lo = [M._mesh(m)[0] for m in _gd if m.Name == "Losholt"]
+assert _lo and float(_lo[0][:, 2].max()) <= 3.0, "losholt under vinduet"
+print("Vindu i gavl ok")
+
