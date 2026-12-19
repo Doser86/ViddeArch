@@ -38,8 +38,13 @@ class Elementtegning:
                 vekt = 0
             ty = uel.get_type(w)
             beh = self._beholder(w) if hasattr(self, "_beholder") else None
-            ut.append({"nr": n, "id": g, "type": (ty.Name if ty else w.Name) or "", "etasje": (beh.Name if beh else "") or "",
-                       "lengde": round(float(m.get("lengde") or 0), 3), "hoyde": round(float(m.get("hoyde") or 0), 3), "vekt": vekt})
+            L = float(m.get("lengde") or 0)
+            sk = [x for x in ((self.stenderverk_data(w) or {}).get("skjoter") or []) if 0 < x < L]
+            gr = [0.0] + sk + [L]
+            for i, (a, c) in enumerate(zip(gr, gr[1:]), 1):
+                ut.append({"nr": f"{n}-{i}" if sk else n, "id": g, "type": (ty.Name if ty else w.Name) or "", "etasje": (beh.Name if beh else "") or "",
+                           "lengde": round(c - a, 3), "hoyde": round(float(m.get("hoyde") or 0), 3),
+                           "vekt": round(vekt * (c - a) / L) if L else vekt})
         return ut
 
     def elementtegninger(self):
@@ -156,6 +161,11 @@ class Elementtegning:
         ym = y0 + 8
         ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
         ut.append(_maalkjede([0.0, L], P, ym + 7, f))
+        # elementskjøter
+        for xs_ in ((self.stenderverk_data(w) or {}).get("skjoter") or []):
+            (sx, sy0), (_s, sy1) = P(xs_, 0), P(xs_, H)
+            ut.append(f'<line x1="{sx:.2f}" y1="{sy0 + 3:.2f}" x2="{sx:.2f}" y2="{sy1 - 3:.2f}" stroke="#c00" stroke-width="0.35" stroke-dasharray="2 1"/>'
+                      f'<text x="{sx + 1:.2f}" y="{sy1 - 1:.2f}" font-size="2.4" fill="#c00">Elementskjøt</text>')
         # høyde
         (hx, hy0), (_x, hy1) = P(0, 0), P(0, H)
         ut.append(f'<line x1="{hx - 6:.2f}" y1="{hy0:.2f}" x2="{hx - 6:.2f}" y2="{hy1:.2f}" stroke="#000" stroke-width="0.2"/>')

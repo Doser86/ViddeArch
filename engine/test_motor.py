@@ -854,3 +854,18 @@ _el = M.elementliste()
 assert _el and _el[0]["nr"] == "V1" and all(e["lengde"] > 0 and e["hoyde"] > 0 for e in _el), _el[:2]
 assert any(a["navn"] == "Elementer" for a in __import__("kappliste").kappliste_ark(M.kappliste()))
 print("Elementliste ok")
+# elementskjøter: 14 m vegg deles i elementer på høyst 6 m, aldri i en åpning
+_lw = M.vegg((1900, 0), (1914, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.aapning(_lw, 5.4, 1.2, 1.2, 0.9, "vindu")
+M.sett_rammeverk(maks_element=6)
+_ld = M.stenderverk_data(M.f.by_guid(_lw))
+assert len(_ld["skjoter"]) == 2 and all(not (4.8 - 0.1 < s_ < 6.0 + 0.1) for s_ in _ld["skjoter"]), _ld["skjoter"]
+_gr = [0.0] + _ld["skjoter"] + [14.0]
+assert all(c - a <= 6.01 for a, c in zip(_gr, _gr[1:]))
+_svl = [_m for _r in M._stenderverk_for(M.f.by_guid(_lw))[0].IsDecomposedBy for _m in _r.RelatedObjects if _m.Name == "Bunnsvill"]
+assert len(_svl) == 3, len(_svl)
+assert sum(1 for e in M.elementliste() if e["id"] == _lw) == 3
+assert "Elementskjøt" in M.elementtegning(_lw)["svg"]
+M.angre_en()
+assert not M.stenderverk_data(M.f.by_guid(_lw))["skjoter"]
+print("Elementskjøter ok")

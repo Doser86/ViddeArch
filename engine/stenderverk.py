@@ -149,7 +149,8 @@ class Stenderverk:
         a = self._stenderverk_for(w)
         q = (uel.get_pset(a[0], PSET) or {}) if a else {}
         return {"cc": float(d.get("Cc") or 0.6), "stendere": q.get("Stendere"), "lopemeter": q.get("Lopemeter"),
-                "dimensjon": q.get("Dimensjon"), "deler": q.get("Deler")}
+                "dimensjon": q.get("Dimensjon"), "deler": q.get("Deler"), "maksElement": self._maks_element(),
+                "skjoter": [float(x) for x in str(q.get("Skjoter") or "").split(";") if x]}
 
     def _stender_signatur(self, w):
         """Det stenderverket avhenger av: plassering, lengde, høyde, sjiktet og åpningene. Endres den, bygges det på nytt."""
@@ -183,7 +184,7 @@ class Stenderverk:
             except Exception:
                 hm = []
             kl = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type")
-            return repr((kl, hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
+            return repr((self._maks_element(), kl, hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
@@ -366,6 +367,23 @@ class Stenderverk:
             aap.append((a0, a1, max(0.0, br - (0 if dor else KLARING)), min(ztopp - b, br + h + KLARING), dor))
         aap.sort()
 
+        # elementskjøter: lange vegger deles i elementer på høyst maks lengde (transport/kran), aldri i en åpning
+        skjot = []
+        maks = self._maks_element()
+        if maks and xb0 - xa0 > maks + 0.01:
+            start = xa0
+            while xb0 - start > maks + 0.01:
+                kand, valgt = start + maks, None
+                while kand > start + 1.0:
+                    if not any(a0 - 2.5 * b - 1e-6 < kand < a1 + 2.5 * b + 1e-6 for a0, a1, *_ in aap):
+                        valgt = kand
+                        break
+                    kand -= 0.01
+                if valgt is None:
+                    break
+                skjot.append(round(valgt, 4))
+                start = valgt
+
         # bunnsvill, avbrutt i dører
         x = xa0
         for a0, a1, br, tp, dor in aap:
@@ -378,7 +396,7 @@ class Stenderverk:
             for k in range(ntopp):
                 ligg("Toppsvill", xa0, xb0, ztopp + k * b)
         else:
-            kn2 = sorted({min(max(x_, xa0), xb0) for x_ in kn} | {xa0, xb0})
+            kn2 = sorted({min(max(x_, xa0), xb0) for x_ in kn} | {xa0, xb0} | set(skjot))
             for xa, xb in zip(kn2, kn2[1:]):
                 if xb - xa > 0.01:
                     for k in range(ntopp):
@@ -395,6 +413,11 @@ class Stenderverk:
                 pos.append(k * cc)
             k += 1
         pos.append(xb0 - b / 2)
+        # endestendere i hvert element ved skjøtene (stenderne for nær skjøten utgår)
+        pos = [p_ for p_ in pos if all(abs(p_ - s_) >= b - 1e-6 for s_ in skjot)]
+        for s_ in skjot:
+            for xm in (s_ - b / 2, s_ + b / 2):
+                staa("Elementstender", xm, b, zt(xm))
         # spikerslag for innvendige plater der andre vegger møter denne (hjørner og T-kryss)
         for _z, p0, p1 in self._veggnaboer(w):
             for xm in (p0 - b / 2, p1 + b / 2):
@@ -435,6 +458,19 @@ class Stenderverk:
                     if c_ - a_ > 0.05 and not i_aapning((a_ + c_) / 2) and nok not in brukt_felt and q_ - p_ - b > 0.05:
                         brukt_felt.add(nok)
                         deler.append(("Spikerslag", "MEMBER", p_ + b / 2, q_ - b / 2, z - SPIKERSLAG / 2, z + SPIKERSLAG / 2))
+
+        # sviller, spikerslag og andre liggende deler deles ved elementskjøtene
+        if skjot:
+            ny = []
+            for d_ in deler:
+                n_, pd_, x0_, x1_, z0_, z1_ = d_
+                kutt = [s_ for s_ in skjot if x0_ + 0.01 < s_ < x1_ - 0.01] if pd_ != "STUD" else []
+                if kutt:
+                    gr = [x0_] + kutt + [x1_]
+                    ny += [(n_, pd_, a_, c_, z0_, z1_) for a_, c_ in zip(gr, gr[1:])]
+                else:
+                    ny.append(d_)
+            deler[:] = ny
 
         # lekter: utvendig i luftespalten (stående over stenderne for liggende kledning, liggende for stående kledning)
         # og liggende installasjonslekter innvendig; avbrutt i åpninger, med lekter rundt åpningene
@@ -570,7 +606,7 @@ class Stenderverk:
             if barn:
                 API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
             self._pset(asm, PSET, {"Vegg": w.GlobalId, "Cc": cc, "Stendere": ant, "Lopemeter": round(lm, 2),
-                                   "Dimensjon": dim, "Deler": len(barn)})
+                                   "Dimensjon": dim, "Deler": len(barn), "Skjoter": ";".join(f"{x_:.4f}" for x_ in skjot)})
             return {asm.GlobalId} | {e.GlobalId for e in barn}
         berort |= fn_bygg()
         self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "Signatur": self._stender_signatur(w)})
@@ -614,12 +650,20 @@ class Stenderverk:
         return self.kjor(fn)
 
     # ---------- innstillinger: automatisk og visning i 2D ----------
+    def _maks_element(self):
+        """Største lengde på veggelementer (m); 0 = veggene deles ikke."""
+        try:
+            p = self.f.by_type("IfcProject")[0]
+            return float((uel.get_pset(p, "ViddeArch_Rammeverk") or {}).get("MaksElement") or 0)
+        except Exception:
+            return 0.0
+
     def rammeverk_innstillinger(self):
         p = self.f.by_type("IfcProject")[0]
         d = uel.get_pset(p, "ViddeArch_Rammeverk") or {}
-        return {"auto": d.get("Auto", True) is not False, "vis2d": bool(d.get("Vis2D", False))}
+        return {"auto": d.get("Auto", True) is not False, "vis2d": bool(d.get("Vis2D", False)), "maksElement": self._maks_element()}
 
-    def sett_rammeverk(self, auto=None, vis2d=None):
+    def sett_rammeverk(self, auto=None, vis2d=None, maks_element=None):
         p = self.f.by_type("IfcProject")[0]
 
         def fn():
@@ -628,8 +672,20 @@ class Stenderverk:
                 v["Auto"] = bool(auto)
             if vis2d is not None:
                 v["Vis2D"] = bool(vis2d)
+            if maks_element is not None:
+                mk = float(maks_element)
+                if mk and not 1.5 <= mk <= 40:
+                    raise ValueError("Største elementlengde må være mellom 1,5 og 40 m (0 = veggene deles ikke)")
+                v["MaksElement"] = mk
             self._pset(p, "ViddeArch_Rammeverk", v)
             b = set()
+            if maks_element is not None:
+                for w in self.f.by_type("IfcWall"):
+                    if self._stenderverk_for(w):
+                        try:
+                            b |= self._bygg_stenderverk(w, (uel.get_pset(w, PSET) or {}).get("Cc"))
+                        except Exception:
+                            pass
             if auto:
                 # slått på: legg stenderverk i alle vegger med stendersjikt som ikke er slått av for seg
                 for w in self.f.by_type("IfcWall"):

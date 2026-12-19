@@ -100,3 +100,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Plateberegning (gips, OSB, spon, vindtett) | Antall plater i handelsmål fra vegg- og dekketyper, svinn | ✓ |
 | Spikerslag for innfesting av innredning | Automatisk kubbing bak veggmonterte skap og sanitær | ✓ |
 | Takstoler (Truss Maker) | W-takstoler på saltak fra takets geometri, c/c, i kapplista | ✓ |
+- ✓ (0.186.0) Prefab-veggelementer: elementskjøter etter største elementlengde, elementliste og elementtegning per vegg.

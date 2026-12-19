@@ -141,7 +141,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.185.0"
+VERSJON = "0.186.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2130,7 +2130,7 @@ KOMMANDOER = {
     "fjernLekter": lambda a: med_geometri(M.fjern_lekter(a["id"])),
     "rammeverk": lambda a: M.rammeverk_innstillinger(),
     "byggRammeverkPaaNytt": lambda a: med_geometri(M.bygg_rammeverk_paa_nytt()),
-    "settRammeverk": lambda a: med_geometri(M.sett_rammeverk(a.get("auto"), a.get("vis2d"))),
+    "settRammeverk": lambda a: med_geometri(M.sett_rammeverk(a.get("auto"), a.get("vis2d"), a.get("maksElement"))),
     "bjelkelag": lambda a: med_geometri(M.bjelkelag(a["id"], a.get("cc"), a.get("roter"))),
     "fjernBjelkelag": lambda a: med_geometri(M.fjern_bjelkelag(a["id"])),
     "takstoler": lambda a: med_geometri(M.takstoler(a["id"], a.get("cc"))),
