@@ -2386,6 +2386,7 @@ const O: Record<string, [string, string, string]> = {
   "sperrer": ["rafters", "Sparren", "krokwi"],
   "vekslinger": ["trimmers", "Wechsel", "wymianów"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
+  "{0} bjelker ({1} biter, skjøtt over vegg)": ["{0} joists ({1} pieces, spliced over wall)", "{0} Balken ({1} Stücke, über der Wand gestoßen)", "{0} belek ({1} elementów, łączone nad ścianą)"],
   "Beslag": ["Fastener", "Beschlag", "Łącznik"],
   "Spikerplate": ["Nail plates", "Nagelplatten", "Płytki kolczaste"],
   "Vinkelbeslag": ["Angle brackets", "Winkelverbinder", "Kątowniki"],

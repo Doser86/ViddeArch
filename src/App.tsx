@@ -3721,12 +3721,12 @@ async function lagRammeplan(id: string, navn: string) {
 }
 
 /** Bjelkelag i dekket: av/på, c/c og mengder. */
-function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?: number; vekslinger?: number; kubbinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?: number; rader?: number; vekslinger?: number; kubbinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
   return <>
     <h4>{t("Bjelkelag")}</h4>
     {!d ? <button onClick={() => kjor("bjelkelag", { id })}>{t("Legg inn bjelkelag")}</button> : <>
-      <div className="va-rad"><span>{d.dimensjon} · {d.bjelker} {t("bjelker")} · {d.vekslinger} {t("vekslinger")}{d.kubbinger ? ` · ${d.kubbinger} ${t("kubbinger")}` : ""} · {n(d.lopemeter)} lm</span></div>
+      <div className="va-rad"><span>{d.dimensjon} · {d.rader && d.bjelker && d.rader < d.bjelker ? t("{0} bjelker ({1} biter, skjøtt over vegg)", d.rader, d.bjelker) : `${d.bjelker} ${t("bjelker")}`} · {d.vekslinger} {t("vekslinger")}{d.kubbinger ? ` · ${d.kubbinger} ${t("kubbinger")}` : ""} · {n(d.lopemeter)} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("bjelkelag", { id, cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       <div className="va-rad"><button onClick={() => kjor("bjelkelag", { id, roter: !(d as any).roter })}>{t("Snu spennretningen")}</button>

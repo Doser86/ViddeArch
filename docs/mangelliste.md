@@ -403,3 +403,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.216.1: Veilederen: varsler om trevirket (stenderhøyde, sperre- og bjelkespenn) sier nå «tommelfingerregel» i stedet for «grenseverdi fra TEK17», og åpning over veggtopp sier «kontroll av modellen». Oversettelse av varsler med tall er gjort generell – torvtak-, sedum-, rampe- og trevirkevarsler ble før vist på norsk i engelsk, tysk og polsk.
 - 0.216.2: Elementer-vinduet: tak bygget som dekketype (sperretak, kompakt tak) står nå under Tak, ikke under Dekker.
 - 0.217.0: Bjelkelag: bjelker lengre enn største handelslengde (5,7 m) skjøtes over bærende vegger under dekket (nærmest midten). Kubbing regnes nå per spenn mellom opplegg – dekkekanter og vegger under.
+- 0.217.1: Bjelkelagspanelet viser rader og biter når bjelkene er skjøtt («25 bjelker (50 biter, skjøtt over vegg)»).

@@ -58,7 +58,7 @@ class Bjelkelag:
         if not a:
             return None
         d = uel.get_pset(a[0], PSET) or {}
-        return {"roter": bool((uel.get_pset(dekke, PSET) or {}).get("Roter")), "cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "kubbinger": d.get("Kubbinger") or 0, "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
+        return {"roter": bool((uel.get_pset(dekke, PSET) or {}).get("Roter")), "cc": float(d.get("Cc") or 0.6), "bjelker": d.get("Bjelker"), "rader": d.get("Rader") or d.get("Bjelker"), "vekslinger": d.get("Vekslinger"), "kubbinger": d.get("Kubbinger") or 0, "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
 
     def _dekkeflate(self, dekke):
         """(omriss i plan med hull, kote for oversiden) fra 3D-formen."""
@@ -264,6 +264,8 @@ class Bjelkelag:
                     deler.append(("Kubbing", "MEMBER", c, xx, opp, lx_, b, tyk, lx_))
         if not deler:
             raise ValueError("Fant ingen plass til bjelker i dekket")
+        # bjelkerader (en skjøtt bjelke er én rad, men to biter)
+        nrader = len({round(float(c_ @ u), 3) for n_d, _p, c_, *_r in deler if n_d == "Bjelke"})
         beh = self._beholder(dekke)
         asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Bjelkelag")
         asm.PredefinedType = "USERDEFINED"
@@ -292,7 +294,7 @@ class Bjelkelag:
             nv += navn == "Veksling"
             nk += navn == "Kubbing"
         API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
-        self._pset(asm, PSET, {"Dekke": dekke.GlobalId, "Cc": cc, "Bjelker": nb, "Vekslinger": nv, "Kubbinger": nk, "Lopemeter": round(lm, 2), "Dimensjon": dim})
+        self._pset(asm, PSET, {"Dekke": dekke.GlobalId, "Cc": cc, "Bjelker": nb, "Rader": nrader, "Vekslinger": nv, "Kubbinger": nk, "Lopemeter": round(lm, 2), "Dimensjon": dim})
         self._pset(dekke, PSET, {"Signatur": self._bjelke_signatur(dekke)})
         return berort | {asm.GlobalId, dekke.GlobalId} | {e.GlobalId for e in barn}, {"bjelker": nb, "vekslinger": nv, "kubbinger": nk, "lopemeter": round(lm, 2)}
 
