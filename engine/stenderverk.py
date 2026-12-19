@@ -166,7 +166,7 @@ class Stenderverk:
                     except Exception:
                         pass
                 return repr(("bue", (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type"), sorted(aap_), sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
-                             (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None,
+                             (rs[0].get("b"), rs[0].get("h"), rs[0].get("cc"), round(rs[1], 4), round(rs[2], 4)) if rs else None,
                              np.round(upl.get_local_placement(w.ObjectPlacement)[:3, :], 4).tolist()))
             except Exception:
                 return ""
@@ -201,7 +201,7 @@ class Stenderverk:
                 hm = []
             kl = (uel.get_pset(w, "ViddeArch_Kledning") or {}).get("Type")
             return repr((self._maks_element(), kl, hm, nb, zmax, nv, np.round(m[:3, :], 4).tolist(), round(float(ak[2]), 4) if ak else None, round(float(self._vegg_hoyde(w)), 4),
-                         (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
+                         (rs[0].get("b"), rs[0].get("h"), rs[0].get("cc"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
 
@@ -441,7 +441,7 @@ class Stenderverk:
                                    "Dimensjon": dim, "Deler": len(barn), "Skjoter": ""})
             return {asm.GlobalId} | {e.GlobalId for e in barn}
         berort |= fn_bygg()
-        self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "Signatur": self._stender_signatur(w)})
+        self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "MatCc": float(r.get("cc") or 0.6), "Signatur": self._stender_signatur(w)})
         return berort | {w.GlobalId}
 
     def _rammeutstrekning(self, w, O, X, Y, ym, L):
@@ -826,7 +826,7 @@ class Stenderverk:
                                    "Dimensjon": dim, "Deler": len(barn), "Skjoter": ";".join(f"{x_:.4f}" for x_ in skjot)})
             return {asm.GlobalId} | {e.GlobalId for e in barn}
         berort |= fn_bygg()
-        self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "Signatur": self._stender_signatur(w)})
+        self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "MatCc": float(r.get("cc") or 0.6), "Signatur": self._stender_signatur(w)})
         return berort | {w.GlobalId}
 
     def stenderverk(self, ids, cc=None):
@@ -917,6 +917,13 @@ class Stenderverk:
     def bygg_rammeverk_paa_nytt(self):
         """Bygger alt stenderverk, bjelkelag, sperrer, takstoler og lekter på nytt (f.eks. etter at typer er endret)."""
         def fn():
+            self._aksecache, self._meshcache, self._fotcache = {}, {}, {}
+            try:
+                return fn_()
+            finally:
+                self._aksecache = self._meshcache = self._fotcache = None
+
+        def fn_():
             b, n = set(), 0
             for w in self.f.by_type("IfcWall"):
                 if (uel.get_pset(w, PSET) or {}).get("Aktiv") and self._rammesjikt(w) is not None:
@@ -1034,8 +1041,13 @@ class Stenderverk:
             if d.get("Aktiv") is None and auto and self._rammesjikt(w) is not None:
                 d = {"Aktiv": True}  # nye vegger med stendersjikt får stenderverk automatisk
             if d.get("Aktiv") and (d.get("Signatur") != self._stender_signatur(w) or not self._stenderverk_for(w)):
+                cc_ = d.get("Cc")
+                # c/c som ikke er valgt for veggen selv, følger materialet når det endres
+                rs_ = self._rammesjikt(w)
+                if cc_ is not None and d.get("MatCc") is not None and abs(float(cc_) - float(d["MatCc"])) < 1e-9 and rs_ is not None:
+                    cc_ = None
                 try:
-                    ut |= self._bygg_stenderverk(w, d.get("Cc"))
+                    ut |= self._bygg_stenderverk(w, cc_)
                 except Exception:
                     ut |= self._fjern_stenderverk(w)
             elif d.get("Aktiv") and self._rammesjikt(w) is None:

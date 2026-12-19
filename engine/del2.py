@@ -34,7 +34,31 @@ class Del2:
 
     def _sett_materiale(self, el, navn, kategori, farge):
         m = self._materiale(navn, kategori, farge)
+        ko = getattr(self, "_mat_ko", None)
+        if ko is not None and el.is_a("IfcMember"):
+            # trevirke: samles og får egne, små materialkoblinger når handlingen er ferdig (én felles kobling med tusenvis av
+            # deler gjør hver endring tung, fordi angreloggen tar vare på hele lista for hver stender)
+            ko.setdefault(m.id(), []).append(el)
+            return
         API("material.assign_material", self.f, products=[el], type="IfcMaterial", material=m)
+
+    def _tom_mat_ko(self):
+        ko = getattr(self, "_mat_ko", None)
+        self._mat_ko = None
+        if not ko:
+            return
+        import ifcopenshell.guid
+        for mid, deler in ko.items():
+            deler = [d for d in deler if d.id() and not d.is_a("IfcOpeningElement")]
+            levende = []
+            for d in deler:
+                try:
+                    self.f.by_id(d.id())
+                    levende.append(d)
+                except RuntimeError:
+                    pass
+            for i in range(0, len(levende), 200):
+                self.f.createIfcRelAssociatesMaterial(ifcopenshell.guid.new(), None, None, None, levende[i:i + 200], self.f.by_id(mid))
 
     @staticmethod
     def _sjekk_omriss(punkter, hva="Flaten", minste=0.01):

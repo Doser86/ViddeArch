@@ -142,7 +142,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.196.0"
+VERSJON = "0.197.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -184,8 +184,28 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             self.body = API("context.add_context", self.f, context_type="Model", context_identifier="Body",
                             target_view="MODEL_VIEW", parent=model)
         self.f.set_history_size(200)
+        self._del_store_materialkoblinger()
         self.angre, self.gjor_om = [], []
         self.endret = False
+
+    def _del_store_materialkoblinger(self):
+        """Eldre filer har én materialkobling med alt trevirket (tusenvis av stendere); den deles i mindre biter, så
+        endringer i trevirket ikke må lagre hele lista i angreloggen. Samme betydning i IFC, bare flere koblinger."""
+        import ifcopenshell.guid
+        try:
+            for rel in list(self.f.by_type("IfcRelAssociatesMaterial")):
+                ro = list(rel.RelatedObjects or [])
+                if len(ro) <= 400:
+                    continue
+                staver = [o for o in ro if o.is_a("IfcMember")]
+                if len(staver) < 200:
+                    continue
+                rel.RelatedObjects = [o for o in ro if not o.is_a("IfcMember")] or staver[:1]
+                rest = staver if rel.RelatedObjects[0] not in staver else staver[1:]
+                for i in range(0, len(rest), 200):
+                    self.f.createIfcRelAssociatesMaterial(ifcopenshell.guid.new(), None, None, None, rest[i:i + 200], rel.RelatingMaterial)
+        except Exception:
+            pass
 
     def ny(self, etasjer=2, etasjehoyde=3.0, navn="Nytt prosjekt", rader=None, nederste=0.0):
         f = API("project.create_file", version="IFC4")
@@ -296,6 +316,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 
     def _kjor_ytre(self, fn):
         self.f.begin_transaction()
+        self._mat_ko = {}
         try:
             res, berort = fn()
             try:
@@ -334,9 +355,11 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 berort = set(berort) | self.oppdater_gulv(berort)        # gulvet på dekket følger dekket og veggene
             except Exception:
                 pass
+            self._tom_mat_ko()
             if getattr(self, "sam", None):
                 self.samarbeid_sjekk(berort)
         except Exception:
+            self._mat_ko = None
             self.f.end_transaction()
             self.f.undo()
             raise

@@ -964,3 +964,35 @@ _ts = [q for tg in M.tegninger() if tg.get("type") == "plan" for q in M.tegn({**
 assert _ts, "takstolsymbol i planen"
 M.sett_rammeverk(vis2d=False)
 print("Takstolsymbol ok")
+# eldre filer: én stor materialkobling for alt trevirket deles i mindre biter ved lasting (samme betydning)
+import ifcopenshell.guid as _ig
+from collections import defaultdict as _dd
+_gm = _dd(list)
+for _r in list(M.f.by_type("IfcRelAssociatesMaterial")):
+    if _r.RelatedObjects and all(o.is_a("IfcMember") for o in _r.RelatedObjects):
+        _gm[_r.RelatingMaterial.id()] += list(_r.RelatedObjects)
+        M.f.remove(_r)
+for _mid, _ro in _gm.items():
+    M.f.createIfcRelAssociatesMaterial(_ig.new(), None, None, None, _ro, M.f.by_id(_mid))
+assert max(len(r.RelatedObjects) for r in M.f.by_type("IfcRelAssociatesMaterial")) > 400
+M._del_store_materialkoblinger()
+assert max(len(r.RelatedObjects) for r in M.f.by_type("IfcRelAssociatesMaterial") if any(o.is_a("IfcMember") for o in r.RelatedObjects)) <= 400
+assert all(uel.get_material(m) is not None for m in M.f.by_type("IfcMember"))
+print("Materialkoblinger ok")
+# endres c/c i materialet, følger stenderverket med (vegger uten egen c/c) – i et nytt, lite prosjekt
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_mw = M.vegg((2600, 0), (2606, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+_mw2 = M.vegg((2610, 0), (2616, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.stenderverk([_mw2], 0.3)
+_n0 = M.stenderverk_data(M.f.by_guid(_mw))["stendere"]
+_mn = "Bindingsverk C24 48×198 c/c 600 + mineralull"
+_mr = dict(M._mat_data(next(x for x in M.f.by_type("IfcMaterial") if x.Name == _mn))["ramme"])
+_mr["cc"] = 0.4
+M.sett_materialegenskaper(_mn, {"ramme": _mr})
+_d1 = M.stenderverk_data(M.f.by_guid(_mw))
+assert _d1["stendere"] > _n0 and abs(_d1["cc"] - 0.4) < 1e-9, (_n0, _d1)
+assert abs(M.stenderverk_data(M.f.by_guid(_mw2))["cc"] - 0.3) < 1e-9, "egen c/c beholdes"
+_mr["cc"] = 0.6
+M.sett_materialegenskaper(_mn, {"ramme": _mr})
+print("Material-c/c ok")
