@@ -3,6 +3,9 @@
 ## IFC
 Projekt jest zapisywany jako IFC. **Plik → Otwórz IFC z innego programu i konwertuj …** zamienia modele z innych programów w edytowalne elementy. **Sprawdzanie i naprawa IFC** pokazuje błędy i naprawia to, co da się naprawić automatycznie. Można sprawdzać wymagania IDS oraz czytać i zapisywać zagadnienia BCF.
 
+## Jakość IFC – droga do dobrego modelu IFC
+**Jakość IFC** (w menu Plik i na górze karty Przewodnik) to lista kontrolna w siedmiu krokach: **Podstawy**, **Struktura i kondygnacje**, **Typy i materiały**, **Klasyfikacja**, **Właściwości**, **Pomieszczenia i powierzchnie** oraz **Geometria i plik IFC**. Każdy punkt mówi, czego brakuje i dlaczego ma to znaczenie dla innych branż, z przyciskiem **Widok** dla danych elementów i **Napraw automatycznie** tam, gdzie można to bezpiecznie naprawić (na przykład ściany zewnętrzne według krawędzi zewnętrznej oraz nośne słupy i belki). Procent rośnie z czasem, a gdy wszystko jest zielone, pojawia się **Gotowy do IFC**. Ostatni krok zawiera wyniki **Sprawdzanie i naprawa IFC**.
+
 ## DWG, DXF, PDF i chmury punktów
 **Plik → Ściany z rzutu (DWG/DXF) …** tworzy ściany z rzutu. DWG i DXF można używać jako podkładów i eksportować. PDF można wstawić jako podkład. **Plik → Chmura punktów …** czyta LAS, PLY i XYZ/PTS/TXT.
 

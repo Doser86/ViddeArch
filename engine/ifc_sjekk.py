@@ -119,10 +119,12 @@ class IfcSjekk:
             man.append({"id": "skjema", "tekst": "Modellen er IFC2X3 (eldre skjema)", "forslag": "Bruk Fil → «Åpne IFC fra annet program og konverter …» for å få ren IFC4",
                         "antall": 1, "ids": []})
         # ---- manuelle ----
-        legg(man, "form", "{n} deler har ingen form (geometri)", "Tegn dem på nytt eller slett dem", [e.GlobalId for e in el if not getattr(e, "Representation", None)])
+        # en samling (f.eks. stenderverk) har formen og materialet i delene sine, ikke selv
+        samling = {e.GlobalId for e in el if (e.is_a("IfcElementAssembly") or not getattr(e, "Representation", None)) and uel.get_parts(e)}
+        legg(man, "form", "{n} deler har ingen form (geometri)", "Tegn dem på nytt eller slett dem", [e.GlobalId for e in el if not getattr(e, "Representation", None) and e.GlobalId not in samling])
         uten_mat = []
         for e in el:
-            if e.is_a("IfcFurnishingElement") or e.is_a("IfcDistributionElement"):
+            if e.is_a("IfcFurnishingElement") or e.is_a("IfcDistributionElement") or e.GlobalId in samling:
                 continue
             try:
                 if uel.get_material(e, should_inherit=True) is None:

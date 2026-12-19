@@ -3,6 +3,9 @@
 ## IFC
 The project is saved as IFC. **File → Open IFC from another program and convert …** turns models from other programs into editable elements. **IFC check and repair** shows errors and fixes what can be fixed automatically. IDS requirements can be checked, and BCF issues are read and written.
 
+## IFC quality – the road to a good IFC model
+**IFC quality** (in the File menu and at the top of the Guide tab) is a checklist in seven steps: **Basics**, **Structure and storeys**, **Types and materials**, **Classification**, **Properties**, **Rooms and areas** and **Geometry and IFC file**. Each item says what is missing and why it matters to the other disciplines, with **View** for the elements concerned and **Fix automatically** where it can be fixed safely (for example exterior walls from the outer edge, and load-bearing columns and beams). The percentage rises as you go, and when everything is green it says **Ready for IFC**. The last step includes the findings from **IFC check and repair**.
+
 ## DWG, DXF, PDF and point clouds
 **File → Walls from floor plan (DWG/DXF) …** creates walls from a floor plan. DWG and DXF can be used as underlays and exported. PDF can be placed as an underlay. **File → Point cloud …** reads LAS, PLY and XYZ/PTS/TXT.
 

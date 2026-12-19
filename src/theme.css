@@ -743,3 +743,20 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-bok-tekst code { background: rgba(127,127,127,.15); padding: 0 4px; border-radius: 3px; }
 .va-bok mark { background: #fde68a; color: inherit; border-radius: 2px; }
 .va-hjelpknapp { height: 22px !important; width: 22px; padding: 0; border-radius: 11px; font-weight: 600; margin-left: 4px; }
+
+/* IFC-kvalitet */
+.va-kval-knapp { margin: 6px 8px 2px; width: calc(100% - 16px); }
+.va-kval-intro { color: var(--subtle); margin: 0 0 10px; }
+.va-kval-total { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.va-kval-stolpe { flex: 1; height: 10px; border-radius: 5px; background: var(--border, #ddd); overflow: hidden; }
+.va-kval-stolpe i { display: block; height: 100%; }
+.va-kval-klar { color: #16a34a; font-weight: 600; }
+.va-kval-steg { border: 1px solid var(--border, #ddd); border-radius: 8px; margin-bottom: 6px; overflow: hidden; }
+.va-kval-hode { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: transparent; border: 0; text-align: left; cursor: pointer; color: var(--text); }
+.va-kval-hode small { margin-left: auto; color: var(--subtle); }
+.va-kval-nr { width: 22px; height: 22px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: #fde68a; color: #111; font-size: 12px; }
+.va-kval-steg.ok .va-kval-nr { background: #bbf7d0; }
+.va-kval-punkt { display: flex; gap: 8px; padding: 6px 12px 8px 42px; border-top: 1px solid var(--border, #eee); }
+.va-kval-punkt small { display: block; color: var(--subtle); }
+.va-kval-merke { color: #dc2626; font-weight: 700; }
+.va-kval-punkt.ok .va-kval-merke { color: #16a34a; }

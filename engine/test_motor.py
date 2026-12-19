@@ -1803,6 +1803,23 @@ _ud = [d for d in _U.tegninger() if d["type"] == "tilgjengelighetsplan"]
 assert _ud and _U.tegn(_ud[0])["telling"]["mangler"] == 1
 print("Universell utforming ok")
 
+# IFC-kvalitet: sjekkliste i steg; stenderverk gir ikke falske funn, og retting av NS 3451 hever prosenten
+_Q = _ML()
+_Q.ny()
+_qe = _Q.etasjer()[0]["id"]
+_qt = {x["navn"]: x["id"] for x in _Q.status()["typer"]}
+for _a, _b in [((0, 0), (6, 0)), ((6, 0), (6, 4)), ((6, 4), (0, 4)), ((0, 4), (0, 0))]:
+    _Q.vegg(_a, _b, _qe, _qt["Yttervegg bindingsverk 198"])
+_q1 = _Q.ifc_kvalitet()
+_qp = {p["id"]: p for s in _q1["steg"] for p in s["punkter"]}
+assert [s["id"] for s in _q1["steg"]][:2] == ["grunnlag", "struktur"] and not _q1["klar"], _q1
+assert _qp["typer"]["ok"] and _qp["isexternal"]["ok"] and "ifc-form" not in _qp and "ifc-materiale" not in _qp, _qp.keys()
+assert not _qp["ns3451"]["ok"] and _qp["ns3451"]["antall"] == 4
+_Q.skriv_mengder(True)
+_q2 = _Q.ifc_kvalitet()
+assert {p["id"]: p for s in _q2["steg"] for p in s["punkter"]}["ns3451"]["ok"] and _q2["prosent"] > _q1["prosent"]
+print("IFC-kvalitet ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

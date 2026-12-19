@@ -3,6 +3,9 @@
 ## IFC
 Prosjektet lagres som IFC. **Fil → Åpne IFC fra annet program og konverter …** gjør modeller fra andre program om til redigerbare deler. **IFC-sjekk og reparasjon** viser feil og retter det som kan rettes automatisk. IDS-krav kan sjekkes, og BCF-saker leses og skrives.
 
+## IFC-kvalitet – veien til en god IFC-modell
+**IFC-kvalitet** (i Fil-menyen og øverst i Veileder-fanen) er en sjekkliste i sju steg: **Grunnlag**, **Struktur og etasjer**, **Typer og materialer**, **Klassifisering**, **Egenskaper**, **Rom og arealer** og **Geometri og IFC-fil**. Hvert punkt sier hva som mangler og hvorfor det betyr noe for de andre fagene, med **Vis** for delene det gjelder og **Rett automatisk** der det kan rettes sikkert (for eksempel utvendige vegger etter ytterkanten og bærende søyler og bjelker). Prosenten øker etter hvert, og når alt er grønt, står det **Klar for IFC**. Det siste steget tar med funnene fra **IFC-sjekk og reparasjon**.
+
 ## DWG, DXF, PDF og punktsky
 **Fil → Vegger fra plantegning (DWG/DXF) …** lager vegger fra en plantegning. DWG og DXF kan brukes som underlag og eksporteres. PDF kan legges inn som underlag. **Fil → Punktsky …** leser LAS, PLY og XYZ/PTS/TXT.
 

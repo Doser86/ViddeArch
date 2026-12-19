@@ -144,6 +144,7 @@ import { Inndata, type Sporsmal } from "./inndata";
 import { FinnOgVelg } from "./finn";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, feilTekst, type FeilInfo } from "./feil";
+import { IfcKvalitet } from "./IfcKvalitet";
 import { Veileder, type Hint } from "./veileder";
 import { Tittelfeltbygger } from "./tittelfelt";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
@@ -479,6 +480,7 @@ export default function App() {
   const [malDlg, settMalDlg] = useState(false);
   const [faseDlg, settFaseDlg] = useState(false);
   const [geoDlg, settGeoDlg] = useState(false);
+  const [kvalDlg, settKvalDlg] = useState(false);
   const [geo, settGeo] = useState<any>(null);
   const [faseInfo, settFaseInfo] = useState<any>(null);
   const [fase3d, settFase3d] = useState("");
@@ -1441,6 +1443,7 @@ export default function App() {
         settMelding(t("Finner vegger i tegningen …"));
         const r = await kjor("planTilVegger", { sti, etasje: etasjeId }); settMelding("");
         if (r) { brukStatus(r.status); await lastHele(); settMelding(t("{0} vegger, {1} dører og {2} vinduer fra plantegningen.", r.vegger, r.dorer, r.vinduer)); setTimeout(() => settMelding(""), 6000); } } },
+      { navn: t("IFC-kvalitet …"), gjor: () => settKvalDlg(true) },
       { navn: t("IFC-sjekk og reparasjon …"), gjor: () => { void aapneSjekk(); } },
       { navn: t("Åpne IFC fra annet program og konverter …"), gjor: async () => {
         const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "IFC", extensions: ["ifc"] }]); if (!sti) return;
@@ -2159,14 +2162,14 @@ export default function App() {
               publiser={(art) => { settModus("tegning"); setTimeout(() => window.dispatchEvent(new CustomEvent("va-publiser", { detail: art })), 400); }}
               nyttArk={async () => { const r = await kjor("nyttArbeidsark", {}); if (r?.id) apneFane({ id: "plan:" + r.id, navn: r.navn, modus: "plan", etasje: r.id }); }}
               arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
-              veileder={<Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
+              veileder={<><button className="va-kval-knapp" onClick={() => settKvalDlg(true)}>{t("IFC-kvalitet …")}</button><Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
                 if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
                 if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }
                 if (h.handling === "dialog:bruksenheter") { settBeDialog(true); return; }
                 if (h.handling === "trekkInnDekkeAlle") { for (const id of h.ids || []) await kjor("trekkInnDekke", { id }); return; }
                 if (h.handling === "nummerer") { await kjor("nummerer", { art: "dor", bareUten: true }); await kjor("nummerer", { art: "vindu", bareUten: true }); return; }
                 if (h.handling) await kjor(h.handling, h.args || {});
-              }} />} />
+              }} /></>} />
             {nyEtasje ? (
               <div className="va-skjema">
                 <input autoFocus value={nyEtasje.navn} placeholder={t("Navn")} onChange={(e) => settNyEtasje({ ...nyEtasje, navn: e.target.value })} />
@@ -2414,7 +2417,18 @@ export default function App() {
       {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}
       {malDlg && <VisningsmalDialog lukk={() => settMalDlg(false)} endret={(v) => settVisninger(v)} />}
       {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
-      {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
+      {kvalDlg && <IfcKvalitet motor={motor} oversett={sjekkTekst} lukk={() => settKvalDlg(false)} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (p) => {
+          const f = p.fiks || "";
+          if (f === "dialog:prosjektinfo") { settProsjektDialog(true); return false; }
+          if (f === "dialog:georef") { settGeoDlg(true); return false; }
+          if (f === "dialog:etasjer") { settEtasjeDialog2(true); return false; }
+          if (f === "verktoy:rom") { settKvalDlg(false); settModus("plan"); settVerktoy("rom" as any); return false; }
+          if (f.startsWith("liste:")) { settKvalDlg(false); settModus("lister"); return false; }
+          if (f.startsWith("ifc:")) { const r = await kjor("ifcFiks", { valg: [f.slice(4)] }); if (r) { brukStatus(r.status); await lastHele(); } return !!r; }
+          if (f === "kjor:skrivMengder") { const r = await kjor("skrivMengder", { ns: true }); return !!r; }
+          if (f.startsWith("kjor:")) { const r = await kjor(f.slice(5), {}); return !!r; }
+          return false; }} />}
+        {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
         <h3>{t("IFC-sjekk og reparasjon")}</h3>
         {sjekkDlg.rettet && <p>{t("Rettet: {0}.", Object.entries(sjekkDlg.rettet).map(([k, v]) => `${t(SJEKKNAVN[k] || k)} ${typeof v === "number" ? v : "–"}`).join(", "))}</p>}
         <h4>{t("Kan fikses automatisk")}</h4>
