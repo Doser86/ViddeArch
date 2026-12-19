@@ -375,7 +375,7 @@ class Stenderverk:
             while xb0 - start > maks + 0.01:
                 kand, valgt = start + maks, None
                 while kand > start + 1.0:
-                    if not any(a0 - 2.5 * b - 1e-6 < kand < a1 + 2.5 * b + 1e-6 for a0, a1, *_ in aap):
+                    if not any(a0 - 3.5 * b - 1e-6 < kand < a1 + 3.5 * b + 1e-6 for a0, a1, *_ in aap):
                         valgt = kand
                         break
                     kand -= 0.01

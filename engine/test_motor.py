@@ -864,6 +864,10 @@ _gr = [0.0] + _ld["skjoter"] + [14.0]
 assert all(c - a <= 6.01 for a, c in zip(_gr, _gr[1:]))
 _svl = [_m for _r in M._stenderverk_for(M.f.by_guid(_lw))[0].IsDecomposedBy for _m in _r.RelatedObjects if _m.Name == "Bunnsvill"]
 assert len(_svl) == 3, len(_svl)
+# ingen stendere overlapper hverandre ved skjøtene (elementstendere går klar av karmstenderne)
+_st = sorted((float(M._mesh(_m)[0][:, 0].min()), float(M._mesh(_m)[0][:, 0].max())) for _r in M._stenderverk_for(M.f.by_guid(_lw))[0].IsDecomposedBy
+             for _m in _r.RelatedObjects if _m.Name in ("Stender", "Elementstender", "Karmstender", "Hjørnestender"))
+assert all(q[0] >= p[1] - 1e-4 for p, q in zip(_st, _st[1:])), [(p, q) for p, q in zip(_st, _st[1:]) if q[0] < p[1] - 1e-4]
 assert sum(1 for e in M.elementliste() if e["id"] == _lw) == 3
 assert "Elementskjøt" in M.elementtegning(_lw)["svg"]
 M.angre_en()

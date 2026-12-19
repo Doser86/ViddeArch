@@ -109,11 +109,12 @@ class Elementtegning:
         navn = escape((f"{nr} – " if nr else "") + (w.Name or "Vegg"))
         ut.append(f'<text x="14" y="18" font-size="5" font-weight="600">Elementtegning – {navn}</text>')
         ut.append(f'<text x="14" y="24" font-size="3">Stenderverk i oppriss (lekter stiplet) · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>')
-        # åpninger (stiplet)
+        # åpninger (stiplet); merkelappene tegnes til slutt, over stenderne
+        etiketter = []
         for a0, a1, z0, z1, dor in aap:
             (ax, ay), (bx, by) = P(a0, z1), P(a1, z0)
             ut.append(f'<rect x="{ax:.2f}" y="{ay:.2f}" width="{bx - ax:.2f}" height="{by - ay:.2f}" fill="none" stroke="#2563eb" stroke-width="0.3" stroke-dasharray="1.2,0.8"/>')
-            ut.append(f'<text x="{(ax + bx) / 2:.2f}" y="{(ay + by) / 2:.2f}" font-size="2.6" text-anchor="middle" fill="#2563eb">{"Dør" if dor else "Vindu"} {round((a1 - a0) * 1000)}×{round((z1 - z0) * 1000)}</text>')
+            etiketter.append(f'<text x="{(ax + bx) / 2:.2f}" y="{(ay + by) / 2:.2f}" font-size="2.6" text-anchor="middle" fill="#2563eb" stroke="#fff" stroke-width="0.9" paint-order="stroke">{"Dør" if dor else "Vindu"} {round((a1 - a0) * 1000)}×{round((z1 - z0) * 1000)}</text>')
         # delene: omrisset av hver del i oppriss
         for nv, pts, _l, _d in sorted(deler, key=lambda d_: 0 if d_[0].startswith("Lekt") or d_[0] == "Installasjonslekt" else 1):
             hull = _konveks(pts)
@@ -161,6 +162,7 @@ class Elementtegning:
         ym = y0 + 8
         ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
         ut.append(_maalkjede([0.0, L], P, ym + 7, f))
+        ut.extend(etiketter)
         # elementskjøter
         for xs_ in ((self.stenderverk_data(w) or {}).get("skjoter") or []):
             (sx, sy0), (_s, sy1) = P(xs_, 0), P(xs_, H)
