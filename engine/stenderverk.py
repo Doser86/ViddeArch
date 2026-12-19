@@ -565,6 +565,14 @@ class Stenderverk:
                     self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget, "Limtre": bool((z1 - z0) > 0.25)})
                 barn.append(el)
                 lm += lengde
+            if skjot:  # liggende lekter deles også ved elementskjøtene
+                ny_l = []
+                for ld in lekter_d:
+                    n_, x0_, x1_, z0_, z1_, lm0, lt0 = ld
+                    kutt = [s_ for s_ in skjot if x0_ + 0.01 < s_ < x1_ - 0.01] if x1_ - x0_ > z1_ - z0_ else []
+                    gr = [x0_] + kutt + [x1_]
+                    ny_l += [(n_, a_, c_, z0_, z1_, lm0, lt0) for a_, c_ in zip(gr, gr[1:])] if kutt else [ld]
+                lekter_d[:] = ny_l
             for navn, x0, x1, z0, z1, lm_, lt in lekter_d:
                 sentrum = O + X * ((x0 + x1) / 2) + Y * lm_ + np.array([0.0, 0.0, z0])
                 el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)

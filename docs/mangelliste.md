@@ -350,3 +350,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.186.0) Elementskjøter: «Største elementlengde» (2,4–12 m) deler lange vegger i prefab-elementer med endestendere og delte sviller, aldri i en åpning. Skjøtene vises rødt på elementtegningen, og elementlista får V3-1, V3-2 … med lengde og vekt per element.
 - ✓ (0.186.1) Elementskjøt like ved et vindu kolliderte med karmstenderen – skjøten holder nå minst 3,5 stenderbredder avstand fra åpningen (testet: ingen stendere overlapper). Merkelappene for dør/vindu på elementtegningen ligger over stenderne med hvit kant.
 - ✓ (0.187.0) Montasjeplan (Dokument → Montasjeplan for veggelementer): én side per etasje med elementene sett ovenfra, nummer (V1-1 …), røde elementskjøter og liste med lengde, høyde og vekt, pluss tyngste element.
+- ✓ (0.187.1) Liggende lekter (installasjonslekter og utvendige lekter for stående kledning) deles også ved elementskjøtene.

@@ -872,6 +872,12 @@ assert sum(1 for e in M.elementliste() if e["id"] == _lw) == 3
 assert "Elementskjøt" in M.elementtegning(_lw)["svg"]
 M.angre_en()
 assert not M.stenderverk_data(M.f.by_guid(_lw))["skjoter"]
+# installasjonslektene (liggende) deles ved skjøtene
+_iw = M.vegg((2000, 0), (2014, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198 + 48 installasjon"])[0]["id"]
+M.sett_rammeverk(maks_element=6)
+_il = [float(M._mesh(_m)[0][:, 0].max() - M._mesh(_m)[0][:, 0].min()) for _r in M._stenderverk_for(M.f.by_guid(_iw))[0].IsDecomposedBy for _m in _r.RelatedObjects if _m.Name == "Installasjonslekt"]
+assert _il and max(_il) <= 6.05, max(_il)
+M.sett_rammeverk(maks_element=0)
 print("Elementskjøter ok")
 _mp = M.montasjeplan()["sider"]
 assert _mp and all(x["svg"].startswith("<svg") and "Montasjeplan" in x["svg"] and "Tyngste element" in x["svg"] for x in _mp)
