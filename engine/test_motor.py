@@ -953,3 +953,9 @@ assert _pn["Overgurt"] == _pn["Undergurt"] == _pn["Stender"] == _pr["takstoler"]
 _tz = M._mesh(M.f.by_guid(_pt))[0][:, 2].max()
 assert max(M._mesh(m)[0][:, 2].max() for a in M._takstoler_for(_pt) for r in a.IsDecomposedBy for m in r.RelatedObjects) <= _tz + 1e-6
 print("Pulttakstoler ok")
+# sperresymbol i planen (én pil per takflate) når trevirket vises i 2D
+M.sett_rammeverk(vis2d=True)
+_sp = [q for tg in M.tegninger() if tg.get("type") == "plan" for q in M.tegn({**tg, "skala": 100})["prim"] if q.get("t") == "tekst" and " c/c " in str(q.get("tekst", ""))]
+assert len(_sp) >= 2, len(_sp)
+M.sett_rammeverk(vis2d=False)
+print("Sperresymbol ok")

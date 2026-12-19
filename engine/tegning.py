@@ -317,6 +317,35 @@ class Tegning:
                         tekst_ = f"{dd.get('Dimensjon', '')} c/c {round(float(dd.get('Cc') or 0.6) * 1000)}"
                         p_ = c_ + nrm * 0.3
                         prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": tekst_, "h": 2.5, "lag": "tekst"})
+                # sperresymbol per takflate: pil langs sperrene med dimensjon og c/c
+                for t_ in [x for x in elementer if x.is_a("IfcRoof")]:
+                    for a_ in (self._sperrer_for(t_.GlobalId) if hasattr(self, "_sperrer_for") else []):
+                        grupper = {}
+                        for m in [m for r in a_.IsDecomposedBy or [] for m in r.RelatedObjects if m.Name == "Sperre"]:
+                            V_ = self._mesh(m)[0]
+                            lav, hoy = V_[V_[:, 2].argmin()][:2], V_[V_[:, 2].argmax()][:2]
+                            dv_ = hoy - lav
+                            if np.linalg.norm(dv_) < 0.3:
+                                continue
+                            ang = round(math.degrees(math.atan2(dv_[1], dv_[0])) / 5) * 5
+                            grupper.setdefault(ang, []).append((lav, hoy))
+                        dd = uel.get_pset(a_, "ViddeArch_Sperrer") or {}
+                        tekst_ = f"{dd.get('Dimensjon', '')} c/c {round(float(dd.get('Cc') or 0.6) * 1000)}"
+                        for ang, ls in grupper.items():
+                            if len(ls) < 2:
+                                continue
+                            lav, hoy = ls[len(ls) // 2]
+                            akse = (hoy - lav) / np.linalg.norm(hoy - lav)
+                            c_ = (lav + hoy) / 2
+                            L_ = float(np.linalg.norm(hoy - lav)) * 0.3
+                            A_, B_ = c_ - akse * L_, c_ + akse * L_
+                            prim.append({"t": "linje", "a": tuple(map(float, A_)), "b": tuple(map(float, B_)), "lag": "tekst"})
+                            nrm = np.array([-akse[1], akse[0]])
+                            for k_ in (1, -1):  # pil mot mønet (opp langs sperrene)
+                                q_ = B_ - akse * 0.25 + nrm * k_ * 0.12
+                                prim.append({"t": "linje", "a": tuple(map(float, B_)), "b": tuple(map(float, q_)), "lag": "tekst"})
+                            p_ = c_ + nrm * 0.3
+                            prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": tekst_, "h": 2.5, "lag": "tekst"})
         except Exception:
             pass
         dekket = unary_union(kuttfelt) if kuttfelt else None
