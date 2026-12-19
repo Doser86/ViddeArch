@@ -1791,6 +1791,11 @@ class Tegning:
         except Exception:
             pass
         try:
+            if self.georeferanse().get("satt"):
+                ut += self.utsettingsplan_defs()  # utsettingsplanen vises når prosjektet er knyttet til kartet
+        except Exception:
+            pass
+        try:
             if self.skyggeinnstillinger()["aktiv"]:
                 st = self.skyggeinnstillinger()
                 ut.append({"id": "skyggediagram", "type": "skygge", "navn": "Skyggediagram " + "–".join(st["dato"].split("-")[::-1]).replace("–", ".")})
@@ -1963,6 +1968,8 @@ class Tegning:
             return self.tegn_takplan()
         if def_["type"] == "himlingsplan":
             return self.tegn_himlingsplan(def_["etasje"])
+        if def_["type"] == "utsetting":
+            return self.tegn_utsettingsplan()
         if def_["type"] == "skygge":
             return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":

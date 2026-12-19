@@ -163,6 +163,6 @@ class Georeferanse:
         r = 0.6
         tekst = f"N {g['nord']:,.3f}  Ø {g['ost']:,.3f}".replace(",", " ").replace(".", ",")
         return [{"t": "linje", "a": (-r, 0), "b": (r, 0), "lag": "symbol"}, {"t": "linje", "a": (0, -r), "b": (0, r), "lag": "symbol"},
-                {"t": "sirkel", "c": (0, 0), "r": r * 0.5, "lag": "symbol"},
+                {"t": "sirkel", "p": (0, 0), "r": r * 0.5, "lag": "symbol"},
                 {"t": "tekst", "p": (r * 1.2, -r * 1.2), "tekst": tekst, "h": 2.0, "lag": "tekst"},
                 {"t": "tekst", "p": (r * 1.2, -r * 1.2 - 0.9), "tekst": f"{SYSTEMER.get(g['epsg'], {}).get('navn', g['epsg'])} · {HOYDE} +{g['hoyde']:.2f}".replace(".", ","), "h": 1.8, "lag": "tekst"}]

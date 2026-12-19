@@ -44,7 +44,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Visningsrekkefølge (legg øverst/nederst) | Rediger → Legg øverst/nederst (0.127) | ✓ |
 | Magisk stav, sporing, hjelpelinjer, festepunkter | ✓ | ✓ |
 | Avstandshjelp (Distance Guides, AC 28) | Avstand fra markøren til nærmeste kant i x og y mens du tegner (Vis → Avstandshjelp), hjelpelinjer | ✓ |
-| Bolske operasjoner (Solid Element Operations) | ✓ | ✓ |
+| Bolske operasjoner | ✓ | ✓ |
 | Tilpass til tak/dekke (Trim to Roof) | ✓ | ✓ |
 
 ## Attributter og innstillinger
@@ -56,14 +56,14 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Linjetyper (egne) | Linjetyper og strektykkelse (0.131) | ✓ |
 | Fylltyper (egne skraveringsmønstre) | Fylltyper med linjefamilier og strek (0.141) | ✓ |
 | Tekststiler | Tekststiler (0.130) | ✓ |
-| Overfør attributter mellom prosjekter (Attribute Manager) | Hent attributter fra prosjekt (0.132) | ✓ |
+| Overfør attributter mellom prosjekter | Hent attributter fra prosjekt (0.132) | ✓ |
 | Modellvisningsvalg (MVO) | Plansymboler, spøkelse, rom, delvis konstruksjon, Vis → Modellvisning (grupper av deler av/på i alle visninger) | ✓ |
 | Renovering | ✓ | ✓ |
 | Favoritter, typer | ✓ | ✓ |
 | Egenskapsbehandler | ✓ | ✓ |
 | Egenskaper med formel (Expression-based properties) | Formel-egenskaper (0.129) | ✓ |
 | Klassifisering (NS 3451) | ✓ | ✓ |
-| Designalternativer (Design Options) | Designalternativer (0.135) | ✓ |
+| Designalternativer | Designalternativer (0.135) | ✓ |
 
 ## Dokumenter og publisering
 | Funksjon | ViddeArch | Status |
@@ -90,16 +90,16 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Energiberegning, regelkontroll | ✓ | ✓ |
 | Rendering, solstudie | ✓ | ✓ |
 | Grønne tak (torv og sedum) med lag, last og torvlist | Egne taktyper, regelkontroll for helning, sjikt i snitt | ✓ |
-| Stenderverk / rammeverk i vegger (Wall Frame) | Stendere, sviller, overligger, losholt og kortstendere fra veggtypen, følger åpningene | ✓ |
-| Sperrer og vekslinger i tak (Roof Frame) | Sperrer c/c fra taktypen, vekslinger og vekslingssperrer rundt hull, følger taket | ✓ |
+| Stenderverk / rammeverk i vegger | Stendere, sviller, overligger, losholt og kortstendere fra veggtypen, følger åpningene | ✓ |
+| Sperrer og vekslinger i tak | Sperrer c/c fra taktypen, vekslinger og vekslingssperrer rundt hull, følger taket | ✓ |
 | Kappliste og bestilling for trevirke | Kappmål fra stenderverk og sperrer, handelslengder, svinn, CSV | ✓ |
 | Sløyfer og lekter på tak | Fra lektesjiktet i taktypen, valgfri lekteavstand, i kapplista | ✓ |
-| Element-bibliotek med egne grupper (Favoritter/Element Settings) | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |
-| Bjelkelag i dekker (Floor Frame) | Bjelker i korteste spenn, randbord, vekslinger rundt hull, automatisk | ✓ |
+| Element-bibliotek med egne grupper | Elementer-vinduet: alle typer, søk, bruk, rediger, nye, egne grupper | ✓ |
+| Bjelkelag i dekker | Bjelker i korteste spenn, randbord, vekslinger rundt hull, automatisk | ✓ |
 | Elementtegning for prefab veggelementer | Oppriss av stenderverk med mål, åpninger og kappliste (PDF) | ✓ |
 | Plateberegning (gips, OSB, spon, vindtett) | Antall plater i handelsmål fra vegg- og dekketyper, svinn | ✓ |
 | Spikerslag for innfesting av innredning | Automatisk kubbing bak veggmonterte skap og sanitær | ✓ |
-| Takstoler (Truss Maker) | W-takstoler på saltak fra takets geometri, c/c, i kapplista | ✓ |
+| Takstoler | W-takstoler på saltak fra takets geometri, c/c, i kapplista | ✓ |
 - ✓ (0.186.0) Prefab-veggelementer: elementskjøter etter største elementlengde, elementliste og elementtegning per vegg.
 - ✓ (0.191.0) Trevirke i takopplett: stendere, sviller, karm og overligger i front/vanger og sperrer i opplettets tak.
 - ✓ (0.188–0.190) Stenderverk, åpninger og lekter i buede vegger.
@@ -116,3 +116,15 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 - ✓ (0.217–0.218) Skjøting i handelslengder: bjelker over bærevegg, sviller over stender, lekter over sløyfe, mønebord.
 - ✓ (0.219.x) Kappvinkel i kapplista og på elementtegningene; skrått kappede gavlstendere og -lekter i 3D og IFC.
 - ✓ (0.220.0) Råhullsliste for dører og vinduer (karm + klaring, veggelement, underkant).
+
+## Senest lagt til
+| Funksjon | ViddeArch | Status |
+|---|---|---|
+| Armering og bøyeliste | Lengdejern, bøyler og nett i bjelker, dekker og vegger; bøyeliste per del og prosjekt | ✓ |
+| Byggegrop | Utgraving under bygget med arbeidsrom og skråning, uttaksvolum i masseberegningen | ✓ |
+| Visningsmaler | Lag, pennsett, målestokk, snitthøyde og fase brukt på mange visninger | ✓ |
+| Låste mål og lik avstand (EQ) | Segmenter låst til en lengde eller fordelt likt; delene følger | ✓ |
+| Male enkeltflater | Eget materiale og farge per flate, malt areal i Lister | ✓ |
+| Faser | Bygges/rives i fase, filter per tegning, visning og 3D, IFC-status i takt | ✓ |
+| Koordinatsystem og nullpunkt | EUREF89 UTM/NTM og NN2000 i IFC, N/Ø i statuslinjen | ✓ |
+| Utsettingsplan og stikningsdata | Hjørner, søyler og aksekryss i N/Ø, tegning og CSV | ✓ |

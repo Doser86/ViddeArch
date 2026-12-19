@@ -1609,6 +1609,10 @@ export default function App() {
       { skille: true, navn: "" },
       { navn: t("Prosjektinnstillinger"), under: [
           { navn: t("Koordinatsystem og nullpunkt …"), av: !status, gjor: () => settGeoDlg(true) },
+          { navn: t("Stikningsdata (CSV) …"), av: !status || !geo?.satt, gjor: async () => {
+            try { const r = await motor("utsettingCsv"); const sti = await window.vidde.velgLagre([{ name: "CSV", extensions: ["csv"] }], `${t("Stikningsdata")}.csv`);
+              if (sti) { await window.vidde.lagreBase64(sti, "data:text/csv;base64," + btoa(unescape(encodeURIComponent(r.csv)))); settMelding(t("{0} punkter lagret ({1}).", r.antall, r.system)); } }
+            catch (e) { settFeil(t(String((e as Error).message))); } } },
           { navn: t("Enheter"), under: [
             { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
             { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },

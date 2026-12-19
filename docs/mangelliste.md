@@ -21,10 +21,10 @@ Status: ✓ finnes og er testet · ◐ delvis · ☐ mangler · ? finnes, men br
 ## 2. Design-verktøy som mangler
 - ✓ (0.19.0) Takvindu i takflaten med åpning gjennom taket (vanlige størrelser, egne mål)
 - ✓ (0.45.0) Hjørnevindu: to glassfelt som møtes i hjørnet uten post, veggene åpnes ut i hjørnet (Rediger → Hjørnevindu med to vegger valgt). Egen geometri, 0 kollisjoner.
-- ✓ (0.66.0) Fri form (Morph). ✓ (0.71.0) Skall (Shell): tønnetak/hvelv og kuppel, vegger under følger undersiden.
+- ✓ (0.66.0) Fri form. ✓ (0.71.0) Skall: tønnetak/hvelv og kuppel, vegger under følger undersiden.
 - ◐ (0.18.0) Valmtak over vilkårlig omriss (L, T, U, kryss, H, skrå) med eget rett skjelett – én takflate per kant, grater og kilerenner. Taket kan endres etter plassering (type, vinkel, tykkelse, utstikk, takfot, hjørnehåndtak). ✓ (0.19.0) Gavl på valgfrie kanter (saltak, halvvalm, gavler på L/T/U). ✓ (0.56.0) Ark (saltak), takopplett (pulttak) og flatt opplett: front med vindu, vanger som følger taket, eget tak med utstikk og åpning i hovedtaket – 0 kollisjoner, 0 valideringsfeil.
 - ✓ (0.15.0) Sonegrense
-- ✓ (0.74.0) Veggende (Wall End): fri ende rett, rund eller skrå (5–75°) i egenskapene; formen følger veggen når den flyttes eller endres.
+- ✓ (0.74.0) Veggende: fri ende rett, rund eller skrå (5–75°) i egenskapene; formen følger veggen når den flyttes eller endres.
 - ✓ (0.46.0) Hull i bjelke (rundt eller firkantet, Rediger → Hull i bjelke) som IFC-åpning. ✓ (0.47.0) Buet bjelke (Bjelke → Geometrimetode → buet; ekte bue i IFC med IfcRevolvedAreaSolid). ✓ (0.83.0) Segmentert bjelke (Bue → Segmentert, antall biter) og hull i buet bjelke (avstand langs buen, radielt gjennom).
 - ◐ Vinduer og dører i 3D med karm, ramme og glass (parametrisk). ✓ (0.40.0) Poster og losholt fordeles etter vinduets størrelse (før 300/450 mm faste). ✓ (0.41.0) Sprosser i 3D og IFC (Sprosser: 2 × 2, 3 × 2 …, i vindusverktøyet og på valgt vindu). ✓ (0.42.0) Foring i smygen, innvendig sålbenk, gerikt 12 × 58 og terskel i 3D og IFC (kan slås av per dør/vindu).
 
@@ -458,3 +458,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.249.0: Mal flate – én flate på en del får eget materiale og farge i 3D uten å endre delen; følger delen ved flytting og rotasjon; malt areal i Lister → Malte flater og Excel.
 - 0.250.0: Faser – prosjektet deles i faser i rekkefølge; hver del bygges og rives i en fase; tegninger, lagrede visninger, visningsmaler og 3D velger fase og filter (alt med stil, ferdig, før, bare nytt); IFC-statusen følger med.
 - 0.251.0: Koordinatsystem og nullpunkt – EUREF89 UTM 32/33/35 og NTM 5–30 med NN2000 i IfcMapConversion; forslag fra breddegrad/lengdegrad med meridiankonvergens; N/Ø for markøren i statuslinjen; nullpunktsmerke i situasjonsplanen.
+- 0.252.0: Utsettingsplan og stikningsdata – hjørner, søyler og aksekryss med N/Ø/H, egen tegning med koordinattabell og CSV til landmåler; funksjonslista uten verktøynavn fra andre programmer.

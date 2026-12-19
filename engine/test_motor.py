@@ -1567,6 +1567,30 @@ _G2.fjern_georeferanse()
 assert not _G2.georeferanse()["satt"]
 print("Koordinatsystem ok")
 
+# utsetting: hjørner og aksekryss med kartkoordinater, CSV og egen tegning når prosjektet er georeferert
+_U = _ML()
+_U.ny()
+_ue = _U.etasjer()[0]["id"]
+_ut = {x["navn"]: x["id"] for x in _U.status()["typer"]}
+for _a, _b in [((0, 0), (10, 0)), ((10, 0), (10, 8)), ((10, 8), (0, 8)), ((0, 8), (0, 0))]:
+    _U.vegg(_a, _b, _ue, _ut["Yttervegg bindingsverk 198"])
+_U.lagre_akse((5, -2), (5, 10), "2")
+_U.lagre_akse((-2, 4), (12, 4), "B")
+_ud = _U.utsettingspunkter()
+assert not _ud["georeferert"] and any(p["beskrivelse"] == "Akse 2/B" and (p["x"], p["y"]) == (5.0, 4.0) for p in _ud["punkter"])
+assert sum(1 for p in _ud["punkter"] if p["beskrivelse"] == "Hjørne yttervegg") == 4
+try:
+    _U.utsetting_csv()
+    raise AssertionError("CSV uten georeferanse skal feile")
+except ValueError:
+    pass
+_U.sett_georeferanse("EPSG:25832", 597000.0, 6643000.0, 10.0, 0)
+_uc = _U.utsetting_csv()["csv"].splitlines()
+assert _uc[0] == "Punkt;N;Ø;H;Beskrivelse" and len(_uc) == len(_ud["punkter"]) + 1
+assert any(x["type"] == "utsetting" for x in _U.tegninger())
+assert any(p["t"] == "tekst" and p["tekst"] == "6643004,000" for p in _U.tegn({"id": "utsetting", "type": "utsetting", "skala": 100})["prim"])
+print("Utsetting ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
