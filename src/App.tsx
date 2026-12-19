@@ -481,6 +481,7 @@ export default function App() {
   const [faseDlg, settFaseDlg] = useState(false);
   const [geoDlg, settGeoDlg] = useState(false);
   const [kvalDlg, settKvalDlg] = useState(false);
+  const [hkDlg, settHkDlg] = useState(false);
   const [geo, settGeo] = useState<any>(null);
   const [faseInfo, settFaseInfo] = useState<any>(null);
   const [fase3d, settFase3d] = useState("");
@@ -1437,6 +1438,7 @@ export default function App() {
         const r = await kjor("terrengFraFil", { sti });
         if (r) { settMelding(t("Terreng fra {0} punkter (kote {1}–{2}){3}.", r.punkter, String(r.min).replace(".", ","), String(r.maks).replace(".", ","), r.kart ? t(", omregnet fra kartkoordinater") : "")); window.dispatchEvent(new Event("va-last-hele")); }
       } },
+      { navn: t("Høydekurver …"), av: !status, gjor: () => settHkDlg(true) },
       { navn: t("Vegger fra plantegning (DWG/DXF) …"), gjor: async () => {
         if (!etasjeId) return;
         const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "DWG, DXF", extensions: ["dwg", "dxf"] }]); if (!sti) return;
@@ -2214,7 +2216,7 @@ export default function App() {
           </button>))}
       </div>
       <footer className="va-bunn">
-        <span className="va-hint">{hint}</span>
+        <span className="va-hint" title={typeof hint === "string" ? hint : undefined}>{hint}</span>
         {buffer && <span className="va-buffer">{buffer} mm</span>}
         <div className="va-fyll" />
         <label className="va-hv" title={t("Lagkombinasjon")}>{t("Lag")}<select value={lagKomb} onChange={(e) => settLagKomb(e.target.value)}>
@@ -2413,6 +2415,7 @@ export default function App() {
             ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
+      {hkDlg && <HoydekurveDialog motor={motor} kjor={kjor} lukk={() => settHkDlg(false)} />}
       {geoDlg && <GeoDialog lukk={() => settGeoDlg(false)} kjor={kjor} endret={settGeo} />}
       {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}
       {malDlg && <VisningsmalDialog lukk={() => settMalDlg(false)} endret={(v) => settVisninger(v)} />}
@@ -5059,4 +5062,25 @@ function Fylltypedialog({ kjor, lukk }: { kjor: (c: string, a?: any) => Promise<
     <div className="va-rad va-slutt"><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" onClick={async () => {
       const r = await kjor("settFylltyper", { egne: egne.map((x) => ({ ...x, linjer: x.linjer.map((l: any) => ({ ...l, strek: String(l.strek || "").split(/\s+/).filter(Boolean) })) })) }); if (r) lukk(); }}>{t("Lagre")}</button></div>
   </div></div>;
+}
+
+/** Høydekurver på terrenget i situasjonsplanen: av/på og ekvidistanse. */
+function HoydekurveDialog({ motor, kjor, lukk }: { motor: (k: string, a?: any) => Promise<any>; kjor: (k: string, a?: any) => Promise<any>; lukk: () => void }) {
+  const [d, settD] = useState<{ vis: boolean; ekvidistanse: number } | null>(null);
+  useEffect(() => { void motor("hoydekurver", {}).then(settD); }, []);
+  if (!d) return null;
+  return (
+    <div className="va-dialog-bak" onMouseDown={(e) => { if (e.target === e.currentTarget) lukk(); }}>
+      <div className="va-dialog" style={{ width: 420 }}>
+        <h3>{t("Høydekurver")}</h3>
+        <p className="va-kval-intro">{t("Kotelinjer på terrenget i situasjonsplanen. Hver femte kurve er tykkere, og hele meter får kotetall.")}</p>
+        <label className="va-kval-mottaker"><input type="checkbox" checked={d.vis} onChange={(e) => settD({ ...d, vis: e.target.checked })} />{t("Vis høydekurver")}</label>
+        <label className="va-kval-mottaker">{t("Ekvidistanse")}
+          <select value={String(d.ekvidistanse)} onChange={(e) => settD({ ...d, ekvidistanse: parseFloat(e.target.value) })}>
+            {[0.25, 0.5, 1, 2, 5].map((v) => <option key={v} value={String(v)}>{String(v).replace(".", ",")} m</option>)}</select></label>
+        <div className="va-dialog-knapper"><button onClick={lukk}>{t("Avbryt")}</button>
+          <button className="hoved" onClick={async () => { const r = await kjor("settHoydekurver", d); if (r) { window.dispatchEvent(new Event("va-last-hele")); lukk(); } }}>{t("Bruk")}</button></div>
+      </div>
+    </div>
+  );
 }

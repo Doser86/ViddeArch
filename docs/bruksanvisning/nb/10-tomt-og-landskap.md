@@ -30,3 +30,6 @@ Tegnes punkt for punkt; Enter avslutter.
 ## Utemøbler og lek
 <!-- verktøy: utemobler -->
 Biblioteket har piknikbord, sandkasse, huske, sklie, lekehus, grill, sykkelstativ, plantekasse og postkassestativ.
+
+## Høydekurver
+Terrenget får høydekurver i situasjonsplanen, beregnet fra terrengflaten selv. **Fil → Høydekurver …** slår dem av og på og velger ekvidistanse (0,25–5 m, standard 0,5 m). Hver femte kurve er tykkere, og hele meter får kotetall.

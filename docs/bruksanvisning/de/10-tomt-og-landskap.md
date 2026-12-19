@@ -30,3 +30,6 @@ Punkt für Punkt gezeichnet; Enter beendet.
 ## Außenmöbel und Spiel
 <!-- verktøy: utemobler -->
 Die Bibliothek enthält Picknicktisch, Sandkasten, Schaukel, Rutsche, Spielhaus, Grill, Fahrradständer, Pflanzkasten und Briefkastenanlage.
+
+## Höhenlinien
+Das Gelände erhält im Lageplan Höhenlinien, berechnet aus der Geländeoberfläche selbst. **Datei → Höhenlinien …** schaltet sie ein und aus und legt die Äquidistanz fest (0,25–5 m, Standard 0,5 m). Jede fünfte Linie ist dicker, und volle Meter werden beschriftet.

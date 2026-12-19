@@ -480,3 +480,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.270.0: Fanene i prosjektkartet og knappene i båndet går ikke lenger inn i hverandre (fanene brytes til flere rader, ord deles ikke); Se forslag i IFC-kvalitet for navn/adresse, romkategori og bærende; bruksanvisningen oppdatert.
 - 0.270.1: Musepekeren følger verktøyet (pipette, sprøyte, malebøtte, saks, kniv, roter, speil, forleng, flytt, kopier, tekst; trådkors for verktøy som tegner).
 - 0.271.0: Forhåndsmarkering – delen under pekeren lyser blått og viser navnet før du klikker (Velg, pipette, sprøyte, mal flate, trim, del, flytt …); bruksanvisningen oppdatert.
+- 0.272.0: Høydekurver på terrenget i situasjonsplanen (ekvidistanse, tellekurver, kotetall); situasjonsplanen finnes også når det bare er terreng; full tekst i statuslinja som verktøytips; bruksanvisningen oppdatert.

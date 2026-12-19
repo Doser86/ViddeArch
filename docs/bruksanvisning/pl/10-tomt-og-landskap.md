@@ -30,3 +30,6 @@ Rysowane punkt po punkcie; Enter kończy.
 ## Meble zewnętrzne i plac zabaw
 <!-- verktøy: utemobler -->
 Biblioteka ma stół piknikowy, piaskownicę, huśtawkę, zjeżdżalnię, domek, grill, stojak na rowery, donicę i zestaw skrzynek pocztowych.
+
+## Warstwice
+Teren otrzymuje warstwice w planie sytuacyjnym, obliczane z samej powierzchni terenu. **Plik → Warstwice …** włącza je i wyłącza oraz ustawia cięcie warstwicowe (0,25–5 m, domyślnie 0,5 m). Co piąta linia jest grubsza, a pełne metry są opisane.

@@ -1761,7 +1761,7 @@ class Tegning:
         """Alle tegninger i prosjektet: én plan per etasje, fire fasader og de lagrede snittene."""
         ut = []
         try:
-            if any(self.situasjon().values()):
+            if any(self.situasjon().values()) or self.f.by_type("IfcGeographicElement"):
                 ut.append({"id": "situasjon", "type": "situasjon", "navn": "Situasjonsplan"})
         except Exception:
             pass

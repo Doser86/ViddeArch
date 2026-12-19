@@ -30,3 +30,6 @@ Drawn point by point; Enter finishes.
 ## Outdoor furniture and play
 <!-- verktøy: utemobler -->
 The library has picnic tables, sandpit, swing, slide, playhouse, barbecue, bicycle rack, planter and mailbox stand.
+
+## Contour lines
+The terrain gets contour lines in the site plan, calculated from the terrain surface itself. **File → Contour lines …** turns them on and off and sets the contour interval (0.25–5 m, default 0.5 m). Every fifth line is thicker, and whole metres are labelled.

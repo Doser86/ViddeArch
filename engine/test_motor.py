@@ -1861,6 +1861,18 @@ _F.bruk_ifc_kvalitet_forslag("romkategori", [_fb])
 assert _F.sone_info(_F.f.by_guid(_fb))["kategori"] == "BAD" and list(x["id"] for x in _F.ifc_kvalitet_forslag("romkategori")["forslag"]) == [_fs]
 print("Forslag i IFC-kvalitet ok")
 
+# høydekurver: kotelinjer fra terrengflaten, i situasjonsplanen
+_H = _ML()
+_H.ny()
+_H.terreng([(-10, -10), (20, -10), (20, 15), (-10, 15)], [(-10, -10, 0.0), (20, -10, 3.0), (20, 15, 4.5), (-10, 15, 1.2), (5, 2, 2.0)])
+_hk = _H.hoydekurver(0.5)
+assert [k["z"] for k in _hk][:3] == [0.5, 1.0, 1.5] and any(k["tykk"] for k in _hk), [k["z"] for k in _hk]
+_hd = [d for d in _H.tegninger() if d["type"] == "situasjon"]
+assert _hd and any(p.get("farge") == "#8a6d4b" for p in _H.tegn(_hd[0])["prim"])
+_H.sett_hoydekurver(False, 1.0)
+assert not any(p.get("farge") == "#8a6d4b" for p in _H.tegn(_hd[0])["prim"]) and _H.hoydekurver_innstilling()["ekvidistanse"] == 1.0
+print("Høydekurver ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

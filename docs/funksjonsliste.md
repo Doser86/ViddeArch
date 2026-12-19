@@ -146,3 +146,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Forslag i IFC-kvalitet | Navn og adresse, romkategori fra romnavn og bærende foreslås og godkjennes | ✓ |
 | Verktøypekere | Musepekeren viser verktøyet (pipette, malebøtte, saks …) | ✓ |
 | Forhåndsmarkering | Delen under pekeren lyser opp og viser navnet før klikk | ✓ |
+| Høydekurver | Kotelinjer fra terrengflaten i situasjonsplanen, valgfri ekvidistanse | ✓ |
