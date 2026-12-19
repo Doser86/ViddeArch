@@ -200,6 +200,31 @@ class Kappliste:
             return {"priser": d}, {p.GlobalId}
         return self.kjor(fn)
 
+    def beslag(self):
+        """Anslått behov for beslag til trevirket (tommelfingerregler, ikke dimensjonert):
+        bjelkesko i begge ender av hver veksling og vekslingsbjelke, sperrebånd i hver sperrefot, to forankringsbeslag
+        per takstol, ett vinkelbeslag per gavlstigetrinn og en spikerplate i hver ende av hanebjelkene."""
+        teller = {}
+
+        def legg(navn, fra, n):
+            if n:
+                k = (navn, fra)
+                teller[k] = teller.get(k, 0) + n
+        for kilde, navn, _dim, _L in self._kappdeler():
+            if kilde == "Bjelkelag" and navn == "Veksling":
+                legg("Bjelkesko", "Bjelkelag", 2)
+            elif kilde in ("Sperrer", "Takopplett") and navn == "Veksling":
+                legg("Bjelkesko", kilde, 2)
+            elif kilde in ("Sperrer", "Takopplett") and navn == "Sperre":
+                legg("Sperrebånd", kilde, 1)
+            elif kilde == "Sperrer" and navn == "Hanebjelke":
+                legg("Spikerplate", "Sperrer", 2)
+            elif kilde == "Takstoler" and navn == "Undergurt":
+                legg("Forankringsbeslag for takstol", "Takstoler", 2)
+            elif kilde == "Takstoler" and navn == "Gavlstigetrinn":
+                legg("Vinkelbeslag", "Takstoler", 1)
+        return [{"beslag": n, "kilde": k, "antall": a} for (n, k), a in sorted(teller.items())]
+
     def kappliste(self):
         deler = self._kappdeler()
         grupper = {}
@@ -236,7 +261,7 @@ class Kappliste:
         per_kilde = [{**q, "lm": round(q["lm"], 2), "volum": round(q["volum"], 3)} for q in sorted(perk.values(), key=lambda q: -q["lm"])]
         return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "perKilde": per_kilde,
                 "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)),
-                "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(),
+                "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(), "beslag": self.beslag(),
                 "elementer": self.elementliste() if hasattr(self, "elementliste") else []}
 
     def kappliste_excel(self, sti):
@@ -267,6 +292,11 @@ class Kappliste:
         w.writerow(["Isolasjon (mineralull)", "Tykkelse (mm)", "Netto m²", "Plater 565×1170 (+5 %)"])
         for x in d["isolasjon"]:
             w.writerow(["Mineralull", x["tykkelse"], str(x["netto"]).replace(".", ","), x["plater"]])
+        if d.get("beslag"):
+            w.writerow([])
+            w.writerow(["Beslag (anslag)", "Fra", "Antall"])
+            for x in d["beslag"]:
+                w.writerow([x["beslag"], x["kilde"], x["antall"]])
         return b.getvalue()
 
 
@@ -285,6 +315,9 @@ def kappliste_ark(d):
             "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
            {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],
             "rader": [[x["tykkelse"], x["netto"], x["plater"]] for x in d["isolasjon"]], "tall": [0, 1, 2]}]
+    if d.get("beslag"):
+        ark.append({"navn": "Beslag", "kolonner": ["Beslag (anslag)", "Fra", "Antall"],
+                    "rader": [[b["beslag"], b["kilde"], b["antall"]] for b in d["beslag"]], "tall": [2]})
     if d.get("elementer"):
         ark.append({"navn": "Elementer", "kolonner": ["Element", "Type", "Etasje", "Lengde (mm)", "Høyde (mm)", "Vekt ca. kg"],
                     "rader": [[e["nr"], e["type"], e["etasje"], round(e["lengde"] * 1000), round(e["hoyde"] * 1000), e["vekt"]] for e in d["elementer"]],

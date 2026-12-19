@@ -3072,6 +3072,10 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       <table className="va-tabell"><thead><tr><th>{t("Tykkelse")}</th><th>{t("Netto")}</th><th>{t("Plater 565 × 1170")}</th></tr></thead><tbody>
         {d.isolasjon.map((x: any) => <tr key={x.tykkelse}><td>{x.tykkelse} mm</td><td>{n(x.netto)} m²</td><td>{x.plater}</td></tr>)}
       </tbody></table></>}
+      {!!(d.beslag || []).length && <><h4 title={t("Anslag etter tommelfingerregler – endelig beslag velges etter leverandørens og konstruktørens anvisninger")}>{t("Beslag (anslag)")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Beslag")}</th><th>{t("Fra")}</th><th>{t("Antall")}</th></tr></thead><tbody>
+        {d.beslag.map((b: any, i: number) => <tr key={i}><td>{t(b.beslag)}</td><td>{t(b.kilde)}</td><td>{b.antall}</td></tr>)}
+      </tbody></table></>}
       {!!(d.elementer || []).length && <><h4>{t("Veggelementer")}</h4>
       <table className="va-tabell"><thead><tr><th>{t("Element")}</th><th>{t("Type")}</th><th>{t("Etasje")}</th><th>{t("Lengde")}</th><th>{t("Høyde")}</th><th>{t("Vekt")}</th></tr></thead><tbody>
         {d.elementer.map((e: any) => <tr key={e.id}><td>{e.nr}</td><td>{t(e.type)}</td><td>{e.etasje}</td><td>{Math.round(e.lengde * 1000)} mm</td><td>{Math.round(e.hoyde * 1000)} mm</td><td>{e.vekt ? `${n(e.vekt)} kg` : "–"}</td></tr>)}

@@ -778,6 +778,9 @@ for _m in [m for a in M._takstoler_for(_tt3) for m in a.IsDecomposedBy[0].Relate
 M.endre_tak(_tt3, vinkel=35)
 _tt3 = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 1300][0]
 assert M.takstol_data(M.f.by_guid(_tt3)) and not M._sperrer_for(_tt3)
+_bes = {(b["beslag"], b["kilde"]): b["antall"] for b in M.kappliste()["beslag"]}
+assert _bes.get(("Forankringsbeslag for takstol", "Takstoler"), 0) >= 2 * _tr["takstoler"] and _bes.get(("Vinkelbeslag", "Takstoler"), 0) >= M.takstol_data(M.f.by_guid(_tt3))["gavlstigetrinn"] > 0, _bes
+assert _bes.get(("Bjelkesko", "Bjelkelag"), 0) >= 4 and _bes.get(("Sperrebånd", "Sperrer"), 0) > 0, _bes
 print("Takstoler ok")
 # stendere i plan når det er slått på: treflate med kryss over veggsjiktene
 M.sett_rammeverk(vis2d=True)

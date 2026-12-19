@@ -394,3 +394,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.212.0: Bjelkelag får kubbing midt i spennet (tommelfingerregel: spenn over 4 m én rad, over 6,5 m to rader), forskjøvet annenhver for spikring, aldri i hull. Antall vises i bjelkelagspanelet og kommer med i kapplista.
 - 0.213.0: Takstoler på saltak får gavlstiger: ytterbord langs takkanten og trinn 48×98 c/c 600 inn til ytterste takstol, så takutstikket forbi gavlene er båret. Antall trinn vises i takpanelet.
 - 0.213.1: Gavlstiger også på takstoler i pulttak (begge sider).
+- 0.214.0: Kapplista får «Beslag (anslag)»: bjelkesko ved vekslinger, sperrebånd i sperrefoten, forankringsbeslag for takstoler, vinkelbeslag i gavlstiger og spikerplater på hanebjelker – etter tommelfingerregler. Med i dialogen, Excel (eget ark) og CSV.
