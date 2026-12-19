@@ -951,7 +951,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     }
     return ut;
   }
-  /** 3D-modellen som fil for andre program: glTF (.glb, f.eks. Blender, Twinmotion, nettvisning), OBJ, STL (3D-print)
+  /** 3D-modellen som fil for andre program: glTF (.glb, til visualisering og nettvisning), OBJ, STL (3D-print)
    * eller USDZ (AR på iPhone/iPad). Bare bygningsdeler, ikke rom, åpninger eller referansemodeller. Returnerer base64. */
   async eksporter3d(format: "glb" | "obj" | "stl" | "usdz", medSkjulte = false): Promise<string> {
     const scene = new THREE.Scene(); const rot = new THREE.Group(); scene.add(rot);

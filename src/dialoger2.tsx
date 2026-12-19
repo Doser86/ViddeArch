@@ -54,7 +54,7 @@ export function Eksportdialog({ lukk, motor, navn, bilde3d, eksporter3d, tilTegn
       <h4>{t("Modell")}</h4>
       <div className="va-eksportrutenett">
         <Knapp id="ifc" tittel="IFC 4 (.ifc)" tekst={t("Til rådgivere, byggesøknad og andre BIM-program")} gjor={() => modell("ifc")} />
-        <Knapp id="glb" tittel="glTF (.glb)" tekst={t("Til Blender, Twinmotion, Unreal og nettvisning")} gjor={() => modell("glb")} />
+        <Knapp id="glb" tittel="glTF (.glb)" tekst={t("Til visualisering, spillmotorer og nettvisning")} gjor={() => modell("glb")} />
         <Knapp id="obj" tittel="OBJ (.obj)" tekst={t("Til de fleste 3D-program")} gjor={() => modell("obj")} />
         <Knapp id="stl" tittel="STL (.stl)" tekst={t("Til 3D-printing av modellen")} gjor={() => modell("stl")} />
         <Knapp id="usdz" tittel="USDZ (.usdz)" tekst={t("Til AR på iPhone og iPad")} gjor={() => modell("usdz")} />
@@ -68,7 +68,7 @@ export function Eksportdialog({ lukk, motor, navn, bilde3d, eksporter3d, tilTegn
       <h4>{t("Tegninger og lister")}</h4>
       <div className="va-eksportrutenett">
         <Knapp id="teg" tittel={t("Tegninger (PDF, DXF, SVG)")} tekst={t("Planer, snitt, fasader og ark med tittelfelt")} gjor={() => { lukk(); tilTegninger(); }} />
-        <Knapp id="lister" tittel={t("Lister (Excel)")} tekst={t("Dører, vinduer, rom, mengder")} gjor={() => { lukk(); tilLister(); }} />
+        <Knapp id="lister" tittel={t("Lister (regneark)")} tekst={t("Dører, vinduer, rom, mengder")} gjor={() => { lukk(); tilLister(); }} />
         <Knapp id="render" tittel={t("Render")} tekst={t("Fotorealistiske bilder")} gjor={() => { lukk(); tilRender(); }} />
       </div>
       <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button></div>

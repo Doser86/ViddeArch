@@ -143,7 +143,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     return ark;
   };
   const tilExcel = async () => {
-    const s = await window.vidde.velgLagre([{ name: "Excel", extensions: ["xlsx"] }], `${status?.navn || "Prosjekt"} – ${t("lister")}.xlsx`); if (!s) return;
+    const s = await window.vidde.velgLagre([{ name: t("Regneark"), extensions: ["xlsx"] }], `${status?.navn || "Prosjekt"} – ${t("lister")}.xlsx`); if (!s) return;
     try { const r = await motor("excel", { sti: /\.xlsx$/i.test(s) ? s : s + ".xlsx", ark: tabeller() }); settMelding(t("Lagret") + ": " + r.sti); }
     catch (e) { settMelding(String((e as Error).message)); }
   };
@@ -197,7 +197,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           const st = await window.vidde.velgLagre([{ name: "gbXML", extensions: ["xml"] }], `${status?.navn || "Prosjekt"} – gbXML.xml`); if (!st) return;
           try { await motor("gbxml", { sti: /\.xml$/i.test(st) ? st : st + ".xml" }); settMelding(t("Lagret")); } catch (e) { settMelding(String((e as Error).message)); }
         }} title={t("Forenklet gbXML med rom og ytterflater")}>gbXML</button>}
-        <button onClick={tilExcel}>Excel</button>
+        <button onClick={tilExcel}>{t("Regneark (.xlsx)")}</button>
         <button onClick={() => settSkriv({ ns: false })} title={t("Mengdene skrives inn i IFC-fila, så kalkylen i MTN-reg kan lese dem")}>{t("Mengder til IFC (kalkyle)")}</button>
         <button onClick={() => settPlan({ rekkefolge: "etasjevis", start: new Date().toISOString().slice(0, 10) })}>{t("Til planleggeren")}</button>
       </div>

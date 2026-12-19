@@ -24,7 +24,7 @@ Step 1 includes:
 - Export to PDF (all drawings in one file) and DXF (own writer); PDF and DXF as underlays to draw on (own reader)
 - Schedules: doors and windows (edit marks, fire and acoustic ratings, U-values straight from the list), an issue list for the architect, and a room schedule
 - Quantities net and gross, grouped by NS 3451, type or class, with BTA per storey; values in the IFC file are used first, our own calculations are marked
-- Quantities and NS 3451 written into the IFC file for the MTN-reg estimate; Excel export; MS Project XML for the planner
+- Quantities and NS 3451 written into the IFC file for the MTN-reg estimate; spreadsheet (.xlsx) export; MS Project XML for the planner
 - Electrical: points (sockets, switches, luminaires, smoke detectors, boards), circuits, cables and conduits with lengths, plan symbols and counts
 - Reference models from other disciplines, shown see-through and included in the checks
 - Clash detection (overlap with tolerance, or minimum clearance) between groups or against reference models, with the result coloured in 3D

@@ -24,8 +24,8 @@ Jedes Geschoss mit Räumen erhält einen **Flächenplan** in der Projektmappe: d
 ## Pläne, Plankopf und Ausgabe
 Die Zeichnungen werden im **Planbuch** auf Pläne gelegt. Der Plankopf hat mehrere Vorlagen, die bearbeitet werden können, und das Firmenlogo kann hochgeladen werden. Masterpläne sind gemeinsame Vorlagen für viele Pläne. **Ausgabe** erzeugt PDF vieler Pläne; einzelne Pläne werden als PDF, DXF oder DWG exportiert.
 
-## Listen und Excel
-**Listen** (F8) hat Registerkarten für Türen und Fenster, Räume, Oberflächen, Farben und Raumanforderungen, Möbel (FF&E), Fliesen und Decken, Biegeliste, gemalte Flächen, Brand, Landschaft, Flächen, Mengen, Materialien, Elektro, Sanitär und Energie. Alles kann nach Excel exportiert werden.
+## Listen und Tabellen
+**Listen** (F8) hat Registerkarten für Türen und Fenster, Räume, Oberflächen, Farben und Raumanforderungen, Möbel (FF&E), Fliesen und Decken, Biegeliste, gemalte Flächen, Brand, Landschaft, Flächen, Mengen, Materialien, Elektro, Sanitär und Energie. Alles kann als Tabelle (.xlsx) exportiert werden.
 
 ## Schlüsselplan
 Aktivieren Sie **Schlüsselplan** in den Planeinstellungen, dann erhält der Plan einen kleinen Grundriss des ganzen Gebäudes über dem Plankopf. Die gezeigten Ausschnitte sind rot markiert.

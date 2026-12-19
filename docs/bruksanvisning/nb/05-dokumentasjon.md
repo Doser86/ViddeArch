@@ -24,8 +24,8 @@ Hver etasje med rom får en **Arealplan** i prosjektkartet: rommene i farger ett
 ## Ark, tittelfelt og publisering
 Tegningene legges på ark i **Tegningsbok**. Tittelfeltet har flere maler som kan redigeres, og firmalogoen kan lastes opp. Masterark er felles maler for mange ark. **Publiser** lager PDF av mange ark; enkeltark eksporteres som PDF, DXF eller DWG.
 
-## Lister og Excel
-**Lister** (F8) har faner for dører og vinduer, rom, overflater, farger og romkrav, møbler (FF&E), fliser og himling, bøyeliste, malte flater, brann, landskap, arealer, mengder, materialer, elektro, VVS og energi. Alt kan eksporteres til Excel.
+## Lister og regneark
+**Lister** (F8) har faner for dører og vinduer, rom, overflater, farger og romkrav, møbler (FF&E), fliser og himling, bøyeliste, malte flater, brann, landskap, arealer, mengder, materialer, elektro, VVS og energi. Alt kan eksporteres som regneark (.xlsx).
 
 ## Nøkkelplan
 Huk av **Nøkkelplan** i arkinnstillingene, så får arket en liten plan av hele bygget over tittelfeltet. Utsnittene som vises på arket, er markert i rødt.

@@ -24,8 +24,8 @@ Each storey with rooms gets an **Area plan** in the Project Map: the rooms colou
 ## Sheets, title blocks and publishing
 The drawings are placed on sheets in the **Layout Book**. The title block has several templates that can be edited, and the company logo can be uploaded. Master sheets are shared templates for many sheets. **Publish** makes PDFs of many sheets; single sheets are exported as PDF, DXF or DWG.
 
-## Schedules and Excel
-**Schedules** (F8) has tabs for doors and windows, rooms, finishes, colours and room requirements, furniture (FF&E), tiles and ceilings, bar schedule, painted surfaces, fire, landscape, areas, quantities, materials, electrical, plumbing and energy. Everything can be exported to Excel.
+## Schedules and spreadsheets
+**Schedules** (F8) has tabs for doors and windows, rooms, finishes, colours and room requirements, furniture (FF&E), tiles and ceilings, bar schedule, painted surfaces, fire, landscape, areas, quantities, materials, electrical, plumbing and energy. Everything can be exported as a spreadsheet (.xlsx).
 
 ## Key plan
 Tick **Key plan** in the sheet settings to get a small plan of the whole building above the title block. The parts shown on the sheet are highlighted in red.

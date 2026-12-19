@@ -390,7 +390,7 @@ TETTHET_TRE = 450  # kg/m³, konstruksjonsvirke C24 med vanlig fuktighet (anslag
 
 
 def kappliste_ark(d):
-    """Kapplista som ark til Excel: kappliste, bestilling, plater og isolasjon."""
+    """Kapplista som regneark (.xlsx): kappliste, bestilling, plater og isolasjon."""
     ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Kappvinkel (°)", "Antall", "Løpemeter"],
             "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r.get("vinkel") or "", r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5, 6]},
            {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm", "Volum m³", "Vekt kg", "Pris kr/lm", "Sum kr"],

@@ -199,7 +199,7 @@ ipcMain.handle("lagre-base64", (_e, sti, data) => { fs.writeFileSync(String(sti)
 ipcMain.handle("aapne-sti", (_e, sti) => { const p = String(sti || ""); if (/\.(html?|pdf|xlsx|bcf|xml)$/i.test(p) && fs.existsSync(p)) shell.openPath(p); return true; });
 ipcMain.handle("ekstern", (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(String(url)); return true; });
 
-ipcMain.handle("update.check", async (_e, manual) => { try { const u = await updater.check(); if (u && (manual || profil().updateSkip !== u.version)) return u; } catch (e) { console.log("update-check", e.message); } return null; });
+ipcMain.handle("update.check", async (_e, manual) => { try { const u = await updater.check(); if (u && (manual || profil().updateSkip !== u.version)) return u; } catch (e) { console.log("update-check", e.message); if (manual) return { feil: String(e.message || e) }; } return null; });
 ipcMain.handle("update.install", () => updater.install((p) => mainWin && mainWin.webContents.send("update-progress", p)));
 ipcMain.handle("update.skip", (_e, v) => { settProfil({ updateSkip: v }); return true; });
 

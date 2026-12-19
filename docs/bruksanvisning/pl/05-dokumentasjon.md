@@ -24,8 +24,8 @@ Każda kondygnacja z pomieszczeniami otrzymuje **Plan powierzchni** w mapie proj
 ## Arkusze, tabliczki i publikacja
 Rysunki umieszcza się na arkuszach w **Księga arkuszy**. Tabliczka rysunkowa ma kilka szablonów do edycji, a logo firmy można wczytać. Arkusze wzorcowe to wspólne szablony dla wielu arkuszy. **Publikuj** tworzy PDF wielu arkuszy; pojedyncze arkusze eksportuje się jako PDF, DXF lub DWG.
 
-## Zestawienia i Excel
-**Zestawienia** (F8) mają karty dla drzwi i okien, pomieszczeń, wykończeń, kolorów i wymagań pomieszczeń, mebli (FF&E), płytek i sufitów, wykazu stali, pomalowanych powierzchni, pożaru, krajobrazu, powierzchni, ilości, materiałów, elektryki, instalacji sanitarnych i energii. Wszystko można wyeksportować do Excela.
+## Zestawienia i arkusze
+**Zestawienia** (F8) mają karty dla drzwi i okien, pomieszczeń, wykończeń, kolorów i wymagań pomieszczeń, mebli (FF&E), płytek i sufitów, wykazu stali, pomalowanych powierzchni, pożaru, krajobrazu, powierzchni, ilości, materiałów, elektryki, instalacji sanitarnych i energii. Wszystko można wyeksportować jako arkusz (.xlsx).
 
 ## Plan orientacyjny
 Zaznacz **Plan orientacyjny** w ustawieniach arkusza, a arkusz otrzyma mały rzut całego budynku nad tabliczką. Fragmenty pokazane na arkuszu są zaznaczone na czerwono.
