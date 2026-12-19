@@ -39,7 +39,7 @@ class Sperrer:
         return best
 
     def _sperrer_for(self, tak_guid):
-        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Tak") == tak_guid]
+        return self._samlinger_for(PSET, "Tak", tak_guid)
 
     def _fjern_samling(self, a):
         b = set()
@@ -430,7 +430,7 @@ class Sperrer:
         return 0.35
 
     def lekter_data(self, tak):
-        a = [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]
+        a = self._samlinger_for(PSET_L, "Tak", tak.GlobalId)
         if not a:
             return None
         d = uel.get_pset(a[0], PSET_L) or {}
@@ -439,7 +439,7 @@ class Sperrer:
     def _bygg_lekter(self, tak, cc=None):
         from shapely.geometry import LineString
         berort = set()
-        for a in [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]:
+        for a in self._samlinger_for(PSET_L, "Tak", tak.GlobalId):
             berort |= self._fjern_samling(a)
         ls = self._lektesjikt(tak)
         if ls is None:
@@ -539,7 +539,7 @@ class Sperrer:
 
         def fn():
             b = set()
-            for a in [x for x in self.f.by_type("IfcElementAssembly") if (uel.get_pset(x, PSET_L) or {}).get("Tak") == tak.GlobalId]:
+            for a in self._samlinger_for(PSET_L, "Tak", tak.GlobalId):
                 b |= self._fjern_samling(a)
             if not b:
                 raise ValueError("Taket har ikke lekter")
@@ -604,7 +604,7 @@ class Takstoler:
     diagonaler i W. Veiledende geometri – takstolene dimensjoneres av leverandøren."""
 
     def _takstoler_for(self, g):
-        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET_T) or {}).get("Tak") == g]
+        return self._samlinger_for(PSET_T, "Tak", g)
 
     def takstol_data(self, tak):
         a = self._takstoler_for(tak.GlobalId)

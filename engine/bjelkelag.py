@@ -51,7 +51,7 @@ class Bjelkelag:
         return None
 
     def _bjelkelag_for(self, g):
-        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Dekke") == g]
+        return self._samlinger_for(PSET, "Dekke", g)
 
     def bjelkelag_data(self, dekke):
         a = self._bjelkelag_for(dekke.GlobalId)

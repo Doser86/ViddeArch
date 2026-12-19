@@ -50,7 +50,7 @@ def _snitt(hull, u, du):
 
 class Opplettsverk:
     def _opplettsverk_for(self, gid):
-        return [a for a in self.f.by_type("IfcElementAssembly") if (uel.get_pset(a, PSET) or {}).get("Gruppe") == gid]
+        return self._samlinger_for(PSET, "Gruppe", gid)
 
     def _fjern_opplettsverk(self, gid):
         b = set()

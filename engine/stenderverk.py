@@ -137,21 +137,27 @@ class Stenderverk:
         inne = [x for x in ut if x[0] == "inne"][:1]
         return ute + inne
 
-    def _stenderverk_for(self, w):
-        # indeks vegg → stenderverk, bygget på nytt når samlingene i fila endres (mange kall i lister og tegninger)
+    def _samlinger_for(self, pset, felt, guid):
+        """Samlingene (stenderverk, bjelkelag, sperrer …) som hører til en del, via en indeks som bygges på nytt
+        når samlingene i fila endres – ellers går hvert oppslag gjennom alle samlinger i prosjektet."""
         alle = self.f.by_type("IfcElementAssembly")
         nokkel = (id(self.f), len(alle), alle[-1].id() if alle else 0, alle[0].id() if alle else 0)
-        ix = getattr(self, "_sv_indeks", None)
-        if ix is None or ix[0] != nokkel:
+        cache = getattr(self, "_samlingsindeks", None)
+        if cache is None or cache.get("_nokkel") != nokkel:
+            cache = {"_nokkel": nokkel}
+            self._samlingsindeks = cache
+        k = (pset, felt)
+        if k not in cache:
             d = {}
             for a in alle:
-                g = (uel.get_pset(a, PSET) or {}).get("Vegg")
+                g = (uel.get_pset(a, pset) or {}).get(felt)
                 if g:
                     d.setdefault(g, []).append(a)
-            ix = (nokkel, d)
-            self._sv_indeks = ix
-        ut = [a for a in ix[1].get(w.GlobalId, []) if a.id()]
-        return ut
+            cache[k] = d
+        return [a for a in cache[k].get(guid, []) if a.id()]
+
+    def _stenderverk_for(self, w):
+        return self._samlinger_for(PSET, "Vegg", w.GlobalId)
 
     def _fjern_stenderverk(self, w):
         b = set()
