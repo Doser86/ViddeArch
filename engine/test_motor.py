@@ -882,3 +882,14 @@ print("Elementskjøter ok")
 _mp = M.montasjeplan()["sider"]
 assert _mp and all(x["svg"].startswith("<svg") and "Montasjeplan" in x["svg"] and "Tyngste element" in x["svg"] for x in _mp)
 print("Montasjeplan ok")
+# stenderverk i buet vegg: radielle stendere og sviller i korte rette stykker, inne i veggen
+_bw = M.buet_vegg((2100, 0), (2103, 2), (2106, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+_bd = M.stenderverk_data(M.f.by_guid(_bw))
+assert _bd and _bd["stendere"] >= 10, _bd
+_zz = [z for _r in M._stenderverk_for(M.f.by_guid(_bw))[0].IsDecomposedBy for _m in _r.RelatedObjects for z in M._mesh(_m)[0][:, 2]]
+_wz = M._mesh(M.f.by_guid(_bw))[0][:, 2]
+assert min(_zz) >= _wz.min() - 1e-6 and max(_zz) <= _wz.max() + 1e-6
+M.elementtegninger(); M.montasjeplan(); M.kappliste()
+_bw = M.endre_bueradius(_bw, 5.0)[0]["id"]
+assert M.stenderverk_data(M.f.by_guid(_bw))["stendere"] != _bd["stendere"], "stenderverket følger ny radius"
+print("Buet stenderverk ok")

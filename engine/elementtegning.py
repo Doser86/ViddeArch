@@ -72,7 +72,24 @@ class Elementtegning:
         m = upl.get_local_placement(w.ObjectPlacement)
         O = m[:3, 3] * self.skala
         X = m[:3, 0] / np.linalg.norm(m[:3, 0])
-        L = float(akse[2])
+        bue = uel.get_pset(w, "ViddeArch_Bue") or {}
+        if akse is None and bue.get("Senter"):
+            # buet vegg: brettes ut langs buen (x = buelengde på stendersenteret fra veggstart)
+            c_ = np.array([float(v_) for v_ in str(bue["Senter"]).split(",")])
+            a0_, a1_ = float(bue["Fra"]), float(bue["Til"])
+            ret_ = 1.0 if a1_ > a0_ else -1.0
+            rm_ = float(bue["Radius"])
+
+            def utbrett(V):
+                ang = np.arctan2(V[:, 1] - c_[1], V[:, 0] - c_[0])
+                da = np.mod((ang - a0_) * ret_ + np.pi, 2 * np.pi) - np.pi
+                return da * rm_
+            L = abs(a1_ - a0_) * rm_
+        elif akse is None:
+            raise ValueError("Fant ikke veggaksen")
+        else:
+            utbrett = None
+            L = float(akse[2])
         deler = []
         for a in sm:
             for rel in a.IsDecomposedBy or []:
@@ -81,7 +98,7 @@ class Elementtegning:
                     if mf is None:
                         continue
                     V = mf[0]
-                    xs = (V - O) @ X
+                    xs = utbrett(V) if utbrett else (V - O) @ X
                     zs = V[:, 2] - O[2]
                     pts = np.unique(np.round(np.c_[xs, zs], 4), axis=0)
                     L_ = self.tilm(uel_lengde(d)) if uel_lengde(d) else 0.0

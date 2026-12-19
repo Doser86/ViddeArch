@@ -154,6 +154,15 @@ class Stenderverk:
 
     def _stender_signatur(self, w):
         """Det stenderverket avhenger av: plassering, lengde, høyde, sjiktet og åpningene. Endres den, bygges det på nytt."""
+        bue = uel.get_pset(w, "ViddeArch_Bue") or {}
+        if bue.get("Senter"):
+            try:
+                rs = self._rammesjikt(w)
+                return repr(("bue", sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
+                             (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None,
+                             np.round(upl.get_local_placement(w.ObjectPlacement)[:3, :], 4).tolist()))
+            except Exception:
+                return ""
         try:
             m = upl.get_local_placement(w.ObjectPlacement)
             ak = self._akse_c(w)
@@ -188,6 +197,96 @@ class Stenderverk:
                          (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None, sorted(aap)))
         except Exception:
             return ""
+
+    def _bygg_stenderverk_bue(self, w, cc=None):
+        """Stenderverk i en buet vegg: stendere radielt langs buen (c/c målt langs stendersenteret) og bunn- og toppsvill
+        som korte rette stykker mellom stenderne (slik buede sviller lages på byggeplass)."""
+        berort = self._fjern_stenderverk(w)
+        rs = self._rammesjikt(w)
+        if rs is None:
+            raise ValueError("Veggtypen har ikke noe sjikt med stendere (velg en type med bindingsverk)")
+        r, y0, y1 = rs
+        b = float(r["b"])
+        dy = y1 - y0
+        cc = float(cc or r.get("cc") or 0.6)
+        bue = uel.get_pset(w, "ViddeArch_Bue") or {}
+        cx, cy = map(float, str(bue["Senter"]).split(","))
+        R, a0, a1 = float(bue["Radius"]), float(bue["Fra"]), float(bue["Til"])
+        ref = bue.get("Ref") or "ute"
+        H = float(self._vegg_hoyde(w))
+        ret = 1 if a1 > a0 else -1
+        lag = [t for _m, _a, _b, _r, t in self._sjiktliste(w)]
+        T = sum(lag) or 0.2
+        off = {"ute": 0.0, "senter": -T / 2, "inne": -T}.get(ref, 0.0)
+        r0 = R - ret * off
+        rm = r0 - ret * (y0 + y1) / 2  # radius til stendersenteret
+        if rm <= dy or H < 4 * b:
+            raise ValueError("Veggen er for liten til stenderverk")
+        bl = abs(a1 - a0) * rm
+        if bl > MAKS_L or H > MAKS_H:
+            raise ValueError("Veggen er for stor til stenderverk (høyst 200 m lang og 30 m høy)")
+        m = upl.get_local_placement(w.ObjectPlacement)
+        z00 = float(m[2, 3]) * self.skala
+        ntopp = max(1, int(r.get("svill") or 2) - 1) if r.get("svill") else 1
+        # buelengder for stenderne: endestendere i begge ender, ellers c/c
+        ss = [b / 2] + [k * cc for k in range(1, int(bl / cc) + 1) if b < k * cc < bl - b] + [bl - b / 2]
+        vinkler_st = [a0 + ret * x / rm for x in ss]
+
+        def pkt(ang, rad, z):
+            return np.array([cx + rad * math.cos(ang), cy + rad * math.sin(ang), z00 + z])
+
+        deler = []  # (navn, predef, sentrum, X, Y, lx, ly, lz, lengde)
+        for ang in vinkler_st:
+            tan = np.array([-math.sin(ang), math.cos(ang), 0.0]) * ret
+            rad = np.array([math.cos(ang), math.sin(ang), 0.0]) * -ret  # tan × rad = +z
+            deler.append(("Stender", "STUD", pkt(ang, rm, b), tan, rad, b, dy, H - (1 + ntopp) * b, H - (1 + ntopp) * b))
+        # sviller: rette stykker mellom stendersentrene (korden ligger midt i sjiktet)
+        grenser = [a0] + [(p + q) / 2 for p, q in zip(vinkler_st, vinkler_st[1:])] + [a1]
+        for ga, gb in zip(grenser, grenser[1:]):
+            da = abs(gb - ga)
+            if da < 1e-6:
+                continue
+            mid = (ga + gb) / 2
+            korde = 2 * rm * math.sin(da / 2)
+            rk = rm * math.cos(da / 2) + (rm - rm * math.cos(da / 2)) / 2
+            tan = np.array([-math.sin(mid), math.cos(mid), 0.0]) * ret
+            rad = np.array([math.cos(mid), math.sin(mid), 0.0]) * -ret
+            for navn, z in [("Bunnsvill", 0.0)] + [("Toppsvill", H - (k + 1) * b) for k in range(ntopp)]:
+                deler.append((navn, "PLATE", pkt(mid, rk, z), tan, rad, korde, dy, b, korde))
+
+        def fn_bygg():
+            beh = self._beholder(w)
+            asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Stenderverk")
+            try:
+                asm.PredefinedType = "USERDEFINED"
+                asm.ObjectType = "Stenderverk"
+            except Exception:
+                pass
+            API("geometry.edit_object_placement", self.f, product=asm, matrix=np.eye(4), is_si=False)
+            if beh:
+                API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
+            virke = r.get("virke") or "Konstruksjonsvirke C24"
+            dim = f"{round(b * 1000)}×{round(dy * 1000)}"
+            barn, lm, ant = [], 0.0, 0
+            for navn, predef, sentrum, X, Y, lx, ly, lz, lengde in deler:
+                el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+                el.PredefinedType = predef
+                API("geometry.assign_representation", self.f, product=el,
+                    representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(sentrum, X, Y, lx, ly, lz)]))
+                API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+                self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
+                self._qto_lengde(el, round(lengde, 4))
+                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+                barn.append(el)
+                lm += lengde
+                ant += predef == "STUD"
+            API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
+            self._pset(asm, PSET, {"Vegg": w.GlobalId, "Cc": cc, "Stendere": ant, "Lopemeter": round(lm, 2),
+                                   "Dimensjon": dim, "Deler": len(barn), "Skjoter": ""})
+            return {asm.GlobalId} | {e.GlobalId for e in barn}
+        berort |= fn_bygg()
+        self._pset(w, PSET, {"Aktiv": True, "Cc": cc, "Signatur": self._stender_signatur(w)})
+        return berort | {w.GlobalId}
 
     def _rammeutstrekning(self, w, O, X, Y, ym, L):
         """Hvor langt veggkroppen går i stendersjiktet (x fra veggstart): ved hjørner der en annen vegg går gjennom,
@@ -302,6 +401,8 @@ class Stenderverk:
 
     def _bygg_stenderverk(self, w, cc=None):
         """Lager stenderverket på nytt for veggen. Returnerer berørte id-er."""
+        if (uel.get_pset(w, "ViddeArch_Bue") or {}).get("Senter"):
+            return self._bygg_stenderverk_bue(w, cc)
         berort = self._fjern_stenderverk(w)
         rs = self._rammesjikt(w)
         if rs is None:
