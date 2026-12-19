@@ -1639,6 +1639,26 @@ _bp = _B.tegn({"id": "brann-" + _be, "type": "brannplan", "etasje": _be, "skala"
 assert any(p.get("tekst") == "BC1 EI 60" for p in _bp) and any(p.get("farge") == "#dc2626" and p["t"] == "linje" for p in _bp)
 print("Brannceller ok")
 
+# rømningsavstand: gangavstand rundt veggen og gjennom døren, ikke gjennom veggen
+_R = _ML()
+_R.ny()
+_re = _R.etasjer()[0]["id"]
+_rt = {x["navn"]: x["id"] for x in _R.status()["typer"]}
+_rg = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+_rw = [_rg(_R.vegg(_a, _b, _re, _rt["Yttervegg bindingsverk 198"])) for _a, _b in [((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)), ((0, 8), (0, 0))]]
+_ri = _rg(_R.vegg((6, 0), (6, 8), _re, _rt["Innervegg 98"]))
+_R.aapning(_rw[0], 2.0, 1.0, 2.1, 0.0, "dor", _rt["Ytterdør"])
+_rom1 = _rg(_R.rom([(0.2, 0.2), (5.95, 0.2), (5.95, 7.8), (0.2, 7.8)], _re, "Stue"))
+_rom2 = _rg(_R.rom([(6.05, 0.2), (11.8, 0.2), (11.8, 7.8), (6.05, 7.8)], _re, "Sov"))
+_ra = {r["navn"]: r for r in _R.romningsavstand()["rader"]}
+assert _ra["Stue"]["ok"] and not _ra["Sov"]["naar"], _ra  # uten innerdør er det ingen vei ut av soverommet
+_R.aapning(_ri, 6.0, 0.9, 2.1, 0.0, "dor", _rt["Innerdør 9×21"])
+_ra = {r["navn"]: r for r in _R.romningsavstand()["rader"]}
+assert _ra["Sov"]["naar"] and 12 < _ra["Sov"]["lengst"] < 17 and _ra["Sov"]["lengst"] > _ra["Stue"]["lengst"], _ra
+_R.sett_romningsgrense(10)
+assert not {r["navn"]: r for r in _R.romningsavstand()["rader"]}["Sov"]["ok"]
+print("Rømningsavstand ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

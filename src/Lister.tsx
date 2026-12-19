@@ -29,7 +29,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [fh, settFh] = useState<any>(null);
   const [bl, settBl] = useState<any>(null);
   const [fm, settFm] = useState<any>(null);
-  const [br, settBr] = useState<any>(null); const [bk, settBk] = useState<any>(null);
+  const [br, settBr] = useState<any>(null); const [bk, settBk] = useState<any>(null); const [ra, settRa] = useState<any>(null);
   const [valgte, settValgte] = useState<string[]>([]);
   const [etasje, settEtasje] = useState("");
   const [netto, settNetto] = useState(true);
@@ -51,6 +51,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       settBl(await motor("boyeliste", {}));
       settFm(await motor("flatemalingsliste", {}));
       settBr(await motor("brannceller", {})); settBk(await motor("brannkontroll", {}));
+      try { settRa(await motor("romningsavstand", {})); } catch { settRa(null); }
     } catch (e) { settMelding(String((e as Error).message)); }
     settLaster(false);
   }, [motor]);
@@ -258,6 +259,13 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           <table className="va-tabell"><thead><tr><th>{t("Del")}</th><th>{t("Etasje")}</th><th>{t("Mellom")}</th><th>{t("Krav")}</th><th>{t("Har")}</th><th>{t("Status")}</th></tr></thead>
             <tbody>{(bk.funn as any[]).map((f) => <Rad key={f.id} id={f.id}><td>{t(f.del === "dør" ? "Dør" : "Vegg")}</td><td>{f.etasje}</td><td>{f.celler}</td><td>{f.krav}</td><td>{f.har || "–"}</td><td style={{ color: f.ok ? "#15803d" : "#b91c1c" }}>{f.ok ? "✓" : t(f.melding)}</td></Rad>)}</tbody></table></>}
           <p className="va-tom">{t("Veiledende kontroll med egne regler: skillevegger skal ha minst cellens brannmotstand, og dører i dem egen klasse. Brannrådgiveren bestemmer cellene og klassene.")}</p></>)}
+        {fane === "brann" && ra && !!ra.rader.length && <>
+          <h4>{t("Rømningsavstand")}</h4>
+          <p className="va-tom">{t("Lengste gangavstand fra rommet til nærmeste utgang (dør i yttervegg, rømningsvei eller trapperom), rundt vegger og gjennom dører.")} {t("Grense")}: <input type="number" min={1} max={200} step={1} defaultValue={ra.maks} style={{ width: 60 }}
+            onBlur={async (e) => { const v = Number(e.target.value); if (v > 0 && v !== ra.maks) { await motor("settRomningsgrense", { maks: v }); settRa(await motor("romningsavstand", {})); } }} /> m</p>
+          <table className="va-tabell"><thead><tr><th>{t("Rom")}</th><th>{t("Etasje")}</th><th className="tall">{t("Lengste vei")} m</th><th>{t("Status")}</th></tr></thead>
+            <tbody>{(ra.rader as any[]).map((r) => <Rad key={r.id} id={r.id}><td>{r.navn}</td><td>{r.etasje}</td><td className="tall">{r.lengst == null ? "–" : n1(r.lengst, 1)}</td>
+              <td style={{ color: r.ok ? "#15803d" : "#b91c1c" }}>{r.ok ? "✓" : !r.utganger ? t("Ingen utgang i etasjen") : !r.naar ? t("Ingen vei ut") : t("Over grensen")}</td></Rad>)}</tbody></table></>}
         {fane === "malte" && fm && (!fm.rader.length ? <p className="va-tom va-sentrert">{t("Ingen malte flater ennå. Bruk «Mal flate» og klikk på en flate i 3D.")}</p> : <>
           <table className="va-tabell"><thead><tr><th>{t("Materiale")}</th><th>{t("Farge")}</th><th className="tall">{t("Areal")} m²</th></tr></thead>
             <tbody>{(fm.sum as any[]).map((r) => <tr key={r.materiale + r.farge}><td>{r.materiale}</td><td><span style={{ display: "inline-block", width: 12, height: 12, background: r.farge, border: "1px solid #999", verticalAlign: "middle" }} /> {r.farge}</td><td className="tall">{n1(r.areal, 1)}</td></tr>)}</tbody></table>

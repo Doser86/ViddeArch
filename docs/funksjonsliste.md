@@ -130,3 +130,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Utsettingsplan og stikningsdata | Hjørner, søyler og aksekryss i N/Ø, tegning og CSV | ✓ |
 | Brannceller og brannplan | Celler av rom, brannklasse på deler, kontroll av skiller, brannplan per etasje | ✓ |
 | Terreng fra målepunkter | CSV/XYZ/LandXML, kartkoordinater omregnet, flaten gjennom punktene | ✓ |
+| Rømningsavstand | Gangavstand til utgang rundt vegger og gjennom dører, fargekart og grense | ✓ |
