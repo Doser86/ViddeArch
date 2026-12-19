@@ -111,7 +111,20 @@ class Sperrer:
         return ut
 
     @staticmethod
-    def _kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, D, naboer):
+    def _sidekapp(nn, nj, opp):
+        """Sidekapp (grader fra rett kapp, sett ovenfra) der sperra møter skjæringslinjen mot naboflaten (grat/kilerenne)."""
+        d = np.cross(np.asarray(nn, float), np.asarray(nj, float))
+        dh = np.array([d[0], d[1]])
+        oh = np.array([float(opp[0]), float(opp[1])])
+        if np.linalg.norm(dh) < 1e-6 or np.linalg.norm(oh) < 1e-6:
+            return None
+        c = abs(float(dh @ oh)) / (np.linalg.norm(dh) * np.linalg.norm(oh))
+        a = math.degrees(math.acos(min(1.0, c)))  # vinkel mellom sperra og linjen i plan
+        sk = 90.0 - a
+        return round(sk * 2) / 2 if 1.0 < sk < 89.0 else None
+
+    @staticmethod
+    def _kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, D, naboer, ender=None):
         """Kapper sperra [ya, yb] (langs fallet) så linjen på undersiden (dybde D) ligger under sin egen flate og ikke
         under nabotakflatene (samme dybde). Gir møne- og gradkapp."""
         def P(o):
@@ -131,6 +144,8 @@ class Sperrer:
                 ya = o
             else:
                 yb = o
+            if ender is not None:
+                ender.append(nj)
         return ya, yb
 
     @staticmethod
@@ -181,6 +196,7 @@ class Sperrer:
         if not flater:
             raise ValueError("Fant ingen takflater")
         deler = []  # (navn, predef, sentrum, x, y, lx, ly, lz, lengde)
+        sidekapp_ = {}  # indeks i deler -> sidekapp (grader) for sperrer kappet mot grat/kilerenne
         td_ = self.tak_data(tak) if hasattr(self, "tak_data") else None
         utstikk_ = float(td_["utstikk"]) if td_ and td_.get("utstikk") is not None else 0.0
         skraa = [f_ for f_ in flater if f_[1] is not None]
@@ -239,13 +255,17 @@ class Sperrer:
                     (xa, ya), (xb, yb) = s_.coords[0], s_.coords[-1]
                     ya, yb = min(ya, yb), max(ya, yb)
                     # mot møne og grader: kapp så undersiden av sperra ikke går inn under nabotakflaten
-                    ya, yb = self._kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, dybde + tyk, naboer)
+                    ender_ = []
+                    ya, yb = self._kapp_mot_naboer(nn, Q0, u, opp, x, ya, yb, dybde + tyk, naboer, ender_)
                     if yb - ya < 0.2:
                         continue
+                    sidek = [v_ for v_ in (self._sidekapp(nn, nj_, opp) for nj_ in ender_) if v_]
                     hele.append((x, ya, yb))
                     alle_sperrer.append((ki, Q0 + u * x + opp * ya - n_ * (dybde + tyk), np.asarray(opp, float), yb - ya, np.asarray(u, float)))
                     sentrum = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
                     deler.append(("Sperre", "RAFTER", sentrum, opp, -u if float(np.cross(opp, -u) @ n_) > 0 else u, yb - ya, b, tyk, yb - ya))
+                    if sidek:
+                        sidekapp_[len(deler) - 1] = max(sidek)
             # raftekubbing over vegglinja: tetter mellom sperrene der de krysser ytterveggen (takutstikket innenfor)
             oh = float(np.linalg.norm(np.asarray(opp, float)[:2]))
             if utstikk_ > 0.05 and oh > 0.05 and ki is not None:
@@ -343,7 +363,7 @@ class Sperrer:
         virke = r.get("virke") or "Konstruksjonsvirke C24"
         dim = f"{round(b * 1000)}×{round(tyk * 1000)}"
         barn, lm, ns, nv = [], 0.0, 0, 0
-        for navn, predef, sentrum, x, y, lx, ly, lz, lengde in deler:
+        for i_d, (navn, predef, sentrum, x, y, lx, ly, lz, lengde) in enumerate(deler):
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
             if predef in GYLDIG:
                 el.PredefinedType = predef
@@ -360,6 +380,8 @@ class Sperrer:
             self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
             if eget != dim:
                 self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget})
+            if i_d in sidekapp_:
+                self._pset(el, "ViddeArch_Kapp", {"Sidekapp": sidekapp_[i_d]})
             barn.append(el)
             lm += lengde
             ns += navn == "Sperre"

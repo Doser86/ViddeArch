@@ -148,16 +148,21 @@ class Kappliste:
         """Helning i grader for skrå deler (sperrer, gradsperrer, overgurter, gavlstiger): loddsnittet i endene er
         så mange grader fra rett kapp. None for vannrette og loddrette deler."""
         try:
-            v_ = (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Vinkel")
+            kp_ = uel.get_pset(m, "ViddeArch_Kapp") or {}
+            v_ = kp_.get("Vinkel")
             if v_:
                 return float(v_)
+            sk_ = kp_.get("Sidekapp")
             for r in m.Representation.Representations:
                 for it in r.Items:
                     if it.is_a("IfcExtrudedAreaSolid") and it.Position.RefDirection is not None:
                         x = [float(c) for c in it.Position.RefDirection.DirectionRatios]
                         n = math.sqrt(sum(c * c for c in x)) or 1.0
                         a = math.degrees(math.asin(min(1.0, abs(x[2]) / n)))
-                        return round(a * 2) / 2 if 1.0 < a < 89.0 else None
+                        lodd = round(a * 2) / 2 if 1.0 < a < 89.0 else None
+                        if sk_ and lodd:
+                            return f"{lodd:g}/{float(sk_):g}"
+                        return lodd
         except Exception:
             return None
         return None
@@ -308,7 +313,7 @@ class Kappliste:
             k = (dim, kilde, navn, round(L, 3), vk)
             grupper[k] = grupper.get(k, 0) + 1
         rader = [{"dimensjon": d, "kilde": k, "del": n, "lengde": L, "vinkel": vk, "antall": a, "lm": round(L * a, 2)}
-                 for (d, k, n, L, vk), a in sorted(grupper.items(), key=lambda x: (x[0][0], x[0][1], x[0][2], -x[0][3], x[0][4] or 0))]
+                 for (d, k, n, L, vk), a in sorted(grupper.items(), key=lambda x: (x[0][0], x[0][1], x[0][2], -x[0][3], str(x[0][4] or "")))]
         bestilling = []
         priser = self._priser()
         for dim in sorted({d for _k, _n, d, _L in deler}):

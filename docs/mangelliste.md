@@ -421,3 +421,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.10: Navnene på de nye trevirkedelene (kubbing, raftekubbing, gavlstige og -trinn, hanebjelke, elementstender) er oversatt i kapplista og egenskapene.
 - 0.220.0: Kapplista har en råhullsliste for dører og vinduer i vegger med stenderverk: merke, veggelement, karmmål, råhull (karm + 10 mm klaring) og høyde til underkant råhull. Med i dialogen, Excel (eget ark) og CSV.
 - 0.220.1: Plater på vegger med skrå overkant (gavler) telles per platebredde etter høyden der platen står, ikke etter veggens høyeste punkt.
+- 0.221.0: Sperrer som møter en grat eller kilerenne får sidekapp i kapplista (f.eks. «30° / 45°» i et vanlig valmtak) – loddsnitt og sidekapp sett ovenfra.

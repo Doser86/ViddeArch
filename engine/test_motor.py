@@ -1232,3 +1232,8 @@ assert any(r["element"] for r in _rh.values())
 assert any(a["navn"] == "Råhull" for a in __import__("kappliste").kappliste_ark(M.kappliste()))
 print("Råhull ok")
 
+# sidekapp for sperrer som møter graten i valmtak (45° i plan for vanlig valm)
+M.lag_med_type(lambda: M.tak([(0, 60), (10, 60), (10, 68), (0, 68)], _e, "valm", 30, 0.33), "tak", "Saltak, takstein, sperretak 223")
+assert any(r["del"] == "Sperre" and r["vinkel"] == "30/45" for r in M.kappliste()["rader"]), [r["vinkel"] for r in M.kappliste()["rader"] if r["del"] == "Sperre"]
+print("Sidekapp ok")
+

@@ -2490,6 +2490,7 @@ const O: Record<string, [string, string, string]> = {
   "Råhull": ["Rough opening", "Rohbauöffnung", "Otwór surowy"],
   "Underkant råhull": ["Bottom of rough opening", "Unterkante Rohbauöffnung", "Dół otworu surowego"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
+  "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],
   "Gavlstige": ["Gable ladder", "Ortgangleiter", "Drabinka szczytowa"],
   "Gavlstigetrinn": ["Gable ladder rung", "Ortgangleiter-Sprosse", "Szczebel drabinki szczytowej"],
