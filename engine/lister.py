@@ -184,9 +184,28 @@ class Lister:
                 sett("tykkelse", a[3], "beregnet")
             aapn = self._aapningsareal(el)
             sett("aapninger", aapn, "beregnet")
-            if not fra_ifc("arealBrutto", "GrossSideArea") and "lengde" in ut and "hoyde" in ut:
+            # vegg kappet mot tak eller trapp (bolsk kapping): høyde og areal fra den virkelige formen, ikke fra ekstruderingen
+            kappet = False
+            if k.startswith("IfcWall") and not {"Height", "GrossSideArea", "NetSideArea"} & set(q):
+                try:
+                    import ifcopenshell.util.representation as _ur
+                    _b = _ur.get_representation(el, "Model", "Body", "MODEL_VIEW")
+                    kappet = bool(_b) and any(i.is_a("IfcBooleanResult") for i in _b.Items)
+                except Exception:
+                    kappet = False
+            if kappet and m():
+                V_ = m()[0]
+                A, n, _ = self._mesh_tall(*m())
+                hor = np.abs(n[:, 2]) < 0.1
+                if len(V_) and hor.any():
+                    sett("hoyde", float(V_[:, 2].max() - V_[:, 2].min()), "beregnet")
+                    d = n[hor][np.argmax(A[hor])]
+                    side = hor & (np.abs(n @ d) > 0.95)
+                    sett("arealNetto", float(A[side].sum()) / 2.0, "beregnet")
+                    sett("arealBrutto", ut["arealNetto"] + aapn, "beregnet")
+            if not fra_ifc("arealBrutto", "GrossSideArea") and "lengde" in ut and "hoyde" in ut and "arealBrutto" not in ut:
                 sett("arealBrutto", ut["lengde"] * ut["hoyde"], "beregnet")
-            if not fra_ifc("arealNetto", "NetSideArea"):
+            if "arealNetto" not in ut and not fra_ifc("arealNetto", "NetSideArea"):
                 if "arealBrutto" in ut:
                     sett("arealNetto", max(0.0, ut["arealBrutto"] - aapn), "beregnet")
                 elif m():

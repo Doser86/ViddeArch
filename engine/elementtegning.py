@@ -69,11 +69,19 @@ class Elementtegning:
             ty = uel.get_type(w)
             beh = self._beholder(w) if hasattr(self, "_beholder") else None
             L = float(m.get("lengde") or 0)
+            # høyden er den virkelige høyden etter at veggen er kappet mot taket (ikke ekstruderingen før kappingen)
+            H = float(m.get("hoyde") or 0)
+            try:
+                V_ = self._mesh(w)[0]
+                if len(V_):
+                    H = float(V_[:, 2].max() - V_[:, 2].min())
+            except Exception:
+                pass
             sk = [x for x in ((self.stenderverk_data(w) or {}).get("skjoter") or []) if 0 < x < L]
             gr = [0.0] + sk + [L]
             for i, (a, c) in enumerate(zip(gr, gr[1:]), 1):
                 ut.append({"nr": f"{n}-{i}" if sk else n, "id": g, "type": (ty.Name if ty else w.Name) or "", "etasje": (beh.Name if beh else "") or "",
-                           "lengde": round(c - a, 3), "hoyde": round(float(m.get("hoyde") or 0), 3),
+                           "lengde": round(c - a, 3), "hoyde": round(H, 3),
                            "vekt": round(vekt * (c - a) / L) if L else vekt})
         return ut
 

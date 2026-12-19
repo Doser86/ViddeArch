@@ -395,3 +395,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.213.0: Takstoler på saltak får gavlstiger: ytterbord langs takkanten og trinn 48×98 c/c 600 inn til ytterste takstol, så takutstikket forbi gavlene er båret. Antall trinn vises i takpanelet.
 - 0.213.1: Gavlstiger også på takstoler i pulttak (begge sider).
 - 0.214.0: Kapplista får «Beslag (anslag)»: bjelkesko ved vekslinger, sperrebånd i sperrefoten, forankringsbeslag for takstoler, vinkelbeslag i gavlstiger og spikerplater på hanebjelker – etter tommelfingerregler. Med i dialogen, Excel (eget ark) og CSV.
+- 0.214.1: Feilretting: vegger kappet mot taket fikk høyde og areal fra ekstruderingen før kappingen (f.eks. 5,36 m i stedet for 2,77 m). Nå brukes den virkelige formen – riktig i mengder, materialvekt, kalkyle og elementlista.

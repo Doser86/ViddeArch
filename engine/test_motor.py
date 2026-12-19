@@ -1149,3 +1149,17 @@ for _m in M.f.by_type("IfcMember")[:300]:
     _ant += 1
 assert _ant > 50, _ant
 print("Rask boksgeometri ok")
+
+# vegg kappet mot taket: høyde, areal og vekt fra den virkelige formen (ikke ekstruderingen før kappingen)
+M.ny()
+_st = M.status(); _e = _st["etasjer"][0]["id"]; _ty = {x["navn"]: x["id"] for x in _st["typer"]}
+_kw = [M.vegg(a, b, _e, _ty["Yttervegg bindingsverk 198"])[0]["id"] for a, b in [((0, 0), (14, 0)), ((14, 0), (14, 8)), ((14, 8), (0, 8)), ((0, 8), (0, 0))]]
+M.lag_med_type(lambda: M.tak([(0, 0), (14, 0), (14, 8), (0, 8)], _e, "saltak", 30, 0.33), "tak", "Saltak, takstein, sperretak 223")
+_mq = M.mengde(M.f.by_guid(_kw[0]))[0]
+assert 2.6 < _mq["hoyde"] < 2.9 and 35 < _mq["arealNetto"] < 40, _mq
+_mg = M.mengde(M.f.by_guid(_kw[1]))[0]
+assert 4.5 < _mg["hoyde"] < 5.2 and 27 < _mg["arealNetto"] < 32, _mg
+_el = {x["nr"]: x for x in M.elementliste()}
+assert _el["V1"]["hoyde"] < 2.9 and _el["V2"]["hoyde"] > 4.5, _el
+print("Kappet vegg mengder ok")
+
