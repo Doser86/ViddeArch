@@ -136,6 +136,15 @@ class Bjelkelag:
             under_vegg.append(float(mid @ u2))
         for xw in under_vegg:
             pos = [x for x in pos if abs(x - xw) > 1.5 * b] + [xw - b / 2, xw + b / 2]
+        # vegger under dekket parallelt med bjelkene: en bjelke rett over veggen (spikerslag for himlingen), om ingen står der
+        for _w, A, B_, T in self._vegger_paa(dekke, pol, ztopp, under=True):
+            d2 = (B_ - A)[:2]
+            if abs(float(d2 @ opp2) / np.linalg.norm(d2)) < 0.98:
+                continue
+            mid = (A[:2] + B_[:2]) / 2 + np.array([-d2[1], d2[0]]) / np.linalg.norm(d2) * (T / 2)
+            xw = float(mid @ u2)
+            if u0 + b < xw < u1 - b and not any(abs(x - xw) < max(0.15, T / 2) for x in pos):
+                pos.append(xw)
         veks = []
         for h in hull:
             h0, _a, h1, _b = h.bounds
@@ -237,8 +246,8 @@ class Bjelkelag:
         self._pset(dekke, PSET, {"Signatur": self._bjelke_signatur(dekke)})
         return berort | {asm.GlobalId, dekke.GlobalId} | {e.GlobalId for e in barn}, {"bjelker": nb, "vekslinger": nv, "lopemeter": round(lm, 2)}
 
-    def _vegger_paa(self, dekke, pol=None, ztopp=None):
-        """Veggene som står på dekket: [(vegg, start, slutt, tykkelse)] (meter)."""
+    def _vegger_paa(self, dekke, pol=None, ztopp=None, under=False):
+        """Veggene som står på dekket (eller, med under=True, som dekket hviler på / går over): [(vegg, start, slutt, tykkelse)]."""
         from shapely.geometry import Point
         if pol is None:
             fl = self._dekkeflate(dekke)
@@ -261,7 +270,13 @@ class Bjelkelag:
                 if not inne.contains(Point(*mid)):
                     continue
                 mf = self._mesh(w)
-                if mf is None or abs(float(mf[0][:, 2].min()) - ztopp) > 0.15:
+                if mf is None:
+                    continue
+                if under:
+                    zb = float(self._mesh(dekke)[0][:, 2].min())
+                    if abs(float(mf[0][:, 2].max()) - zb) > 0.15:
+                        continue
+                elif abs(float(mf[0][:, 2].min()) - ztopp) > 0.15:
                     continue
                 ut.append((w, A, B_, T))
             except Exception:
@@ -273,6 +288,7 @@ class Bjelkelag:
             fl = self._dekkeflate(dekke)
             sj = self._bjelkesjikt(dekke)
             vg = sorted((round(float(A[0]), 3), round(float(A[1]), 3), round(float(B_[0]), 3), round(float(B_[1]), 3)) for _w, A, B_, _t in self._vegger_paa(dekke, *fl)) if fl else []
+            vg += ["under"] + sorted((round(float(A[0]), 3), round(float(A[1]), 3), round(float(B_[0]), 3), round(float(B_[1]), 3)) for _w, A, B_, _t in self._vegger_paa(dekke, *fl, under=True)) if fl else []
             return repr((round(fl[1], 3), fl[0].wkt if fl else None, (sj[1], sj[2]) if sj else None, vg))[:4000]
         except Exception:
             return ""

@@ -1077,3 +1077,13 @@ print("Elementtegninger for én vegg ok")
 _pk = M.kappliste()["perKilde"]
 assert _pk and abs(sum(k["lm"] for k in _pk) - sum(r["lm"] for r in M.kappliste()["rader"])) < 0.1
 print("Per bygningsdel ok")
+# bjelke over en vegg under dekket som går parallelt med bjelkene (spikerslag for himlingen)
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_es = M.status()["etasjer"]
+_du = M.dekke([(0, 0), (8, 0), (8, 4), (0, 4)], _es[1]["id"], _sty["Trebjelkelag 250"])[0]["id"]
+_bu = lambda: sorted(round(float(M._mesh(m)[0][:, 0].mean()), 3) for a in M._bjelkelag_for(_du) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Bjelke")
+_u0 = len(_bu())
+M.vegg((3.3, 0.2), (3.3, 3.8), _es[0]["id"], _sty["Innervegg 98"])
+assert len(_bu()) == _u0 + 1 and any(abs(x - 3.239) < 0.01 for x in _bu()), _bu()
+print("Bjelke over vegg under ok")
