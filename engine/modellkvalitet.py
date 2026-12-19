@@ -87,6 +87,9 @@ class Modellkvalitet:
               "Da havner modellen på riktig sted når den slås sammen med andre fag, kartdata og terreng.", fiks="dialog:georef", knapp="Sett koordinatsystem")
         except Exception:
             pass
+        dpi = uel.get_pset(prosj, "ViddeArch_Prosjekt") or {}
+        p("grunnlag", "nord", dpi.get("Nordvinkel") is not None, "Nord er bestemt",
+          "Sann nord følger IFC-fila, så sol, skygge og plassering blir riktige hos alle fag.", fiks="verktoy:nord", knapp="Pek ut nord")
         bygg = f.by_type("IfcBuilding")
         p("grunnlag", "byggnavn", bool(bygg and bygg[0].Name and bygg[0].Name not in ("Bygg", "Bygning")), "Bygget har et navn",
           "Når flere bygg samles i én modell, skiller navnet dem fra hverandre.", fiks=navnefiks, knapp=navneknapp, vekt=0.5)

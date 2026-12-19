@@ -115,6 +115,16 @@ class Veileder:
         except Exception:
             pass
 
+        # 1b nord er ikke bestemt (feltet er aldri satt, verken med Pek ut nord, Nord er opp eller koordinatsystemet)
+        try:
+            d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Prosjekt") or {}
+            if d.get("Nordvinkel") is None and (self.alle("IfcWall") or self.f.by_type("IfcGeographicElement")):
+                legg("nord", "anbefalt", "Nord er ikke bestemt",
+                     "Nordpilen, sol- og skyggestudien og plasseringen på kartet bruker prosjektets nord. Pek ut nord med to klikk i planen.",
+                     handling="verktoy:nord", knapp="Pek ut nord")
+        except Exception:
+            pass
+
         # 2 vegger uten sjiktet type
         uten_type = [w.GlobalId for w in vegger if not (uel.get_material(w, should_skip_usage=True) and uel.get_material(w, should_skip_usage=True).is_a("IfcMaterialLayerSet"))]
         if uten_type:

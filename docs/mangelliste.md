@@ -487,3 +487,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.276.0: «Se etter oppdatering» sier fra når du har nyeste versjon eller når tjenesten ikke svarer (før skjedde ingenting); andre programmer er ikke lenger nevnt ved navn i eksport og lister (regneark (.xlsx) i stedet).
 - 0.277.0: Pek ut nord med to klikk i planen og Nord er opp; nordpilen starter med prosjektets nord; Esc lukker den øverste dialogen i hele programmet; bruksanvisningen oppdatert.
 - 0.277.1: Båndet viser et tynt rullefelt når det ikke får plass, og musehjulet ruller det sidelengs (før var verktøyene til høyre skjult uten tegn på at det fantes flere).
+- 0.278.0: Veilederen og IFC-kvalitet sier fra når nord ikke er bestemt, med knapp til Pek ut nord; bruksanvisningen oppdatert.

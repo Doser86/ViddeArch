@@ -1873,6 +1873,19 @@ _H.sett_hoydekurver(False, 1.0)
 assert not any(p.get("farge") == "#8a6d4b" for p in _H.tegn(_hd[0])["prim"]) and _H.hoydekurver_innstilling()["ekvidistanse"] == 1.0
 print("Høydekurver ok")
 
+# nord: veilederen og IFC-kvalitet minner på nord til det er bestemt
+_N = _ML()
+_N.ny()
+_ne = _N.etasjer()[0]["id"]
+_nt = {x["navn"]: x["id"] for x in _N.status()["typer"]}
+_N.vegg((0, 0), (5, 0), _ne, _nt["Yttervegg bindingsverk 198"])
+assert "nord" in [h["id"] for h in _N.veileder()["hint"]]
+assert [p["ok"] for s in _N.ifc_kvalitet()["steg"] for p in s["punkter"] if p["id"] == "nord"] == [False]
+_N.sett_prosjektinfo({"nordvinkel": 0})
+assert "nord" not in [h["id"] for h in _N.veileder()["hint"]]
+assert [p["ok"] for s in _N.ifc_kvalitet()["steg"] for p in s["punkter"] if p["id"] == "nord"] == [True]
+print("Nord i veilederen ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

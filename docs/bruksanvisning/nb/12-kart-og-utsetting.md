@@ -17,4 +17,4 @@ Når koordinatsystemet er satt, får prosjektkartet en **Utsettingsplan** med hj
 
 ## Nord
 <!-- verktøy: nord -->
-**Pek ut nord** (under Merknader, og i prosjektinnstillingene) setter nord med to klikk i planen: klikk et punkt, så et punkt rett mot nord – for eksempel langs nordpilen eller rutenettet på et kartunderlag, eller langs en grense med kjent retning. Vinkelen lagres i prosjektet, og nordpilen, sol- og skyggestudien og koordinatsystemet bruker den. **Nord er opp** setter nord rett opp i planen med ett klikk.
+**Pek ut nord** (under Merknader, og i prosjektinnstillingene) setter nord med to klikk i planen: klikk et punkt, så et punkt rett mot nord – for eksempel langs nordpilen eller rutenettet på et kartunderlag, eller langs en grense med kjent retning. Vinkelen lagres i prosjektet, og nordpilen, sol- og skyggestudien og koordinatsystemet bruker den. **Nord er opp** setter nord rett opp i planen med ett klikk. Veilederen og IFC-kvalitet minner deg på det til nord er bestemt.

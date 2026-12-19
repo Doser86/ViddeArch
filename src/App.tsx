@@ -2201,6 +2201,7 @@ export default function App() {
               arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
               veileder={<><button className="va-kval-knapp" onClick={() => settKvalDlg(true)}>{t("IFC-kvalitet …")}</button><Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
                 if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
+                if (h.handling === "verktoy:nord") { settModus("plan"); settVerktoy("nord" as any); return; }
                 if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }
                 if (h.handling === "dialog:bruksenheter") { settBeDialog(true); return; }
                 if (h.handling === "trekkInnDekkeAlle") { for (const id of h.ids || []) await kjor("trekkInnDekke", { id }); return; }
@@ -2460,6 +2461,7 @@ export default function App() {
           if (f === "dialog:prosjektinfo") { settProsjektDialog(true); return false; }
           if (f === "dialog:georef") { settGeoDlg(true); return false; }
           if (f === "dialog:etasjer") { settEtasjeDialog2(true); return false; }
+          if (f === "verktoy:nord") { settKvalDlg(false); settModus("plan"); settVerktoy("nord" as any); return false; }
           if (f === "verktoy:rom") { settKvalDlg(false); settModus("plan"); settVerktoy("rom" as any); return false; }
           if (f.startsWith("liste:")) { settKvalDlg(false); settModus("lister"); return false; }
           if (f.startsWith("bruk:")) { const r = await kjor("brukIfcKvalitetForslag", { art: f.slice(5), ids: p.ids }); if (r) await lastHele(); return !!r; }

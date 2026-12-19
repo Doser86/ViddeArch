@@ -17,4 +17,4 @@ When the coordinate system is set, the Project Map gets a **Setting-out plan** w
 
 ## North
 <!-- verktøy: nord -->
-**Point out north** (under Annotation, and in the project settings) sets north with two clicks in the plan: click a point, then a point straight towards north – for example along the north arrow or grid on a map underlay, or along a boundary with a known direction. The angle is stored in the project, and the north arrow, the sun and shadow study and the coordinate system use it. **North is up** sets north straight up in the plan with one click.
+**Point out north** (under Annotation, and in the project settings) sets north with two clicks in the plan: click a point, then a point straight towards north – for example along the north arrow or grid on a map underlay, or along a boundary with a known direction. The angle is stored in the project, and the north arrow, the sun and shadow study and the coordinate system use it. **North is up** sets north straight up in the plan with one click. The Guide and IFC quality remind you until north is set.
