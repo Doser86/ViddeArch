@@ -2543,6 +2543,7 @@ const O: Record<string, [string, string, string]> = {
   "Tomt felt gir automatisk nummer (V1, V2 …)": ["Leave empty for automatic numbering (V1, V2 …)", "Leer lassen für automatische Nummer (V1, V2 …)", "Puste pole daje numer automatyczny (V1, V2 …)"],
   "Elementnummeret kan ha høyst 20 tegn": ["The element number can have at most 20 characters", "Die Elementnummer darf höchstens 20 Zeichen haben", "Numer elementu może mieć najwyżej 20 znaków"],
   "Elementnummeret er allerede brukt på en annen vegg": ["The element number is already used on another wall", "Die Elementnummer wird schon für eine andere Wand verwendet", "Ten numer elementu jest już użyty na innej ścianie"],
+  "Elementnr.": ["Element no.", "Element-Nr.", "Nr elementu"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
