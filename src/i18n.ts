@@ -2530,6 +2530,8 @@ const O: Record<string, [string, string, string]> = {
   "Velg et saltak eller pulttak. W-takstoler (saltak) eller N-takstoler (pulttak) c/c 1200 i stedet for sperrer.": ["Select a gable or mono-pitch roof. W trusses (gable) or N trusses (mono-pitch) at 1200 centres instead of rafters.", "Satteldach oder Pultdach wählen. W-Binder (Satteldach) oder N-Binder (Pultdach) im Abstand 1200 statt Sparren.", "Wybierz dach dwuspadowy lub jednospadowy. Wiązary W (dwuspadowe) lub N (jednospadowe) co 1200 zamiast krokwi."],
   "Takstoler kan bare legges i saltak eller pulttak (én eller to takflater)": ["Trusses can only be placed in gable or mono-pitch roofs (one or two roof planes)", "Binder nur in Sattel- oder Pultdächern (eine oder zwei Dachflächen)", "Wiązary tylko w dachach dwuspadowych lub jednospadowych (jedna lub dwie połacie)"],
   "Takflaten er flat – takstoler trenger fall": ["The roof plane is flat – trusses need a slope", "Die Dachfläche ist flach – Binder brauchen Gefälle", "Połać jest płaska – wiązary wymagają spadku"],
+  "Hanebjelker": ["Collar ties", "Kehlbalken", "Jętki"],
+  "Vannrett bjelke mellom motstående sperrer en tredjedel ned fra mønet": ["Horizontal beam between opposite rafters one third down from the ridge", "Waagerechter Balken zwischen gegenüberliegenden Sparren ein Drittel unter dem First", "Pozioma belka między przeciwległymi krokwiami jedną trzecią poniżej kalenicy"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

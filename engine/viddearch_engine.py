@@ -142,7 +142,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.201.0"
+VERSJON = "0.202.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2198,7 +2198,7 @@ KOMMANDOER = {
     "fjernBjelkelag": lambda a: med_geometri(M.fjern_bjelkelag(a["id"])),
     "takstoler": lambda a: med_geometri(M.takstoler(a["id"], a.get("cc"))),
     "fjernTakstoler": lambda a: med_geometri(M.fjern_takstoler(a["id"])),
-    "sperrer": lambda a: med_geometri(M.sperrer(a["id"], a.get("cc"))),
+    "sperrer": lambda a: med_geometri(M.sperrer(a["id"], a.get("cc"), a.get("hanebjelker"))),
     "fjernSperrer": lambda a: med_geometri(M.fjern_sperrer(a["id"])),
     "torvlist": lambda a: med_geometri(M.torvlist(a["id"], a.get("hoyde"), a.get("cc", 0.6))),
     "fjernTakutstyr": lambda a: med_geometri(M.fjern_takutstyr(a["id"], a["art"])),

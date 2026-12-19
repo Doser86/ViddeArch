@@ -57,7 +57,9 @@ class Sperrer:
             return None
         d = uel.get_pset(a[0], PSET) or {}
         return {"cc": float(d.get("Cc") or 0.6), "sperrer": d.get("Sperrer"), "vekslinger": d.get("Vekslinger"),
-                "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon")}
+                "lopemeter": d.get("Lopemeter"), "dimensjon": d.get("Dimensjon"),
+                "hanebjelker": bool((uel.get_pset(tak, PSET) or {}).get("Hanebjelker")),
+                "saltak": len([f_ for f_ in self._sperreflater(tak) if f_[1] is not None]) == 2}
 
     def _sperreflater(self, tak):
         """For hvert takplan: (n, opp, u, Q0, polygon i (u, opp)) fra 3D-trekantene som vender opp."""
@@ -182,6 +184,7 @@ class Sperrer:
         td_ = self.tak_data(tak) if hasattr(self, "tak_data") else None
         utstikk_ = float(td_["utstikk"]) if td_ and td_.get("utstikk") is not None else 0.0
         skraa = [f_ for f_ in flater if f_[1] is not None]
+        alle_sperrer = []  # (flate, punkt på undersiden i takfoten, retning opp langs undersiden, lengde)
         kanter = self._takkanter_mellom(skraa)  # (A, B, i, j, konveks)
         for fi, (nn, opp, u, Q0, pol) in enumerate(flater):
             ki = next((ix for ix, f_ in enumerate(skraa) if f_ is flater[fi]), None)
@@ -216,6 +219,9 @@ class Sperrer:
                 pos.append(u0 + k * cc)
                 k += 1
             pos.append(u1 - b / 2)
+            # c/c regnes fra samme fysiske ende på alle flater (motstående sperrer står parvis, f.eks. for hanebjelker)
+            if float(np.asarray(u, float) @ np.array([1.0, 1e-3, 0.0])) < 0:
+                pos = sorted(u0 + u1 - x_ for x_ in pos)
             # vekslingssperrer: hele sperrer tett inntil hver side av hull, som vekslingene henger i
             for h in getattr(pol, "interiors", []):
                 hu0_, _o0, hu1_, _o1 = Polygon(h).bounds
@@ -237,6 +243,7 @@ class Sperrer:
                     if yb - ya < 0.2:
                         continue
                     hele.append((x, ya, yb))
+                    alle_sperrer.append((ki, Q0 + u * x + opp * ya - n_ * (dybde + tyk), np.asarray(opp, float), yb - ya, np.asarray(u, float)))
                     sentrum = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
                     deler.append(("Sperre", "RAFTER", sentrum, opp, -u if float(np.cross(opp, -u) @ n_) > 0 else u, yb - ya, b, tyk, yb - ya))
             # raftekubbing over vegglinja: tetter mellom sperrene der de krysser ytterveggen (takutstikket innenfor)
@@ -260,6 +267,39 @@ class Sperrer:
                     xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
                     sentrum = Q0 + u * ((hu0 + hu1) / 2) + opp * o - n_ * (dybde + tyk)
                     deler.append(("Veksling", "MEMBER", sentrum, xx, opp, hu1 - hu0, b, tyk, hu1 - hu0))
+        # hanebjelker (valgfritt): vannrett bjelke mellom motstående sperrer en tredjedel ned fra mønet, ved siden av sperrene
+        if (uel.get_pset(tak, PSET) or {}).get("Hanebjelker") and len(skraa) == 2:
+            s1 = [x_ for x_ in alle_sperrer if x_[0] == 0]
+            s2 = [x_ for x_ in alle_sperrer if x_[0] == 1]
+            for k1, A1, d1, L1, u1_ in s1:
+                top1 = A1 + d1 * L1
+                best = None
+                for k2, A2, d2, L2, u2_ in s2:
+                    top2 = A2 + d2 * L2
+                    off = float((top2 - top1) @ u1_)
+                    if abs(off) < 0.06 and (best is None or abs(off) < abs(best[0])):
+                        best = (off, A2, d2, L2)
+                if best is None:
+                    continue
+                _o, A2, d2, L2 = best
+                top2 = A2 + d2 * L2
+                zr = min(top1[2], top2[2])
+                zf = max(A1[2], A2[2])
+                zc = zr - (zr - zf) / 3.0
+                if zc - zf < 0.3:
+                    continue
+                t1 = (zc - A1[2]) / max(d1[2], 1e-6)
+                t2 = (zc - A2[2]) / max(d2[2], 1e-6)
+                P1, P2 = A1 + d1 * t1, A2 + d2 * t2
+                e = P2 - P1
+                Lc = float(np.linalg.norm(e))
+                if Lc < 0.4:
+                    continue
+                ex = e / Lc
+                yy = u1_ if float(np.cross(ex, u1_)[2]) > 0 else -u1_
+                # ved siden av sperrene (forskjøvet én bredde langs mønet), oversiden i høyden zc
+                sentrum = (P1 + P2) / 2 + u1_ * b - np.array([0.0, 0.0, 0.148])
+                deler.append(("Hanebjelke", "MEMBER", sentrum, ex, yy, Lc + 0.1, b, 0.148, Lc + 0.1))
         # gradsperrer, mønebord og kilerennesperrer der to takflater møtes
         for A, B, i_, j_, konveks in kanter:
             nk, nj = skraa[i_][0], skraa[j_][0]
@@ -308,7 +348,7 @@ class Sperrer:
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
             self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
             self._qto_lengde(el, round(lengde, 4))
-            eget = f"{round(ly * 1000)}×{round(lz * 1000)}" if navn in ("Gradsperre", "Mønebord", "Kilerennesperre") else dim
+            eget = f"{round(ly * 1000)}×{round(lz * 1000)}" if navn in ("Gradsperre", "Mønebord", "Kilerennesperre", "Hanebjelke") else dim
             self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
             if eget != dim:
                 self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget})
@@ -320,8 +360,8 @@ class Sperrer:
         self._pset(asm, PSET, {"Tak": tak.GlobalId, "Cc": cc, "Sperrer": ns, "Vekslinger": nv, "Lopemeter": round(lm, 2), "Dimensjon": dim})
         return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"sperrer": ns, "vekslinger": nv, "lopemeter": round(lm, 2)}
 
-    def sperrer(self, tak_id, cc=None):
-        """Legger sperrer i taket (eller bygger dem på nytt med ny c/c)."""
+    def sperrer(self, tak_id, cc=None, hanebjelker=None):
+        """Legger sperrer i taket (eller bygger dem på nytt med ny c/c, med eller uten hanebjelker)."""
         tak = self.f.by_guid(tak_id)
         if not tak.is_a("IfcRoof"):
             raise ValueError("Velg et tak")
@@ -329,6 +369,8 @@ class Sperrer:
             raise ValueError("Sperrene må stå mellom 300 og 1200 mm fra hverandre")
 
         def fn():
+            if hanebjelker is not None:
+                self._pset(tak, PSET, {"Hanebjelker": bool(hanebjelker)})
             b, res = self._bygg_sperrer(tak, cc)
             if (uel.get_pset(tak, PSET) or {}).get("Av"):
                 self._pset(tak, PSET, {"Av": False})

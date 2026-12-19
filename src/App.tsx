@@ -3732,7 +3732,7 @@ function Lektefelt({ id, d, kjor }: { id: string; d?: { cc: number; lekter?: num
 }
 
 /** Sperrer i taket: av/på, c/c og mengder. */
-function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: number; vekslinger?: number; lopemeter?: number; dimensjon?: string } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: number; vekslinger?: number; lopemeter?: number; dimensjon?: string; hanebjelker?: boolean; saltak?: boolean } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
   return <>
     <h4>{t("Sperrer")}</h4>
@@ -3740,6 +3740,7 @@ function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: n
       <div className="va-rad"><span>{d.dimensjon} · {d.sperrer} {t("sperrer")} · {d.vekslinger} {t("vekslinger")} · {n(d.lopemeter)} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String(d.cc)} onChange={(x) => kjor("sperrer", { id, cc: Number(x.target.value) })}>
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
+      {d.saltak && <label className="va-hake" title={t("Vannrett bjelke mellom motstående sperrer en tredjedel ned fra mønet")}><span></span><input type="checkbox" checked={!!d.hanebjelker} onChange={(x) => kjor("sperrer", { id, cc: d.cc, hanebjelker: x.target.checked })} />{t("Hanebjelker")}</label>}
       <div className="va-rad"><button onClick={() => lagRammeplan(id, t("Sperreplan"))}>{t("Sperreplan (PDF)")}</button>
       <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></div></>}
   </>;

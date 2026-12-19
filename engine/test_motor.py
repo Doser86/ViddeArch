@@ -1031,3 +1031,11 @@ _rt = M.lag_med_type(lambda: M.tak([(3000, 0), (3010, 0), (3010, 8), (3000, 8)],
 _rk = [M._mesh(m)[0] for a in M._sperrer_for(_rt) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Raftekubbing"]
 assert len(_rk) >= 30 and sorted({round(float(V[:, 1].mean()), 1) for V in _rk}) == [0.0, 8.0] or len({round(float(V[:, 1].mean()), 2) for V in _rk}) == 2, len(_rk)
 print("Raftekubbing ok")
+# hanebjelker (valgfritt) mellom motstående sperrer i saltak: én per sperrepar
+_ht = M.lag_med_type(lambda: M.tak([(3100, 0), (3110, 0), (3110, 8), (3100, 8)], M.status()["etasjer"][0]["id"], "saltak", 38, 0.35), "tak", "Saltak, takstein, sperretak 223")[0]["id"]
+M.sperrer(_ht, None, True)
+_hn = sum(1 for a in M._sperrer_for(_ht) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Hanebjelke")
+assert _hn * 2 == M.sperre_data(M.f.by_guid(_ht))["sperrer"], _hn
+M.sperrer(_ht, None, False)
+assert not any(m.Name == "Hanebjelke" for a in M._sperrer_for(_ht) for r in a.IsDecomposedBy for m in r.RelatedObjects)
+print("Hanebjelker ok")
