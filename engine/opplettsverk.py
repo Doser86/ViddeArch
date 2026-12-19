@@ -86,6 +86,16 @@ class Opplettsverk:
             deler += list(rel.RelatedObjects)
         stykker = []  # (navn, predef, sentrum, X, Y, lx, ly, lz, lengde, dim)
         opp = np.array([0.0, 0.0, 1.0])
+        # retningen inn fra fronten (vannrett), til å regne sperrene fra fronten
+        front_pkt, front_inn = None, None
+        for el in deler:
+            if (uel.get_pset(el, "ViddeArch_Takopplett") or {}).get("Del") == "Front":
+                pr = self._planramme(el)
+                if pr is not None:
+                    front_pkt = pr[0]
+                    front_inn = pr[3] * np.array([1.0, 1.0, 0.0])
+                    if np.linalg.norm(front_inn) > 1e-6:
+                        front_inn /= np.linalg.norm(front_inn)
         for el in deler:
             del_ = (uel.get_pset(el, "ViddeArch_Takopplett") or {}).get("Del") or ""
             if not (el.is_a("IfcWall") or el.is_a("IfcRoof")):
@@ -183,17 +193,20 @@ class Opplettsverk:
                 du = np.array([dv2[1], -dv2[0]])
                 if np.array([-du[1], du[0]]) @ dv2 < 0:
                     du = -du
+                # c/c regnes fra fronten (samme rytme på begge takflatene)
+                if front_pkt is not None and (ax * du[0] + ay * du[1]) @ (front_inn) < 0:
+                    du = -du
                 hus = np.array(hull)
                 us = hus @ du
                 u0, u1 = float(us.min()), float(us.max())
-                pos = [u0 + B / 2 + 0.02] + [u0 + k * CC for k in range(1, int((u1 - u0) / CC) + 1) if u0 + B < u0 + k * CC < u1 - B] + [u1 - B / 2 - 0.02]
+                pos = [u0 + B / 2 + 0.02] + [u0 + k * CC for k in range(1, int((u1 - u0) / CC) + 1) if u0 + 0.3 < u0 + k * CC < u1 - 0.3] + [u1 - B / 2 - 0.02]
                 hdim = min(t, 0.198)
                 for p in pos:
                     s = _snitt(hull, p, du)
                     if s is None or s[1] - s[0] < 0.2:
                         continue
                     L = s[1] - s[0]
-                    mid = du * p + dv2 * ((s[0] + s[1]) / 2)
+                    mid = du * p + np.array([-du[1], du[0]]) * ((s[0] + s[1]) / 2)
                     X3 = ax * dv2[0] + ay * dv2[1]
                     Y3 = ax * du[0] + ay * du[1]
                     if np.cross(X3, Y3) @ nz < 0:

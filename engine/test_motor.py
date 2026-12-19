@@ -913,6 +913,17 @@ assert _od and _od["deler"] >= 15, _od
 _on = _C(m.Name for a in M._opplettsverk_for(_og) for r in a.IsDecomposedBy for m in r.RelatedObjects)
 assert _on["Sperre"] >= 4 and _on["Karmstender"] == 2 and _on["Overligger"] == 1, _on
 assert any(k == "Takopplett" for k, *_x in M._kappdeler())
+# sperrene står parvis (samme rytme fra fronten på begge takflatene), og trevirket går klar av vinduet
+_sy = sorted(round(float(M._mesh(m)[0][:, 1].mean()), 2) for a in M._opplettsverk_for(_og) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Sperre")
+assert all(_sy.count(y) % 2 == 0 for y in set(_sy)), _sy
+_vw = [w for w in M.f.by_type("IfcWindow") if M._opplett_gruppe(w.GlobalId) is not None and M._opplett_gruppe(w.GlobalId).GlobalId == _og]
+if _vw:
+    _lo, _hi = M._mesh(_vw[0])[0].min(0), M._mesh(_vw[0])[0].max(0)
+    for a in M._opplettsverk_for(_og):
+        for r in a.IsDecomposedBy:
+            for m in r.RelatedObjects:
+                _V = M._mesh(m)[0]
+                assert not (np.minimum(_hi, _V.max(0)) - np.maximum(_lo, _V.min(0)) > 0.002).all(), m.Name
 _og2 = M.endre_takopplett(_og, bredde=2.0)[0]["id"]
 assert not M._opplettsverk_for(_og) and M.opplettsverk_data(_og2), "trevirket følger det nye opplettet"
 M.slett_takopplett(_og2)
