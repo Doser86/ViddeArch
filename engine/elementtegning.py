@@ -53,15 +53,22 @@ class Elementtegning:
         ut = []
         for g, n in sorted(nr.items(), key=lambda x: int(x[1][1:])):
             try:
-                r = self.elementtegning(g, n)
-                ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": n, "id": g})
+                ant = len((self.stenderverk_data(self.f.by_guid(g)) or {}).get("skjoter") or []) + 1
+                if ant > 1:
+                    for i in range(ant):
+                        r = self.elementtegning(g, f"{n}-{i + 1}", i)
+                        ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": f"{n}-{i + 1}", "id": g})
+                else:
+                    r = self.elementtegning(g, n)
+                    ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": n, "id": g})
             except ValueError:
                 pass
         if not ut:
             raise ValueError("Ingen vegger har stenderverk")
         return {"sider": ut}
 
-    def elementtegning(self, vegg_id, nr=None):
+    def elementtegning(self, vegg_id, nr=None, element=None):
+        """Elementtegning for veggen – eller for ett element (0, 1, …) når veggen er delt i elementer."""
         w = self.f.by_guid(vegg_id)
         if not w.is_a("IfcWall"):
             raise ValueError("Velg en vegg")
@@ -111,6 +118,19 @@ class Elementtegning:
                 aap.append((a0, a1, br, br + h, el.is_a("IfcDoor")))
             except Exception:
                 pass
+        # ett element av en delt vegg: bare delene mellom skjøtene, x fra elementets venstre kant
+        if element is not None:
+            sk_ = [x_ for x_ in ((self.stenderverk_data(w) or {}).get("skjoter") or []) if 0 < x_ < L]
+            gr_ = [0.0] + sk_ + [L]
+            if not 0 <= int(element) < len(gr_) - 1:
+                raise ValueError("Veggen har ikke så mange elementer")
+            ea, ec = gr_[int(element)], gr_[int(element) + 1]
+            deler = [(n_, p_ - np.array([ea, 0.0]), l_, d_) for n_, p_, l_, d_ in deler if ea - 1e-6 <= float(p_[:, 0].mean()) <= ec + 1e-6]
+            aap = [(a0 - ea, a1 - ea, br, tp, dr) for a0, a1, br, tp, dr in aap if a1 > ea and a0 < ec]
+            L = ec - ea
+            self._element_utsnitt = (ea, ec)
+        else:
+            self._element_utsnitt = None
         # målestokk: største som får plass i tegneområdet
         felt_w, felt_h = 200.0, 120.0
         sk = next((s for s in SKALAER if L * 1000 / s <= felt_w and H * 1000 / s <= felt_h), SKALAER[-1])
@@ -170,7 +190,7 @@ class Elementtegning:
             if H > pl + 1e-6:
                 (qx0, qy), (qx1, _y) = P(0, pl), P(L, pl)
                 ut.append(f'<line x1="{qx0:.2f}" y1="{qy:.2f}" x2="{qx1:.2f}" y2="{qy:.2f}" stroke="#16a34a" stroke-width="0.25" stroke-dasharray="2,1"/>')
-            tekst = f"{escape(pnavn)} {round(pb * 1000)}×{round(pl * 1000)}: skjøter hver {round(pb * 1000)} mm fra veggstart (grønn stiplet)"
+            tekst = f"{escape(pnavn)} {round(pb * 1000)}×{round(pl * 1000)}: skjøter hver {round(pb * 1000)} mm fra {'elementkanten' if element is not None else 'veggstart'} (grønn stiplet)"
             if mangler:
                 tekst += f" – {mangler} skjøt(er) uten stender (rød)"
             ut.append(f'<text x="14" y="{ARK_H - 17}" font-size="2.6" fill="{"#dc2626" if mangler else "#16a34a"}">{tekst}</text>')
@@ -180,8 +200,8 @@ class Elementtegning:
         ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
         ut.append(_maalkjede([0.0, L], P, ym + 7, f))
         ut.extend(etiketter)
-        # elementskjøter
-        for xs_ in ((self.stenderverk_data(w) or {}).get("skjoter") or []):
+        # elementskjøter (bare på tegningen av hele veggen)
+        for xs_ in ([] if element is not None else ((self.stenderverk_data(w) or {}).get("skjoter") or [])):
             (sx, sy0), (_s, sy1) = P(xs_, 0), P(xs_, H)
             ut.append(f'<line x1="{sx:.2f}" y1="{sy0 + 3:.2f}" x2="{sx:.2f}" y2="{sy1 - 3:.2f}" stroke="#c00" stroke-width="0.35" stroke-dasharray="2 1"/>'
                       f'<text x="{sx + 1:.2f}" y="{sy1 - 1:.2f}" font-size="2.4" fill="#c00">Elementskjøt</text>')
@@ -208,7 +228,12 @@ class Elementtegning:
                       f'<text x="{tx + 44}" y="{ty}" font-size="2.4" text-anchor="end">{ln}</text><text x="{tx + 54}" y="{ty}" font-size="2.4" text-anchor="end">{n}</text>')
         # anslått vekt på elementet (sjiktene med stendere og isolasjon) – til kranløft og transport
         try:
-            vekt = round(sum(r.get("vekt") or 0 for r in self.materialmengder(w)))
+            vekt = sum(r.get("vekt") or 0 for r in self.materialmengder(w))
+            if element is not None:
+                ak_ = self._vegg_akse(w)
+                Lh = float(ak_[2]) if ak_ else L
+                vekt = vekt * L / max(Lh, 1e-9)
+            vekt = round(vekt)
         except Exception:
             vekt = 0
         if vekt:

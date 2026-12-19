@@ -1061,3 +1061,14 @@ for _tp in ("saltak", "pulttak", "flatt"):
     _tk = [k for k in M.kollisjoner("alle", "alle")["kollisjoner"] if (k["a"] in _ti or k["b"] in _ti) and not (k["a"] in _ti | _td and k["b"] in _ti | _td)]
     assert not _tk, (_tp, [(M.f.by_guid(k["a"]).Name, M.f.by_guid(k["b"]).Name) for k in _tk])
 print("Opplettsverk mot hovedtaket ok")
+# én elementtegning per element når veggen er delt; c/c fra hvert element, så plateskjøtene treffer stendere
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_ew2 = M.vegg((0, 0), (14, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.aapning(_ew2, 5.4, 1.2, 1.2, 0.9, "vindu")
+M.sett_rammeverk(maks_element=6)
+_es = M.elementtegninger()["sider"]
+assert [x["nr"] for x in _es] == ["V1-1", "V1-2", "V1-3"], [x["nr"] for x in _es]
+assert all(M.elementtegning(_ew2, x["nr"], i)["skjoterUtenStender"] == 0 for i, x in enumerate(_es))
+assert "fra elementkanten" in _es[1]["svg"]
+print("Elementtegning per element ok")

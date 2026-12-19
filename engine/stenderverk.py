@@ -694,6 +694,16 @@ class Stenderverk:
                 pos.append(k * cc)
             k += 1
         pos.append(xb0 - b / 2)
+        if skjot:
+            # delt vegg: c/c regnes fra starten av hvert element (platene starter i elementkanten)
+            gr_ = [xa0] + skjot + [xb0]
+            pos = [xa0 + b / 2, xb0 - b / 2]
+            for s0_, s1_ in zip(gr_, gr_[1:]):
+                k = 1
+                while s0_ + k * cc < s1_ - b:
+                    pos.append(s0_ + k * cc)
+                    k += 1
+            pos = sorted(set(round(p_, 6) for p_ in pos))
         # endestendere i hvert element ved skjøtene (stenderne for nær skjøten utgår)
         pos = [p_ for p_ in pos if all(abs(p_ - s_) >= b - 1e-6 for s_ in skjot)]
         for s_ in skjot:
