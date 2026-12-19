@@ -1659,6 +1659,17 @@ _R.sett_romningsgrense(10)
 assert not {r["navn"]: r for r in _R.romningsavstand()["rader"]}["Sov"]["ok"]
 print("Rømningsavstand ok")
 
+# parkering: plasser langs en linje som PARKING-rom, HC først, telles i lista og tegnes i planen
+_K = _ML()
+_K.ny()
+_ke = _K.etasjer()[0]["id"]
+_kr = _K.parkering((0, 0), (21, 0), _ke, 2.5, 5.0, 1, 2)[0]
+assert _kr["antall"] == 6 and _kr["hc"] == 2 and abs(_kr["rest"] - 2.0) < 1e-6, _kr
+assert _K.parkeringsliste()["antall"] == 6 and all(s.PredefinedType == "PARKING" for s in _K.f.by_type("IfcSpace"))
+assert sum(1 for p in _K.tegn_plan(_ke, 1.2, False, "")["prim"] if p.get("tekst") == "HC") == 2
+assert not _K.romningsavstand()["rader"]
+print("Parkering ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

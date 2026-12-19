@@ -1,0 +1,19 @@
+# IFC, import og samarbeid
+
+## IFC
+Prosjektet lagres som IFC. **Fil → Åpne IFC fra annet program og konverter …** gjør modeller fra andre program om til redigerbare deler. **IFC-sjekk og reparasjon** viser feil og retter det som kan rettes automatisk. IDS-krav kan sjekkes, og BCF-saker leses og skrives.
+
+## DWG, DXF, PDF og punktsky
+**Fil → Vegger fra plantegning (DWG/DXF) …** lager vegger fra en plantegning. DWG og DXF kan brukes som underlag og eksporteres. PDF kan legges inn som underlag. **Fil → Punktsky …** leser LAS, PLY og XYZ/PTS/TXT.
+
+## Referansemodeller
+**Fil → Referansemodeller og BCF** legger inn modeller fra andre fag til kontroll og kollisjoner.
+
+## Moduler
+**Rediger → Moduler (like leiligheter) …** gjør like enheter om til moduler som oppdateres sammen.
+
+## Samarbeid i samme modell
+Flere kan arbeide i samme prosjekt gjennom en felles mappe. Deler reserveres automatisk når du endrer dem. Du sender og henter endringer, ber om deler som andre har reservert, og ser hvem som har hva i farge.
+
+## Eksport
+**Fil → Eksporter …** (Ctrl+Shift+E) lagrer IFC, PDF, DXF, DWG, SVG og bilder. **Tegninger til byggesøknad …** samler tegningene som trengs.

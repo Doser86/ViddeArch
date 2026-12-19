@@ -196,6 +196,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "kantstein", navn: "Kantstein", ikon: "M3 19h18 M5 19v-5h14v5", base: "landskap", param: { lArt: "kantstein" }, tips: "Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget." },
     { id: "stottemur", navn: "Støttemur", ikon: "M4 20V8h5v12 M9 20h11 M9 14h11", base: "landskap", param: { lArt: "stottemur" }, tips: "Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen." },
     { id: "gjerde", navn: "Gjerde", ikon: "M4 20V7 M10 20V7 M16 20V7 M22 20V7 M2 11h22 M2 16h22", base: "landskap", param: { lArt: "gjerde" }, tips: "Klikk punktene langs gjerdet. Enter avslutter." },
+    { id: "parkering", navn: "Parkeringsplasser", ikon: "M3 4v16 M9 4v16 M15 4v16 M21 4v16 M3 20h18", base: "landskap", param: { lArt: "parkering" }, tips: "Klikk langs kjørebanen. Enter avslutter." },
     "grense", "nabobygg", "vei",
     { id: "masseberegning", navn: "Masseberegning", ikon: "M3 17l6-6 4 4 8-8 M3 21h18", handling: "masseberegning" },
     { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" },
@@ -233,7 +234,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "Universell utforming", poster: ["snusirkel", "snurektangel", "wcplass", "uudor", "uuterskel", "uurampe", "uusoner"] }] },
   { id: "tomt", navn: "Tomt og landskap", grupper: [
     { navn: "Terreng", poster: ["terreng", "terrengpunkt", "terrengflate"] },
-    { navn: "Landskap", poster: ["vegetasjon", "kantstein", "stottemur", "gjerde", "utemobler"] },
+    { navn: "Landskap", poster: ["vegetasjon", "kantstein", "stottemur", "gjerde", "parkering", "utemobler"] },
     { navn: "Tomt", poster: ["grense", "nabobygg", "vei"] },
     { navn: "Analyse", poster: ["byggegrop", "masseberegning", "fallanalyse", "mua", "landskapsliste"] }] },
   { id: "mer", navn: "Merknader", grupper: [
@@ -426,7 +427,7 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
-    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1, malMat: "Maling", malFarge: "#c8b89a", malViske: false,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1, parkB: 2500, parkL: 5000, parkHc: 0, parkHcB: 4500, parkSide: 1, malMat: "Maling", malFarge: "#c8b89a", malViske: false,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
   const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
@@ -828,6 +829,11 @@ export default function App() {
         else if ((v as string) === "landskap") {
           if (p.lArt === "kantstein") await kjor("kantstein", { punkter: pkt, etasje, art: p.kantArt });
           else if (p.lArt === "stottemur") await kjor("stottemur", { punkter: pkt, etasje, art: p.murArt, hoyde: p.murH, toppkote: p.murFast ? p.murTopp : null, tykkelse: p.murT > 0 ? p.murT : null });
+          else if (p.lArt === "parkering") {
+            let n = 0, hc = 0;
+            for (let i = 0; i + 1 < pkt.length; i++) { const r = await kjor("parkering", { p1: pkt[i], p2: pkt[i + 1], etasje, bredde: p.parkB / 1000, lengde: p.parkL / 1000, side: p.parkSide, hc: i === 0 ? p.parkHc : 0, hcBredde: p.parkHcB / 1000 }); if (r) { n += r.antall; hc += r.hc; } }
+            if (n) settMelding(t("{0} parkeringsplasser, {1} HC-plasser.", n, hc));
+          }
           else await kjor("gjerde", { punkter: pkt, etasje, art: p.gjerdeArt, hoyde: p.gjerdeH });
         }
         else if ((v as string) === "terrengflate") await kjor("terrengflate", { punkter: pkt, etasje, art: p.flateArt, hoyde: p.flatePlan ? p.flateH : null });
@@ -1884,7 +1890,15 @@ export default function App() {
         </>}
         {(verktoy as string) === "landskap" && <>
           <Felt tittel={t("Hva")}><select value={param.lArt} onChange={(e) => settParam({ ...param, lArt: e.target.value })}>
-            <option value="kantstein">{t("Kantstein")}</option><option value="stottemur">{t("Støttemur")}</option><option value="gjerde">{t("Gjerde")}</option></select></Felt>
+            <option value="kantstein">{t("Kantstein")}</option><option value="stottemur">{t("Støttemur")}</option><option value="gjerde">{t("Gjerde")}</option><option value="parkering">{t("Parkeringsplasser")}</option></select></Felt>
+          {param.lArt === "parkering" && <>
+            <Felt tittel={t("Bredde")}><Mm steg={50} verdi={param.parkB} sett={(v) => settParam({ ...param, parkB: v === "" ? 2500 : v })} /></Felt>
+            <Felt tittel={t("Lengde")}><Mm steg={50} verdi={param.parkL} sett={(v) => settParam({ ...param, parkL: v === "" ? 5000 : v })} /></Felt>
+            <Felt tittel={t("HC-plasser")}><input type="number" min={0} max={50} value={param.parkHc} onChange={(e) => settParam({ ...param, parkHc: Math.max(0, parseInt(e.target.value) || 0) })} style={{ width: 60 }} /></Felt>
+            <Felt tittel={t("Bredde HC")}><Mm steg={50} verdi={param.parkHcB} sett={(v) => settParam({ ...param, parkHcB: v === "" ? 4500 : v })} /></Felt>
+            <Felt tittel={t("Side")}><select value={param.parkSide} onChange={(e) => settParam({ ...param, parkSide: Number(e.target.value) })}><option value={1}>{t("Venstre for linjen")}</option><option value={-1}>{t("Høyre for linjen")}</option></select></Felt>
+            <span className="va-tom">{t("Klikk langs kjørebanen. Plassene legges på valgt side av linjen. Målene er egne utgangsverdier – kommunens krav gjelder.")}</span>
+          </>}
           {param.lArt === "kantstein" && <Felt tittel={t("Type")}><select value={param.kantArt} onChange={(e) => settParam({ ...param, kantArt: e.target.value })}>
             {([["granitt", "Kantstein granitt"], ["granitt_skraa", "Kantstein granitt, skrå (nedsenket)"], ["betong", "Kantstein betong"], ["staal", "Kantlist stål"], ["tre", "Kantlist tre"]] as const).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>}
           {param.lArt === "stottemur" && <>

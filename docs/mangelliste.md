@@ -462,3 +462,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.253.0: Terreng fra målepunkter – CSV/TXT/XYZ (med eller uten punktnummer, desimalkomma) og LandXML; kartkoordinater regnes om til prosjektet; flaten går gjennom målepunktene uten ekstra rutenett.
 - 0.254.0: Brannceller og brannplan – rom i brannceller (type og brannmotstand), brannklasse på vegger, dekker og dører i egenskapene, veiledende kontroll av skillevegger og dører mellom cellene (Lister → Brann, Excel), brannplan per etasje med farger, skiller og tegnforklaring.
 - 0.255.0: Rømningsavstand – gangavstand til nærmeste utgang rundt vegger og gjennom dører (rutenett 0,25 m, åtte retninger), grense per prosjekt, liste i Lister → Brann og rømningsplan med fargekart per etasje.
+- 0.256.0: Parkeringsplasser – rader langs kjørebanen (bredde, lengde, side, HC-plasser først), PARKING-rom i IFC med nummer, omriss og HC-merke i planen, telling per rad.

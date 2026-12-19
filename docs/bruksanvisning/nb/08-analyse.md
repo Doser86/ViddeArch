@@ -1,0 +1,21 @@
+# Analyse og kontroll
+
+## Kontroll og norske krav
+**Dokument → Sjekk mot norske krav** og **Kontroll** (F6) går gjennom modellen med egne regler: romhøyde, dagslys, dørbredder, terskler, ramper, rekkverk, rømningsvindu og mer. Regelsettet velges under **Alternativer → Prosjektinnstillinger → Regelsett for kontroll**.
+
+## Spennkontroll for bjelker
+<!-- verktøy: bjelke -->
+Velg en bjelke. Egenskapspanelet viser last, spenn og om dimensjonen holder for tre (C24), limtre (GL30c), stål (S355, IPE/HEA/HEB) og betong (B30 med armering). Er den for liten, foreslås en dimensjon som holder, og **Bruk** bytter den.
+
+## Armering og bøyeliste
+Velg en betongbjelke, et dekke eller en vegg og trykk **Legg inn armering**. Lengdejern, bøyler og nett legges inn med overdekning, diameter og senteravstand. Bøyelista står per del og i **Lister → Bøyeliste**. Statiker prosjekterer armeringen.
+
+## Kollisjoner og IFC-sjekk
+Kontroll finner kollisjoner mellom deler, også mot referansemodeller, og kan lagre dem som BCF. **Fil → IFC-sjekk og reparasjon …** finner feil i IFC-filer og foreslår hva som kan fikses automatisk og hva som må fikses for hånd.
+
+## Universell utforming
+<!-- verktøy: snusirkel, snurektangel, uudor, uuterskel, uurampe, uusoner -->
+Snusirkler og snurektangler tegnes i planen, og sjekkene for fri bredde i dører, terskler, stigning på ramper og sonene viser hva som må rettes.
+
+## Energi og mengder
+Lister viser U-verdier, energi og mengder per del og per NS 3451-kode. Mengdene kan brukes videre i kalkyleprogrammet.

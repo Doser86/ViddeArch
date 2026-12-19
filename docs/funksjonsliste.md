@@ -131,3 +131,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Brannceller og brannplan | Celler av rom, brannklasse på deler, kontroll av skiller, brannplan per etasje | ✓ |
 | Terreng fra målepunkter | CSV/XYZ/LandXML, kartkoordinater omregnet, flaten gjennom punktene | ✓ |
 | Rømningsavstand | Gangavstand til utgang rundt vegger og gjennom dører, fargekart og grense | ✓ |
+| Parkeringsplasser | Rader langs kjørebanen, HC-plasser, PARKING-rom i IFC | ✓ |

@@ -28,7 +28,7 @@ class Brann:
         ut = []
         for sp in self.alle("IfcSpace"):
             e_ = sp.Decomposes[0].RelatingObject if sp.Decomposes else self._beholder(sp)
-            if e_ != etasje:
+            if e_ != etasje or (hasattr(self, "er_parkering") and self.er_parkering(sp)):
                 continue
             try:
                 poly, _, _ = self._rom_polygon(sp)
