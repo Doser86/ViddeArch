@@ -592,7 +592,7 @@ export default function App() {
   const kjor = useCallback(async (cmd: string, args?: unknown) => {
     if (opptatt.current) return null;
     opptatt.current = true; settFeil("");
-    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); return r; }
+    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); if (cmd === "settModellvisning" && Array.isArray(r?.skjul)) (tf.current as any)?.settModellvisning?.(r.skjul); return r; }
     catch (e) { settFeil(String((e as Error).message)); return null; }
     finally { opptatt.current = false; }
   }, [motor]);
