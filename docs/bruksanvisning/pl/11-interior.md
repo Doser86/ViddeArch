@@ -13,3 +13,6 @@ Kolory, wymagania i meble pomieszczenia są zebrane w **Zestawienia → Kolory i
 
 ## Płytki i sufity
 Płytki podłogowe i ścienne ustawia się dla każdego pomieszczenia. **Rzut sufitu** dla każdej kondygnacji pokazuje wysokość i typ sufitu, siatkę płyt, lampy, czujki dymu i nawiewniki.
+
+## Karty pomieszczeń
+Każde pomieszczenie ma wpis w **Karty pomieszczeń** w mapie projektu: wycinek rzutu pomieszczenia i tabelę z wymiarami, wykończeniami i kolorami, wymaganiami oraz meblami. Kartę można umieścić na arkuszach i udostępnić użytkownikom i dostawcom.

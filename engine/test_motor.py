@@ -1762,6 +1762,19 @@ _ns = _N.svg_layout(_nl[0]["id"])["svg"]
 assert "data-nokkelplan" in _ns and "#fca5a5" in _ns
 print("Nøkkelplan ok")
 
+# romkort: planutsnitt og tabell per rom
+_R2 = _ML()
+_R2.ny()
+_r2e = _R2.etasjer()[0]["id"]
+_r2 = _R2.rom([(0, 0), (4, 0), (4, 3), (0, 3)], _r2e, "Kontor")
+_r2 = (_r2[0] if isinstance(_r2, tuple) else _r2)["id"]
+_R2.sett_romkrav([_r2], {"bruk": "Kontor", "lux": "500"})
+_rk = [x for x in _R2.tegninger() if x["type"] == "romkort"]
+assert len(_rk) == 1 and _rk[0]["rom"] == _r2
+_rp = _R2.tegn({**_rk[0], "skala": 50})["prim"]
+assert any(p.get("tekst") == "Bruk: Kontor" for p in _rp) and any(p.get("tekst") == "01 Kontor" for p in _rp)
+print("Romkort ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

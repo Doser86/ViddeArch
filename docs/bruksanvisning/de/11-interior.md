@@ -13,3 +13,6 @@ Farben, Raumanforderungen und Möbel des Raumes werden unter **Listen → Farben
 
 ## Fliesen und Decken
 Boden- und Wandfliesen werden je Raum festgelegt. Der **Deckenspiegel** je Geschoss zeigt Deckenhöhe, Deckentyp, Plattenraster, Leuchten, Rauchmelder und Luftauslässe.
+
+## Raumdatenblätter
+Jeder Raum erhält einen Eintrag unter **Raumdatenblätter** in der Projektmappe: einen Grundrissausschnitt des Raumes und eine Tabelle mit Maßen, Oberflächen und Farben, Raumanforderungen und Möbeln. Das Blatt kann auf Pläne gelegt und mit Nutzern und Lieferanten geteilt werden.

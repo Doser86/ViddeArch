@@ -13,3 +13,6 @@ Rommets farger, romkrav og møbler samles i **Lister → Farger og romkrav** og 
 
 ## Fliser og himling
 Gulvfliser og veggfliser settes per rom. **Himlingsplan** per etasje viser himlingshøyde, himlingstype, plateraster, lamper, røykvarslere og ventiler.
+
+## Romkort
+Hvert rom får et **Romkort** i prosjektkartet: et planutsnitt av rommet og en tabell med mål, overflater og farger, romkrav og møbler. Romkortet kan legges på ark og deles med brukere og leverandører.

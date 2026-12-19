@@ -137,3 +137,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Bruksenhetsplan (salgsplan) | Enhetene i farger med nummer og BRA, arealtabell per etasje | ✓ |
 | Lydkontroll mellom bruksenheter | Lydklasse på vegger og dekker, kontroll av skiller mot krav | ✓ |
 | Nøkkelplan på ark | Fotavtrykk med utsnittene markert, av/på per ark | ✓ |
+| Romkort | Planutsnitt og romdata per rom, på ark | ✓ |

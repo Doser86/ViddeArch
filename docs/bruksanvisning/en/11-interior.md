@@ -13,3 +13,6 @@ The room's colours, room requirements and furniture are collected in **Schedules
 
 ## Tiles and ceilings
 Floor tiles and wall tiles are set per room. The **Reflected ceiling plan** per storey shows ceiling height, ceiling type, panel grid, lamps, smoke detectors and vents.
+
+## Room data sheets
+Each room gets a **Room data sheets** entry in the Project Map: a plan extract of the room and a table with dimensions, finishes and colours, room requirements and furniture. The sheet can be placed on sheets and shared with users and suppliers.

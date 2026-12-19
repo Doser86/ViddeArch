@@ -3010,6 +3010,7 @@ const O: Record<string, [string, string, string]> = {
   "Skriv lydklassen som dB, for eksempel 55": ["Enter the sound rating in dB, for example 55", "Schallschutzklasse in dB eingeben, zum Beispiel 55", "Wpisz klasę w dB, na przykład 55"],
   "Nøkkelplan": ["Key plan", "Schlüsselplan", "Plan orientacyjny"],
   "Liten plan av hele bygget over tittelfeltet, med utsnittene på arket markert.": ["Small plan of the whole building above the title block, with the parts shown on the sheet highlighted.", "Kleiner Plan des ganzen Gebäudes über dem Plankopf, mit den Ausschnitten des Plans markiert.", "Mały rzut całego budynku nad tabliczką, z zaznaczonymi fragmentami pokazanymi na arkuszu."],
+  "Romkort": ["Room data sheets", "Raumdatenblätter", "Karty pomieszczeń"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],
