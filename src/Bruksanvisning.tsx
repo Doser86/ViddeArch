@@ -5,13 +5,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t, sprak } from "./i18n";
 
-const filer = import.meta.glob("../docs/bruksanvisning/nb/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const filer = import.meta.glob("../docs/bruksanvisning/*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 export type Avsnitt = { id: string; kapittel: string; tittel: string; tekst: string; verktoy: string[] };
 
-function lesInn(): { kapitler: { tittel: string; avsnitt: Avsnitt[] }[]; alle: Avsnitt[] } {
+type Bok = { kapitler: { tittel: string; avsnitt: Avsnitt[] }[]; alle: Avsnitt[] };
+function lesInn(sp: string): Bok {
   const kapitler: { tittel: string; avsnitt: Avsnitt[] }[] = [];
-  for (const sti of Object.keys(filer).sort()) {
+  for (const sti of Object.keys(filer).filter((f) => f.includes(`/bruksanvisning/${sp}/`)).sort()) {
     const linjer = filer[sti].split("\n");
     let kap = "", cur: Avsnitt | null = null; const liste: Avsnitt[] = [];
     for (const l of linjer) {
@@ -25,7 +26,12 @@ function lesInn(): { kapitler: { tittel: string; avsnitt: Avsnitt[] }[]; alle: A
   }
   return { kapitler, alle: kapitler.flatMap((k) => k.avsnitt) };
 }
-export const BOK = lesInn();
+const BOKER: Record<string, Bok> = {};
+/** Bruksanvisningen på språket appen bruker (norsk når språket mangler). */
+function bok(): Bok {
+  const sp = Object.keys(filer).some((f) => f.includes(`/bruksanvisning/${sprak()}/`)) ? sprak() : "nb";
+  return (BOKER[sp] ||= lesInn(sp));
+}
 
 const norm = (s: string) => s.toLowerCase().replace(/[*`→«»"()]/g, " ");
 /** Søk i bruksanvisningen: alle ordene må finnes (som begynnelsen av et ord). Treff i tittelen teller mest. */
@@ -33,7 +39,7 @@ export function sokBok(sok: string, maks = 30): { a: Avsnitt; poeng: number }[] 
   const ord = norm(sok).split(/\s+/).filter((o) => o.length > 1);
   if (!ord.length) return [];
   const ut: { a: Avsnitt; poeng: number }[] = [];
-  for (const a of BOK.alle) {
+  for (const a of bok().alle) {
     const tit = norm(a.tittel), kap = norm(a.kapittel), txt = norm(a.tekst);
     let p = 0, alle = true;
     for (const o of ord) {
@@ -55,13 +61,14 @@ export function sokBok(sok: string, maks = 30): { a: Avsnitt; poeng: number }[] 
   }
   return ut.sort((x, y) => y.poeng - x.poeng).slice(0, maks);
 }
-export const avsnittForVerktoy = (id: string) => BOK.alle.find((a) => a.verktoy.includes(id));
+export const avsnittForVerktoy = (id: string) => bok().alle.find((a) => a.verktoy.includes(id));
 
 function utdrag(tekst: string, sok: string) {
   const ren = tekst.replace(/\*\*|`/g, "").replace(/(^|\n)\s*(-|\d+\.)\s+/g, "$1").replace(/\s+/g, " ").trim();
   const o = norm(sok).split(/\s+/).filter((x) => x.length > 1)[0];
   const i = o ? norm(ren).indexOf(o) : -1;
-  const s = Math.max(0, i - 50);
+  let s = Math.max(0, i - 50);
+  if (s > 0) { const m = ren.lastIndexOf(" ", s); s = m > 0 ? m + 1 : 0; }  // start på et helt ord
   return (s > 0 ? "… " : "") + ren.slice(s, s + 160) + (ren.length > s + 160 ? " …" : "");
 }
 
@@ -92,7 +99,8 @@ function Markdown({ tekst, sok }: { tekst: string; sok: string }) {
 
 export function Bruksanvisning({ lukk, start }: { lukk: () => void; start?: { sok?: string; verktoy?: string; id?: string } }) {
   const [sok, settSok] = useState(start?.sok || "");
-  const forste = (start?.id && BOK.alle.find((a) => a.id === start.id)) || (start?.verktoy && avsnittForVerktoy(start.verktoy)) || BOK.alle[0];
+  const B = bok();
+  const forste = (start?.id && B.alle.find((a) => a.id === start.id)) || (start?.verktoy && avsnittForVerktoy(start.verktoy)) || B.alle[0];
   const [valgt, settValgt] = useState<Avsnitt | undefined>(forste);
   const inn = useRef<HTMLInputElement>(null);
   useEffect(() => { inn.current?.focus(); }, []);
@@ -104,13 +112,12 @@ export function Bruksanvisning({ lukk, start }: { lukk: () => void; start?: { so
       <input ref={inn} type="search" placeholder={t("Søk i bruksanvisningen …")} value={sok} onChange={(e) => settSok(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && treff[0]) settValgt(treff[0].a); }} />
       <button onClick={lukk}>{t("Lukk")}</button></div>
-    {sprak() !== "nb" && <p className="va-tom">{t("Bruksanvisningen finnes foreløpig bare på norsk.")}</p>}
     <div className="va-bok-midt">
       <nav className="va-bok-liste">
         {visSok ? (treff.length ? treff.map(({ a }) => <button key={a.id} className={valgt?.id === a.id ? "aktiv" : ""} onClick={() => settValgt(a)}>
           <b>{a.tittel}</b><small>{a.kapittel}</small><span className="utdrag"><Uthev tekst={utdrag(a.tekst, sok)} sok={sok} /></span></button>)
           : <p className="va-tom">{t("Ingen treff. Prøv færre eller andre ord.")}</p>)
-          : BOK.kapitler.map((k) => <div key={k.tittel}><h4>{k.tittel}</h4>{k.avsnitt.map((a) => <button key={a.id} className={valgt?.id === a.id ? "aktiv" : ""} onClick={() => settValgt(a)}>{a.tittel}</button>)}</div>)}
+          : B.kapitler.map((k) => <div key={k.tittel}><h4>{k.tittel}</h4>{k.avsnitt.map((a) => <button key={a.id} className={valgt?.id === a.id ? "aktiv" : ""} onClick={() => settValgt(a)}>{a.tittel}</button>)}</div>)}
       </nav>
       <article className="va-bok-tekst">{valgt && <><small>{valgt.kapittel}</small><h2>{valgt.tittel}</h2><Markdown tekst={valgt.tekst} sok={visSok ? sok : ""} /></>}</article>
     </div>

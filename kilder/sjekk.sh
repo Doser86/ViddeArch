@@ -24,6 +24,7 @@ PY
 bash -n kilder/lisenser.sh
 echo "3/7 Språk (alle tekster på engelsk, tysk og polsk)"
 python3 kilder/sjekk_sprak.py | tail -3
+python3 kilder/sjekk_bok.py | tail -5 || exit 1
 echo "4/7 TypeScript"
 npx tsc --noEmit -p .
 echo "5/7 Bygg av skjermbildet"

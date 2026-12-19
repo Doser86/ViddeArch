@@ -1,0 +1,21 @@
+# Analyse und Prüfung
+
+## Prüfung und norwegische Anforderungen
+**Dokument → Gegen norwegische Anforderungen prüfen** und **Prüfung** (F6) gehen das Modell mit eigenen Regeln durch: Raumhöhe, Tageslicht, Türbreiten, Schwellen, Rampen, Geländer, Rettungsfenster und mehr. Das Regelwerk wird unter **Optionen → Projekteinstellungen → Regelwerk für Prüfung** gewählt.
+
+## Spannweitenprüfung für Träger
+<!-- verktøy: bjelke -->
+Wählen Sie einen Träger. Das Eigenschaftenfeld zeigt Last, Spannweite und ob die Abmessung reicht für Holz (C24), Brettschichtholz (GL30c), Stahl (S355, IPE/HEA/HEB) und Beton (B30 mit Bewehrung). Ist sie zu klein, wird eine passende Abmessung vorgeschlagen, und **Anwenden** tauscht sie aus.
+
+## Bewehrung und Biegeliste
+Wählen Sie einen Betonträger, eine Decke oder Wand und drücken Sie **Bewehrung einfügen**. Längseisen, Bügel und Matten werden mit Betondeckung, Durchmesser und Abstand eingefügt. Die Biegeliste steht je Bauteil und unter **Listen → Biegeliste**. Der Tragwerksplaner bemisst die Bewehrung.
+
+## Kollisionen und IFC-Prüfung
+Die Prüfung findet Kollisionen zwischen Bauteilen, auch mit Referenzmodellen, und kann sie als BCF speichern. **Datei → IFC-Prüfung und Reparatur …** findet Fehler in IFC-Dateien und schlägt vor, was automatisch und was von Hand behoben werden muss.
+
+## Barrierefreiheit
+<!-- verktøy: snusirkel, snurektangel, uudor, uuterskel, uurampe, uusoner -->
+Wendekreise und Wenderechtecke werden im Grundriss gezeichnet, und die Prüfungen für lichte Türbreite, Schwellen, Rampensteigung und die Zonen zeigen, was korrigiert werden muss.
+
+## Energie und Mengen
+Die Listen zeigen U-Werte, Energie und Mengen je Bauteil und je NS-3451-Code. Die Mengen können im Kalkulationsprogramm weiterverwendet werden.

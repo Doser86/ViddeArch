@@ -1,0 +1,21 @@
+# Analysis and checks
+
+## Checks and Norwegian requirements
+**Document → Check against Norwegian requirements** and **Check** (F6) go through the model with our own rules: room height, daylight, door widths, thresholds, ramps, railings, escape windows and more. The rule set is chosen under **Options → Project Preferences → Rule set for checks**.
+
+## Span check for beams
+<!-- verktøy: bjelke -->
+Select a beam. The properties panel shows load, span and whether the size works for timber (C24), glulam (GL30c), steel (S355, IPE/HEA/HEB) and concrete (B30 with reinforcement). If it is too small, a size that works is suggested, and **Apply** swaps it in.
+
+## Reinforcement and bar schedule
+Select a concrete beam, slab or wall and press **Add reinforcement**. Longitudinal bars, stirrups and meshes are added with cover, diameter and spacing. The bar schedule is shown per element and in **Schedules → Bar schedule**. The structural engineer designs the reinforcement.
+
+## Clashes and IFC check
+Check finds clashes between elements, also against reference models, and can save them as BCF. **File → IFC check and repair …** finds errors in IFC files and suggests what can be fixed automatically and what must be fixed by hand.
+
+## Universal design
+<!-- verktøy: snusirkel, snurektangel, uudor, uuterskel, uurampe, uusoner -->
+Turning circles and rectangles are drawn in the plan, and the checks for clear door width, thresholds, ramp slope and the zones show what must be corrected.
+
+## Energy and quantities
+Schedules show U-values, energy and quantities per element and per NS 3451 code. The quantities can be used further in the cost estimating program.

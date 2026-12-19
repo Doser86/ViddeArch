@@ -1,0 +1,21 @@
+# Analiza i kontrola
+
+## Kontrola i wymagania norweskie
+**Dokumentacja → Sprawdź wymagania norweskie** i **Kontrola** (F6) sprawdzają model według własnych reguł: wysokość pomieszczeń, światło dzienne, szerokość drzwi, progi, rampy, balustrady, okna ewakuacyjne i więcej. Zbiór reguł wybiera się w **Opcje → Ustawienia projektu → Zbiór reguł do kontroli**.
+
+## Kontrola rozpiętości belek
+<!-- verktøy: bjelke -->
+Zaznacz belkę. Panel właściwości pokazuje obciążenie, rozpiętość i czy przekrój wystarcza dla drewna (C24), drewna klejonego (GL30c), stali (S355, IPE/HEA/HEB) i betonu (B30 ze zbrojeniem). Gdy jest za mały, proponowany jest odpowiedni przekrój, a **Zastosuj** go podmienia.
+
+## Zbrojenie i wykaz stali
+Zaznacz belkę, strop lub ścianę betonową i naciśnij **Dodaj zbrojenie**. Pręty podłużne, strzemiona i siatki dodaje się z otuliną, średnicą i rozstawem. Wykaz stali jest dla każdego elementu oraz w **Zestawienia → Wykaz stali**. Zbrojenie projektuje konstruktor.
+
+## Kolizje i sprawdzanie IFC
+Kontrola znajduje kolizje między elementami, także z modelami referencyjnymi, i może zapisać je jako BCF. **Plik → Sprawdzanie i naprawa IFC …** znajduje błędy w plikach IFC i podpowiada, co da się naprawić automatycznie, a co ręcznie.
+
+## Projektowanie uniwersalne
+<!-- verktøy: snusirkel, snurektangel, uudor, uuterskel, uurampe, uusoner -->
+Okręgi i prostokąty manewrowe rysuje się na rzucie, a kontrole szerokości drzwi w świetle, progów, nachylenia ramp i stref pokazują, co trzeba poprawić.
+
+## Energia i ilości
+Zestawienia pokazują współczynniki U, energię i ilości dla elementów i kodów NS 3451. Ilości można dalej wykorzystać w programie kosztorysowym.
