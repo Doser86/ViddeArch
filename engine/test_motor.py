@@ -959,3 +959,8 @@ _sp = [q for tg in M.tegninger() if tg.get("type") == "plan" for q in M.tegn({**
 assert len(_sp) >= 2, len(_sp)
 M.sett_rammeverk(vis2d=False)
 print("Sperresymbol ok")
+M.sett_rammeverk(vis2d=True)
+_ts = [q for tg in M.tegninger() if tg.get("type") == "plan" for q in M.tegn({**tg, "skala": 100})["prim"] if q.get("t") == "tekst" and "takstoler c/c" in str(q.get("tekst", ""))]
+assert _ts, "takstolsymbol i planen"
+M.sett_rammeverk(vis2d=False)
+print("Takstolsymbol ok")

@@ -362,3 +362,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.194.0) Bjelkelagssymbol i plan (som ArchiCAD) når trevirket vises i 2D: pil i spennretningen med dimensjon og c/c midt på dekket. Elementnumrene står nå på innsiden av veggene, så de ikke kolliderer med målkjedene.
 - ✓ (0.195.0) Sperresymbol i plan: én pil per takflate langs sperrene (mot mønet) med dimensjon og c/c, når trevirket vises i 2D.
 - ✓ (0.195.1) Sperresymbolet står midt på takflaten (på en hel sperre fra takfot til møne), ikke på en tilfeldig kortsperre ved kanten.
+- ✓ (0.196.0) Takstolsymbol i plan: pil langs undergurtene med antall og c/c («8 takstoler c/c 1200»), når trevirket vises i 2D.

@@ -350,6 +350,27 @@ class Tegning:
                                 prim.append({"t": "linje", "a": tuple(map(float, B_)), "b": tuple(map(float, q_)), "lag": "tekst"})
                             p_ = c_ + nrm * 0.3
                             prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": tekst_, "h": 2.5, "lag": "tekst"})
+                # takstolsymbol: pil langs undergurten midt i taket med antall og c/c
+                for t_ in [x for x in elementer if x.is_a("IfcRoof")]:
+                    for a_ in (self._takstoler_for(t_.GlobalId) if hasattr(self, "_takstoler_for") else []):
+                        ug = [m for r in a_.IsDecomposedBy or [] for m in r.RelatedObjects if m.Name == "Undergurt"]
+                        if not ug:
+                            continue
+                        V_ = self._mesh(ug[len(ug) // 2])[0][:, :2]
+                        ext = V_.max(0) - V_.min(0)
+                        akse = np.array([1.0, 0.0]) if ext[0] >= ext[1] else np.array([0.0, 1.0])
+                        alle = np.vstack([self._mesh(m)[0][:, :2] for m in ug])
+                        c_ = (alle.min(0) + alle.max(0)) / 2
+                        L_ = float(max(ext)) * 0.35
+                        A_, B_ = c_ - akse * L_, c_ + akse * L_
+                        prim.append({"t": "linje", "a": tuple(map(float, A_)), "b": tuple(map(float, B_)), "lag": "tekst"})
+                        nrm = np.array([-akse[1], akse[0]])
+                        for P_, sgn in ((A_, 1), (B_, -1)):
+                            for k_ in (1, -1):
+                                prim.append({"t": "linje", "a": tuple(map(float, P_)), "b": tuple(map(float, P_ + akse * sgn * 0.25 + nrm * k_ * 0.12)), "lag": "tekst"})
+                        dd = uel.get_pset(a_, "ViddeArch_Takstoler") or {}
+                        p_ = c_ + nrm * 0.3
+                        prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": f"{dd.get('Takstoler', len(ug))} takstoler c/c {round(float(dd.get('Cc') or 1.2) * 1000)}", "h": 2.5, "lag": "tekst"})
         except Exception:
             pass
         dekket = unary_union(kuttfelt) if kuttfelt else None
