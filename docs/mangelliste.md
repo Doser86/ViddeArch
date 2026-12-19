@@ -418,3 +418,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.219.7: Lekten ved mønet i gavlen får spiss topp etter begge takflatene.
 - 0.219.8: Veggens overkant (brukt til stenderverk, åpninger og regelkontroll) leses bare innenfor veggens virkelige form – ga før feil høyde (4,78 m) helt i enden av en gavlvegg som er kortet av i hjørnet.
 - 0.219.9: 35 materialnavn i materialbiblioteket (Gips 12,5, Konstruksjonsvirke C24, bindingsverk, isolasjon …) er oversatt til engelsk, tysk og polsk i grensesnittet.
+- 0.219.10: Navnene på de nye trevirkedelene (kubbing, raftekubbing, gavlstige og -trinn, hanebjelke, elementstender) er oversatt i kapplista og egenskapene.
