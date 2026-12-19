@@ -334,3 +334,109 @@ class Landskap:
         else:
             return None
         return ut
+
+    # ---------- uteoppholdsareal (MUA) ----------
+    MUA_STANDARD = {"minBredde": 8.0, "maksHelning": 1 / 3, "arter": "gress,heller,grus,sand,plen_kunst", "kravPerEnhet": 0.0, "enheter": 0}
+
+    def mua_kriterier(self):
+        p = self.f.by_type("IfcProject")[0]
+        d = uel.get_pset(p, "ViddeArch_MUA") or {}
+        k = dict(self.MUA_STANDARD)
+        for n, v in (("minBredde", "MinBredde"), ("maksHelning", "MaksHelning"), ("kravPerEnhet", "KravPerEnhet")):
+            if d.get(v) not in (None, ""):
+                k[n] = float(d[v])
+        if d.get("Arter") not in (None,):
+            k["arter"] = str(d["Arter"])
+        if d.get("Enheter") not in (None, ""):
+            k["enheter"] = int(d["Enheter"])
+        return k
+
+    def sett_mua_kriterier(self, **v):
+        p = self.f.by_type("IfcProject")[0]
+        ok = {}
+        if v.get("minBredde") is not None:
+            if not (0 <= float(v["minBredde"]) <= 50):
+                raise ValueError("Minste bredde må være mellom 0 og 50 m")
+            ok["MinBredde"] = float(v["minBredde"])
+        if v.get("maksHelning") is not None:
+            if not (0.01 <= float(v["maksHelning"]) <= 2):
+                raise ValueError("Største helning må være mellom 1 % og 200 %")
+            ok["MaksHelning"] = float(v["maksHelning"])
+        if v.get("kravPerEnhet") is not None:
+            if not (0 <= float(v["kravPerEnhet"]) <= 10000):
+                raise ValueError("Kravet per boenhet er utenfor rimelige verdier")
+            ok["KravPerEnhet"] = float(v["kravPerEnhet"])
+        if v.get("enheter") is not None:
+            ok["Enheter"] = int(v["enheter"])
+        if v.get("arter") is not None:
+            ok["Arter"] = ",".join(a for a in str(v["arter"]).split(",") if a.strip())
+
+        def fn():
+            self._pset(p, "ViddeArch_MUA", ok)
+            return {"kriterier": None}, set()
+        self.kjor(fn)
+        return self.mua()
+
+    def mua(self):
+        """Uteoppholdsareal: terrengflatene av valgte typer, minus deler smalere enn minste bredde og brattere enn største
+        helning. Kriteriene settes per prosjekt etter planbestemmelsene – ViddeArch har ingen faste krav."""
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        k = self.mua_kriterier()
+        arter = {a.strip() for a in k["arter"].split(",") if a.strip()}
+        rader = []
+        alle = []
+        for el in self.f.by_type("IfcGeographicElement"):
+            d = uel.get_pset(el, "ViddeArch_Terrengflate") or {}
+            if not d.get("Punkter"):
+                continue
+            art = d.get("Art") or "gress"
+            poly = Polygon([tuple(map(float, x.split(","))) for x in str(d["Punkter"]).split(";") if x])
+            if not poly.is_valid:
+                poly = poly.buffer(0)
+            if art not in arter:
+                rader.append({"id": el.GlobalId, "navn": el.Name, "art": art, "areal": round(poly.area, 1), "mua": 0.0, "grunn": "type"})
+                continue
+            # for bratt: trekantene i flaten med helning over grensen
+            bratt = []
+            mh = self._mesh(el)
+            if mh:
+                v, f = mh
+                for t in f:
+                    p3 = v[t]
+                    n = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+                    if n[2] < 0:
+                        n = -n
+                    L = float(np.linalg.norm(n))
+                    if L < 1e-12 or n[2] / L < 0.2:
+                        continue   # sidekanter av flaten
+                    hel = math.sqrt(n[0] ** 2 + n[1] ** 2) / max(n[2], 1e-9)
+                    if hel > k["maksHelning"]:
+                        q = Polygon(p3[:, :2])
+                        if q.is_valid and q.area > 1e-9:
+                            bratt.append(q)
+            uten_bratt = poly.difference(unary_union(bratt)) if bratt else poly
+            igjen = uten_bratt
+            b2 = k["minBredde"] / 2
+            if b2 > 0:
+                igjen = igjen.buffer(-b2, join_style=2, mitre_limit=10).buffer(b2, join_style=2, mitre_limit=10).intersection(igjen)
+            a = float(igjen.area) if not igjen.is_empty else 0.0
+            grunner = []
+            if poly.area - uten_bratt.area > 0.05:
+                grunner.append("bratt")
+            if uten_bratt.area - a > 0.05:
+                grunner.append("smal")
+            grunn = "/".join(grunner)
+            rader.append({"id": el.GlobalId, "navn": el.Name, "art": art, "areal": round(poly.area, 1), "mua": round(a, 1), "grunn": grunn})
+            if not igjen.is_empty:
+                alle.append(igjen)
+        sum_mua = float(unary_union(alle).area) if alle else 0.0
+        enheter = k["enheter"]
+        if not enheter:
+            try:
+                enheter = sum(1 for b in self.bruksenheter() if (b.get("art") or "bolig") == "bolig")
+            except Exception:
+                enheter = 0
+        krav = k["kravPerEnhet"] * enheter if k["kravPerEnhet"] else None
+        return {"kriterier": k, "rader": rader, "sum": round(sum_mua, 1), "enheter": enheter, "krav": round(krav, 1) if krav is not None else None,
+                "oppfylt": (sum_mua >= krav - 1e-6) if krav is not None else None}

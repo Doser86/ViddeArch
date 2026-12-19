@@ -1406,6 +1406,25 @@ except ValueError:
     pass
 print("Landskap ok")
 
+# uteoppholdsareal: valgte typer, minus smale og bratte deler; krav per boenhet
+_M2 = _ML()
+_M2.ny()
+_me = _M2.etasjer()[0]["id"]
+_M2.terreng([(-20, -20), (60, -20), (60, 40), (-20, 40)], [(-20, -20, 0), (60, -20, 0), (60, 40, 0), (-20, 40, 0), (45, 10, 0), (50, 10, 3), (55, 10, 3)])
+_M2.terrengflate([(0, 0), (20, 0), (20, 15), (0, 15)], _me, "gress")
+_M2.terrengflate([(0, 20), (30, 20), (30, 24), (0, 24)], _me, "gress")
+_M2.terrengflate([(25, 0), (35, 0), (35, 10), (25, 10)], _me, "asfalt")
+_M2.terrengflate([(44, 0), (56, 0), (56, 20), (44, 20)], _me, "gress")
+_mu = _M2.mua()
+_g = {round(r["areal"]): r for r in _mu["rader"]}
+assert _g[300]["mua"] == 300 and _g[120]["mua"] == 0 and _g[120]["grunn"] == "smal" and _g[100]["grunn"] == "type", _mu
+assert 0 < _g[240]["mua"] < 240 and "bratt" in _g[240]["grunn"], _mu
+_mu2 = _M2.sett_mua_kriterier(kravPerEnhet=100, enheter=5)
+assert _mu2["krav"] == 500 and _mu2["oppfylt"] is False
+_mu3 = _M2.sett_mua_kriterier(minBredde=3)
+assert _mu3["sum"] > _mu["sum"]
+print("Uteoppholdsareal ok")
+
 # interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
 _I = _ML()
 _I.ny()

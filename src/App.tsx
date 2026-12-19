@@ -202,7 +202,9 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "gjerde", navn: "Gjerde", ikon: "M4 20V7 M10 20V7 M16 20V7 M22 20V7 M2 11h22 M2 16h22", base: "landskap", param: { lArt: "gjerde" }, tips: "Klikk punktene langs gjerdet. Enter avslutter." },
     "grense", "nabobygg", "vei",
     { id: "masseberegning", navn: "Masseberegning", ikon: "M3 17l6-6 4 4 8-8 M3 21h18", handling: "masseberegning" },
-    { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" }] },
+    { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" },
+    { id: "mua", navn: "Uteoppholdsareal (MUA)", ikon: "M3 20h18 M5 20V10l7-5 7 5v10 M9 20v-5h6v5", handling: "mua" },
+    { id: "utemobler", navn: "Utemøbler og lek", ikon: "M3 13h18 M5 13v6 M19 13v6 M6 9h12", base: "objekt", param: { objekt: "Piknikbord med benker" } }] },
   { id: "dok", navn: "Dokumentasjon", poster: ["maal", { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." },
     "vinkelmaal", "radiusmaal", "kote", "tekst", "etikett", "linje", "bue", "sirkel", "spline", "skravur", "rom", "sonegrense", "snitt", "fasade", "detalj", "innvendig", "sky", "bilde", "nordpil", "hotspot", "maal3d"] },
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
@@ -447,7 +449,7 @@ export default function App() {
         await kjor("kantbord", { id: tak, forkant: h === "forkantbord" ? true : !!kb.forkant, vindski: h === "vindski" ? true : !!kb.vindski }); settMelding(t("{0} er lagt på. Bredde og tykkelse endres i egenskapene til taket.", t(p.navn))); }
       else if (h === "snofanger") { if (!trengTak()) return; const r = await kjor("snofangere", { id: tak }); if (r) settMelding(t("Snøfangere langs takfoten: {0} m, {1} konsoller.", String(r.lengde).replace(".", ","), r.konsoller)); }
       else if (h === "stigetrinn") { if (!trengTak()) return; const r = await kjor("stigetrinn", { id: tak }); if (r) settMelding(t("{0} stigetrinn opp til pipa{1}.", r.trinn, r.plattform ? t(" med plattform") : "")); }
-      else if (h === "masseberegning" || h === "landskapsliste") { settLarkDlg(h); return; }
+      else if (h === "masseberegning" || h === "landskapsliste" || h === "mua") { settLarkDlg(h); return; }
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
@@ -4017,6 +4019,34 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
 /** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function MuaFane({ vis }: { vis: (id: string) => void }) {
+  const [u, settU] = useState<any>(null);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  const hent = () => void window.vidde.motor("mua", {}).then((r: any) => settU(r?.ok ? r.result : null));
+  useEffect(hent, []);
+  if (!u) return null;
+  const k = u.kriterier;
+  const sett = async (kriterier: Record<string, unknown>) => { const r = await window.vidde.motor("settMuaKriterier", { kriterier }); if (r?.ok) settU(r.result); };
+  const ARTER = [["gress", "Gress"], ["heller", "Belegningsstein"], ["grus", "Grus"], ["sand", "Sand"], ["plen_kunst", "Kunstgress"], ["asfalt", "Asfalt"], ["fjell", "Fjell i dagen"], ["vann", "Vann"]];
+  const valgt = new Set(String(k.arter).split(","));
+  const ls = { display: "flex", alignItems: "center", gap: 6 } as const;
+  const tall = (felt: string, navn: string, enhet: string, faktor = 1) => <label style={ls} key={felt}><span style={{ minWidth: 150 }}>{t(navn)}</span>
+    <input type="number" style={{ width: 90 }} defaultValue={Math.round(k[felt] * faktor * 100) / 100} key={`${felt}${k[felt]}`} onBlur={(x) => { const v = Number(x.target.value) / faktor; if (v !== k[felt]) void sett({ [felt]: v }); }} /><small>{enhet}</small></label>;
+  return <>
+    <p className="va-tom">{t("Kriteriene står i planbestemmelsene for tomten og varierer fra kommune til kommune. Sett dem her – ViddeArch har ingen faste krav.")}</p>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, margin: "8px 0" }}>{tall("minBredde", "Minste bredde", "m")}{tall("maksHelning", "Største helning", "%", 100)}{tall("kravPerEnhet", "Krav per boenhet", "m²")}
+      <label style={ls}><span style={{ minWidth: 150 }}>{t("Boenheter")}</span><input type="number" style={{ width: 90 }} defaultValue={u.enheter} key={`e${u.enheter}`} onBlur={(x) => { const v = Number(x.target.value); if (v !== u.enheter) void sett({ enheter: v }); }} /></label></div>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", margin: "6px 0" }}>{ARTER.map(([a, nv]) => <label key={a} style={{ ...ls, whiteSpace: "nowrap" }}><input type="checkbox" style={{ width: "auto", height: "auto" }} checked={valgt.has(a)} onChange={(x) => {
+      const ny = new Set(valgt); if (x.target.checked) ny.add(a); else ny.delete(a); void sett({ arter: [...ny].join(",") }); }} />{t(nv)}</label>)}</div>
+    {!u.rader.length ? <p className="va-tom">{t("Ingen terrengflater. Tegn terrengflater for utearealene.")}</p> :
+      <table className="va-tabell"><thead><tr><th>{t("Flate")}</th><th>{t("Areal")}</th><th>{t("Teller som MUA")}</th><th>{t("Trukket fra")}</th><th></th></tr></thead><tbody>
+        {u.rader.map((r: any) => <tr key={r.id}><td>{t(r.navn)}</td><td>{n(r.areal)} m²</td><td>{n(r.mua)} m²</td>
+          <td>{r.grunn === "type" ? t("Typen teller ikke") : r.grunn.split("/").filter(Boolean).map((g: string) => t(g === "bratt" ? "For bratt" : "For smal")).join(", ")}</td>
+          <td><button className="va-lenke" onClick={() => vis(r.id)}>{t("Vis")}</button></td></tr>)}</tbody></table>}
+    <p><b>{t("Uteoppholdsareal: {0} m²", n(u.sum))}</b>{u.krav != null && <span style={{ color: u.oppfylt ? "var(--ok, #16a34a)" : "#dc2626" }}> – {u.oppfylt ? "✓ " : "⚠ "}{t("krav {0} m² ({1} boenheter)", n(u.krav), u.enheter)}</span>}</p>
+  </>;
+}
+
 function Larkdialog({ fane: start, lukk }: { fane: string; lukk: () => void }) {
   const [fane, settFane] = useState(start);
   const [m, settM] = useState<any>(null);
@@ -4027,7 +4057,9 @@ function Larkdialog({ fane: start, lukk }: { fane: string; lukk: () => void }) {
   return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
     <h3>{t("Landskap (LARK)")}</h3>
     <div className="va-rad"><button className={fane === "masseberegning" ? "hoved" : ""} onClick={() => settFane("masseberegning")}>{t("Masseberegning")}</button>
-      <button className={fane === "landskapsliste" ? "hoved" : ""} onClick={() => settFane("landskapsliste")}>{t("Beplantning og mengder")}</button></div>
+      <button className={fane === "landskapsliste" ? "hoved" : ""} onClick={() => settFane("landskapsliste")}>{t("Beplantning og mengder")}</button>
+      <button className={fane === "mua" ? "hoved" : ""} onClick={() => settFane("mua")}>{t("Uteoppholdsareal (MUA)")}</button></div>
+    {fane === "mua" && <MuaFane vis={vis} />}
     {fane === "masseberegning" && m && <>
       {!m.rader.length ? <p className="va-tom">{t("Ingen planerte terrengflater. Tegn en terrengflate med «Planert (flat)», så regnes skjæring og fylling mot terrenget.")}</p> : <>
         <table className="va-tabell"><thead><tr><th>{t("Flate")}</th><th>{t("Areal")}</th><th>{t("Planert kote")}</th><th>{t("Skjæring")}</th><th>{t("Fyllmasse")}</th><th></th></tr></thead><tbody>
