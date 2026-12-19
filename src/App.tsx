@@ -1548,14 +1548,21 @@ export default function App() {
     ];
     return [
       { navn: t("Innstillinger …"), av: !en, gjor: () => settInnstillinger(true) },
-      { navn: t("Innstillinger for delen …"), tast: "Ctrl+T", av: !en, gjor: () => settElInnst(true) },
+      { navn: t("Innstillinger for valgte …"), tast: "Ctrl+T", av: !en, gjor: () => settElInnst(true) },
       { navn: t("Hent innstillinger (pipette)"), av: !en, gjor: () => en && tf.current?.kjorPipette(en) },
       { navn: t("Velg alle av samme type"), av: !en, gjor: async () => { const r = await motor("sammeType", { id: en }); tf.current?.settValgt(r.ids); } },
       { skille: true, navn: "" },
-      { navn: t("Flytt"), tast: "M", gjor: () => settVerktoy("flytt") },
-      { navn: t("Kopier"), tast: "K", gjor: () => settVerktoy("kopier") },
-      { navn: t("Roter"), tast: "E", gjor: () => settVerktoy("roter") },
-      { navn: t("Speil"), gjor: () => settVerktoy("speil") },
+      { navn: t("Flytt"), under: [
+        { navn: t("Dra"), tast: "Ctrl+D", gjor: () => settVerktoy("flytt") },
+        { navn: t("Roter"), tast: "Ctrl+E", gjor: () => settVerktoy("roter") },
+        { navn: t("Speil"), tast: "Ctrl+M", gjor: () => settVerktoy("speil") },
+        { navn: t("Hev …"), tast: "Ctrl+9", gjor: () => hevRef.current() },
+        { skille: true, navn: "" },
+        { navn: t("Dra en kopi"), tast: "Ctrl+Shift+D", gjor: () => settVerktoy("kopier") },
+        { navn: t("Multipliser …"), tast: "Ctrl+U", gjor: () => aapneMulti(ids) },
+        { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
+      ] },
+      { navn: t("Endre størrelse …"), tast: "Ctrl+K", gjor: () => endreStorrelseRef.current() },
       { skille: true, navn: "" },
       ...(ids.some((i) => /Wall/.test(tf.current?.klasseAv(i) || "")) ? [
         { navn: t("Snu vegg (sjiktene bytter side)"), tast: "F", gjor: () => kjor("snuVegg", { ids: ids.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || "")) }) },
@@ -1568,10 +1575,8 @@ export default function App() {
         { navn: t("Snu inn/ut (slår til andre siden)"), tast: "F", gjor: () => snuDeler(ids, false) },
         { navn: t("Bytt hengselside (venstre/høyre)"), tast: "Shift+F", gjor: () => snuDeler(ids, true) },
       ] as MenyPunkt[] : []),
-      { navn: t("Forskyv …"), gjor: () => settForskyv({ ids, avstand: "100", kopi: false }) },
       { navn: t("Lagre som objekt i Mitt bibliotek …"), gjor: () => lagreObjekt(ids) },
       { navn: t("Gjør om til morph (fri form)"), gjor: () => kjor("tilMorph", { ids }) },
-      { navn: t("Multipliser …"), gjor: () => aapneMulti(ids) },
       ...(ids.length === 1 && /Slab|Space|Covering|Roof|Geographic/.test(tf.current?.klasseAv(ids[0]) || "") ? [{ navn: t("Forskyv alle kanter …"), gjor: () => settSporsmal({ tittel: t("Forskyv alle kanter"), tekst: t("Alle kantene flyttes parallelt. Pluss = utover, minus = innover."), enhet: "mm", verdi: "100", tall: true, ok: (v) => kjor("forskyvOmriss", { id: ids[0], avstand: Number(v) / 1000 }) }) }] : []),
       { navn: t("Kopier til etasjer …"), gjor: () => settEtasjeDialog(true) },
       { navn: t("Lag modul (like leiligheter) …"), gjor: () => settModulDialog(true) },
@@ -1581,7 +1586,7 @@ export default function App() {
       { navn: t("Renovering"), under: [["NEW", "Ny"], ["EXISTING", "Eksisterende"], ["DEMOLISH", "Rives"], ["TEMPORARY", "Midlertidig"], ["", "Ingen status"]].map(([k, n]) => ({ navn: t(n), gjor: () => kjor("settStatus", { ids, status: k }) })) },
       { navn: t("Topp følger etasjen over"), under: [{ navn: t("På"), gjor: () => kjor("toppkobling", { ids, kobling: true }) }, { navn: t("Av"), gjor: () => kjor("toppkobling", { ids, kobling: false }) }] },
       { skille: true, navn: "" },
-      { navn: t("Vis i 3D"), gjor: () => { settModus("3d"); setTimeout(() => tf.current?.settValgt(ids), 50); } },
+      { navn: t("3D av valgte deler"), tast: "F5", gjor: () => { settModus("3d"); setTimeout(() => { tf.current?.settValgt(ids); tf.current?.snittboksRundtValgte(); }, 50); } },
       { navn: t("Slett"), tast: "Del", gjor: () => kommando("slett") },
     ];
   };

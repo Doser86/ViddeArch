@@ -2782,6 +2782,7 @@ const O: Record<string, [string, string, string]> = {
   "Infoboks": ["Info Box", "Infofenster", "Pole informacyjne"],
   "Vis alle paletter": ["Show all palettes", "Alle Paletten einblenden", "Pokaż wszystkie palety"],
   "Skjul alle paletter": ["Hide all palettes", "Alle Paletten ausblenden", "Ukryj wszystkie palety"],
+  "Innstillinger for valgte …": ["Selection Settings …", "Einstellungen der Auswahl …", "Ustawienia zaznaczenia …"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],
