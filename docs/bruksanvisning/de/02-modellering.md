@@ -47,3 +47,7 @@ Dachrinnen, Schneefänge, Schornstein mit Trittstufen, Windbretter, Stirnbretter
 
 ## Typen und Elemente
 **Entwurf → Typen und Schichten …** zeigt alle Typen. Die Schaltfläche **Elemente** öffnet ein Fenster mit allen Elementtypen, in dem Sie suchen, verwenden, bearbeiten und neue anlegen und sie in eigenen Gruppen ordnen können. Die Pipette übernimmt den Typ von einem Bauteil, die Spritze überträgt ihn auf die ausgewählten Bauteile.
+
+## TGA
+<!-- verktøy: kanal, ror, stige, ventil, aggregat, elektro, kabel -->
+Unter **TGA** finden Sie **Kanal** und **Rohr** (Punkt für Punkt mit System, Abmessung und Mittenhöhe gezeichnet), **Steigleitung**, **Luftauslass**, **Lüftungsgerät**, **Elektro** und **Kabel**. **Steigleitung** wird mit einem Klick gesetzt und reicht vom Boden des aktuellen Geschosses bis zur Decke des gewählten Geschosses. Wo Rohre und Kanäle durch Wände und Decken führen, werden Durchbrüche vorgeschlagen (siehe Analyse und Prüfung).

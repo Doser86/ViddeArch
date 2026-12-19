@@ -21,4 +21,4 @@ Snusirkler og snurektangler tegnes i planen, og sjekkene for fri bredde i dører
 Lister viser U-verdier, energi og mengder per del og per NS 3451-kode. Mengdene kan brukes videre i kalkyleprogrammet.
 
 ## Hull for rør og kanaler
-Der rør og kanaler går gjennom vegger, foreslår programmet et hull med klaring rundt (standard 50 mm på hver side). **Lister → Hull for føringer** viser hullene med nummer, mål, senterhøyde og underkant, og **Lag hullene som mangler** lager dem som utsparinger i veggene. Hver etasje med føringer får en **Hullplan** i prosjektkartet: foreslåtte hull i oransje og laget i grønt. Loddrette føringer gjennom dekker er ikke med ennå.
+Der rør og kanaler går gjennom vegger, og der stigeledninger går gjennom dekker, foreslår programmet et hull med klaring rundt (standard 50 mm på hver side). **Lister → Hull for føringer** viser hullene med nummer, mål, senterhøyde og underkant, og **Lag hullene som mangler** lager dem som utsparinger i veggene. Hver etasje med føringer får en **Hullplan** i prosjektkartet: foreslåtte hull i oransje og laget i grønt. 

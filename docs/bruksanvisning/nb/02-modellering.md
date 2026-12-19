@@ -47,3 +47,7 @@ Takrenner, snøfangere, pipe med stigetrinn, vindski, forkantbord, gesims og tor
 
 ## Typer og elementer
 **Design → Typer og sjikt …** viser alle typer. Knappen **Elementer** åpner et vindu med alle elementtyper der du kan søke, bruke, redigere og lage nye, og ordne dem i egne grupper. Pipetten henter typen fra en del, sprøyten overfører den til valgte deler.
+
+## Tekniske fag
+<!-- verktøy: kanal, ror, stige, ventil, aggregat, elektro, kabel -->
+Under **Tekniske fag** ligger **Kanal** og **Rør** (tegnes punkt for punkt med system, dimensjon og senterhøyde), **Stigeledning**, **Ventil**, **Aggregat**, **Elektro** og **Kabel**. **Stigeledning** settes med ett klikk og går fra gulvet i etasjen du står i til taket i etasjen du velger. Der rør og kanaler går gjennom vegger og dekker, foreslås hull (se Analyse og kontroll).

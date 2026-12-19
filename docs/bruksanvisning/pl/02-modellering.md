@@ -47,3 +47,7 @@ Rynny, płotki śniegowe, komin ze stopniami, wiatrownice, deski czołowe, gzyms
 
 ## Typy i elementy
 **Projekt → Typy i warstwy …** pokazuje wszystkie typy. Przycisk **Elementy** otwiera okno ze wszystkimi typami elementów, w którym można wyszukiwać, używać, edytować i tworzyć nowe oraz porządkować je we własnych grupach. Pipeta pobiera typ z elementu, strzykawka przenosi go na zaznaczone elementy.
+
+## Instalacje
+<!-- verktøy: kanal, ror, stige, ventil, aggregat, elektro, kabel -->
+W **Instalacje** są **Kanał** i **Rura** (rysowane punkt po punkcie z systemem, wymiarem i wysokością osi), **Pion**, **Nawiewnik**, **Centrala**, **Elektryka** i **Kabel**. **Pion** wstawia się jednym kliknięciem; biegnie od podłogi bieżącej kondygnacji do sufitu wybranej kondygnacji. Tam, gdzie rury i kanały przechodzą przez ściany i stropy, proponowane są otwory (zob. Analiza i kontrola).

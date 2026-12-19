@@ -47,3 +47,7 @@ Gutters, snow guards, chimney with steps, barge boards, fascia boards, cornices 
 
 ## Types and elements
 **Design → Types and layers …** shows all types. The **Elements** button opens a window with all element types where you can search, use, edit and create new ones, and arrange them in your own groups. The eyedropper picks up the type from an element, the syringe transfers it to the selected elements.
+
+## MEP
+<!-- verktøy: kanal, ror, stige, ventil, aggregat, elektro, kabel -->
+Under **MEP** you find **Duct** and **Pipe** (drawn point by point with system, size and centre height), **Riser**, **Terminal**, **Air handler**, **Electrical** and **Cable**. **Riser** is placed with one click and runs from the floor of the current storey to the ceiling of the storey you choose. Where pipes and ducts pass through walls and slabs, openings are proposed (see Analysis and checks).

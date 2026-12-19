@@ -125,7 +125,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     }
     if (el) {
       ark.push({ navn: t("Elektro"), kolonner: [t("Symbol"), t("Etasje"), t("Kurs"), t("Uttak"), t("Monteringshøyde") + " mm", "GlobalId"], rader: filt(el.punkter).map((p: any) => [t(p.symbol), p.etasje, p.kursNavn, p.uttak, mm(p.hoyde), p.id]) });
-      ark.push({ navn: t("Kurser"), kolonner: [t("Tavle"), t("Kurs"), t("Sikring") + " A", t("Kabeltype"), t("Punkter"), t("Kabel") + " m", t("Rør") + " m"], tall: [5, 6],
+      ark.push({ navn: t("Kurser"), kolonner: [t("Tavle"), t("Kurs"), t("Sikring") + " A", t("Kabeltype"), t("Punkter"), t("Kabel") + " m", t("Trekkerør") + " m"], tall: [5, 6],
         rader: el.kurser.map((k: any) => [k.tavleNavn, k.navn, k.sikring, k.kabeltype, Object.entries(k.punkter).map(([s, n]) => `${n} ${t(s)}`).join(", "), k.kabel, k.ror]) });
     }
     if (vvs) {
@@ -352,7 +352,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
 
         {fane === "elektro" && el && <>
           <table className="va-tabell">
-            <thead><tr><th>{t("Tavle")}</th><th>{t("Kurs")}</th><th className="tall">{t("Sikring")} A</th><th>{t("Kabeltype")}</th><th>{t("Punkter")}</th><th className="tall">{t("Kabel")} m</th><th className="tall">{t("Rør")} m</th></tr></thead>
+            <thead><tr><th>{t("Tavle")}</th><th>{t("Kurs")}</th><th className="tall">{t("Sikring")} A</th><th>{t("Kabeltype")}</th><th>{t("Punkter")}</th><th className="tall">{t("Kabel")} m</th><th className="tall">{t("Trekkerør")} m</th></tr></thead>
             <tbody>{el.kurser.map((k: any) => <tr key={k.id}><td>{k.tavleNavn}</td><td>{k.navn}</td><td className="tall">{k.sikring ?? ""}</td><td>{k.kabeltype}</td>
               <td>{Object.entries(k.punkter).map(([s, n]) => `${n} ${t(s)}`).join(", ")}</td><td className="tall">{n1(k.kabel, 1)}</td><td className="tall">{n1(k.ror, 1)}</td></tr>)}</tbody>
           </table>

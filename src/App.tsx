@@ -98,6 +98,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "kanal", navn: "Kanal", tast: "U", ikon: "M3 9h12v6H3z M15 9l6 0v6h-6 M18 15v6", gruppe: 2 },
   { id: "ror", navn: "Rør", tast: "I", ikon: "M3 11h14a3 3 0 0 1 3 3v7 M3 14h14 M17 14v7", gruppe: 2 },
   { id: "ventil", navn: "Ventil", tast: "Z", ikon: "M4 8h16 M7 8v3a5 5 0 0 0 10 0V8 M12 3v5", gruppe: 2 },
+  { id: "stige", navn: "Stigeledning", tast: "", ikon: "M10 2v20 M14 2v20 M4 8h16 M4 16h16", gruppe: 2 },
   { id: "aggregat", navn: "Aggregat", tast: "", ikon: "M3 6h18v12H3z M8 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M17 9v6", gruppe: 2 },
   // Dokument
   { id: "maal", navn: "Mål", tast: "Q", ikon: "M3 16h18 M3 12v8 M21 12v8 M7 13l-4 3 4 3 M17 13l4 3-4 3", gruppe: 3 },
@@ -210,7 +211,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "wcplass", navn: "Plass ved WC", ikon: IK.wcplass, base: "sone", param: { soneType: "band900" } },
     { id: "uudor", navn: "Fri bredde i dører", ikon: IK.dorb, handling: "uu:dor-bredde" }, { id: "uuterskel", navn: "Terskelfritt", ikon: IK.terskel, handling: "uu:dor-terskel" },
     { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }] },
-  { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
+  { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "stige", "ventil", "aggregat"] },
   { id: "annet", navn: "Annet", poster: ["objekt", { id: "hjelpelinje", navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6", base: "hjelpelinje", tips: "Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket." }, "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
 ];
 /** Arbeidsoppsett «Bånd og egenskapspanel»: faner med store knapper øverst, egenskaper og prosjektkart til venstre. */
@@ -229,7 +230,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "Trevirke", poster: ["stenderverk", "bjelkelag", "mellombjelker", "sperrer", "takstoler", "lekter"] }] },
   { id: "sys", navn: "Systemer", grupper: [
     { navn: "Elektro", poster: ["elektro", "lampe", "kabel"] },
-    { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "ventil", "aggregat", "fall"] }] },
+    { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "stige", "ventil", "aggregat", "fall"] }] },
   { id: "int", navn: "Interiør", grupper: [
     { navn: "Innredning", poster: ["kjokken", "garderobe", "bad", "mobler", "sanitaer", "lamper", "gulvdekke"] },
     { navn: "Universell utforming", poster: ["snusirkel", "snurektangel", "wcplass", "uudor", "uuterskel", "uurampe", "uusoner"] }] },
@@ -428,7 +429,7 @@ export default function App() {
     elSymbol: "stikkontakt", elHoyde: 0, kurs: "", kabelArt: "kabel", kabelH: 2.3, kabelTillegg: 0,
     kanalSystem: "Tilluft", kanalForm: "rund", kanalD: 0.16, kanalB: 0.3, kanalH: 0.2, kanalZ: 2.6,
     rorSystem: "Kaldtvann", rorD: 0.022, rorZ: 0.3, ventilSystem: "Tilluft", ventilQ: 50, ventilD: 0.125,
-    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1, parkB: 2500, parkL: 5000, parkHc: 0, parkHcB: 4500, parkSide: 1, malMat: "Maling", malFarge: "#c8b89a", malViske: false,
+    veggRef: "ute", tegnemaate: "kjede", glassRute: 1.2, glassLosholt: 2.1, soneType: "snusirkel", soneVinkel: 0, hjelpAvstand: 0, skravur: "Betong", skravurAreal: false, nordVinkel: 0, kopiAntall: 1, stigeArt: "ror", stigeSystem: "Spillvann", stigeForm: "rund", stigeD: 0.11, stigeB: 0.3, stigeH: 0.2, stigeTil: "", parkB: 2500, parkL: 5000, parkHc: 0, parkHcB: 4500, parkSide: 1, malMat: "Maling", malFarge: "#c8b89a", malViske: false,
   });
   const [faner, settFaner] = useState<Fane[]>([]);
   const [kontekstArk, settKontekstArk] = useState<{ id: string; navn: string; x: number; y: number } | null>(null);
@@ -821,6 +822,10 @@ export default function App() {
         }
         else if (v === "kanal") await kjor("kanal", { punkter: pkt, etasje, system: p.kanalSystem, form: p.kanalForm, d: p.kanalD, b: p.kanalB, h: p.kanalH, hoyde: p.kanalZ, art: "kanal" });
         else if (v === "ror") await kjor("kanal", { punkter: pkt, etasje, system: p.rorSystem, form: "rund", d: p.rorD, hoyde: p.rorZ, art: "ror" });
+        else if ((v as string) === "stige") {
+          const til = p.stigeTil && (status?.etasjer || []).some((x: any) => x.id === p.stigeTil) ? p.stigeTil : etasje;
+          await kjor("stigeledning", { punkt: pkt[0], fra: etasje, til, art: p.stigeArt, system: p.stigeSystem, form: p.stigeForm, d: p.stigeD, b: p.stigeB, h: p.stigeH });
+        }
         else if (v === "ventil") await kjor("ventil", { punkt: pkt[0], etasje, system: p.ventilSystem, luftmengde: p.ventilQ, d: p.ventilD });
         else if (v === "aggregat") await kjor("aggregat", { punkt: pkt[0], etasje });
         else if ((v as string) === "buebjelke") { const r = await kjor("buetBjelke", { p1: pkt[0], p2: pkt[1], p3: pkt[2], etasje, system: p.bjSystem, dim: p.bjDim, segmenter: p.bjBue === "segmentert" ? Number(p.bjSeg) || 6 : 0, posisjon: p.bjPos,
@@ -1384,6 +1389,7 @@ export default function App() {
       case "kabel": return t("Klikk punktene langs kabelføringen. Enter avslutter.");
       case "kanal": case "ror": return t("Klikk punktene langs føringen. Bend lages i knekkene. Enter avslutter.");
       case "ventil": return t("Klikk der ventilen skal sitte i taket.");
+      case "stige" as any: return t("Klikk der stigeledningen skal gå. Den går fra gulvet i denne etasjen til taket i etasjen du har valgt.");
       case "aggregat": return t("Klikk der aggregatet skal stå.");
       case "roter": return valgt.length ? [t("Klikk dreiepunktet."), t("Klikk retningen du dreier fra."), t("Klikk retningen du dreier til.")][np] || "" : t("Velg det som skal flyttes først.");
     }
@@ -2091,6 +2097,15 @@ export default function App() {
           <label>{t("System")}<select value={param.rorSystem} onChange={(e) => settParam({ ...param, rorSystem: e.target.value })}>{VVS_SYSTEMER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
           <label>Ø<Lengde verdi={param.rorD} steg={1} sett={(v) => settParam({ ...param, rorD: v })} /></label>
           <label title={t("Senter over gulvet")}>{t("Senter")}<Lengde verdi={param.rorZ} steg={10} sett={(v) => settParam({ ...param, rorZ: v })} /></label>
+        </>}
+        {(verktoy as string) === "stige" && <>
+          <label>{t("Føring")}<select value={param.stigeArt} onChange={(e) => settParam({ ...param, stigeArt: e.target.value, stigeSystem: e.target.value === "kanal" ? "Avtrekk" : "Spillvann" })}><option value="ror">{t("Rør")}</option><option value="kanal">{t("Kanal")}</option></select></label>
+          <label>{t("System")}<select value={param.stigeSystem} onChange={(e) => settParam({ ...param, stigeSystem: e.target.value })}>{VVS_SYSTEMER.map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></label>
+          {param.stigeArt === "kanal" && <label>{t("Form")}<select value={param.stigeForm} onChange={(e) => settParam({ ...param, stigeForm: e.target.value })}><option value="rund">{t("Rund")}</option><option value="rekt">{t("Rektangulær")}</option></select></label>}
+          {param.stigeArt === "ror" || param.stigeForm === "rund" ? <label>Ø<Lengde verdi={param.stigeD} steg={5} sett={(v) => settParam({ ...param, stigeD: v })} /></label>
+            : <><label>{t("Bredde")}<Lengde verdi={param.stigeB} steg={10} sett={(v) => settParam({ ...param, stigeB: v })} /></label>
+              <label>{t("Høyde")}<Lengde verdi={param.stigeH} steg={10} sett={(v) => settParam({ ...param, stigeH: v })} /></label></>}
+          <label>{t("Til etasje")}<select value={param.stigeTil || etasjeId || ""} onChange={(e) => settParam({ ...param, stigeTil: e.target.value })}>{(status?.etasjer || []).map((x: any) => <option key={x.id} value={x.id}>{x.navn}</option>)}</select></label>
         </>}
         {verktoy === "ventil" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="ventil" vt={{ ventil: VENTILTYPER }} verdi={VENTILTYPER.find((x) => x.p.ventilSystem === param.ventilSystem && x.p.ventilQ === param.ventilQ)?.navn || ""} sett={(ti) => settParam({ ...param, ...ti.p })} /></Felt>

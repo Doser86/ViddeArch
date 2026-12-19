@@ -1703,6 +1703,24 @@ _ep = _E.tegn({"id": "enhet-" + _ee, "type": "enhetsplan", "etasje": _ee, "skala
 assert {p.get("tekst") for p in _ep} >= {"H0101", "H0102", "Sum"} and sum(1 for p in _ep if p["t"] == "flate" and p.get("lag") == "sone") >= 4
 print("Bruksenhetsplan ok")
 
+# stigeledning: loddrett rør fra plan 1 til taket i plan 2 får hull i dekket mellom
+_S = _ML()
+_S.ny()
+_sE = _S.etasjer()
+_st = {x["navn"]: x["id"] for x in _S.status()["typer"]}
+_S.dekke([(0, 0), (8, 0), (8, 6), (0, 6)], _sE[1]["id"], _st["Dekke betong 220"])
+_sr = _S.stigeledning((3, 3), _sE[0]["id"], _sE[1]["id"], "Spillvann", "rund", 0.11)[0]
+assert abs(_sr["lengde"] - (_sE[1]["kote"] + _sE[1]["hoyde"] - _sE[0]["kote"])) < 1e-6
+_sh = _S.hullforslag()["rader"]
+assert len(_sh) == 1 and _sh[0]["del"] == "dekke" and abs(_sh[0]["bredde"] - 0.21) < 1e-6, _sh
+assert _S.lag_hull()[0]["laget"] == 1 and _S.hullforslag()["mangler"] == 0
+try:
+    _S.stigeledning((3, 3), _sE[0]["id"], _sE[1]["id"], "Ukjent")
+    raise AssertionError("ukjent system skal feile")
+except ValueError:
+    pass
+print("Stigeledning ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
