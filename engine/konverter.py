@@ -275,12 +275,12 @@ class Konvertering:
                 r = self.vegg((float(p1[0]), float(p1[1])), (float(p2[0]), float(p2[1])), et, tid, H, "midt")
                 nid = r[0]["id"] if isinstance(r, tuple) else r["id"]
             except Exception as ex:
-                rapport["advarsler"].append(f"{w.Name or 'Vegg'}: {ex}")
+                rapport["advarsler"].append({"navn": w.Name or "Vegg", "tekst": str(ex)})
                 continue
             nv = self.f.by_guid(nid)
             kote = next(e_["kote"] for e_ in etasjer if e_["id"] == et)
             if abs(zmin - kote) > 0.01:
-                rapport["advarsler"].append(f"{w.Name or 'Vegg'}: står {round((zmin - kote) * 1000)} mm over/under etasjen – flytt den om nødvendig")
+                rapport["advarsler"].append({"navn": w.Name or "Vegg", "tekst": "står {0} mm over/under etasjen – flytt den om nødvendig", "verdi": round((zmin - kote) * 1000)})
             if w.Name:
                 nv.Name = w.Name
             egenskaper(w, nv)
@@ -316,7 +316,7 @@ class Konvertering:
                         brukt.add(e_.id())
                         rapport["dorer" if art == "dor" else "vinduer"] += 1
                     except Exception as ex:
-                        rapport["advarsler"].append(f"{e_.Name or art}: {ex}")
+                        rapport["advarsler"].append({"navn": e_.Name or art, "tekst": str(ex)})
         # ---- dekker (flate, med jevn tykkelse) ----
         for sl in k.by_type("IfcSlab"):
             if getattr(sl, "PredefinedType", None) == "ROOF":
@@ -346,7 +346,7 @@ class Konvertering:
                 r = self.dekke(punkter, et, tid)
                 nid = r[0]["id"] if isinstance(r, tuple) else r["id"]
             except Exception as ex:
-                rapport["advarsler"].append(f"{sl.Name or 'Dekke'}: {ex}")
+                rapport["advarsler"].append({"navn": sl.Name or "Dekke", "tekst": str(ex)})
                 continue
             ns = self.f.by_guid(nid)
             kote = next(e_["kote"] for e_ in etasjer if e_["id"] == et)
@@ -390,7 +390,7 @@ class Konvertering:
                 self._kopier_med_form(e, mf, etasje_for(e, float(mf[0][:, 2].min())), egenskaper)
                 rapport["kopiert"] += 1
                 if kl == "IfcWall":
-                    rapport["advarsler"].append(f"{e.Name or 'Vegg'}: ikke rett vegg – kopiert med formen (ikke redigerbar som vegg)")
+                    rapport["advarsler"].append({"navn": e.Name or "Vegg", "tekst": "ikke rett vegg – kopiert med formen (ikke redigerbar som vegg)"})
         self.sti = None
         self.endret = True
         rapport["kilde"] = {"schema": k.schema, "fil": os.path.basename(sti)}

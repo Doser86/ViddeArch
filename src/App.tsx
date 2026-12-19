@@ -2163,7 +2163,7 @@ export default function App() {
               catch (e) { settMelding(""); settFeil(String((e as Error).message)); settKonvDlg(null); } }}>{konvDlg.opptatt ? t("Konverterer …") : t("Konverter")}</button></div>
         </> : <>
           <p>{t("{0} vegger, {1} dekker, {2} dører og {3} vinduer er bygget på nytt, {4} deler er kopiert med formen, og {5} typer er laget.", konvDlg.rapport.vegger, konvDlg.rapport.dekker, konvDlg.rapport.dorer, konvDlg.rapport.vinduer, konvDlg.rapport.kopiert, konvDlg.rapport.typer)}</p>
-          {!!(konvDlg.rapport.advarsler || []).length && <><h4>{t("Kontroller")}</h4><ul style={{ margin: "4px 0 8px", paddingLeft: 18, lineHeight: 1.5 }}>{konvDlg.rapport.advarsler.map((a: string, i: number) => <li key={i}>{a}</li>)}</ul></>}
+          {!!(konvDlg.rapport.advarsler || []).length && <><h4>{t("Kontroller")}</h4><ul style={{ margin: "4px 0 8px", paddingLeft: 18, lineHeight: 1.5 }}>{konvDlg.rapport.advarsler.map((a: any, i: number) => <li key={i}>{typeof a === "string" ? a : `${a.navn}: ${a.verdi !== undefined ? t(a.tekst, a.verdi) : t(a.tekst)}`}</li>)}</ul></>}
           <div className="va-dialog-knapper"><button className="hoved" onClick={() => settKonvDlg(null)}>{t("Ferdig")}</button></div>
         </>}
       </div></div>}
@@ -2454,6 +2454,8 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
   const [melding, settMelding] = useState("");
   const [zoom, settZoom] = useState(1);
   const [tfb, settTfb] = useState(false);
+  const [tsprak, settTsprak] = useState("nb");
+  useEffect(() => { motor("tegningssprak").then((r: any) => settTsprak(r?.sprak || "nb")).catch(() => {}); }, [motor, status?.sti]);
   const [mastere, settMastere] = useState<any[]>([]);
   const [masterDlg, settMasterDlg] = useState(false);
   useEffect(() => { motor("masterark").then((r: any) => settMastere(r?.master || [])).catch(() => {}); }, [status?.endret, masterDlg]);
@@ -2544,6 +2546,9 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
         <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
         <button className="va-lenke" onClick={() => settTfb(true)}>{t("Tittelfeltbygger …")}</button>
+        <label className="va-tf" title={t("Språket på etikettene i tittelfeltet (Prosjekt, Tegning, Målestokk …)")}><span>{t("Språk i tittelfeltet")}</span>
+          <select value={tsprak} onChange={async (e) => { const r = await kjor("settTegningssprak", { sprak: e.target.value }); if (r) { settTsprak(r.sprak); settOppfrisk((x: number) => x + 1); } }}>
+            <option value="nb">Norsk</option><option value="en">English</option><option value="de">Deutsch</option><option value="pl">Polski</option></select></label>
         <button className="va-lenke" title={t("Logoen lagres i profilen din og kommer med i tittelfeltet på tegningene i alle prosjektene dine")} onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); lagre({ tittelfelt: f }); } }}>{felt.logo ? t("Bytt logo …") : t("Last opp logo …")}</button>
         {felt.logo && <button className="va-lenke" onClick={() => { const f = { ...felt, logo: "" }; settFelt(f); lagre({ tittelfelt: f }); }}>{t("Fjern logo")}</button>}
         <label className="va-hake va-tf"><input type="checkbox" checked={felt.arealtabell === "1"} onChange={(e) => { const f = { ...felt, arealtabell: e.target.checked ? "1" : "" }; settFelt(f); lagre({ tittelfelt: f }); }} />{t("Arealtabell på arket (BYA, BTA, BRA)")}</label>

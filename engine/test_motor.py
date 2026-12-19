@@ -1329,3 +1329,14 @@ assert abs(float(_V[:, 0].min()) - 1.0) < 1e-6 and abs(float(_V.max(axis=0)[1]) 
 assert M.importer_forhandsvis(os.path.join(_nd, "k.stl"))["trekanter"] == 12
 print("Import STL, PLY, Collada og 3DS ok")
 
+# tittelfelt: nye maler er gyldige, og etikettene følger tegningsspråket
+import tittelfelt as _tfm  # noqa: E402
+for _m in _tfm.INNEBYGDE:
+    M._sjekk_mal(_m)
+assert len(_tfm.INNEBYGDE) >= 6
+M.sett_tegningssprak("en")
+assert "Drawing no." in M.svg_tittelfelt(_tfm.STANDARD, {"nummer": "A-101"}, 200, 100)[0]
+M.sett_tegningssprak("nb")
+assert "Tegningsnr." in M.svg_tittelfelt(_tfm.STANDARD, {"nummer": "A-101"}, 200, 100)[0]
+print("Tittelfelt ok")
+

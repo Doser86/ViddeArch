@@ -18,6 +18,22 @@ FELT = {
     "tekst": "Fri tekst", "logo": "Logo",
 }
 
+# etikettene på tegningene for andre språk (tegningsspråket velges per prosjekt)
+FELT_SPRAK = {
+    "en": {"prosjekt": "Project", "tegning": "Drawing", "nummer": "Drawing no.", "malestokk": "Scale", "dato": "Date", "rev": "Rev.", "tegnet": "Drawn",
+           "kontrollert": "Checked", "godkjent": "Approved", "fase": "Phase", "tiltak": "Type of work", "adresse": "Address", "gnrbnr": "Property no.",
+           "tiltakshaver": "Client", "ansvarlig": "Responsible company", "firma": "Company", "vedlegg": "Attachment no.", "fag": "Discipline",
+           "status": "Status", "byggnavn": "Building", "eiendomsnr": "Property ID", "tekst": "Free text", "logo": "Logo"},
+    "de": {"prosjekt": "Projekt", "tegning": "Zeichnung", "nummer": "Zeichnungsnr.", "malestokk": "Maßstab", "dato": "Datum", "rev": "Rev.", "tegnet": "Gezeichnet",
+           "kontrollert": "Geprüft", "godkjent": "Freigegeben", "fase": "Phase", "tiltak": "Art der Maßnahme", "adresse": "Adresse", "gnrbnr": "Flurstück",
+           "tiltakshaver": "Bauherr", "ansvarlig": "Verantwortliches Unternehmen", "firma": "Firma", "vedlegg": "Anlage Nr.", "fag": "Gewerk",
+           "status": "Status", "byggnavn": "Gebäude", "eiendomsnr": "Grundstücksnr.", "tekst": "Freitext", "logo": "Logo"},
+    "pl": {"prosjekt": "Projekt", "tegning": "Rysunek", "nummer": "Nr rysunku", "malestokk": "Skala", "dato": "Data", "rev": "Rew.", "tegnet": "Rysował",
+           "kontrollert": "Sprawdził", "godkjent": "Zatwierdził", "fase": "Faza", "tiltak": "Rodzaj robót", "adresse": "Adres", "gnrbnr": "Nr działki",
+           "tiltakshaver": "Inwestor", "ansvarlig": "Firma odpowiedzialna", "firma": "Firma", "vedlegg": "Nr załącznika", "fag": "Branża",
+           "status": "Status", "byggnavn": "Budynek", "eiendomsnr": "Nr nieruchomości", "tekst": "Tekst", "logo": "Logo"},
+}
+
 STANDARD = {
     "navn": "Standard (to kolonner)", "bredde": 180, "kolonner": [90, 90],
     "rader": [
@@ -162,7 +178,7 @@ class Tittelfelt:
                         ut.append(f'<image href="{html.escape(verdier["logo"])}" x="{cx + 1.5}" y="{cy + 1.5}" width="{cw - 3}" height="{ch - 3}" preserveAspectRatio="xMidYMid meet"/>')
                     ci += spenn
                     continue
-                etikett = c.get("etikett") or FELT.get(felt, felt)
+                etikett = c.get("etikett") or (FELT_SPRAK.get(self.tegningssprak(), {}).get(felt) if hasattr(self, "tegningssprak") else None) or FELT.get(felt, felt)
                 verdi = c.get("tekst", "") if felt == "tekst" else str(verdier.get(felt, "") or "")
                 if c.get("visEtikett", True) and felt != "tekst":
                     ut.append(f'<text x="{cx + 1.5}" y="{cy + 3}" font-size="1.8" fill="#555">{html.escape(etikett)}</text>')
@@ -173,6 +189,23 @@ class Tittelfelt:
                 ci += spenn
             y += float(r.get("hoyde", 10))
         return "".join(ut), B, H
+
+    def tegningssprak(self):
+        """Språket på etikettene i tittelfeltet: nb (standard), en, de eller pl."""
+        try:
+            d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Tegning") or {}
+            return d.get("Sprak") or "nb"
+        except Exception:
+            return "nb"
+
+    def sett_tegningssprak(self, sprak):
+        if sprak not in ("nb", "en", "de", "pl"):
+            raise ValueError("Ukjent språk")
+
+        def fn():
+            self._pset(self.f.by_type("IfcProject")[0], "ViddeArch_Tegning", {"Sprak": sprak})
+            return {"sprak": sprak}, set()
+        return self.kjor(fn)[0]
 
     def tittelverdier(self, tegning, skala, format, felt):
         dato = felt.get("dato") or datetime.date.today().strftime("%d.%m.%Y")
