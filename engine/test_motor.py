@@ -1447,3 +1447,16 @@ assert _I.fliseplan(_I.f.by_guid(_fr)) is None
 assert len(_L.landskap_symbol(_L.f.by_guid(_kid))) >= 4
 print("Fliseplan ok")
 
+# himlingsplan: egen tegning per etasje med raster fra himlingsplatene, høyde og lamper
+_I.sett_overflater([_rid], {"himling": "Himlingsplater 600 × 600"})
+_I.elpunkt("lampe", (3, 2), _ie)
+_hd = [x for x in _I.tegninger() if x["type"] == "himlingsplan"]
+assert _hd, "himlingsplan finnes når det er rom"
+_ht = _I.tegn(_hd[0])
+assert any(p["t"] == "tekst" and str(p["tekst"]).startswith("HT ") for p in _ht["prim"]) and any(p.get("lag") == "kutt" for p in _ht["prim"])
+_hl = [r for r in _I.himlingsliste()["rader"] if r["id"] == _rid][0]
+assert _hl["raster"]["bredde"] == 0.6 and _hl["plater"]["hele"] > 0, _hl
+_I.sett_himlingsraster([_rid], 1.2, 0.6, "hjorne")
+assert _I.himlingsraster(_I.f.by_guid(_rid))["egen"]
+print("Himlingsplan ok")
+

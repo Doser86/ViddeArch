@@ -2700,6 +2700,8 @@ const O: Record<string, [string, string, string]> = {
   "Minste kapp {0} mm": ["Smallest cut {0} mm", "Kleinster Zuschnitt {0} mm", "Najmniejszy docinek {0} mm"],
   "Bruk «{0}» – ingen kapp under en tredjedel av flisen": ["Use “{0}” – no cut below a third of the tile", "„{0}“ verwenden – kein Zuschnitt unter einem Drittel der Fliese", "Użyj „{0}” – żaden docinek poniżej jednej trzeciej płytki"],
   "Smale kapp kan ikke unngås med disse flisene – vurder et annet flisemål": ["Narrow cuts cannot be avoided with these tiles – consider another tile size", "Schmale Zuschnitte sind mit diesen Fliesen nicht vermeidbar – anderes Fliesenmaß erwägen", "Wąskich docinków nie da się uniknąć – rozważ inny wymiar płytek"],
+  "Himlingsplaner": ["Reflected ceiling plans", "Deckenspiegel", "Rzuty sufitów"],
+  "Himlingsplan": ["Reflected ceiling plan", "Deckenspiegel", "Rzut sufitu"],
   "kubbinger": ["blocking pieces", "Knaggen", "klocków"],
   "Loddsnitt / sidekapp mot grat eller kilerenne": ["Plumb cut / side cut against hip or valley", "Lotschnitt / Backenschnitt am Grat oder an der Kehle", "Cięcie pionowe / boczne przy narożu lub koszu"],
   "Elementstender": ["Element stud", "Elementständer", "Słupek elementu"],
