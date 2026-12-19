@@ -908,11 +908,23 @@ class Stenderverk:
             dim = f"{round(b * 1000)}×{round(dy * 1000)}"
             barn, lm, ant = [], 0.0, 0
             for navn, predef, x0, x1, z0, z1 in deler:
+                skraakapp = None
                 if predef == "STUD":
                     sentrum = O + X * ((x0 + x1) / 2) + Y * ym + np.array([0.0, 0.0, z0])
                     item = self._boks_item(sentrum, X, Y, x1 - x0, dy, z1 - z0)
                     lengde = z1 - z0
                     ant += 1
+                    # stender opp til en skrå toppsvill: skrått kapp øverst, lengden måles på den lange siden
+                    if prof is not None:
+                        xm_ = (x0 + x1) / 2
+                        if abs(z1 - zt(xm_)) < 0.003:
+                            hl = max(abs(topp_x(xm_ + 0.01) - topp_x(xm_ - 0.01)) / 0.02, 0.0)
+                            sl = [abs(topp_x(xx_ + 0.005) - topp_x(xx_ - 0.005)) / 0.01 for xx_ in (x0 + 0.002, x1 - 0.002)]
+                            hl = max([hl] + sl)
+                            vk = math.degrees(math.atan(hl))
+                            if 1.0 < vk < 80.0:
+                                skraakapp = round(vk * 2) / 2
+                                lengde += (x1 - x0) * hl
                 else:
                     sentrum = O + X * ((x0 + x1) / 2) + Y * ym + np.array([0.0, 0.0, z0])
                     item = self._boks_item(sentrum, X, Y, x1 - x0, dy, z1 - z0)
@@ -932,6 +944,8 @@ class Stenderverk:
                 self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
                 if navn == "Overligger":
                     self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget, "Limtre": bool((z1 - z0) > 0.25)})
+                if skraakapp:
+                    self._pset(el, "ViddeArch_Kapp", {"Vinkel": skraakapp})
                 barn.append(el)
                 lm += lengde
             if skjot:  # liggende lekter deles også ved elementskjøtene

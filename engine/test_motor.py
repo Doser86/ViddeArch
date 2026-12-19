@@ -1218,6 +1218,7 @@ _iw2 = M.vegg((0, 30), (14, 30), _e, _ty["Yttervegg bindingsverk 198 + 48 instal
 _il = [float(M.mengde(m)[0].get("lengde") or 0) for a in M._stenderverk_for(M.f.by_guid(_iw2)) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Installasjonslekt"]
 assert _il and max(_il) <= 5.7, max(_il)
 assert any(r["del"] == "Sperre" and r["vinkel"] == 30.0 for r in M.kappliste()["rader"]), "kappvinkel for sperrer"
-assert all(r["vinkel"] is None for r in M.kappliste()["rader"] if r["del"] in ("Stender", "Bunnsvill"))
+assert all(r["vinkel"] is None for r in M.kappliste()["rader"] if r["del"] == "Bunnsvill")
+assert any(r["del"] == "Stender" and r["vinkel"] == 30.0 for r in M.kappliste()["rader"]), "stendere i gavlen får skrått kapp"
 print("Skjøting i handelslengder ok")
 

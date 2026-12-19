@@ -130,6 +130,9 @@ class Kappliste:
         """Helning i grader for skrå deler (sperrer, gradsperrer, overgurter, gavlstiger): loddsnittet i endene er
         så mange grader fra rett kapp. None for vannrette og loddrette deler."""
         try:
+            v_ = (uel.get_pset(m, "ViddeArch_Kapp") or {}).get("Vinkel")
+            if v_:
+                return float(v_)
             for r in m.Representation.Representations:
                 for it in r.Items:
                     if it.is_a("IfcExtrudedAreaSolid") and it.Position.RefDirection is not None:
