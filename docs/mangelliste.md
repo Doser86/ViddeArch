@@ -382,3 +382,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.206.1) Elementtegningen har en egen målkjede for åpningene (rå åpning, fra elementets venstre kant) mellom stenderkjeden og totalmålet. «Vis bare trevirket» er sjekket i appen.
 - ✓ (0.206.2) Elementtegningen har en loddrett målkjede til høyre med brystning, overkant av åpningene og veggens høyde.
 - ✓ (0.207.0) Bjelke over vegger under dekket: går en vegg under bjelkelaget parallelt med bjelkene og ingen bjelke står over den, legges en ekstra bjelke rett over veggen (spikerslag for himlingen og avstivning av veggtoppen). Følger veggen når den flyttes.
+- ✓ (0.208.0) Lekter på taket til takopplett: 36×48 på tvers av sperrene, c/c 350 fra takfoten, når opplettets tak er tykt nok. Ingen kollisjoner med hovedtaket.

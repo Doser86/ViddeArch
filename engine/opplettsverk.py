@@ -273,6 +273,32 @@ class Opplettsverk:
                     if np.cross(X3, Y3) @ nz < 0:
                         Y3 = -Y3
                     stykker.append(("Sperre", "RAFTER", V(*mid), X3, Y3, L, B, hdim, L, f"{round(B * 1000)}×{round(hdim * 1000)}"))
+                # lekter oppå sperrene (på tvers, c/c 350 fra takfoten) når taket er tykt nok
+                LT = 0.036
+                if t >= hdim + LT + 0.01 and np.linalg.norm(fall + 0) > 0 and abs(float(fall @ np.array([0.0, 0.0, 1.0]))) > 0.02:
+                    dvv = np.array([-du[1], du[0]])
+                    vs = hus @ dvv
+                    v0, v1 = float(vs.min()), float(vs.max())
+                    # takfoten er den laveste enden langs fallet (dv2 peker nedover)
+                    start = v1 if dvv @ dv2 > 0 else v0
+                    retn = -1.0 if dvv @ dv2 > 0 else 1.0
+                    k = 0
+                    while True:
+                        vv_ = start + retn * (0.05 + k * 0.35)
+                        if not (v0 + 0.03 < vv_ < v1 - 0.03):
+                            break
+                        sn = _snitt(hull, vv_, dvv)
+                        k += 1
+                        if sn is None or sn[1] - sn[0] < 0.3:
+                            continue
+                        Ll = sn[1] - sn[0] - 0.02
+                        # _snitt mot dvv gir intervallet langs rot90(dvv) = -du
+                        mid_l = dvv * vv_ + np.array([-dvv[1], dvv[0]]) * ((sn[0] + sn[1]) / 2)
+                        Xl = ax * du[0] + ay * du[1]
+                        Yl = ax * dvv[0] + ay * dvv[1]
+                        if np.cross(Xl, Yl) @ nz < 0:
+                            Yl = -Yl
+                        stykker.append(("Lekt", "MEMBER", V(*mid_l) + nz * hdim, Xl, Yl, Ll, 0.048, LT, Ll, "36×48"))
         if not stykker:
             return berort
         beh = None
