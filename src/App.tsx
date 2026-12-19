@@ -2272,9 +2272,9 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       <div><span>{t("Etasje")}</span><b>{e.etasje || "–"}</b></div>
       <Hoydefelt e={e} kjor={kjor} />
       {vegg && <>
-        <div><span>{t("Lengde")}</span><b>{mm(e.lengde)} mm</b></div>
-        <div><span>{t("Tykkelse")}</span><b>{mm(e.tykkelse)} mm</b></div>
-        {imperialNaa() ? <label><span>{t("Høyde")}</span><Lengde verdi={e.hoyde} sett={(v) => v > 0 && kjor("vegghoyde", { id: e.id, hoyde: v })} /></label> :
+        {e.lengde != null && <div><span>{t("Lengde")}</span><b>{mm(e.lengde)} mm</b></div>}
+        {e.tykkelse != null && <div><span>{t("Tykkelse")}</span><b>{mm(e.tykkelse)} mm</b></div>}
+        {e.hoyde == null && !e.parametrisk ? null : imperialNaa() ? <label><span>{t("Høyde")}</span><Lengde verdi={e.hoyde} sett={(v) => v > 0 && kjor("vegghoyde", { id: e.id, hoyde: v })} /></label> :
         <label><span>{t("Høyde")}</span><input type="number" value={hoyde} onChange={(x) => settHoyde(x.target.value)}
           onBlur={() => hoyde !== mm(e.hoyde) && parseFloat(hoyde) > 0 && kjor("vegghoyde", { id: e.id, hoyde: parseFloat(hoyde) / 1000 })}
           onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>mm</i></label>}
