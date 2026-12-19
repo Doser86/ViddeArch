@@ -1039,3 +1039,14 @@ assert _hn * 2 == M.sperre_data(M.f.by_guid(_ht))["sperrer"], _hn
 M.sperrer(_ht, None, False)
 assert not any(m.Name == "Hanebjelke" for a in M._sperrer_for(_ht) for r in a.IsDecomposedBy for m in r.RelatedObjects)
 print("Hanebjelker ok")
+# egne priser per dimensjon i kapplista (kr/lm × brutto lm), med sum og i Excel-arket
+_kp = M.kappliste()
+_dm = _kp["bestilling"][0]["dimensjon"]
+M.sett_pris(_dm, 25.5)
+_kp2 = M.kappliste()
+_b2 = next(b for b in _kp2["bestilling"] if b["dimensjon"] == _dm)
+assert abs(_b2["pris"] - 25.5 * _b2["brutto"]) < 0.05 and abs(_kp2["pris"] - _b2["pris"]) < 0.05, (_b2, _kp2["pris"])
+assert any("Sum kr" in a["kolonner"] for a in __import__("kappliste").kappliste_ark(_kp2))
+M.sett_pris(_dm, None)
+assert M.kappliste()["pris"] is None
+print("Priser ok")

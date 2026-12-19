@@ -174,6 +174,32 @@ class Kappliste:
             svinn += ny - (brukt - SAGSNITT)
         return teller, round(svinn, 2), round(lange, 2)
 
+    def _priser(self):
+        import json
+        try:
+            p = self.f.by_type("IfcProject")[0]
+            return json.loads((uel.get_pset(p, "ViddeArch_Priser") or {}).get("Trevirke") or "{}")
+        except Exception:
+            return {}
+
+    def sett_pris(self, dimensjon, kr_lm):
+        """Egen pris (kr per løpemeter) for en dimensjon i kapplista; tom/0 fjerner prisen."""
+        import json
+        d = self._priser()
+        if kr_lm in (None, "", 0, 0.0):
+            d.pop(str(dimensjon), None)
+        else:
+            v = float(kr_lm)
+            if not 0 < v < 100000:
+                raise ValueError("Prisen må være et positivt tall (kr per løpemeter)")
+            d[str(dimensjon)] = v
+        p = self.f.by_type("IfcProject")[0]
+
+        def fn():
+            self._pset(p, "ViddeArch_Priser", {"Trevirke": json.dumps(d, ensure_ascii=False)})
+            return {"priser": d}, {p.GlobalId}
+        return self.kjor(fn)
+
     def kappliste(self):
         deler = self._kappdeler()
         grupper = {}
@@ -183,6 +209,7 @@ class Kappliste:
         rader = [{"dimensjon": d, "kilde": k, "del": n, "lengde": L, "antall": a, "lm": round(L * a, 2)}
                  for (d, k, n, L), a in sorted(grupper.items(), key=lambda x: (x[0][0], x[0][1], x[0][2], -x[0][3]))]
         bestilling = []
+        priser = self._priser()
         for dim in sorted({d for _k, _n, d, _L in deler}):
             ls = [L for _k, _n, d, L in deler if d == dim]
             teller, svinn, lange = self._bestilling(ls)
@@ -191,12 +218,15 @@ class Kappliste:
             tall = [float(x) for x in re.findall(r"\d+(?:[.,]\d+)?", dim.replace(",", "."))[:2]]
             tverr = tall[0] * tall[1] / 1e6 if len(tall) == 2 else 0.0
             vol = tverr * brutto
+            pris_lm = priser.get(dim)
             bestilling.append({"dimensjon": dim, "lengder": [{"lengde": h, "antall": a} for h, a in sorted(teller.items())],
                                "volum": round(vol, 3), "vekt": round(vol * TETTHET_TRE),
+                               "prisLm": pris_lm, "pris": round(pris_lm * brutto, 2) if pris_lm else None,
                                "netto": round(netto, 2), "brutto": round(brutto, 2), "svinn": round(100 * (brutto - netto) / brutto, 1) if brutto else 0.0,
                                "skjotes": lange})
         return {"rader": rader, "bestilling": bestilling, "stykker": len(deler),
-                "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)), "plater": self.plater(), "isolasjon": self.isolasjon(),
+                "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)),
+                "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(),
                 "elementer": self.elementliste() if hasattr(self, "elementliste") else []}
 
     def kappliste_excel(self, sti):
@@ -237,8 +267,10 @@ def kappliste_ark(d):
     """Kapplista som ark til Excel: kappliste, bestilling, plater og isolasjon."""
     ark = [{"navn": "Kappliste", "kolonner": ["Dimensjon", "Fra", "Del", "Lengde (mm)", "Antall", "Løpemeter"],
             "rader": [[r["dimensjon"], r["kilde"], r["del"], round(r["lengde"] * 1000), r["antall"], r["lm"]] for r in d["rader"]], "tall": [3, 4, 5]},
-           {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm", "Volum m³", "Vekt kg"],
-            "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"], b.get("volum", 0), b.get("vekt", 0)] for b in d["bestilling"] for l in b["lengder"]], "tall": [1, 2, 3, 4, 5, 6, 7, 8]},
+           {"navn": "Bestilling", "kolonner": ["Dimensjon", "Handelslengde (m)", "Antall", "Netto lm", "Brutto lm", "Svinn %", "Skjøtes lm", "Volum m³", "Vekt kg", "Pris kr/lm", "Sum kr"],
+            "rader": [[b["dimensjon"], l["lengde"], l["antall"], b["netto"], b["brutto"], b["svinn"], b["skjotes"], b.get("volum", 0), b.get("vekt", 0),
+                       (b.get("prisLm") or "") if i == 0 else "", (b.get("pris") or "") if i == 0 else ""]
+                      for b in d["bestilling"] for i, l in enumerate(b["lengder"])], "tall": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]},
            {"navn": "Plater", "kolonner": ["Materiale", "Bredde (mm)", "Lengde (mm)", "Antall", "Netto m²", "Brutto m²", "Svinn %"],
             "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
            {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],

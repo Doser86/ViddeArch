@@ -3048,10 +3048,13 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
         {d.rader.map((r: any, i: number) => <tr key={i}><td>{r.dimensjon}</td><td>{t(r.kilde)}</td><td>{t(r.del)}</td><td>{Math.round(r.lengde * 1000)} mm</td><td>{r.antall}</td><td>{n(r.lm)}</td></tr>)}
       </tbody></table>}
       {!!d.stykker && <h4>{t("Bestilling i handelslengder")}</h4>}
-      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th><th>{t("Volum")}</th><th>{t("Vekt")}</th></tr></thead><tbody>
+      {!!d.stykker && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Lengder")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th><th>{t("Volum")}</th><th>{t("Vekt")}</th><th>{t("kr/lm")}</th><th>{t("Sum")}</th></tr></thead><tbody>
         {d.bestilling.map((b: any) => <tr key={b.dimensjon}><td>{b.dimensjon}</td><td>{b.lengder.map((l: any) => `${l.antall} × ${n(l.lengde)} m`).join(", ")}{b.skjotes ? ` · ${t("skjøtes")}: ${n(b.skjotes)} lm` : ""}</td>
-          <td>{n(b.netto)} lm</td><td>{n(b.brutto)} lm</td><td>{n(b.svinn)} %</td><td>{n(b.volum)} m³</td><td>{n(b.vekt)} kg</td></tr>)}
-        <tr><td colSpan={5}><b>{t("Sum trevirke")}</b></td><td><b>{n(d.volum)} m³</b></td><td><b>{n(d.vekt)} kg</b></td></tr>
+          <td>{n(b.netto)} lm</td><td>{n(b.brutto)} lm</td><td>{n(b.svinn)} %</td><td>{n(b.volum)} m³</td><td>{n(b.vekt)} kg</td>
+          <td><input type="number" min={0} step="0.5" style={{ width: 64 }} defaultValue={b.prisLm ?? ""} title={t("Egen pris i kr per løpemeter for denne dimensjonen")}
+            onBlur={async (x) => { const v = x.target.value === "" ? null : Number(x.target.value); if (v !== (b.prisLm ?? null)) { await motor("settPris", { dimensjon: b.dimensjon, pris: v }); settD(await motor("kappliste", {})); } }} /></td>
+          <td>{b.pris != null ? `${n(b.pris)} kr` : "–"}</td></tr>)}
+        <tr><td colSpan={5}><b>{t("Sum trevirke")}</b></td><td><b>{n(d.volum)} m³</b></td><td><b>{n(d.vekt)} kg</b></td><td></td><td><b>{d.pris != null ? `${n(d.pris)} kr` : ""}</b></td></tr>
       </tbody></table>}
       {!!(d.plater || []).length && <><h4>{t("Plater")}</h4>
       <table className="va-tabell"><thead><tr><th>{t("Materiale")}</th><th>{t("Platemål")}</th><th>{t("Antall")}</th><th>{t("Netto")}</th><th>{t("Brutto")}</th><th>{t("Svinn")}</th></tr></thead><tbody>
