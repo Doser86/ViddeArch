@@ -207,7 +207,8 @@ class Maalstil:
             if seg < 1e-6:
                 continue
             m = linje0 + u * ((t[i] + t[i + 1]) / 2 + (flytt if len(t) == 2 else 0))
-            prim.append({"t": "tekst", "p": tuple(m), "tekst": self._maaltall(seg, s), "h": h, "lag": "maal", "vinkel": vinkel, "dy": -1.2})
+            tekst = "EQ" if (d or {}).get("EQ") == "1" and (d or {}).get("EQVis") == "1" else self._maaltall(seg, s)
+            prim.append({"t": "tekst", "p": tuple(m), "tekst": tekst, "h": h, "lag": "maal", "vinkel": vinkel, "dy": -1.2})
         if s.get("total") and len(t) > 2:
             l2 = linje0 + n * sg * 7 * mm
             prim.append({"t": "linje", "a": tuple(l2 + u * t[0]), "b": tuple(l2 + u * t[-1]), "lag": "maal"})

@@ -694,7 +694,7 @@ export default function App() {
   const kjor = useCallback(async (cmd: string, args?: unknown) => {
     if (opptatt.current) return null;
     opptatt.current = true; settFeil("");
-    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); if (cmd === "settModellvisning" && Array.isArray(r?.skjul)) (tf.current as any)?.settModellvisning?.(r.skjul); return r; }
+    try { const r = await motor(cmd, args); brukGeometri(r?.geometri); brukStatus(r?.status); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); if (cmd === "settModellvisning" && Array.isArray(r?.skjul)) (tf.current as any)?.settModellvisning?.(r.skjul); if (r?.lastHele) setTimeout(() => window.dispatchEvent(new Event("va-last-hele")), 0); return r; }
     catch (e) { settFeil(String((e as Error).message)); return null; }
     finally { opptatt.current = false; }
   }, [motor]);
@@ -3130,6 +3130,7 @@ export function Maalvalg({ id, stil, punkter, etasje, kjor, standard }: { id?: s
     {!standard && id && <div className="va-rad">
       <button onClick={() => window.dispatchEvent(new CustomEvent("va-maalpunkt", { detail: { id, fjern: false } }))}>{t("Legg til punkt")}</button>
       <button disabled={(punkter?.length || 0) <= 3} onClick={() => window.dispatchEvent(new CustomEvent("va-maalpunkt", { detail: { id, fjern: true } }))}>{t("Fjern punkt")}</button></div>}
+    {!standard && id && <Maallaasfelt id={id} kjor={kjor} />}
     {!standard && <p className="va-dempet"><small>{t("Dra håndtakene: linjen ut/inn, teksten langs linjen, punktene for å måle noe annet.")}</small></p>}
   </>;
 }
@@ -4137,6 +4138,28 @@ function Flisefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknow
 }
 
 /** Armering i betongdeler: overdekning, jern og senteravstand, med bøyeliste og vekt. Vises bare for betong. */
+function Maallaasfelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [d, settD] = useState<any>(null); const [konf, settKonf] = useState(false);
+  const hent = () => void window.vidde.motor("maallaas", { id }).then((r: any) => settD(r?.ok ? r.result : null));
+  useEffect(hent, [id]);
+  if (!d) return null;
+  const mm = (m: number) => Math.round(m * 1000);
+  const etter = (r: any) => { settKonf(!!r?.konflikt?.length); hent(); };
+  return <>
+    <h4>{t("Låste mål")}</h4>
+    {!d.tilknyttet && <p className="va-tom">{t("Målet er ikke knyttet til deler – bare målepunktene flyttes.")}</p>}
+    {d.segmenter.map((sg: any) => <div key={sg.nr} className="va-rad">
+      <label><input type="checkbox" checked={sg.laast != null} onChange={async (x) => etter(await kjor("laasMaal", { id, segment: sg.nr, laas: x.target.checked }))} /> {t("Segment {0}", sg.nr + 1)}</label>
+      <input type="number" step={10} style={{ width: 80 }} defaultValue={mm(sg.laast ?? sg.lengde)} key={`${sg.nr}-${sg.laast ?? sg.lengde}`}
+        onBlur={async (x) => { const v = Number(x.target.value) / 1000; if (v > 0 && Math.abs(v - (sg.laast ?? sg.lengde)) > 1e-4) etter(await kjor("laasMaal", { id, segment: sg.nr, verdi: v })); }} /> <i>mm</i>
+    </div>)}
+    <div className="va-rad"><label><input type="checkbox" checked={d.eq} onChange={async (x) => etter(await kjor("likAvstand", { id, paa: x.target.checked }))} /> {t("Lik avstand (EQ)")}</label>
+      {d.eq && <label><input type="checkbox" checked={d.visEq} onChange={async (x) => etter(await kjor("likAvstand", { id, paa: true, visEq: x.target.checked }))} /> {t("Skriv «EQ» på tegningen")}</label>}</div>
+    {konf && <p style={{ color: "#b45309" }}>{t("Låste mål og lik avstand kan ikke oppfylles samtidig – de låste målene går foran.")}</p>}
+    <p className="va-tom">{t("Første punkt står fast. Delene i kjeden flyttes langs målet når modellen endres, så låste mål og lik avstand holder.")}</p>
+  </>;
+}
+
 function Armeringsfelt({ id, klasse, kjor }: { id: string; klasse: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const [o, settO] = useState<any>(null);
   const [liste, settListe] = useState<any>(null);

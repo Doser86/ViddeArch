@@ -1575,3 +1575,24 @@ assert _vf2["flisehoyde"] == 2.1 and _vf2["areal"] < _vf["areal"]
 assert any(r["id"] == _vr and r["vegg"] for r in _I.fliser_og_himling()["fliser"])
 print("Veggfliser ok")
 
+# låste mål og lik avstand: delene i målekjeden flyttes så målene holder, også etter senere endringer
+import ifcopenshell.util.placement as _upl
+ve.M.ny()
+_le2 = ve.M.etasjer()[0]["id"]
+_ls = []
+for _x in (0, 3, 7):
+    _r = ve.M.soyle((_x, 0), _le2)
+    _ls.append((_r[0] if isinstance(_r, tuple) else _r)["id"])
+_lx = lambda g: round(float(_upl.get_local_placement(ve.M.f.by_guid(g).ObjectPlacement)[0][3]) * ve.M.skala, 3)
+_lm = ve.M.lagre_annotasjon(_le2, "maal", [(0.1, -0.1), (3.1, -0.1), (7.1, -0.1), (0, -1)])["id"]
+assert [s["lengde"] for s in ve.M.maallaas(_lm)["segmenter"]] == [3.0, 4.0]
+ve.M.lik_avstand(_lm, True)
+assert [_lx(g) for g in _ls] == [0.0, 3.5, 7.0], [_lx(g) for g in _ls]
+ve.M.lik_avstand(_lm, False)
+ve.M.laas_maal(_lm, 0, 2.0)
+assert [_lx(g) for g in _ls] == [0.0, 2.0, 5.5]
+_lr = ve.KOMMANDOER["flytt"]({"ids": [_ls[0]], "dx": 1.0, "dy": 0.0})
+assert _lr.get("lastHele") and [_lx(g) for g in _ls] == [1.0, 3.0, 6.5], [_lx(g) for g in _ls]
+ve.M.laas_maal(_lm, 0, laas=False)
+assert ve.M.maallaas(_lm)["segmenter"][0]["laast"] is None
+print("Låste mål ok")
