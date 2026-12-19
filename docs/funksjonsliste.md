@@ -133,3 +133,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Rømningsavstand | Gangavstand til utgang rundt vegger og gjennom dører, fargekart og grense | ✓ |
 | Parkeringsplasser | Rader langs kjørebanen, HC-plasser, PARKING-rom i IFC | ✓ |
 | Bruksanvisning | Søkbar bruksanvisning i programmet, «?» per verktøy, treff i funksjonssøket | ✓ |
+| Hullplan for tekniske føringer | Hull i vegger der rør og kanaler går gjennom, utsparinger med ett trykk, hullplan per etasje | ✓ |

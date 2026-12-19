@@ -19,3 +19,6 @@ Turning circles and rectangles are drawn in the plan, and the checks for clear d
 
 ## Energy and quantities
 Schedules show U-values, energy and quantities per element and per NS 3451 code. The quantities can be used further in the cost estimating program.
+
+## Openings for pipes and ducts
+Where pipes and ducts pass through walls, the program proposes an opening with clearance around (default 50 mm on each side). **Schedules → Openings for services** shows the openings with number, size, centre height and bottom edge, and **Create missing openings** creates them as openings in the walls. Each storey with services gets an **Openings plan** in the Project Map: proposed openings in orange and created ones in green. Vertical runs through slabs are not included yet.

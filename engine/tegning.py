@@ -1800,6 +1800,10 @@ class Tegning:
         except Exception:
             pass
         try:
+            ut += self.hullplan_defs()
+        except Exception:
+            pass
+        try:
             if self.brannplan_defs():
                 ut += self.romningsplan_defs()  # rømningsplanen følger brannplanen (når det finnes brannceller)
         except Exception:
@@ -1988,6 +1992,8 @@ class Tegning:
             return self.tegn_brannplan(def_["etasje"])
         if def_["type"] == "romningsplan":
             return self.tegn_romningsplan(def_["etasje"])
+        if def_["type"] == "hullplan":
+            return self.tegn_hullplan(def_["etasje"])
         if def_["type"] == "skygge":
             return self.tegn_skyggediagram(def_.get("dato"), def_.get("tider"))
         if def_["type"] == "plan":

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { t, klasseNavn } from "./i18n";
 
 type Motor = (c: string, a?: unknown) => Promise<any>;
-type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "fliser" | "boyeliste" | "malte" | "brann" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
+type Fane = "dorvindu" | "mangler" | "rom" | "ffe" | "farger" | "landskap" | "fliser" | "boyeliste" | "malte" | "brann" | "hull" | "overflater" | "arealer" | "mengder" | "materialer" | "elektro" | "vvs" | "energi";
 
 const n1 = (x?: number | null, d = 2) => (x == null || !isFinite(x) ? "" : x.toLocaleString("nb-NO", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const mm = (x?: number | null) => (x == null ? "" : String(Math.round(x * 1000)));
@@ -29,6 +29,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
   const [fh, settFh] = useState<any>(null);
   const [bl, settBl] = useState<any>(null);
   const [fm, settFm] = useState<any>(null);
+  const [hu, settHu] = useState<any>(null);
   const [br, settBr] = useState<any>(null); const [bk, settBk] = useState<any>(null); const [ra, settRa] = useState<any>(null);
   const [valgte, settValgte] = useState<string[]>([]);
   const [etasje, settEtasje] = useState("");
@@ -50,6 +51,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
       settFh(await motor("fliserOgHimling"));
       settBl(await motor("boyeliste", {}));
       settFm(await motor("flatemalingsliste", {}));
+      settHu(await motor("hullforslag", {}));
       settBr(await motor("brannceller", {})); settBk(await motor("brannkontroll", {}));
       try { settRa(await motor("romningsavstand", {})); } catch { settRa(null); }
     } catch (e) { settMelding(String((e as Error).message)); }
@@ -95,6 +97,8 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
         r.krav.bruk, r.krav.lux, r.krav.lyd, r.krav.temperatur, r.krav.merknad, r.mobler.map((m: any) => `${m.antall} × ${t(m.navn)}`).join(", ")]) });
     if (br?.celler?.length) ark.push({ navn: t("Brannceller"), kolonner: [t("Celle"), t("Type"), t("Brannmotstand"), t("Rom"), t("Areal") + " m²"], tall: [4],
       rader: br.celler.map((c: any) => [c.celle, t(c.type), c.klasse, c.rom.map((r: any) => r.navn).join(", "), c.areal]) });
+    if (hu?.rader?.length) ark.push({ navn: t("Hull for føringer"), kolonner: [t("Nr"), t("Etasje"), t("Vegg"), t("Føring"), t("System"), t("Mål") + " mm", t("Senter") + " m", t("Underkant") + " m", t("Status")], tall: [6, 7],
+      rader: hu.rader.map((r: any) => [r.nr, r.etasje, r.veggNavn, r.foringNavn, r.system, r.form === "rund" ? `Ø${Math.round(r.bredde * 1000)}` : `${Math.round(r.bredde * 1000)}×${Math.round(r.hoyde * 1000)}`, r.senter, r.underkant, r.laget ? t("Laget") : t("Foreslått")]) });
     if (fm?.rader?.length) ark.push({ navn: t("Malte flater"), kolonner: [t("Del"), t("Materiale"), t("Farge"), t("Areal") + " m²"], tall: [3],
       rader: fm.rader.map((r: any) => [r.navn, r.materiale, r.farge, r.areal]) });
     if (bl?.rader?.length) ark.push({ navn: t("Bøyeliste"), kolonner: [t("Pos"), t("Del"), "Ø", t("Form"), t("Lengde") + " m", t("Antall"), t("Lengde") + " " + t("totalt") + " m", t("Vekt") + " kg"], tall: [2, 4, 5, 6, 7],
@@ -161,7 +165,7 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
     <main className="va-lister">
       <div className="va-info">
         <div className="va-segment">
-          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["fliser", "Fliser og himling"], ["boyeliste", "Bøyeliste"], ["malte", "Malte flater"], ["brann", "Brann"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
+          {([["dorvindu", "Dører og vinduer"], ["mangler", "Mangelliste"], ["rom", "Romskjema"], ["overflater", "Overflater"], ["farger", "Farger og romkrav"], ["ffe", "Møbelliste (FF&E)"], ["fliser", "Fliser og himling"], ["boyeliste", "Bøyeliste"], ["malte", "Malte flater"], ["brann", "Brann"], ["hull", "Hull for føringer"], ["landskap", "Landskap"], ["arealer", "Arealer"], ["mengder", "Mengder"], ["materialer", "Materialmengder"], ["elektro", "Elektro"], ["vvs", "VVS"], ["energi", "Energi"]] as [Fane, string][]).map(([k, n]) => (
             <button key={k} className={fane === k ? "på" : ""} onClick={() => settFane(k)}>{t(n)}{k === "mangler" && dv?.mangler.length ? ` (${dv.mangler.length})` : ""}</button>
           ))}
         </div>
@@ -266,6 +270,14 @@ export default function Lister({ motor, kjor, status, visDel }: { motor: Motor; 
           <table className="va-tabell"><thead><tr><th>{t("Rom")}</th><th>{t("Etasje")}</th><th className="tall">{t("Lengste vei")} m</th><th>{t("Status")}</th></tr></thead>
             <tbody>{(ra.rader as any[]).map((r) => <Rad key={r.id} id={r.id}><td>{r.navn}</td><td>{r.etasje}</td><td className="tall">{r.lengst == null ? "–" : n1(r.lengst, 1)}</td>
               <td style={{ color: r.ok ? "#15803d" : "#b91c1c" }}>{r.ok ? "✓" : !r.utganger ? t("Ingen utgang i etasjen") : !r.naar ? t("Ingen vei ut") : t("Over grensen")}</td></Rad>)}</tbody></table></>}
+        {fane === "hull" && hu && (!hu.rader.length ? <p className="va-tom va-sentrert">{t("Ingen rør eller kanaler går gjennom vegger ennå.")}</p> : <>
+          <div className="va-rad"><span>{t("{0} hull, {1} ikke laget ennå.", hu.rader.length, hu.mangler)}</span>
+            <label>{t("Klaring")} <input type="number" min={0} max={500} step={10} defaultValue={Math.round(hu.klaring * 1000)} style={{ width: 60 }} onBlur={async (e) => settHu(await motor("hullforslag", { klaring: Number(e.target.value) / 1000 }))} /> mm</label>
+            <button className="hoved" disabled={!hu.mangler} onClick={async () => { await motor("lagHull", { klaring: hu.klaring }); window.dispatchEvent(new Event("va-last-hele")); settHu(await motor("hullforslag", { klaring: hu.klaring })); }}>{t("Lag hullene som mangler")}</button></div>
+          <table className="va-tabell"><thead><tr><th>{t("Nr")}</th><th>{t("Etasje")}</th><th>{t("Vegg")}</th><th>{t("Føring")}</th><th>{t("Mål")}</th><th className="tall">{t("Senter")} m</th><th className="tall">{t("Underkant")} m</th><th>{t("Status")}</th></tr></thead>
+            <tbody>{(hu.rader as any[]).map((r) => <Rad key={r.nr} id={r.hull || r.foring}><td>{r.nr}</td><td>{r.etasje}</td><td>{r.veggNavn}</td><td>{r.foringNavn}</td><td>{r.form === "rund" ? `Ø${Math.round(r.bredde * 1000)}` : `${Math.round(r.bredde * 1000)}×${Math.round(r.hoyde * 1000)}`}</td>
+              <td className="tall">{n1(r.senter, 2)}</td><td className="tall">{n1(r.underkant, 2)}</td><td style={{ color: r.laget ? "#15803d" : "#c2410c" }}>{r.laget ? t("Laget") : t("Foreslått")}</td></Rad>)}</tbody></table>
+          <p className="va-tom">{t("Rør og kanaler som går gjennom vegger får et hull med klaring rundt. Hullplanen per etasje står i prosjektkartet. Loddrette føringer gjennom dekker er ikke med ennå.")}</p></>)}
         {fane === "malte" && fm && (!fm.rader.length ? <p className="va-tom va-sentrert">{t("Ingen malte flater ennå. Bruk «Mal flate» og klikk på en flate i 3D.")}</p> : <>
           <table className="va-tabell"><thead><tr><th>{t("Materiale")}</th><th>{t("Farge")}</th><th className="tall">{t("Areal")} m²</th></tr></thead>
             <tbody>{(fm.sum as any[]).map((r) => <tr key={r.materiale + r.farge}><td>{r.materiale}</td><td><span style={{ display: "inline-block", width: 12, height: 12, background: r.farge, border: "1px solid #999", verticalAlign: "middle" }} /> {r.farge}</td><td className="tall">{n1(r.areal, 1)}</td></tr>)}</tbody></table>

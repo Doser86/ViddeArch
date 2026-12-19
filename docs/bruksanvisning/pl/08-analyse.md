@@ -19,3 +19,6 @@ Okręgi i prostokąty manewrowe rysuje się na rzucie, a kontrole szerokości dr
 
 ## Energia i ilości
 Zestawienia pokazują współczynniki U, energię i ilości dla elementów i kodów NS 3451. Ilości można dalej wykorzystać w programie kosztorysowym.
+
+## Otwory na rury i kanały
+Tam, gdzie rury i kanały przechodzą przez ściany, program proponuje otwór z luzem (domyślnie 50 mm z każdej strony). **Zestawienia → Otwory na instalacje** pokazuje otwory z numerem, wymiarem, wysokością osi i dolną krawędzią, a **Utwórz brakujące otwory** tworzy je jako otwory w ścianach. Każda kondygnacja z instalacjami otrzymuje **Plan otworów** w mapie projektu: proponowane otwory na pomarańczowo, utworzone na zielono. Pionowe instalacje przez stropy nie są jeszcze uwzględnione.

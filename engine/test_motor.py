@@ -1670,6 +1670,21 @@ assert sum(1 for p in _K.tegn_plan(_ke, 1.2, False, "")["prim"] if p.get("tekst"
 assert not _K.romningsavstand()["rader"]
 print("Parkering ok")
 
+# hullplan: rør og kanaler gjennom vegger får forslag med klaring, og hullene lages som utsparinger
+_H = _ML()
+_H.ny()
+_he = _H.etasjer()[0]["id"]
+_ht = {x["navn"]: x["id"] for x in _H.status()["typer"]}
+_H.vegg((0, 0), (0, 6), _he, _ht["Betongvegg 200"])
+_H.kanal([(-2, 3), (4, 3)], _he, "Tilluft", "rund", 0.16, 0.3, 0.2, 2.6, "kanal")
+_H.kanal([(-2, 1), (4, 1)], _he, "Tilluft", "firkant", 0.16, 0.4, 0.2, 2.4, "kanal")
+_hf = {x["form"]: x for x in _H.hullforslag()["rader"]}
+assert _hf["rund"]["bredde"] == 0.26 and abs(_hf["rund"]["avstand"] - 3.0) < 1e-3 and abs(_hf["rund"]["underkant"] - 2.47) < 1e-3, _hf
+assert (_hf["rektangel"]["bredde"], _hf["rektangel"]["hoyde"]) == (0.5, 0.3) and abs(_hf["rektangel"]["senter"] - 2.4) < 1e-3
+assert _H.lag_hull()[0]["laget"] == 2 and _H.hullforslag()["mangler"] == 0 and len(_H.f.by_type("IfcOpeningElement")) == 2
+assert any(x["type"] == "hullplan" for x in _H.tegninger())
+print("Hullplan ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
