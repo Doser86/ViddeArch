@@ -941,3 +941,14 @@ except ValueError as _x:
     assert _mm, str(_x)
 M.takopplett((2403.5 + int(_mm.group(1)) / 1000, 1.0), _vt, fronthoyde=1.2, bredde=2.0)
 print("Opplett ved grat ok")
+
+# N-takstoler på pulttak, under taket
+_pt = M.lag_med_type(lambda: M.tak([(2500, 0), (2508, 0), (2508, 6), (2500, 6)], M.status()["etasjer"][0]["id"], "pult", 15, 0.35), "tak", "Saltak, takstein, sperretak 223")
+_pt = _pt[0]["id"] if isinstance(_pt, tuple) else _pt["id"]
+_pr = M.takstoler(_pt)[0]
+assert _pr["takstoler"] >= 5, _pr
+_pn = _C(m.Name for a in M._takstoler_for(_pt) for r in a.IsDecomposedBy for m in r.RelatedObjects)
+assert _pn["Overgurt"] == _pn["Undergurt"] == _pn["Stender"] == _pr["takstoler"] and _pn["Diagonal"] >= _pr["takstoler"], _pn
+_tz = M._mesh(M.f.by_guid(_pt))[0][:, 2].max()
+assert max(M._mesh(m)[0][:, 2].max() for a in M._takstoler_for(_pt) for r in a.IsDecomposedBy for m in r.RelatedObjects) <= _tz + 1e-6
+print("Pulttakstoler ok")

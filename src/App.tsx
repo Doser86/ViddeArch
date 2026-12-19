@@ -184,7 +184,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "stigetrinn", navn: "Stigetrinn til pipe", ikon: IK.stige, handling: "stigetrinn", tips: "Velg taket (med pipe)." }, { id: "kassebord", navn: "Gesims/kassebord", ikon: IK.kasse, handling: "kassebord", tips: "Velg taket." },
     { id: "takrenner", navn: "Takrenner", ikon: IK.renne, handling: "takrenner", tips: "Velg taket." }, { id: "torvlist", navn: "Torvlist", ikon: IK.torvlist, handling: "torvlist", tips: "Velg et torvtak eller sedumtak." },
     { id: "sperrer", navn: "Sperrer", ikon: IK.sperre, handling: "sperrer", tips: "Velg taket. Sperrer c/c og vekslinger rundt takvinduer og piper legges inn etter taktypen." },
-    { id: "takstoler", navn: "Takstoler (W)", ikon: "M2 19L12 5l10 14z M2 19h20 M7 19l2.5-7 M12 5l-2.5 7 M17 19l-2.5-7 M12 5l2.5 7", handling: "takstoler", tips: "Velg et saltak. W-takstoler c/c 1200 i stedet for sperrer." },
+    { id: "takstoler", navn: "Takstoler", ikon: "M2 19L12 5l10 14z M2 19h20 M7 19l2.5-7 M12 5l-2.5 7 M17 19l-2.5-7 M12 5l2.5 7", handling: "takstoler", tips: "Velg et saltak eller pulttak. W-takstoler (saltak) eller N-takstoler (pulttak) c/c 1200 i stedet for sperrer." },
     { id: "lekter", navn: "Sløyfer og lekter", ikon: IK.lekt, handling: "lekter", tips: "Velg taket. Sløyfer langs sperrene og lekter på tvers i lektesjiktet." }] },
   { id: "interior", navn: "Interiør", poster: ["kjokken", "garderobe", { id: "bad", navn: "Bad", ikon: IK.bad, base: "objekt", param: { objekt: "Servant med skap 80" } },
     { id: "mobler", navn: "Møbler", ikon: IK.mobel, base: "objekt", param: { objekt: "Sofa 3-seter" } }, { id: "sanitaer", navn: "Sanitær", ikon: IK.wc, base: "objekt", param: { objekt: "WC vegghengt" } },
@@ -3664,7 +3664,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String((e as any).takstoler.cc)} onChange={(x) => kjor("takstoler", { id: e.id, cc: Number(x.target.value) })}>
         {[0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       <button onClick={() => kjor("fjernTakstoler", { id: e.id })}>{t("Fjern takstoler")}</button></>
-      : e.klasse === "IfcRoof" && (e as any).tak?.taktype === "saltak" && <button onClick={() => kjor("takstoler", { id: e.id })}>{t("Bruk takstoler i stedet for sperrer")}</button>}
+      : e.klasse === "IfcRoof" && ["saltak", "pult"].includes((e as any).tak?.taktype) && <button onClick={() => kjor("takstoler", { id: e.id })}>{t("Bruk takstoler i stedet for sperrer")}</button>}
     {(e as any).harLektesjikt && <Lektefelt id={e.id} d={(e as any).lekter} kjor={kjor} />}
     {d.taktype === "flatt" && <Attikkfelt id={e.id} d={(e as any).attikk} kjor={kjor} />}
     {d.taktype === "valm" && d.punkter?.length > 2 && <>

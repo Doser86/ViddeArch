@@ -543,7 +543,7 @@ DIAG = 0.098   # diagonaler 48×98
 
 
 class Takstoler:
-    """W-takstoler (fagverk) på saltak: overgurt langs begge takflatene, undergurt mellom vegglinjene og fire
+    """W-takstoler (fagverk) på saltak og N-takstoler på pulttak: overgurt langs begge takflatene, undergurt mellom vegglinjene og fire
     diagonaler i W. Veiledende geometri – takstolene dimensjoneres av leverandøren."""
 
     def _takstoler_for(self, g):
@@ -562,8 +562,10 @@ class Takstoler:
             berort |= self._fjern_samling(a)
         cc = float(cc or 1.2)
         fl = [f_ for f_ in self._sperreflater(tak) if f_[1] is not None and not f_[4].is_empty]
+        if len(fl) == 1:
+            return self._bygg_pulttakstoler(tak, fl[0], cc, berort)
         if len(fl) != 2 or not np.allclose(fl[0][2], -fl[1][2], atol=1e-3):
-            raise ValueError("Takstoler kan bare legges i saltak (to takflater med vannrett møne)")
+            raise ValueError("Takstoler kan bare legges i saltak eller pulttak (én eller to takflater)")
         td = self.tak_data(tak) if hasattr(self, "tak_data") else None
         ut_ = float(td["utstikk"]) if td else 0.5
         sj = self._sperresjikt(tak)
@@ -655,6 +657,96 @@ class Takstoler:
         for navn, c, x, y, lx, ly, lz, lengde in deler:
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
             el.PredefinedType = "CHORD" if "gurt" in navn else "BRACE"
+            API("geometry.assign_representation", self.f, product=el,
+                representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
+            API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
+            self._sett_materiale(el, "Konstruksjonsvirke C24", "wood", (0.86, 0.72, 0.52))
+            self._qto_lengde(el, round(lengde, 4))
+            dim = f"48×{round(lz * 1000)}"
+            self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+            self._pset(el, "ViddeArch_Kapp", {"Dimensjon": dim})
+            barn.append(el)
+            lm += lengde
+        API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
+        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Lopemeter": round(lm, 2)})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "lopemeter": round(lm, 2)}
+
+    def _bygg_pulttakstoler(self, tak, flate, cc, berort):
+        """N-takstoler (enkeltfall) på pulttak: overgurt langs takflaten, undergurt mellom vegglinjene, stender i den høye
+        enden og vertikaler/diagonaler i tredjedelene."""
+        nn, _opp, _uu, Q0, _pol = flate
+        nn = np.asarray(nn, float)
+        nh = np.array([nn[0], nn[1], 0.0])
+        if np.linalg.norm(nh) < 1e-6 or nn[2] <= 0:
+            raise ValueError("Takflaten er flat – takstoler trenger fall")
+        s_ = nh / np.linalg.norm(nh)            # vannrett, nedover takflaten
+        u = np.cross([0.0, 0.0, 1.0], s_)
+        d = float(nn @ np.asarray(Q0, float))
+        td = self.tak_data(tak) if hasattr(self, "tak_data") else None
+        ut_ = float(td["utstikk"]) if td else 0.5
+        sj = self._sperresjikt(tak)
+        dybde = sj[1] if sj else 0.05
+        V = self._mesh(tak)[0]
+        ss, tt = V @ s_, V @ u
+        s0, s1 = float(ss.min()), float(ss.max())
+        t0, t1 = float(tt.min()), float(tt.max())
+        sv0, sv1 = s0 + ut_, s1 - ut_
+        tv0, tv1 = t0 + ut_, t1 - ut_
+        if sv1 - sv0 < 1.0 or tv1 - tv0 < 0.3 or max(s1 - s0, t1 - t0) > 200:
+            raise ValueError("Taket er for lite eller for stort til takstoler")
+        D = dybde + GURT / 2
+
+        def zg(sv):
+            p = sv * s_
+            return (d - nn[0] * p[0] - nn[1] * p[1]) / nn[2] - D / max(nn[2], 0.2)
+        # s øker nedover: høy ende ved sv0, lav ende ved sv1
+        zb = zg(sv1) - GURT / 2
+        pos = [tv0 + 0.024]
+        k = 1
+        while tv0 + k * cc < tv1 - 0.048:
+            pos.append(tv0 + k * cc)
+            k += 1
+        pos.append(tv1 - 0.024)
+        deler = []
+
+        def stav(navn, s_a, z_a, s_b, z_b, h, t):
+            A = s_a * s_ + t * u + np.array([0.0, 0.0, z_a])
+            B = s_b * s_ + t * u + np.array([0.0, 0.0, z_b])
+            e = B - A
+            L = float(np.linalg.norm(e))
+            if L < 0.1:
+                return
+            ex = e / L
+            zz = np.cross(ex, u)
+            if zz[2] < 0 or (abs(zz[2]) < 1e-9 and zz @ s_ < 0):
+                zz = -zz
+            yy = u if float(np.cross(ex, u) @ zz) > 0 else -u
+            deler.append((navn, (A + B) / 2 - zz * (h / 2), ex, yy, L, 0.048, h, L))
+        span = sv1 - sv0
+        for t in pos:
+            ds = (GURT / 2) * abs((zg(s0 + 0.01) - zg(s0)) / 0.01)
+            stav("Overgurt", s0 + ds, zg(s0 + ds), s1 - ds, zg(s1 - ds), GURT, t)
+            stav("Undergurt", sv0, zb, sv1, zb, GURT, t)
+            # stender i den høye enden, og vertikaler i tredjedelene
+            for sx, navn in ((sv0 + 0.024, "Stender"), (sv0 + span / 3, "Vertikal"), (sv0 + 2 * span / 3, "Vertikal")):
+                ztopp_ = zg(sx) - GURT / 2
+                if ztopp_ - zb - GURT / 2 > 0.15:
+                    stav(navn, sx, zb + GURT / 2, sx, ztopp_, DIAG, t)
+            # diagonaler: fra foten av hver vertikal opp til neste vertikal (mot den høye enden)
+            noder = [sv0 + 0.024, sv0 + span / 3, sv0 + 2 * span / 3, sv1]
+            for a_, b_ in zip(noder[1:], noder[:-1]):
+                if zg(b_) - GURT / 2 - (zb + GURT / 2) > 0.15:
+                    stav("Diagonal", a_, zb + GURT / 2, b_, zg(b_) - GURT / 2, DIAG, t)
+        beh = self._beholder(tak)
+        asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Takstoler")
+        asm.PredefinedType = "TRUSS"
+        API("geometry.edit_object_placement", self.f, product=asm, matrix=np.eye(4), is_si=False)
+        if beh:
+            API("spatial.assign_container", self.f, relating_structure=beh, products=[asm])
+        barn, lm = [], 0.0
+        for navn, c, x, y, lx, ly, lz, lengde in deler:
+            el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
+            el.PredefinedType = "CHORD" if "gurt" in navn else ("POST" if navn in ("Stender", "Vertikal") else "BRACE")
             API("geometry.assign_representation", self.f, product=el,
                 representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
