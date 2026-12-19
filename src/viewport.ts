@@ -23,7 +23,7 @@ export type ElementPakke = {
   lys?: Lys | null;
 };
 export type Verktoy = "velg" | "vegg" | "dekke" | "dor" | "vindu" | "flytt" | "kopier" | "roter" | "soyle" | "bjelke" | "tak" | "trapp" | "rekkverk" | "rom" | "objekt" | "maal" | "utsparing" | "tekst" | "snitt" | "elektro" | "kabel" | "kanal" | "ror" | "ventil" | "aggregat" | "sky"
-  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt" | "hjelpelinje";
+  | "glassfasade" | "garderobe" | "linje" | "bue" | "kote" | "akse" | "nordpil" | "skravur" | "etikett" | "sone" | "speil" | "forleng" | "hull" | "pipette" | "del" | "rampe" | "himling" | "terreng" | "terrengpunkt" | "vinkelmaal" | "radiusmaal" | "grense" | "nabobygg" | "vei" | "sonegrense" | "takvindu" | "takopplett" | "vegetasjon" | "terrengflate" | "innmaal" | "morph" | "skall" | "sirkel" | "spline" | "detalj" | "trim" | "fasade" | "maal3d" | "innvendig" | "bilde" | "fall" | "sproyte" | "pipe" | "balkong" | "sjakt" | "kjokken" | "carport" | "hotspot" | "maalpunkt" | "hjelpelinje" | "landskap";
 export type Hendelser = {
   velg: (ids: string[]) => void;
   hint: (tekst: string) => void;
@@ -2105,7 +2105,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     } else if (v === "dekke" || v === "balkong" || v === "sjakt" || v === "tak" || v === "sky" || v === "hull" || v === "himling" || v === "terreng" || v === "terrengflate" || v === "morph" || v === "grense" || v === "nabobygg") {
       if (this.punkter.length >= 3 && Math.hypot(p.x - this.punkter[0].x, p.y - this.punkter[0].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
-    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei" || v === "sonegrense") {
+    } else if (v === "rekkverk" || v === "kabel" || v === "kanal" || v === "ror" || v === "vei" || v === "sonegrense" || v === "landskap") {
       if (this.punkter.length >= 2 && Math.hypot(p.x - this.punkter[this.punkter.length - 1].x, p.y - this.punkter[this.punkter.length - 1].y) < 1e-6) { await this.lukkForm(); return; }
       this.punkter.push(p);
     } else if (v === "maal") {
@@ -2156,7 +2156,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   velgAlle() { this.settValgt([...this.elementer.values()].filter((el) => el.gruppe.visible && !el.pakke.ref && el.pakke.klasse !== "IfcSpace").map((el) => el.pakke.id)); }
   private async lukkForm() {
     const v = this.verktoy;
-    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei", "sonegrense", "spline"].includes(v) ? 2 : 3;
+    const min = ["rekkverk", "kabel", "kanal", "ror", "linje", "vei", "sonegrense", "spline", "landskap"].includes(v) ? 2 : 3;
     if (this.punkter.length < min) return;
     const pts = this.punkter.map((q) => [q.x, q.y] as [number, number]); this.avsluttTegning();
     if (v === "sky" || v === "linje" || v === "skravur" || v === "spline") { await this.h.annotasjon(v, pts); return; }
@@ -2402,7 +2402,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         const v = this.vinkelTekst ? (parseFloat(this.vinkelTekst.replace(",", ".")) * Math.PI) / 180 : Math.atan2(dy, dx);
         this.vinkelTekst = ""; this.aktivtFelt = "lengde";
         this.settPunkt(new THREE.Vector3(a.x + Math.cos(v) * L, a.y + Math.sin(v) * L, a.z));
-      } else if (["dekke", "tak", "rekkverk", "kabel", "kanal", "ror", "sky", "linje", "skravur", "terrengflate", "terreng", "morph"].includes(this.verktoy)) this.lukkForm();
+      } else if (["dekke", "tak", "rekkverk", "landskap", "kabel", "kanal", "ror", "sky", "linje", "skravur", "terrengflate", "terreng", "morph"].includes(this.verktoy)) this.lukkForm();
       else this.avsluttTegning();
     }
   };

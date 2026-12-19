@@ -436,3 +436,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.229.3: ikke-bærende buede vegger får losholt over åpningene i stedet for overligger og dobbeltstendere, som rette vegger
 - 0.230.0: spennkontroll for enkeltbjelker (drager, bjelke over åpning) i limtre GL30c eller C24: lastbredde, dekke eller tak, forslag til høyere bjelke som endrer tverrsnittet
 - 0.231.0: spennkontroll for stålbjelker (IPE, HEA, HEB i S355, valg av profil, forslag til større profil) og armerte betongbjelker (B30/B500NC: nødvendig armering, forslag til jern og høyere bjelke)
+- 0.232.0: Landskap (LARK) i venstremenyen: kantstein (granitt, betong, kantlist stål/tre), støttemur (betong, naturstein, blokk, gabion; høyde over terreng eller fast toppkote, fundament under terrenget), gjerder (stakitt, plank, netting, spiler), masseberegning (skjæring/fylling for planerte flater) og beplantnings- og mengdeliste

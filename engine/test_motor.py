@@ -1375,3 +1375,34 @@ _k = M.sett_bjelkelast(_cb, lastbredde=12.0)["kontroll"]
 assert not _k["ok"] and _k["forslag"] and int(_k["forslag"][0]["dimensjon"].split("×")[1]) > 400, _k
 print("Bjelkekontroll ok")
 
+# landskap (LARK): kantstein, støttemur og gjerde følger terrenget; masseberegning og beplantningsliste
+from viddearch_engine import Modell as _ML  # noqa: E402
+_L = _ML()
+_L.ny()
+_le = _L.etasjer()[0]["id"]
+_L.terreng([(-20, -20), (40, -20), (40, 40), (-20, 40)], [(-20, -20, 0), (40, -20, 0), (40, 40, 3), (-20, 40, 3), (10, 10, 1.5)])
+_kid = _L.kantstein([(0, 0), (10, 0), (10, 5)], _le)[0]["id"]
+_kv = _L._mesh(_L.f.by_guid(_kid))[0]
+assert abs(float(_kv[:, 2].max()) - (_L.terrenghoyde(10, 5) + 0.10)) < 0.05, "kantsteinen står 100 mm over terrenget"
+_mid = _L.stottemur([(0, 20), (15, 20)], _le, "betong", 1.2)[0]["id"]
+_mv = _L._mesh(_L.f.by_guid(_mid))[0]
+assert abs(float(_mv[:, 2].max()) - (max(_L.terrenghoyde(0, 20), _L.terrenghoyde(15, 20)) + 1.2)) < 0.05
+assert abs(float(_mv[:, 2].min()) - (min(_L.terrenghoyde(0, 20), _L.terrenghoyde(15, 20)) - 0.4)) < 0.05, "fundament under terrenget"
+_L.stottemur([(0, 25), (15, 25)], _le, "naturstein", None, None, 3.0)
+for _ga in ("staket", "plank", "netting", "spiler"):
+    _L.gjerde([(0, -5), (12, -5), (12, 0)], _le, _ga, 1.2)
+_L.terrengflate([(20, 0), (30, 0), (30, 10), (20, 10)], _le, "heller", 1.0)
+_L.vegetasjon((3, 3), _le, "bjork")
+_L.vegetasjon((6, 3), _le, "hekk", lengde=5)
+_mb = _L.masseberegning()
+assert _mb["rader"] and _mb["skjaering"] > 10 and _mb["fylling"] == 0, _mb
+_ll = _L.landskapsliste()
+assert any(r["art"] == "bjork" and r["antall"] == 1 for r in _ll["planter"]) and any(r["art"] == "hekk" and r["lengde"] == 5 for r in _ll["planter"])
+assert any(r["type"] == "STOTTEMUR" and r["areal"] > 15 for r in _ll["linjer"]) and sum(1 for r in _ll["linjer"] if r["type"] == "GJERDE") == 4
+try:
+    _L.stottemur([(0, 30), (5, 30)], _le, "betong", None, None, -5.0)
+    raise AssertionError("toppkote under terrenget skal avvises")
+except ValueError:
+    pass
+print("Landskap ok")
+

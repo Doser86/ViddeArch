@@ -84,6 +84,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "nabobygg", navn: "Nabobygg", tast: "", ikon: "M4 20V10l6-5 6 5v10z M16 20h4V12", gruppe: 1 },
   { id: "vei", navn: "Vei", tast: "", ikon: "M5 21L9 3 M19 21L15 3 M12 5v2 M12 11v2 M12 17v2", gruppe: 1 },
   { id: "terrengflate", navn: "Terrengflate", tast: "", ikon: "M3 17l6-3 6 2 6-3v5H3z M7 11h.01 M12 9h.01 M17 11h.01", gruppe: 1 },
+  { id: "landskap", navn: "Kantstein, mur og gjerde", tast: "", ikon: "M3 19h18 M5 19v-6h4v6 M13 19v-9 M17 19v-9 M13 13h4 M13 16h4", gruppe: 1 },
   { id: "vegetasjon", navn: "Trær og busker", tast: "", ikon: "M12 21v-6 M12 15a6 6 0 1 0 0-12 6 6 0 1 0 0 12z M8 21h8", gruppe: 1 },
   { id: "terrengpunkt", navn: "Høydepunkt", tast: "", ikon: "M12 3v18 M5 12h14 M12 3l-3 3 M12 3l3 3", gruppe: 1 },
   { id: "utsparing", navn: "Utsparing", tast: "", ikon: "M4 4h16v16H4z M9 9h6v6H9z", gruppe: 1 },
@@ -146,7 +147,7 @@ import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
 const VERSJON: string = (pakke as any).version;
 const SEKSJONER = ["", "Design", "Tekniske fag", "Dokument", "Rediger"];
 /** Kategorier i verktøylinjen (kan foldes sammen, så man slipper å rulle). */
-const ROM_OG_TOMT = new Set(["terrengflate", "vegetasjon", "rom", "sone", "sonegrense", "terreng", "grense", "nabobygg", "vei", "terrengpunkt"]);
+const ROM_OG_TOMT = new Set(["terrengflate", "vegetasjon", "landskap", "rom", "sone", "sonegrense", "terreng", "grense", "nabobygg", "vei", "terrengpunkt"]);
 const AAPNINGER = new Set(["dor", "vindu", "takvindu", "utsparing", "hull", "objekt"]);
 const SKJULTE_VERKTOY: Record<string, { navn: string; ikon: string }> = {
   innmaal: { navn: "Innvendig målkjede", ikon: "M3 16h18 M3 12v8 M21 12v8" },
@@ -195,6 +196,13 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "wcplass", navn: "Plass ved WC", ikon: IK.wcplass, base: "sone", param: { soneType: "band900" } },
     { id: "uudor", navn: "Fri bredde i dører", ikon: IK.dorb, handling: "uu:dor-bredde" }, { id: "uuterskel", navn: "Terskelfritt", ikon: IK.terskel, handling: "uu:dor-terskel" },
     { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }] },
+  { id: "lark", navn: "Landskap (LARK)", poster: ["terreng", "terrengpunkt", "terrengflate", "vegetasjon",
+    { id: "kantstein", navn: "Kantstein", ikon: "M3 19h18 M5 19v-5h14v5", base: "landskap", param: { lArt: "kantstein" }, tips: "Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget." },
+    { id: "stottemur", navn: "Støttemur", ikon: "M4 20V8h5v12 M9 20h11 M9 14h11", base: "landskap", param: { lArt: "stottemur" }, tips: "Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen." },
+    { id: "gjerde", navn: "Gjerde", ikon: "M4 20V7 M10 20V7 M16 20V7 M22 20V7 M2 11h22 M2 16h22", base: "landskap", param: { lArt: "gjerde" }, tips: "Klikk punktene langs gjerdet. Enter avslutter." },
+    "grense", "nabobygg", "vei",
+    { id: "masseberegning", navn: "Masseberegning", ikon: "M3 17l6-6 4 4 8-8 M3 21h18", handling: "masseberegning" },
+    { id: "landskapsliste", navn: "Beplantning og mengder", ikon: "M12 21v-6 M12 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10z M4 21h16", handling: "landskapsliste" }] },
   { id: "dok", navn: "Dokumentasjon", poster: ["maal", { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." },
     "vinkelmaal", "radiusmaal", "kote", "tekst", "etikett", "linje", "bue", "sirkel", "spline", "skravur", "rom", "sonegrense", "snitt", "fasade", "detalj", "innvendig", "sky", "bilde", "nordpil", "hotspot", "maal3d"] },
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "ventil", "aggregat"] },
@@ -345,6 +353,7 @@ export default function App() {
     veggProfil: "", bjKompleks: "", soKompleks: "", bildeData: "", bildeNavn: "", bildeAspekt: 1,
     morphH: 1000, morphUk: 0, morphMat: "betong", skallArt: "tonne", skallPil: 1500, skallT: 250, skallFot: 0,
     vegArt: "lovtre", vegH: 0, vegK: 0, flateArt: "gress", flatePlan: false, flateH: 0,
+    lArt: "kantstein", kantArt: "granitt", murArt: "betong", murH: 1.0, murFast: false, murTopp: 0, murT: 0, gjerdeArt: "staket", gjerdeH: 1.2,
     arkType: "saltak", arkB: 2400, arkH: 1600, arkVinkel: "" as string, arkUtstikk: 300, arkVindu: true,
     utForm: "rektangel", utB: 200, utH: 200, utUk: 1200, utNisje: false, utDybde: 100, utSide: "inne",
     soyleForm: "rektangel", soyleB: 0.2, soyleD: 0.2, soyleMat: "betong",
@@ -409,6 +418,7 @@ export default function App() {
   const [hjv, settHjv] = useState<null | { ids: string[]; b1: string; b2: string; h: string; br: string; plass: string }>(null);
   const [soknadDialog, settSoknadDialog] = useState(false);
   const [eksportDialog, settEksportDialog] = useState(false);
+  const [larkDlg, settLarkDlg] = useState<string | null>(null);
   const [sjekkDlg, settSjekkDlg] = useState<{ auto: any[]; manuelt: any[]; valg: string[]; rettet?: Record<string, any>; opptatt?: boolean } | null>(null);
   useEffect(() => { const h = () => { void lastHele(); }; window.addEventListener("va-last-hele", h); return () => window.removeEventListener("va-last-hele", h); }); // eslint-disable-line react-hooks/exhaustive-deps
   const aapneSjekk = async () => { try { settMelding(t("Sjekker modellen …")); const r = await motor("ifcSjekk", {}); settMelding(""); settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } };
@@ -437,6 +447,7 @@ export default function App() {
         await kjor("kantbord", { id: tak, forkant: h === "forkantbord" ? true : !!kb.forkant, vindski: h === "vindski" ? true : !!kb.vindski }); settMelding(t("{0} er lagt på. Bredde og tykkelse endres i egenskapene til taket.", t(p.navn))); }
       else if (h === "snofanger") { if (!trengTak()) return; const r = await kjor("snofangere", { id: tak }); if (r) settMelding(t("Snøfangere langs takfoten: {0} m, {1} konsoller.", String(r.lengde).replace(".", ","), r.konsoller)); }
       else if (h === "stigetrinn") { if (!trengTak()) return; const r = await kjor("stigetrinn", { id: tak }); if (r) settMelding(t("{0} stigetrinn opp til pipa{1}.", r.trinn, r.plattform ? t(" med plattform") : "")); }
+      else if (h === "masseberegning" || h === "landskapsliste") { settLarkDlg(h); return; }
       else if (h === "kassebord") { if (!trengTak()) return; const r = await kjor("kassebord", { id: tak }); if (r) settMelding(t("Gesims/kassebord under utstikket: {0} m².", String(r.areal).replace(".", ","))); }
       else if (h === "takrenner") { if (!trengTak()) return; await kjor("takrenner", { id: tak }); }
       else if (h === "torvlist") { if (!trengTak()) return; const r = await kjor("torvlist", { id: tak }); if (r) settMelding(t("Torvlist langs takfoten: {0} m, {1} kroker.", String(r.lengde).replace(".", ","), r.kroker)); }
@@ -719,6 +730,11 @@ export default function App() {
         else if ((v as string) === "skall") { const r = await kjor("skall", { art: p.skallArt, punkter: pkt, etasje, pil: p.skallPil / 1000, tykkelse: p.skallT / 1000, fot: p.skallFot ? p.skallFot / 1000 : null, materiale: p.morphMat }); if (r?.radius) settMelding(t("Radius {0} mm", Math.round(r.radius * 1000))); }
         else if ((v as string) === "morph") await kjor("morph", { punkter: pkt, etasje, hoyde: p.morphH / 1000, underkant: p.morphUk / 1000, materiale: p.morphMat });
         else if ((v as string) === "innmaal") { const r = await kjor("automaalInnvendig", { etasje, p1: pkt[0], p2: pkt[1] }); if (r?.annotasjoner) tf.current?.settAnnotasjoner?.(r.annotasjoner); }
+        else if ((v as string) === "landskap") {
+          if (p.lArt === "kantstein") await kjor("kantstein", { punkter: pkt, etasje, art: p.kantArt });
+          else if (p.lArt === "stottemur") await kjor("stottemur", { punkter: pkt, etasje, art: p.murArt, hoyde: p.murH, toppkote: p.murFast ? p.murTopp : null, tykkelse: p.murT > 0 ? p.murT : null });
+          else await kjor("gjerde", { punkter: pkt, etasje, art: p.gjerdeArt, hoyde: p.gjerdeH });
+        }
         else if ((v as string) === "terrengflate") await kjor("terrengflate", { punkter: pkt, etasje, art: p.flateArt, hoyde: p.flatePlan ? p.flateH : null });
         else if ((v as string) === "vegetasjon") {
           const a = pkt[0], b = pkt[1]; const hekk = p.vegArt === "hekk";
@@ -1207,6 +1223,7 @@ export default function App() {
       case "skall" as any: return param.skallArt === "kuppel" ? t("Klikk sentrum, så kanten av kuppelen.") : t("Klikk start og slutt på spennet (buen), så lengden på tønnetaket.");
       case "morph" as any: return t("Klikk hjørnene i formen. Klikk første punkt eller Enter for å lukke.");
       case "innmaal" as any: return t("Klikk to punkter på tvers av rommene. Alle veggflater linjen krysser, måles.");
+      case "landskap" as any: return param.lArt === "stottemur" ? t("Klikk punktene langs muren. Enter avslutter. Terrenget ligger på venstre side av tegneretningen.") : param.lArt === "gjerde" ? t("Klikk punktene langs gjerdet. Enter avslutter.") : t("Klikk punktene langs kantsteinen. Enter avslutter. Den følger terrenget.");
       case "terrengflate" as any: return t("Klikk hjørnene i flaten. Klikk første punkt eller Enter for å lukke.");
       case "vegetasjon" as any: return param.vegArt === "hekk" ? t("Klikk start og slutt på hekken.") : t("Klikk der treet eller busken skal stå. Den settes på terrenget.");
       case "takopplett" as any: return t("Klikk på takflaten der fronten av opplettet skal stå (midten). Vanger, tak, vindu og åpning i taket lages automatisk.");
@@ -1657,6 +1674,26 @@ export default function App() {
           <Felt tittel={t("Underkant")}><Mm steg={10} verdi={param.morphUk} sett={(v) => settParam({ ...param, morphUk: v === "" ? 0 : v })} /></Felt>
           <Felt tittel={t("Materiale")}><select value={param.morphMat} onChange={(e) => settParam({ ...param, morphMat: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
           <span className="va-tom">{t("Klikk hjørnene i formen. Høyden kan endres etterpå i innstillingene (Ctrl+T).")}</span>
+        </>}
+        {(verktoy as string) === "landskap" && <>
+          <Felt tittel={t("Hva")}><select value={param.lArt} onChange={(e) => settParam({ ...param, lArt: e.target.value })}>
+            <option value="kantstein">{t("Kantstein")}</option><option value="stottemur">{t("Støttemur")}</option><option value="gjerde">{t("Gjerde")}</option></select></Felt>
+          {param.lArt === "kantstein" && <Felt tittel={t("Type")}><select value={param.kantArt} onChange={(e) => settParam({ ...param, kantArt: e.target.value })}>
+            {([["granitt", "Kantstein granitt"], ["granitt_skraa", "Kantstein granitt, skrå (nedsenket)"], ["betong", "Kantstein betong"], ["staal", "Kantlist stål"], ["tre", "Kantlist tre"]] as const).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>}
+          {param.lArt === "stottemur" && <>
+            <Felt tittel={t("Type")}><select value={param.murArt} onChange={(e) => settParam({ ...param, murArt: e.target.value })}>
+              {([["betong", "Støttemur betong"], ["naturstein", "Støttemur naturstein"], ["blokk", "Støttemur betongblokk"], ["gabion", "Gabionmur"]] as const).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
+            <Felt tittel={t("Høyde")}><label className="va-avkryss"><input type="checkbox" checked={param.murFast} onChange={(e) => settParam({ ...param, murFast: e.target.checked })} />{t("Fast toppkote")}</label>
+              {param.murFast ? <><input type="number" step="0.05" value={param.murTopp} onChange={(e) => settParam({ ...param, murTopp: parseFloat(e.target.value) || 0 })} /><i>m</i></>
+                : <Lengde verdi={param.murH} steg={50} sett={(v) => settParam({ ...param, murH: v })} />}</Felt>
+            <Felt tittel={t("Tykkelse")}><Lengde verdi={param.murT} steg={10} sett={(v) => settParam({ ...param, murT: v })} /></Felt>
+            <span className="va-tom">{param.murFast ? t("Toppen ligger flatt i valgt kote.") : t("Toppen følger terrenget i valgt høyde over det. Tykkelse 0 gir vanlig tykkelse for typen.")}</span>
+          </>}
+          {param.lArt === "gjerde" && <>
+            <Felt tittel={t("Type")}><select value={param.gjerdeArt} onChange={(e) => settParam({ ...param, gjerdeArt: e.target.value })}>
+              {([["staket", "Stakittgjerde"], ["plank", "Levegg / plankegjerde"], ["netting", "Nettinggjerde"], ["spiler", "Spilegjerde stål"]] as const).map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></Felt>
+            <Felt tittel={t("Høyde")}><Lengde verdi={param.gjerdeH} steg={50} sett={(v) => settParam({ ...param, gjerdeH: v })} /></Felt>
+          </>}
         </>}
         {verktoy === "terrengflate" && <>
           <Felt tittel={t("Type")}><Verktoytype verktoy="terrengflate" vt={{ terrengflate: FLATETYPER }} verdi={FLATETYPER.find((x) => x.p.art === param.flateArt)?.navn || ""} sett={(ti) => settParam({ ...param, flateArt: ti.p!.art })} /></Felt>
@@ -2117,6 +2154,7 @@ export default function App() {
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
       {kappDialog && <Kapplistedialog motor={motor} lukk={() => settKappDialog(false)} melding={settMelding} />}
       {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
+      {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
       {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
         <h3>{t("IFC-sjekk og reparasjon")}</h3>
         {sjekkDlg.rettet && <p>{t("Rettet: {0}.", Object.entries(sjekkDlg.rettet).map(([k, v]) => `${t(SJEKKNAVN[k] || k)} ${typeof v === "number" ? v : "–"}`).join(", "))}</p>}
@@ -3882,6 +3920,45 @@ function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor:
 }
 
 /** Laster for spennkontrollen og egen spenntabell for prosjektet. */
+/** Landskap (LARK): masseberegning mot terrenget og beplantnings- og mengdeliste. */
+function Larkdialog({ fane: start, lukk }: { fane: string; lukk: () => void }) {
+  const [fane, settFane] = useState(start);
+  const [m, settM] = useState<any>(null);
+  const [l, settL] = useState<any>(null);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  useEffect(() => { void window.vidde.motor("masseberegning", {}).then((r: any) => settM(r?.ok ? r.result : null)); void window.vidde.motor("landskapsliste", {}).then((r: any) => settL(r?.ok ? r.result : null)); }, []);
+  const vis = (id: string) => (window as any).__vaFlate?.settValgt?.([id]);
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Landskap (LARK)")}</h3>
+    <div className="va-rad"><button className={fane === "masseberegning" ? "hoved" : ""} onClick={() => settFane("masseberegning")}>{t("Masseberegning")}</button>
+      <button className={fane === "landskapsliste" ? "hoved" : ""} onClick={() => settFane("landskapsliste")}>{t("Beplantning og mengder")}</button></div>
+    {fane === "masseberegning" && m && <>
+      {!m.rader.length ? <p className="va-tom">{t("Ingen planerte terrengflater. Tegn en terrengflate med «Planert (flat)», så regnes skjæring og fylling mot terrenget.")}</p> : <>
+        <table className="va-tabell"><thead><tr><th>{t("Flate")}</th><th>{t("Areal")}</th><th>{t("Planert kote")}</th><th>{t("Skjæring")}</th><th>{t("Fyllmasse")}</th><th></th></tr></thead><tbody>
+          {m.rader.map((r: any) => <tr key={r.id}><td>{t(r.navn)}{r.utenTerreng ? " ⚠" : ""}</td><td>{n(r.areal)} m²</td><td>{n(r.planert)}</td><td>{n(r.skjaering)} m³</td><td>{n(r.fylling)} m³</td>
+            <td><button className="va-lenke" onClick={() => vis(r.id)}>{t("Vis")}</button></td></tr>)}
+          <tr><td><b>{t("Sum")}</b></td><td></td><td></td><td><b>{n(m.skjaering)} m³</b></td><td><b>{n(m.fylling)} m³</b></td><td></td></tr></tbody></table>
+        <p>{m.netto >= 0 ? t("Netto {0} m³ masse må tilføres.", n(m.netto)) : t("Netto {0} m³ masse til overs.", n(-m.netto))}</p>
+        <p className="va-tom">{t("Faste masser mellom planert flate og terrenget, uten oppfluffing og komprimering. ⚠ = deler av flaten ligger utenfor terrenget.")}</p></>}
+    </>}
+    {fane === "landskapsliste" && l && <>
+      <h4>{t("Beplantning")}</h4>
+      {!l.planter.length ? <p className="va-tom">{t("Ingen trær, busker eller hekker.")}</p> :
+        <table className="va-tabell"><thead><tr><th>{t("Art")}</th><th>{t("Antall")}</th><th>{t("Lengde")}</th></tr></thead><tbody>
+          {l.planter.map((r: any) => <tr key={r.art}><td>{t(r.navn)}</td><td>{r.antall || ""}</td><td>{r.lengde ? `${n(r.lengde)} m` : ""}</td></tr>)}</tbody></table>}
+      <h4>{t("Flater")}</h4>
+      {!l.flater.length ? <p className="va-tom">{t("Ingen terrengflater.")}</p> :
+        <table className="va-tabell"><thead><tr><th>{t("Flate")}</th><th>{t("Antall")}</th><th>{t("Areal")}</th></tr></thead><tbody>
+          {l.flater.map((r: any) => <tr key={r.art}><td>{t(r.navn)}</td><td>{r.antall}</td><td>{n(r.areal)} m²</td></tr>)}</tbody></table>}
+      <h4>{t("Kantstein, murer og gjerder")}</h4>
+      {!l.linjer.length ? <p className="va-tom">{t("Ingen kantstein, murer eller gjerder.")}</p> :
+        <table className="va-tabell"><thead><tr><th>{t("Del")}</th><th>{t("Antall")}</th><th>{t("Lengde")}</th><th>{t("Synlig murareal")}</th></tr></thead><tbody>
+          {l.linjer.map((r: any) => <tr key={r.navn}><td>{t(r.navn)}</td><td>{r.antall}</td><td>{n(r.lengde)} m</td><td>{r.areal ? `${n(r.areal)} m²` : ""}</td></tr>)}</tbody></table>}
+    </>}
+    <div className="va-dialog-knapper"><button className="hoved" onClick={lukk}>{t("Ferdig")}</button></div>
+  </div></div>;
+}
+
 function Lastdialog({ lukk, kjor }: { lukk: () => void; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const [l, settL] = useState<any>(null);
   const [art, settArt] = useState<"dekke" | "tak">("dekke");
