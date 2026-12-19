@@ -3822,8 +3822,9 @@ function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd:
   useEffect(() => { void window.vidde.motor("klaring", { id }).then((r: any) => settK(r?.ok ? r.result : null)); }, [id]);
   if (!k) return null;
   const sett = async (felt: string, mm: number) => { const r = await kjor("settKlaring", { ids: [id], [felt]: mm / 1000 }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } };
-  const f = (felt: string, navn: string) => <label className="va-tf" key={felt}><span>{t(navn)}</span>
-    <input type="number" min={0} max={100} step={1} defaultValue={Math.round(k[felt] * 1000)} key={`${felt}${k[felt]}`} onBlur={(x) => { const v = Number(x.target.value); if (v !== Math.round(k[felt] * 1000)) void sett(felt, v); }} /><small>mm</small></label>;
+  const f = (felt: string, navn: string) => <label key={felt}><span>{t(navn)}</span>
+    <input type="number" min={0} max={100} step={1} defaultValue={Math.round(k[felt] * 1000)} key={`${felt}${k[felt]}`} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()}
+      onBlur={(x) => { const v = Number(x.target.value); if (v >= 0 && v !== Math.round(k[felt] * 1000)) void sett(felt, v); }} /><i>mm</i></label>;
   return <>
     <h4 title={t("Glippen mellom karmen og råhullet i stenderverket, til kiler, drevmasse og fuging. Råhullsliste og stenderverk følger.")}>{t("Klaring mot råhull")}</h4>
     {f("side", "Sidene")}{f("topp", "Over")}{!dor && f("bunn", "Under")}

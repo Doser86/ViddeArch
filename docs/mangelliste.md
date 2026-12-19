@@ -432,3 +432,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.228.0: Import av objekter fra flere programmer: STL (binær og tekst), PLY (tekst og binær), Collada (.dae, med enhet, opp-akse og nodenes flytting/rotasjon/skala) og 3DS – i tillegg til IFC, OBJ, glTF, DWG og DXF. Egne lesere, ingen fremmed kode.
 - 0.229.0: Språk i tittelfeltet (norsk, engelsk, tysk, polsk) per prosjekt – etikettene som Prosjekt, Tegning og Målestokk følger. Advarslene i rapporten etter IFC-konvertering er oversatt.
 - 0.229.1: Avkrysningsbokser i tabeller (IFC-sjekk m.fl.) har normal størrelse.
+- 0.229.2: klaringsfeltene (sider, over, under) har samme oppsett som de andre radene, Enter lagrer
