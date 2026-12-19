@@ -1189,3 +1189,18 @@ M.aapning(_kw[1], 1.5, 1.0, 1.0, 3.2, "vindu")
 assert any(f["id"] == "aapning-over-topp" for f in M.regelkontroll()["funn"]), "vindu over veggtoppen skal varsles"
 print("Vindu i gavl ok")
 
+# bjelker lengre enn største handelslengde skjøtes over bærende vegg under; kubbing regnes per spenn mellom opplegg
+M.ny()
+_st = M.status(); _e = _st["etasjer"][0]["id"]; _e2 = _st["etasjer"][1]["id"]; _ty = {x["navn"]: x["id"] for x in _st["typer"]}
+for a, b in [((0, 0), (14, 0)), ((14, 0), (14, 8)), ((14, 8), (0, 8)), ((0, 8), (0, 0))]:
+    M.vegg(a, b, _e, _ty["Yttervegg bindingsverk 198"])
+_sd = M.dekke([(0, 0), (14, 0), (14, 8), (0, 8)], _e2, _ty["Trebjelkelag 250"])[0]["id"]
+_s0 = M.bjelkelag_data(M.f.by_guid(_sd))
+M.vegg((0.2, 4), (13.8, 4), _e, _ty["Yttervegg bindingsverk 198"])
+_sd = M.f.by_type("IfcSlab")[0].GlobalId
+_s1 = M.bjelkelag_data(M.f.by_guid(_sd))
+assert _s1["bjelker"] == 2 * _s0["bjelker"] and _s1["kubbinger"] < _s0["kubbinger"], (_s0, _s1)
+_bl = [float(M.mengde(m)[0].get("lengde") or 0) for a in M._bjelkelag_for(_sd) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Bjelke"]
+assert max(_bl) <= 5.7, max(_bl)
+print("Bjelkeskjøt over bærevegg ok")
+

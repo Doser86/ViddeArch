@@ -402,3 +402,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.216.0: Regelkontroll: varsler når en dør eller et vindu går over veggens overkant der det står (f.eks. for høyt i en gavl), så det ikke blir plass til overligger og toppsvill.
 - 0.216.1: Veilederen: varsler om trevirket (stenderhøyde, sperre- og bjelkespenn) sier nå «tommelfingerregel» i stedet for «grenseverdi fra TEK17», og åpning over veggtopp sier «kontroll av modellen». Oversettelse av varsler med tall er gjort generell – torvtak-, sedum-, rampe- og trevirkevarsler ble før vist på norsk i engelsk, tysk og polsk.
 - 0.216.2: Elementer-vinduet: tak bygget som dekketype (sperretak, kompakt tak) står nå under Tak, ikke under Dekker.
+- 0.217.0: Bjelkelag: bjelker lengre enn største handelslengde (5,7 m) skjøtes over bærende vegger under dekket (nærmest midten). Kubbing regnes nå per spenn mellom opplegg – dekkekanter og vegger under.

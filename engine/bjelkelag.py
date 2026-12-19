@@ -113,9 +113,11 @@ class Bjelkelag:
         lp = affinity.affine_transform(pol, M2)
         u = np.array([u2[0], u2[1], 0.0])
         opp = np.array([opp2[0], opp2[1], 0.0])
+        Mlp = M2
         if np.cross(u, opp)[2] < 0:
             opp = -opp
-            lp = affinity.affine_transform(pol, [u2[0], u2[1], -opp2[0], -opp2[1], 0.0, 0.0])
+            Mlp = [u2[0], u2[1], -opp2[0], -opp2[1], 0.0, 0.0]
+            lp = affinity.affine_transform(pol, Mlp)
         n_ = np.array([0.0, 0.0, 1.0])
         Q0 = np.array([0.0, 0.0, ztopp])
         u0, o0, u1, o1 = lp.bounds
@@ -151,6 +153,31 @@ class Bjelkelag:
             pos = [x for x in pos if abs(x - (h0 - b / 2)) > b and abs(x - (h1 + b / 2)) > b] + [h0 - b / 2, h1 + b / 2]
             veks.append((h0 - b / 2, h1 + b / 2))
         pos.sort()
+        # bærende vegger under dekket på tvers av bjelkene: bjelker lengre enn største handelslengde skjøtes over dem
+        opplegg = []
+        for _w, A, B_, T in self._vegger_paa(dekke, pol, ztopp, under=True):
+            d2 = (B_ - A)[:2]
+            if abs(float(d2 @ opp2) / np.linalg.norm(d2)) > 0.2:
+                continue  # ikke på tvers av bjelkene
+            mid_off = np.array([-d2[1], d2[0]]) / np.linalg.norm(d2) * (T / 2)
+            pa = np.asarray(A[:2], float) + mid_off
+            pb = np.asarray(B_[:2], float) + mid_off
+            ua_ = Mlp[0] * pa[0] + Mlp[1] * pa[1]
+            ub_ = Mlp[0] * pb[0] + Mlp[1] * pb[1]
+            ow = (Mlp[2] * (pa[0] + pb[0]) + Mlp[3] * (pa[1] + pb[1])) / 2
+            opplegg.append((min(ua_, ub_) - 0.05, max(ua_, ub_) + 0.05, ow))
+        MAKS_BJ = 5.7
+
+        def skjot(x, ya, yb):
+            """Del bjelken [ya, yb] over vegger under, nærmest midten, til bitene er korte nok."""
+            if yb - ya <= MAKS_BJ:
+                return [(ya, yb)]
+            kand = [ow for a_, b_, ow in opplegg if a_ <= x <= b_ and ya + 0.5 < ow < yb - 0.5]
+            if not kand:
+                return [(ya, yb)]
+            mid = (ya + yb) / 2
+            ow = min(kand, key=lambda q: abs(q - mid))
+            return skjot(x, ya, ow) + skjot(x, ow, yb)
         ytre = Polygon(lp.exterior) if lp.geom_type == "Polygon" else lp
         kant = ytre.exterior if ytre.geom_type == "Polygon" else None
         deler = []
@@ -170,8 +197,9 @@ class Bjelkelag:
                     yb -= b
                 if yb - ya < 0.2:
                     continue
-                c = Q0 + u * x + opp * ((ya + yb) / 2) - n_ * (dybde + tyk)
-                deler.append(("Bjelke", "MEMBER", c, opp, yy, yb - ya, b, tyk, yb - ya))
+                for ya2, yb2 in skjot(x, ya, yb):
+                    c = Q0 + u * x + opp * ((ya2 + yb2) / 2) - n_ * (dybde + tyk)
+                    deler.append(("Bjelke", "MEMBER", c, opp, yy, yb2 - ya2, b, tyk, yb2 - ya2))
         # randbord langs dekkekantene på tvers av bjelkene
         if kant is not None:
             cc_ = list(kant.coords)
@@ -213,25 +241,26 @@ class Bjelkelag:
                 c = Q0 + u * ((h0 + h1) / 2) + opp * o - n_ * (dybde + tyk)
                 xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
                 deler.append(("Veksling", "MEMBER", c, xx, opp, h1 - h0, b, tyk, h1 - h0))
-        # kubbing midt i spennet (tommelfingerregel: spenn over 4 m får én rad, over 6,5 m to rader)
-        # – holder bjelkene rette og fordeler lasten; kubbene forskyves litt annenhver gang så de kan spikres
-        spenn = o1 - o0
-        rader = 0 if spenn <= 4.0 else (1 if spenn <= 6.5 else 2)
-        if rader:
-            from shapely.geometry import Point
-            xs = sorted(set(round(x, 6) for x in pos))
-            xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
-            for r_ in range(1, rader + 1):
-                ob = o0 + spenn * r_ / (rader + 1)
-                for i_, (xa, xb) in enumerate(zip(xs, xs[1:])):
-                    lx_ = (xb - xa) - b
-                    if lx_ < 0.05:
-                        continue
-                    o = ob + (b / 2 if i_ % 2 else -b / 2)
-                    pm = Point((xa + xb) / 2, o)
+        # kubbing midt i spennet (tommelfingerregel: spenn over 4 m får én rad, over 6,5 m to rader) – spennet regnes
+        # mellom opplegg (dekkekantene og bærende vegger under). Kubbene forskyves litt annenhver gang så de kan spikres
+        from shapely.geometry import Point
+        xs = sorted(set(round(x, 6) for x in pos))
+        xx = u if float(np.cross(u, opp) @ n_) > 0 else -u
+        for i_, (xa, xb) in enumerate(zip(xs, xs[1:])):
+            lx_ = (xb - xa) - b
+            if lx_ < 0.05:
+                continue
+            xm_ = (xa + xb) / 2
+            stotter = sorted([o0, o1] + [ow for a_, b_, ow in opplegg if a_ <= xm_ <= b_ and o0 + 0.3 < ow < o1 - 0.3])
+            for sa, sb in zip(stotter, stotter[1:]):
+                spenn = sb - sa
+                rader = 0 if spenn <= 4.0 else (1 if spenn <= 6.5 else 2)
+                for r_ in range(1, rader + 1):
+                    o = sa + spenn * r_ / (rader + 1) + (b / 2 if i_ % 2 else -b / 2)
+                    pm = Point(xm_, o)
                     if not lp.contains(pm) or any(h.buffer(b).contains(pm) for h in hull):
                         continue
-                    c = Q0 + u * ((xa + xb) / 2) + opp * o - n_ * (dybde + tyk)
+                    c = Q0 + u * xm_ + opp * o - n_ * (dybde + tyk)
                     deler.append(("Kubbing", "MEMBER", c, xx, opp, lx_, b, tyk, lx_))
         if not deler:
             raise ValueError("Fant ingen plass til bjelker i dekket")
