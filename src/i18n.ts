@@ -2526,6 +2526,7 @@ const O: Record<string, [string, string, string]> = {
   "Montasjeplan": ["Erection plan", "Montageplan", "Plan montażu"],
   "Trevirke": ["Timber framing", "Holzwerk", "Konstrukcja drewniana"],
   "Legg inn stendere og sperrer": ["Add studs and rafters", "Ständer und Sparren einfügen", "Dodaj słupki i krokwie"],
+  "Opplettet går over en grat, et møne eller utenfor taket – flytt det minst {0} mm sidelengs inn på takflaten, eller gjør det smalere/lavere": ["The dormer crosses a hip, a ridge or the roof edge – move it at least {0} mm sideways onto the roof plane, or make it narrower/lower", "Die Gaube läuft über einen Grat, First oder die Dachkante – mindestens {0} mm seitlich auf die Dachfläche verschieben oder schmaler/niedriger machen", "Lukarna przechodzi przez naroże, kalenicę lub krawędź dachu – przesuń ją co najmniej o {0} mm w bok na połać albo zmniejsz szerokość/wysokość"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

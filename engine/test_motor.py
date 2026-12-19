@@ -929,3 +929,15 @@ assert not M._opplettsverk_for(_og) and M.opplettsverk_data(_og2), "trevirket f�
 M.slett_takopplett(_og2)
 assert not M._opplettsverk_for(_og2)
 print("Opplettsverk ok")
+# opplett for nær en grat: feilmeldingen sier hvor langt det må flyttes, og flyttet dit går det
+_vt = M.lag_med_type(lambda: M.tak([(2400, 0), (2410, 0), (2410, 8), (2400, 8)], M.status()["etasjer"][0]["id"], "valm", 35, 0.35), "tak", "Saltak, takstein, sperretak 223")
+_vt = _vt[0]["id"] if isinstance(_vt, tuple) else _vt["id"]
+try:
+    M.takopplett((2403.5, 1.0), _vt, fronthoyde=1.2, bredde=2.0)
+    raise AssertionError("skulle feilet")
+except ValueError as _x:
+    import re as _re
+    _mm = _re.search(r"minst (\d+) mm", str(_x))
+    assert _mm, str(_x)
+M.takopplett((2403.5 + int(_mm.group(1)) / 1000, 1.0), _vt, fronthoyde=1.2, bredde=2.0)
+print("Opplett ved grat ok")

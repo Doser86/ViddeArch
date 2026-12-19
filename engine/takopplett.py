@@ -14,9 +14,56 @@ API = ifcopenshell.api.run
 TAKTYPER = ("saltak", "pulttak", "flatt")
 
 
+class _GratFeil(ValueError):
+    pass
+
+
 class Takopplett:
     def takopplett(self, punkt, tak_id=None, bredde=2.4, fronthoyde=1.6, taktype="saltak", vinkel=None, veggtykkelse=0.15,
                    utstikk=0.3, taktykkelse=None, vindu=True, vindu_bredde=None, vindu_hoyde=None, brystning=0.2):
+        a = (tak_id, bredde, fronthoyde, taktype, vinkel, veggtykkelse, utstikk, taktykkelse, vindu, vindu_bredde, vindu_hoyde, brystning)
+        try:
+            return self._takopplett(punkt, *a)
+        except _GratFeil:
+            pass
+        # finn nærmeste plass langs fronten der opplettet får plass på takflaten, og si hvor langt det må flyttes
+        forslag = None
+        try:
+            ex = self._opplett_retning(punkt, tak_id)
+        except Exception:
+            ex = None
+        if ex is not None:
+            for k in range(1, 41):
+                for sgn in (1, -1):
+                    q = (float(punkt[0]) + sgn * ex[0] * 0.1 * k, float(punkt[1]) + sgn * ex[1] * 0.1 * k)
+                    try:
+                        if self._takopplett(q, *a, _proeve=True):
+                            forslag = 0.1 * k
+                            break
+                    except Exception:
+                        continue
+                if forslag:
+                    break
+        if forslag:
+            raise ValueError(f"Opplettet går over en grat, et møne eller utenfor taket – flytt det minst {round(forslag * 1000)} mm sidelengs inn på takflaten, eller gjør det smalere/lavere")
+        raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
+
+    def _opplett_retning(self, punkt, tak_id):
+        """Vannrett retning langs fronten (enhetsvektor) for et opplett på takflaten under punktet."""
+        for r in self.f.by_type("IfcRoof"):
+            if tak_id and r.GlobalId != tak_id:
+                continue
+            fl = self._takflate_ved(r, float(punkt[0]), float(punkt[1]))
+            if fl:
+                n = fl[1]
+                nh = np.array([n[0], n[1]], float)
+                if np.linalg.norm(nh) > 1e-6:
+                    es = -nh / np.linalg.norm(nh)
+                    return np.array([es[1], -es[0]])
+        return None
+
+    def _takopplett(self, punkt, tak_id=None, bredde=2.4, fronthoyde=1.6, taktype="saltak", vinkel=None, veggtykkelse=0.15,
+                   utstikk=0.3, taktykkelse=None, vindu=True, vindu_bredde=None, vindu_hoyde=None, brystning=0.2, _proeve=False):
         if taktype not in TAKTYPER:
             raise ValueError("Taktypen for opplettet må være saltak, pulttak eller flatt")
         bredde, fronthoyde, t, u = float(bredde), float(fronthoyde), float(veggtykkelse), float(utstikk)
@@ -123,7 +170,7 @@ class Takopplett:
         s_bak = s_slutt(0.0)
         s_venstre, s_hoyre = s_slutt(-B2), s_slutt(B2)
         if s_bak is None or s_venstre is None or s_hoyre is None:
-            raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
+            raise _GratFeil()
         s_vange = min(s_venstre, s_hoyre)
         if s_vange <= t + 0.05:
             raise ValueError("Fronten er for lav i forhold til takvinkelen – vangene får ingen lengde")
@@ -137,7 +184,7 @@ class Takopplett:
             sx = s_slutt(float(xx))
             if sx is None:
                 if abs(xx) <= B2 + 1e-9:
-                    raise ValueError("Opplettet går over en grat, et møne eller utenfor taket – flytt det inn på én takflate eller gjør det smalere/lavere")
+                    raise _GratFeil()
                 sx = s_hoyre if xx > 0 else s_venstre  # utstikket over en grat: takfoten slutter ved vangen
             mote.append((float(xx), sx))
         if taktype == "saltak":
@@ -149,6 +196,9 @@ class Takopplett:
         vh = float(vindu_hoyde) if vindu_hoyde else max(0.4, fronthoyde - float(brystning) - 0.15)
         if vindu and (vb > bredde - 2 * t - 0.05 or vh + float(brystning) > fronthoyde - 0.05):
             raise ValueError("Vinduet er for stort for fronten på opplettet")
+
+        if _proeve:
+            return True
 
         def W(xx, ss, zz):  # opplettets koordinater (langs front, opp langs taket, høyde) -> verden (meter)
             q = F + ex * xx + es * ss
