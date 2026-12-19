@@ -110,3 +110,9 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 - ✓ (0.200–0.202) Kubbing bak liggende plateskjøter, raftekubbing over vegglinja, hanebjelker.
 - ✓ (0.203.0) Egne priser (kr/lm) i kapplista med sum.
 - ✓ (0.204.0) Elementtegning per prefab-element, c/c fra elementkanten.
+- ✓ (0.212–0.213) Kubbing midt i spennet i bjelkelag, gavlstiger på takstoler (saltak og pulttak).
+- ✓ (0.214.0) Beslag (anslag) i kapplista: bjelkesko, sperrebånd, takstolforankring, vinkelbeslag, spikerplater.
+- ✓ (0.215.0) Ikke-bærende vegger uten overligger (losholt mellom karmstenderne).
+- ✓ (0.217–0.218) Skjøting i handelslengder: bjelker over bærevegg, sviller over stender, lekter over sløyfe, mønebord.
+- ✓ (0.219.x) Kappvinkel i kapplista og på elementtegningene; skrått kappede gavlstendere og -lekter i 3D og IFC.
+- ✓ (0.220.0) Råhullsliste for dører og vinduer (karm + klaring, veggelement, underkant).
