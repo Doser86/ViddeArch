@@ -419,6 +419,8 @@ export default function App() {
   const aapneMulti = (ids: string[]) => { const c = tf.current?.kontekstPunkt || tf.current?.valgtSenter() || [0, 0]; settMulti({ ids, art: "rekke", antall: "3", dx: "1200", dy: "0", vinkel: "90", cx: String(Math.round(c[0] * 1000)), cy: String(Math.round(c[1] * 1000)), fordel: false }); };
   aapneMultiRef.current = aapneMulti;
   const valgteIdsA = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
+  const brukVisningRef = useRef<(v: any) => Promise<void>>(async () => {});
+  const lagreVisningRef = useRef<() => void>(() => {});
   const hevRef = useRef<() => void>(() => {});
   hevRef.current = () => { const ids = valgteIdsA(); if (!ids.length) return;
     settSporsmal({ tittel: t("Hev"), tekst: t("Hvor mye skal de valgte delene heves (mm)? Negativ verdi senker."), verdi: "0", ok: async (sv: string) => {
@@ -1298,6 +1300,20 @@ export default function App() {
     for (const v of VERKTOY) if (!ut.some((k) => k.navn === t(v.navn))) ut.push({ navn: t(v.navn), sti: t("Verktøy"), tast: v.tast || undefined, gjor: () => { settModus(v.id === "maal3d" ? "3d" : "plan"); settVerktoy(v.id); } });
     return ut;
   };
+  brukVisningRef.current = async (v: any) => {
+          if (v.etasje) settEtasjeId(v.etasje);
+          if (typeof v.kutt === "number") settKuttHoyde(v.kutt);
+          if (v.synligeLag) { const lag = await motor("lagliste"); for (const l of lag.lag) { const skal = v.synligeLag.includes(l.navn); if (skal !== l.synlig) await kjor("settLaginnstilling", { navn: l.navn, synlig: skal }); } const ny = await motor("lagliste"); brukLag(ny.lag); }
+          if (v.pennsett) await kjor("settPennsett", { navn: v.pennsett });
+          settModus(v.modus === "3d" ? "3d" : "plan"); setTimeout(() => tf.current?.settKameraTilstand(v.kamera), 150);
+  };
+  lagreVisningRef.current = () => settSporsmal({ tittel: t("Lagre visning"), tekst: t("Lagrer etasje, kamera, synlige lag og pennsett. Visningen følger prosjektfila."), verdi: "", ok: async (navn) => {
+        if (!navn.trim() || !tf.current) return;
+        const lag = await motor("lagliste").catch(() => null); const pen = await motor("pennsett").catch(() => null);
+        const r = await kjor("lagreVisning", { visning: { navn: navn.trim(), modus: tf.current.modus, etasje: etasjeId, kutt: kuttHoyde, kamera: tf.current.kameraTilstand(),
+          synligeLag: lag ? lag.lag.filter((l: any) => l.synlig).map((l: any) => l.navn) : null, pennsett: pen?.aktiv || null } });
+        if (r?.visninger) settVisninger(r.visninger);
+      } });
   const menyer: { navn: string; punkter: MenyPunkt[] }[] = [
     { navn: t("Fil"), punkter: [
       { navn: t("Nytt prosjekt"), tast: "Ctrl+N", gjor: () => kommando("ny") },
@@ -1410,21 +1426,9 @@ export default function App() {
       ...[1, 1.25, 1.5, 1.75, 2].map((z) => ({ navn: t("Grensesnitt {0} %", Math.round(z * 100)), haket: Math.abs(uiZoom - z) < 0.01, gjor: () => settUiZoom(z) })),
       { navn: t("Standard panelbredder"), gjor: () => { settVerktoyB(84); settSideB(300); } },
       { skille: true, navn: "" },
-      { navn: t("Lagre visning …"), av: !status, gjor: () => settSporsmal({ tittel: t("Lagre visning"), tekst: t("Lagrer etasje, kamera, synlige lag og pennsett. Visningen følger prosjektfila."), verdi: "", ok: async (navn) => {
-        if (!navn.trim() || !tf.current) return;
-        const lag = await motor("lagliste").catch(() => null); const pen = await motor("pennsett").catch(() => null);
-        const r = await kjor("lagreVisning", { visning: { navn: navn.trim(), modus: tf.current.modus, etasje: etasjeId, kutt: kuttHoyde, kamera: tf.current.kameraTilstand(),
-          synligeLag: lag ? lag.lag.filter((l: any) => l.synlig).map((l: any) => l.navn) : null, pennsett: pen?.aktiv || null } });
-        if (r?.visninger) settVisninger(r.visninger);
-      } }) },
+      { navn: t("Lagre visning …"), av: !status, gjor: () => lagreVisningRef.current() },
       { navn: t("Visninger"), av: !visninger.length, under: [
-        ...visninger.map((v: any) => ({ navn: v.navn, gjor: async () => {
-          if (v.etasje) settEtasjeId(v.etasje);
-          if (typeof v.kutt === "number") settKuttHoyde(v.kutt);
-          if (v.synligeLag) { const lag = await motor("lagliste"); for (const l of lag.lag) { const skal = v.synligeLag.includes(l.navn); if (skal !== l.synlig) await kjor("settLaginnstilling", { navn: l.navn, synlig: skal }); } const ny = await motor("lagliste"); brukLag(ny.lag); }
-          if (v.pennsett) await kjor("settPennsett", { navn: v.pennsett });
-          settModus(v.modus === "3d" ? "3d" : "plan"); setTimeout(() => tf.current?.settKameraTilstand(v.kamera), 150);
-        } })),
+        ...visninger.map((v: any) => ({ navn: v.navn, gjor: () => void brukVisningRef.current(v) })),
         { skille: true, navn: "" },
         ...visninger.filter((v: any) => v.modus === "plan").map((v: any) => ({ navn: t("Målestokk for «{0}» (1:{1}) …", v.navn, v.skala || 100), gjor: () => settSporsmal({ tittel: t("Målestokk for visningen"), tekst: t("Visningen legges på arkene med denne målestokken (skriv f.eks. 50 for 1:50)."), verdi: String(v.skala || 100), ok: async (sv) => {
           const n = parseInt(sv, 10); if (!(n >= 1 && n <= 5000)) { settFeil(t("Skriv målestokken som et tall, f.eks. 100")); return; }
@@ -1952,6 +1956,8 @@ export default function App() {
         <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
           <section className="va-nav-seksjon">
             <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane}
+              visninger={visninger} brukVisning={(v) => void brukVisningRef.current(v)} lagreVisning={() => lagreVisningRef.current()}
+              publiser={(art) => { settModus("tegning"); setTimeout(() => window.dispatchEvent(new CustomEvent("va-publiser", { detail: art })), 400); }}
               nyttArk={async () => { const r = await kjor("nyttArbeidsark", {}); if (r?.id) apneFane({ id: "plan:" + r.id, navn: r.navn, modus: "plan", etasje: r.id }); }}
               arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
               veileder={<Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
@@ -2607,6 +2613,10 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
     try { const r = await motor("eksporter", { format, tegninger: defs, stier }); settMelding(t("Lagret") + ": " + r.filer.join(", ")); }
     catch (e) { settMelding(String((e as Error).message)); }
   };
+  // publisering fra Navigatoren (Publiseringssett)
+  const eksRef = useRef({ eksporterPdf, eksporterCad }); eksRef.current = { eksporterPdf, eksporterCad };
+  useEffect(() => { const h = (e: Event) => { const art = (e as CustomEvent).detail; if (art === "pdf") void eksRef.current.eksporterPdf(true); else if (art === "dxf") void eksRef.current.eksporterCad("dxf", true); };
+    window.addEventListener("va-publiser", h); return () => window.removeEventListener("va-publiser", h); }, []);
 
   return (
     <main className="va-tegning">

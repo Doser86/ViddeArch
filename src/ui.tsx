@@ -272,8 +272,9 @@ export function AapningForhand({ b, h, brystning, dor, slag }: { b: number; h: n
 }
 
 /** Navigator: prosjektkart og tegningsbok. */
-export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0, nyttArk, arkMeny }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number; nyttArk?: () => void; arkMeny?: (id: string, navn: string, x: number, y: number) => void }) {
-  const [fane, settFane] = useState<"kart" | "bok" | "veileder">("kart");
+export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint = 0, nyttArk, arkMeny, visninger = [], brukVisning, lagreVisning, publiser }: { status: any; tegninger: { id: string; navn: string; type: string }[]; apne: (f: Fane) => void; aktiv: string; veileder?: ReactNode; antallHint?: number;
+  visninger?: any[]; brukVisning?: (v: any) => void; lagreVisning?: () => void; publiser?: (art: "pdf" | "dxf") => void; nyttArk?: () => void; arkMeny?: (id: string, navn: string, x: number, y: number) => void }) {
+  const [fane, settFane] = useState<"kart" | "visning" | "bok" | "publiser" | "veileder">("kart");
   const [lukket, settLukket] = useState<Record<string, boolean>>({});
   // rommenes interiøroppriss er lukket til de åpnes, alt annet er åpent
   const erLukket = (id: string) => (id.startsWith("i:") ? lukket[id] !== false : !!lukket[id]);
@@ -286,9 +287,27 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
   const etasjer = [...(status?.etasjer || [])].reverse();
   return (
     <div className="va-navigator">
-      <div className="va-segment va-full"><button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")}>{t("Prosjektkart")}</button><button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")}>{t("Tegningsbok")}</button>
-        <button className={fane === "veileder" ? "på" : ""} onClick={() => settFane("veileder")}>{t("Veileder")}{antallHint ? <i className="va-merke-tall">{antallHint}</i> : null}</button></div>
-      {fane === "veileder" ? veileder : fane === "kart" ? (
+      <div className="va-segment va-full">
+        <button className={fane === "kart" ? "på" : ""} onClick={() => settFane("kart")} title={t("Prosjektkart")}>{t("Prosjektkart")}</button>
+        <button className={fane === "visning" ? "på" : ""} onClick={() => settFane("visning")} title={t("Visningskart: lagrede visninger med etasje, lag, pennsett og målestokk")}>{t("Visningskart")}</button>
+        <button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")} title={t("Tegningsbok")}>{t("Tegningsbok")}</button>
+        <button className={fane === "publiser" ? "på" : ""} onClick={() => settFane("publiser")} title={t("Publiseringssett")}>{t("Publiser")}</button>
+        <button className={fane === "veileder" ? "på" : ""} onClick={() => settFane("veileder")} title={t("Veileder")}>{t("Veileder")}{antallHint ? <i className="va-merke-tall">{antallHint}</i> : null}</button></div>
+      {fane === "visning" ? (
+        <ul className="va-tre">
+          {gren("v", t("Lagrede visninger"), visninger.map((v: any) => <li key={v.navn} onClick={() => brukVisning?.(v)} title={[v.modus === "3d" ? t("3D-vindu") : t("Plan"), v.skala ? `1:${v.skala}` : "", v.pennsett || ""].filter(Boolean).join(" · ")}>
+            <span className="va-blad-ikon">{v.modus === "3d" ? "◈" : "▭"}</span>{v.navn}{v.modus === "plan" && <small className="va-gren-antall">1:{v.skala || 100}</small>}</li>), t("Ingen visninger ennå"))}
+          {lagreVisning && <li className="va-ny" onClick={lagreVisning}><span className="va-blad-ikon">+</span>{t("Lagre gjeldende visning …")}</li>}
+        </ul>
+      ) : fane === "publiser" ? (
+        <ul className="va-tre">
+          {gren("pu", t("Publiseringssett"), <>
+            <li onClick={() => publiser?.("pdf")} title={t("Alle ark i tegningsboken som én PDF")}><span className="va-blad-ikon">⎙</span>{t("Alle ark – PDF")}</li>
+            <li onClick={() => publiser?.("dxf")} title={t("Alle tegninger som DXF-filer")}><span className="va-blad-ikon">⎙</span>{t("Alle tegninger – DXF")}</li>
+          </>)}
+          <li className="va-gren-tom">{t("Klikk et sett for å publisere det.")}</li>
+        </ul>
+      ) : fane === "veileder" ? veileder : fane === "kart" ? (
         <ul className="va-tre">
           {gren("p", status?.navn || t("Prosjekt"), <>
             {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}
