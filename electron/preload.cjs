@@ -30,6 +30,16 @@ contextBridge.exposeInMainWorld("vidde", {
   // grensesnittstørrelse: skalerer hele vinduet (tekst, ikoner, paneler) – musekoordinatene følger med
   settZoom: (f) => { const z = Math.min(2.5, Math.max(0.75, Number(f) || 1)); webFrame.setZoomFactor(z); return z; },
   zoom: () => webFrame.getZoomFactor(),
+  konto: {
+    hent: () => ipcRenderer.invoke("konto.hent"),
+    forny: (tving) => ipcRenderer.invoke("konto.forny", tving),
+    logginn: (epost, passord) => ipcRenderer.invoke("konto.logginn", { epost, passord }),
+    lag: (v) => ipcRenderer.invoke("konto.lag", v),
+    glemt: (epost) => ipcRenderer.invoke("konto.glemt", epost),
+    betal: (plan) => ipcRenderer.invoke("konto.betal", plan),
+    loggut: () => ipcRenderer.invoke("konto.loggut"),
+    midlertidig: () => ipcRenderer.invoke("konto.midlertidig"),
+  },
   update: {
     check: (manual) => ipcRenderer.invoke("update.check", manual),
     install: () => ipcRenderer.invoke("update.install"),

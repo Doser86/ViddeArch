@@ -1918,6 +1918,28 @@ assert abs(_sb["M"] - 84.4) < 0.5 and _sr["lastgrunnlag"][0]["egenlast"] == 5.18
 assert _sb["styrende"] == "nedbøyning" and not _sb["ok"]
 print("Statikk ok")
 
+# signering: statikken signeres av innlogget person, blir «endret» når modellen endres, og vises i tittelfelt og IFC
+_sg = _S.signer("statikk", "Kari Nordmann", "RIB", "Eksempel Bygg AS", "999999999", "kari@example.com", "u1")
+assert _sg["status"] == "gyldig"
+_sa = {r["fag"]: r for r in _S.signaturer()}
+assert _sa["statikk"]["status"] == "gyldig" and _sa["statikk"]["ansvarlig"] == "Eksempel Bygg AS" and _sa["brann"]["status"] == "usignert"
+assert "Kari Nordmann (Eksempel Bygg AS)" in _S.signaturtekst()
+_S.sett_statikklast([_sb["id"]], qLinje=5.0)
+assert {r["fag"]: r for r in _S.signaturer()}["statikk"]["status"] == "endret"
+assert any(h["id"] == "signatur-endret" for h in _S.veileder()["hint"])
+assert "endret etter signering" in _S.signaturtekst(True)
+_S.sett_statikklast([_sb["id"]], qLinje=0.0)
+assert {r["fag"]: r for r in _S.signaturer()}["statikk"]["status"] == "gyldig"
+import tempfile as _tf, os as _os
+_sp = _os.path.join(_tf.mkdtemp(), "s.html"); _S.signaturrapport(_sp); assert "Kari Nordmann" in open(_sp, encoding="utf-8").read()
+_S.fjern_signatur("statikk"); assert {r["fag"]: r for r in _S.signaturer()}["statikk"]["status"] == "usignert"
+try:
+    _S.signer("brann", "")
+    raise AssertionError("uten navn skal ikke gå")
+except ValueError:
+    pass
+print("Signering ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

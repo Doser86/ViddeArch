@@ -149,3 +149,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Høydekurver | Kotelinjer fra terrengflaten i situasjonsplanen, valgfri ekvidistanse | ✓ |
 | Pek ut nord | Nord settes med to klikk i planen (eller Nord er opp), brukes av nordpil, sol og koordinatsystem | ✓ |
 | Statikk | Rammeberegning, lastgrunnlag for stedet, lastkombinasjoner og kontroll av stål, tre og betong | ✓ |
+| Signering og konto | Ansvarlig signerer beregninger, konto knyttet til portal/bedrift | ✓ |

@@ -4,6 +4,8 @@
 <!-- verktøy: velg, ramme -->
 Kliknij, aby zaznaczyć, Shift+kliknięcie, aby dodać. Przeciągnij ramkę na rzucie, aby zaznaczyć wiele. **Edycja → Zaznacz wszystkie tego typu** i **Znajdź i zaznacz …** (Ctrl+F) zaznaczają według klasy, typu, materiału lub właściwości. Element pod wskaźnikiem podświetla się na niebiesko i pokazuje swoją nazwę, zanim klikniesz, więc widzisz, co zostanie zaznaczone. Wskaźnik myszy pokazuje używane narzędzie: pipetę, strzykawkę, wiadro z farbą, nożyczki itd., a podczas rysowania krzyżyk.
 
+**Widok → Prowadnice odległości** pokazuje podczas rysowania odległość od kursora do najbliższej krawędzi w czterech kierunkach. Domyślnie są wyłączone, aby wokół wskaźnika było czysto.
+
 ## Przesuwanie, kopiowanie, obracanie i odbijanie
 <!-- verktøy: flytt, kopier, roter, speil -->
 - **Przeciągnij** (Ctrl+D) i **Przeciągnij kopię** (Ctrl+Shift+D) Jeśli nic nie jest zaznaczone przy uruchomieniu przesuwania, kopiowania, obracania lub odbijania, pierwsze kliknięcie zaznacza element pod wskaźnikiem.

@@ -1231,10 +1231,13 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         if (!f.fyll || f.fyll === "none") continue;
         // sjikt har egen materialfarge (som på arket); i mørkt tema dempes den litt mot bakgrunnen
         const egen = f.lag === "sjikt" && f.fyll.startsWith("#") ? new THREE.Color(f.fyll).lerp(new THREE.Color(bak), M ? 0.28 : 0).getHex() : null;
-        const c = egen ?? (f.fyll === "#ffffff" ? bak : f.fyll === "#c9ccd4" ? eks : f.fyll === "#4a4f5c" || f.fyll === "#7d8391" ? fyllVegg : fyllDekke);
+        // terrengflater og andre flater i projeksjon med egen farge: svak tone mot bakgrunnen, så de ikke dekker tegningen
+        const kjent = ["#ffffff", "#c9ccd4", "#4a4f5c", "#7d8391", "#d4d7e0"].includes(f.fyll);
+        const svakFarge = f.lag === "projeksjon" && f.fyll.startsWith("#") && !kjent ? new THREE.Color(f.fyll).lerp(new THREE.Color(bak), M ? 0.82 : 0.7).getHex() : null;
+        const c = egen ?? svakFarge ?? (f.fyll === "#ffffff" ? bak : f.fyll === "#c9ccd4" ? eks : f.fyll === "#4a4f5c" || f.fyll === "#7d8391" ? fyllVegg : fyllDekke);
         const sh = new THREE.Shape(f.ytre.map(([x, y]) => new THREE.Vector2(x, y)));
         for (const h of f.hull || []) sh.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
-        const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), fm(c)); m.position.z = z; m.renderOrder = 6; g.add(m);
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), fm(c)); m.position.z = z; m.renderOrder = svakFarge != null ? 2 : 6; g.add(m);
         if ((f as any).el) { m.userData.base = m.material; const l = this.planFlater.get((f as any).el) || []; l.push(m); this.planFlater.set((f as any).el, l); }
       }
       // omriss av de kuttede flatene
@@ -1756,7 +1759,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
   }
 
   // ---------- avstandshjelp: avstand fra markøren til nærmeste kant i x og y ----------
-  avstandshjelpPaa = true;
+  avstandshjelpPaa = false;
   private avstLapper: HTMLDivElement[] = [];
   private avstGruppe: THREE.Group | null = null;
   private skjulAvstandshjelp() {
@@ -2429,6 +2432,9 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     let treff = this.ray.intersectObjects(synlige, false);
     if (this.modus === "plan" && this.etasje) { const kutt = this.etasje.kote + this.kuttHoyde + 1e-4; treff = treff.filter((t) => t.point.z <= kutt); }
     if (this.modus === "3d") treff = treff.filter((t) => this.iSnittboks(t.point));
+    // terreng og tomt velges bare når ingenting annet ligger under markøren (ellers tar terrenget klikket fra veggene)
+    const erTerreng = (t: THREE.Intersection) => /IfcGeographic|IfcSite/.test(this.elementer.get(t.object.userData.id as string)?.pakke.klasse || "");
+    if (treff.some((t) => !erTerreng(t))) treff = treff.filter((t) => !erTerreng(t));
     // Like nære treff: vegger, dører og vinduer foran dekker (de møtes ofte i samme høyde)
     const prio = (id: string) => (/Slab|Covering|Roof/.test(this.elementer.get(id)?.pakke.klasse || "") ? 1 : 0);
     let id: string | undefined;

@@ -4,6 +4,8 @@
 <!-- verktøy: velg, ramme -->
 Klicken zum Auswählen, Umschalt+Klick zum Hinzufügen. Ziehen Sie im Grundriss einen Rahmen, um mehrere auszuwählen. **Bearbeiten → Alle gleichen Typs wählen** und **Suchen und auswählen …** (Strg+F) wählen nach Klasse, Typ, Material oder Eigenschaft. Das Bauteil unter dem Zeiger leuchtet blau auf und zeigt seinen Namen, bevor Sie klicken, damit Sie sehen, was ausgewählt wird. Der Mauszeiger zeigt das verwendete Werkzeug: Pipette, Spritze, Farbeimer, Schere usw. und ein Fadenkreuz beim Zeichnen.
 
+**Ansicht → Abstandshilfe** zeigt beim Zeichnen den Abstand vom Cursor zur nächsten Kante in vier Richtungen. Sie ist standardmäßig aus, damit es um den Zeiger herum übersichtlich bleibt.
+
 ## Verschieben, kopieren, drehen und spiegeln
 <!-- verktøy: flytt, kopier, roter, speil -->
 - **Ziehen** (Strg+D) und **Kopie ziehen** (Strg+Umschalt+D) Ist beim Start von Verschieben, Kopieren, Drehen oder Spiegeln nichts ausgewählt, wählt der erste Klick das Bauteil unter dem Zeiger.

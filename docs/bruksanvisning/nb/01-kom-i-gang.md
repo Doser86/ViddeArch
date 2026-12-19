@@ -32,3 +32,6 @@ Bytt mellom plan (F2) og 3D-vindu (F3). **Vis → 3D av valgte deler** (F5) vise
 
 ## Søke etter en funksjon
 **Hjelp → Søk etter funksjon …** (Ctrl+Shift+K) finner alle menyvalg og verktøy etter navn – og treff i denne bruksanvisningen. Er du usikker på hvor noe ligger, begynn der.
+
+## Konto
+ViddeArch krever en konto. Har bedriften MTN-reg-portalen, logger du inn med portalbrukeren din, og programmet er med i portalpakken. Ellers trykker du **Lag konto**: du får 14 dagers gratis prøveperiode og velger deretter **Betal per måned** eller **Betal per år**. Etter innlogging virker programmet uten nett i 7 dager. Med nett fornyes kontoen av seg selv. **Hjelp → Konto …** viser hvem du er innlogget som, bedriften og abonnementet, og der logger du ut.

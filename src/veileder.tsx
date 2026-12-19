@@ -25,6 +25,8 @@ function tekstAv(s: string) {
     const tall = s.match(/\d+/g) || []; let i = 0; const nokkel = mal.replace(/#/g, () => `{${i++}}`);
     if (tall.length && (finnes(nokkel) || /^(Opptrinnet|Inntrinnet|2 × opptrinn|Trappen er|Rekkverket er|Rekkverket på|# dører|# oppholdsrom|# soverom|Grenseverdi fra)/.test(s))) return t(nokkel, ...tall);
   }
+  const sg = s.match(/^Endret etter signering: (.+)$/);
+  if (sg) return t("Endret etter signering: {0}", sg[1].split(", ").map((x) => t(x)).join(", "));
   const p = s.match(/^Prosjektinformasjon mangler: (.+)$/);
   if (p) return t("Prosjektinformasjon mangler: {0}", p[1].split(", ").map((x) => t(x)).join(", "));
   return t(s);

@@ -32,3 +32,6 @@ Przełączaj między rzutem (F2) a oknem 3D (F3). **Widok → 3D zaznaczenia** (
 
 ## Wyszukiwanie funkcji
 **Pomoc → Szukaj funkcji …** (Ctrl+Shift+K) znajduje wszystkie polecenia menu i narzędzia po nazwie – oraz trafienia w tej instrukcji. Jeśli nie wiesz, gdzie coś jest, zacznij tam.
+
+## Konto
+ViddeArch wymaga konta. Jeśli Twoja firma ma portal MTN-reg, zaloguj się użytkownikiem portalu, a program jest zawarty w pakiecie portalu. W przeciwnym razie naciśnij **Utwórz konto**: otrzymasz 14-dniowy bezpłatny okres próbny, a potem wybierzesz **Płać miesięcznie** lub **Płać rocznie**. Po zalogowaniu program działa offline przez 7 dni. Z połączeniem sieciowym konto odnawia się samo. **Pomoc → Konto …** pokazuje, jako kto jesteś zalogowany, firmę i subskrypcję; tam też się wylogowujesz.

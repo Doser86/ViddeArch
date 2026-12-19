@@ -32,3 +32,6 @@ Switch between plan (F2) and the 3D window (F3). **View → 3D of selection** (F
 
 ## Searching for a function
 **Help → Search for function …** (Ctrl+Shift+K) finds every menu item and tool by name – and hits in this manual. If you are not sure where something is, start there.
+
+## Account
+ViddeArch requires an account. If your company has the MTN-reg portal, sign in with your portal user, and the program is included in the portal package. Otherwise press **Create account**: you get a free 14-day trial and then choose **Pay monthly** or **Pay yearly**. After signing in, the program works offline for 7 days. With a network connection the account renews itself. **Help → Account …** shows who you are signed in as, the company and the subscription, and that is where you sign out.

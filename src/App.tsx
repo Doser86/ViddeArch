@@ -147,6 +147,8 @@ import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, feilTekst, type FeilInfo } from "./feil";
 import { IfcKvalitet } from "./IfcKvalitet";
 import { Statikk } from "./Statikk";
+import { Signering } from "./Signering";
+import { KontoStart, KontoDialog, type KontoStatus } from "./Konto";
 import { Veileder, type Hint } from "./veileder";
 import { Tittelfeltbygger } from "./tittelfelt";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
@@ -185,7 +187,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "dok", navn: "Dokumentasjon", poster: ["maal", "kote", "tekst", "etikett", "skravur", "linje", "bue", "sirkel", "spline", "hotspot", "snitt", "fasade", "innvendig", "detalj", "sky", "bilde",
     { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." }, "vinkelmaal", "radiusmaal", "akse", "nordpil", "sonegrense", "maal3d"] },
   { id: "byggdeler", navn: "Flere bygningsdeler", poster: ["rampe", "balkong", "pipe", "himling", "sjakt", "carport", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
-  { id: "statikkg", navn: "Statikk", poster: [{ id: "statikk", navn: "Statikk", ikon: "M3 20h18 M6 20V8 M18 20V8 M4 8h16 M8 8l4-4 4 4", handling: "statikk", tips: "Beregn søyler og bjelker: utnyttelse, nedbøyning og opplagerkrefter." }] },
+  { id: "statikkg", navn: "Statikk", poster: [{ id: "statikk", navn: "Statikk", ikon: "M3 20h18 M6 20V8 M18 20V8 M4 8h16 M8 8l4-4 4 4", handling: "statikk", tips: "Beregn søyler og bjelker: utnyttelse, nedbøyning og opplagerkrefter." }, { id: "signering", navn: "Signering", ikon: "M3 17c3-4 5-6 6-3s3 1 5-2 M14 20h7 M16 4l4 4-9 9H7v-4z", handling: "signering", tips: "Den ansvarlige signerer statikk, brann, U-verdi, lyd og universell utforming." }] },
   { id: "trevirke", navn: "Trevirke", poster: [{ id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." }, { id: "bjelkelag", navn: "Bjelkelag", ikon: IK.lekt, handling: "bjelkelag", tips: "Velg dekket. Bjelker c/c i korteste spennretning, randbord og vekslinger rundt hull legges inn etter dekketypen." }, { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
   { id: "takfasade", navn: "Tak og fasade", poster: ["takopplett", { id: "vindski", navn: "Vindski", ikon: IK.vindski, handling: "vindski", tips: "Velg taket." }, { id: "forkantbord", navn: "Forkantbord", ikon: IK.forkant, handling: "forkantbord", tips: "Velg taket." },
     { id: "paneltype", navn: "Paneltyper", ikon: IK.panel, handling: "paneltype", tips: "Velg veggene som skal få kledningsprofil." }, { id: "snofanger", navn: "Snøfangere", ikon: IK.sno, handling: "snofanger", tips: "Velg taket." },
@@ -232,7 +234,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
   { id: "kon", navn: "Konstruksjon", grupper: [
     { navn: "Konstruksjon", poster: ["bjelke", "soyle", "dekke", "balkong", "pipe", "carport"] },
     { navn: "Trevirke", poster: ["stenderverk", "bjelkelag", "mellombjelker", "sperrer", "takstoler", "lekter"] },
-    { navn: "Statikk", poster: ["statikk"] }] },
+    { navn: "Statikk", poster: ["statikk", "signering"] }] },
   { id: "sys", navn: "Systemer", grupper: [
     { navn: "Elektro", poster: ["elektro", "lampe", "kabel"] },
     { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "stige", "ventil", "aggregat", "fall"] }] },
@@ -487,6 +489,16 @@ export default function App() {
   const [kvalDlg, settKvalDlg] = useState(false);
   const [hkDlg, settHkDlg] = useState(false);
   const [statikkDlg, settStatikkDlg] = useState(false);
+  const [signDlg, settSignDlg] = useState(false);
+  const [kontoDlg, settKontoDlg] = useState(false);
+  const [konto, settKonto] = useState<KontoStatus | null>(null);
+  useEffect(() => {
+    const kt = (window.vidde as any).konto;
+    if (!kt) { settKonto({ status: "midlertidig", paakrevd: false }); return; }
+    void kt.hent().then((s: KontoStatus) => { settKonto(s); if (s.konto) void kt.forny(false).then(settKonto); });
+    const iv = setInterval(() => void kt.forny(false).then(settKonto), 3600 * 1000);
+    return () => clearInterval(iv);
+  }, []);
   const [geo, settGeo] = useState<any>(null);
   const [faseInfo, settFaseInfo] = useState<any>(null);
   const [fase3d, settFase3d] = useState("");
@@ -574,6 +586,7 @@ export default function App() {
         settSporsmal({ tittel: t("Gulv på dekke"), tekst: t("Skriv nummeret: {0}", typer.map((x, i) => `${i + 1} ${t(x.navn)}`).join(" · ")), verdi: "1", ok: async (svar: string) => { const x = typer[parseInt(svar, 10) - 1]; if (x) await kjor("gulvPaaDekke", { ids: dk, gulv: x.navn }); } }); }
       else if (h === "omramming") { const a = av(/IfcDoor|IfcWindow/); if (!a.length) { settMelding(t("Velg dørene og vinduene først, og trykk så på {0} igjen.", t(p.navn))); return; } for (const id of a) await kjor("endreAapning", { id, omramming: 0.098 }); }
       else if (h === "statikk") settStatikkDlg(true);
+      else if (h === "signering") settSignDlg(true);
       else if (h === "mellombjelker") { const b = av(/IfcBeam|IfcMember/); if (b.length < 2) { settMelding(t("Velg minst to bjelker først, og trykk så på {0} igjen.", t(p.navn))); return; }
         settSporsmal({ tittel: t("Plater mellom bjelker"), tekst: t("1 = plate oppe (22 mm), 2 = plate nede, 3 = kubbing 48 mm c/c 600"), verdi: "1", ok: async (svar: string) => {
           const n = svar.trim(); const r = await kjor("mellomBjelker", n === "3" ? { ids: b, art: "kubbing", tykkelse: 0.048, cc: 0.6 } : { ids: b, art: "plate", plassering: n === "2" ? "bunn" : "topp", tykkelse: 0.022 });
@@ -649,8 +662,9 @@ export default function App() {
   const [mvoDialog, settMvoDialog] = useState(false);
   const [oversDialog, settOversDialog] = useState(false);
   const [kappDialog, settKappDialog] = useState(false);
-  const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp") !== "0"; } catch { return true; } });
-  useEffect(() => { try { localStorage.setItem("va.avsthjelp", avstHjelp ? "1" : "0"); } catch { /* */ } if (tf.current) (tf.current as any).avstandshjelpPaa = avstHjelp; }, [avstHjelp]);
+  // avstandshjelpen (avstand til nærmeste kant i fire retninger rundt markøren) er av som standard – den fylte opp rundt pekeren
+  const [avstHjelp, settAvstHjelp] = useState(() => { try { return localStorage.getItem("va.avsthjelp2") === "1"; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem("va.avsthjelp2", avstHjelp ? "1" : "0"); } catch { /* */ } if (tf.current) (tf.current as any).avstandshjelpPaa = avstHjelp; }, [avstHjelp]);
   const [underlag, settUnderlag] = useState<null | { sti: string; type: string; x: number; y: number; rot: number; skala: number; synlighet: number }>(null);
   const [underlagDialog, settUnderlagDialog] = useState(false);
   const underlagData = useRef<{ sti: string; linjer?: Float32Array; bilde?: HTMLCanvasElement; pw?: number; ph?: number } | null>(null);
@@ -1625,6 +1639,7 @@ export default function App() {
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: [...verktoyPunkter(2), { skille: true, navn: "" },
       { navn: t("Statikk …"), av: !status, gjor: () => settStatikkDlg(true) },
+      { navn: t("Signering …"), av: !status, gjor: () => settSignDlg(true) },
       { navn: t("Analytisk konstruksjonsmodell"), under: [
         { navn: t("Lag / oppdater fra de bærende delene"), gjor: async () => { const r = await kjor("analytiskModell", {}); if (r) { settMelding(t("Analytisk modell: {0} staver, {1} flater, {2} knutepunkter, {3} opplager.", r.staver, r.flater, r.knuter, r.opplager)); settModus("3d"); settVisAnalytisk(true); (tf.current as any)?.settAnalytisk(r.geometri3); } } },
         { navn: t("Vis i 3D"), haket: visAnalytisk, gjor: () => { settModus("3d"); settVisAnalytisk((v) => !v); } },
@@ -1709,6 +1724,7 @@ export default function App() {
       { navn: t("Søk etter funksjon …"), tast: "Ctrl+Shift+K", gjor: () => settKommandoSok(true) },
       { navn: t("Bruksanvisning"), tast: "F1", gjor: () => settBok({}) },
       { navn: t("Hurtigtaster"), gjor: () => settTaster(true) },
+      { navn: t("Konto …"), gjor: () => settKontoDlg(true) },
       { navn: t("Se etter oppdatering"), gjor: async () => {
         settMelding(t("Ser etter oppdatering …"));
         try { const u: any = await window.vidde.update.check(true); if (u?.feil) throw new Error(u.feil); if (u) { settOppd(u); settMelding(""); } else settMelding(t("Du har den nyeste versjonen.")); }
@@ -2207,12 +2223,20 @@ export default function App() {
               arkMeny={(id, navn, x, y) => settKontekstArk({ id, navn, x, y })} antallHint={veilHint.filter((h) => !skjulteHint.has(h.id) && h.alvor !== "info").length}
               veileder={<><button className="va-kval-knapp" onClick={() => settKvalDlg(true)}>{t("IFC-kvalitet …")}</button><Veileder hint={veilHint} skjult={skjulteHint} settSkjult={settSkjulteHint} vis={(ids) => { tf.current?.settValgt(ids); settModus("plan"); }} gjor={async (h) => {
                 if (h.handling === "dialog:prosjektinfo") { settProsjektDialog(true); return; }
+                if (h.handling === "dialog:signering") { settSignDlg(true); return; }
                 if (h.handling === "verktoy:nord") { settModus("plan"); settVerktoy("nord" as any); return; }
                 if (h.handling === "dialog:bygningsmaterialer") { settBmatDialog(true); return; }
                 if (h.handling === "dialog:bruksenheter") { settBeDialog(true); return; }
                 if (h.handling === "trekkInnDekkeAlle") { for (const id of h.ids || []) await kjor("trekkInnDekke", { id }); return; }
                 if (h.handling === "nummerer") { await kjor("nummerer", { art: "dor", bareUten: true }); await kjor("nummerer", { art: "vindu", bareUten: true }); return; }
-                if (h.handling) await kjor(h.handling, h.args || {});
+                if (!h.handling) return;
+                const r = await kjor(h.handling, h.args || {});
+                if (!r) return;
+                if (h.handling === "romAutomatisk" && !r.laget) { settMelding(t("Fant ingen lukkede områder i etasjen. Veggene må møtes i hjørnene for at et rom kan lages.")); return; }
+                // sjekk om hintet fortsatt gjelder, så knappen aldri ser ut som den ikke gjorde noe
+                const ny = await motor("veileder").catch(() => null);
+                if (ny?.hint) { settVeilHint(ny.hint); if (ny.hint.some((x: Hint) => x.id === h.id)) { settMelding(t("Utført, men «{0}» gjelder fortsatt for noen deler. Trykk Vis for å se hvilke.", t(h.knapp || ""))); return; } }
+                settMelding(t("Utført: {0}", t(h.knapp || "")));
               }} /></>} />
             {nyEtasje ? (
               <div className="va-skjema">
@@ -2275,6 +2299,7 @@ export default function App() {
           const f = (v: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
           return <span className="va-koord" title={t("Markørens posisjon i kartet ({0})", geo.systemer?.[geo.epsg] || geo.epsg)}><i>N</i><b>{f(n)}</b><i>Ø</i><b>{f(o)}</b></span>; })()}
         <span className="va-fast-tall">{t("{0} elementer", status?.antallDeler ?? status?.antall ?? 0)}</span>
+        <button className="va-konto-status" onClick={() => settKontoDlg(true)} title={t("Konto")}>{konto?.konto ? `${konto.konto.navn}${konto.konto.bedrift ? " · " + konto.konto.bedrift : ""}` : t("Uten konto")}</button>
         <span>{status?.skjema}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
       </footer>
@@ -2458,6 +2483,9 @@ export default function App() {
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
       {statikkDlg && <Statikk motor={motor} kjor={kjor} valgt={valgt} vis={(ids) => tf.current?.settValgt(ids)} farg={(f) => tf.current?.settFarger(f, !!f)} lukk={() => settStatikkDlg(false)} />}
+      {signDlg && <Signering motor={motor} kjor={kjor} konto={konto} lukk={() => settSignDlg(false)} />}
+      {kontoDlg && konto && <KontoDialog status={konto} endret={(s) => { settKonto(s); if (s.status !== "gyldig") settKontoDlg(false); }} lukk={() => settKontoDlg(false)} />}
+      {konto && ["ingen", "utlopt", "betaling"].includes(konto.status) && <KontoStart status={konto} ferdig={settKonto} />}
       {hkDlg && <HoydekurveDialog motor={motor} kjor={kjor} lukk={() => settHkDlg(false)} />}
       {geoDlg && <GeoDialog lukk={() => settGeoDlg(false)} kjor={kjor} endret={settGeo} />}
       {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}

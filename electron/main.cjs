@@ -130,6 +130,7 @@ ipcMain.handle("feilrapport-send", async (_e, { mappe, rapport, beskrivelse }) =
   return { sendt: false, nettleser: true };
 });
 ipcMain.handle("motor-klar", async () => motorKlar);
+require("./konto.cjs").registrer(ipcMain);
 
 // ---------- filer ----------
 const IFC = [{ name: "IFC", extensions: ["ifc"] }];

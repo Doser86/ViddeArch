@@ -292,7 +292,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
         <button className={fane === "visning" ? "på" : ""} onClick={() => settFane("visning")} title={t("Visningskart: lagrede visninger med etasje, lag, pennsett og målestokk")}>{t("Visningskart")}</button>
         <button className={fane === "bok" ? "på" : ""} onClick={() => settFane("bok")} title={t("Tegningsbok")}>{t("Tegningsbok")}</button>
         <button className={fane === "publiser" ? "på" : ""} onClick={() => settFane("publiser")} title={t("Publiseringssett")}>{t("Publiser")}</button>
-        <button className={fane === "veileder" ? "på" : ""} onClick={() => settFane("veileder")} title={t("Veileder")}>{t("Veileder")}{antallHint ? <i className="va-merke-tall">{antallHint}</i> : null}</button></div>
+        <button className={fane === "veileder" ? "på" : ""} onClick={() => settFane(fane === "veileder" ? "kart" : "veileder")} title={t("Veileder")}>{t("Veileder")}{antallHint ? <i className="va-merke-tall">{antallHint}</i> : null}</button></div>
       {fane === "visning" ? (
         <ul className="va-tre">
           {gren("v", t("Lagrede visninger"), visninger.map((v: any) => <li key={v.navn} onClick={() => brukVisning?.(v)} title={[v.modus === "3d" ? t("3D-vindu") : t("Plan"), v.skala ? `1:${v.skala}` : "", v.pennsett || ""].filter(Boolean).join(" · ")}>
@@ -307,7 +307,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
           </>)}
           <li className="va-gren-tom">{t("Klikk et sett for å publisere det.")}</li>
         </ul>
-      ) : fane === "veileder" ? veileder : fane === "kart" ? (
+      ) : fane === "veileder" ? <><button className="va-veil-lukk" onClick={() => settFane("kart")}>← {t("Tilbake til {0}", t(kartNavn || "Prosjektkart"))}</button>{veileder}</> : fane === "kart" ? (
         <ul className="va-tre">
           {gren("p", status?.navn || t("Prosjekt"), <>
             {gren("e", t("Etasjer"), etasjer.map((e: any) => blad({ id: "plan:" + e.id, navn: e.navn, modus: "plan", etasje: e.id }, "▭")))}

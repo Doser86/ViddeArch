@@ -4,6 +4,8 @@
 <!-- verktøy: velg, ramme -->
 Klikk for å velge, Shift+klikk for å legge til. Dra en ramme i planen for å velge flere. **Rediger → Velg alle av samme type** og **Finn og velg …** (Ctrl+F) velger etter klasse, type, materiale eller egenskap. Delen under pekeren lyser blått og viser navnet sitt før du klikker, så du ser hva som blir valgt. Musepekeren viser verktøyet du bruker: pipette, sprøyte, malebøtte, saks og så videre, og trådkors når du tegner.
 
+**Vis → Avstandshjelp** viser avstanden fra markøren til nærmeste kant i fire retninger mens du tegner. Den er av som standard, så det ikke blir fullt rundt pekeren.
+
 ## Flytte, kopiere, rotere og speile
 <!-- verktøy: flytt, kopier, roter, speil -->
 - **Dra** (Ctrl+D) og **Dra en kopi** (Ctrl+Shift+D) Er ingenting valgt når du starter Flytt, Kopier, Roter eller Speil, velger første klikk delen under pekeren.

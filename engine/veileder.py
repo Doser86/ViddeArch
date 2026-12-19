@@ -125,6 +125,15 @@ class Veileder:
         except Exception:
             pass
 
+        # 1c signerte beregninger som er endret etter signering
+        try:
+            endret = [r["navn"] for r in self.signaturer(True) if r["status"] == "endret"]
+            if endret:
+                legg("signatur-endret", "viktig", "Endret etter signering: " + ", ".join(endret),
+                     "Modellen er endret siden beregningen ble signert. Den ansvarlige må kontrollere og signere på nytt.", handling="dialog:signering", knapp="Signering")
+        except Exception:
+            pass
+
         # 2 vegger uten sjiktet type
         uten_type = [w.GlobalId for w in vegger if not (uel.get_material(w, should_skip_usage=True) and uel.get_material(w, should_skip_usage=True).is_a("IfcMaterialLayerSet"))]
         if uten_type:

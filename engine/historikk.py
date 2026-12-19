@@ -7,6 +7,8 @@ STEGNAVN = {
     "brukIfcKvalitetForslag": "Bruk forslag fra IFC-kvalitet",
     "settHoydekurver": "Høydekurver",
     "settStatikk": "Statikkinnstillinger",
+    "signer": "Signering",
+    "fjernSignatur": "Fjern signatur",
     "settLastgrunnlag": "Lastgrunnlag",
     "settNyttelastkategori": "Nyttelastkategori",
     "settStatikklast": "Laster på del",

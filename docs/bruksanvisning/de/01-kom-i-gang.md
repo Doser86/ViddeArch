@@ -32,3 +32,6 @@ Wechseln Sie zwischen Grundriss (F2) und 3D-Fenster (F3). **Ansicht → 3D der A
 
 ## Eine Funktion suchen
 **Hilfe → Funktion suchen …** (Strg+Umschalt+K) findet alle Menüpunkte und Werkzeuge nach Namen – und Treffer in diesem Handbuch. Wenn Sie nicht wissen, wo etwas liegt, beginnen Sie dort.
+
+## Konto
+ViddeArch erfordert ein Konto. Hat Ihr Unternehmen das MTN-reg-Portal, melden Sie sich mit Ihrem Portalbenutzer an, und das Programm ist im Portalpaket enthalten. Andernfalls drücken Sie **Konto erstellen**: Sie erhalten eine kostenlose 14-tägige Testphase und wählen danach **Monatlich zahlen** oder **Jährlich zahlen**. Nach der Anmeldung funktioniert das Programm 7 Tage offline. Mit Netzverbindung erneuert sich das Konto selbst. **Hilfe → Konto …** zeigt, als wer Sie angemeldet sind, das Unternehmen und das Abonnement; dort melden Sie sich auch ab.

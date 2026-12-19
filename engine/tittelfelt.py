@@ -15,7 +15,7 @@ FELT = {
     "tegnet": "Tegnet", "kontrollert": "Kontrollert", "godkjent": "Godkjent", "fase": "Fase", "tiltak": "Tiltakets art",
     "adresse": "Adresse", "gnrbnr": "Gnr./bnr.", "tiltakshaver": "Tiltakshaver", "ansvarlig": "Ansvarlig foretak", "firma": "Firma",
     "vedlegg": "Vedleggsnr.", "fag": "Fag", "status": "Status", "byggnavn": "Byggnavn", "eiendomsnr": "Eiendomsnummer",
-    "tekst": "Fri tekst", "logo": "Logo",
+    "tekst": "Fri tekst", "logo": "Logo", "signatur": "Signert",
 }
 
 # etikettene på tegningene for andre språk (tegningsspråket velges per prosjekt)
@@ -23,15 +23,15 @@ FELT_SPRAK = {
     "en": {"prosjekt": "Project", "tegning": "Drawing", "nummer": "Drawing no.", "malestokk": "Scale", "dato": "Date", "rev": "Rev.", "tegnet": "Drawn",
            "kontrollert": "Checked", "godkjent": "Approved", "fase": "Phase", "tiltak": "Type of work", "adresse": "Address", "gnrbnr": "Property no.",
            "tiltakshaver": "Client", "ansvarlig": "Responsible company", "firma": "Company", "vedlegg": "Attachment no.", "fag": "Discipline",
-           "status": "Status", "byggnavn": "Building", "eiendomsnr": "Property ID", "tekst": "Free text", "logo": "Logo"},
+           "status": "Status", "byggnavn": "Building", "eiendomsnr": "Property ID", "tekst": "Free text", "logo": "Logo", "signatur": "Signed"},
     "de": {"prosjekt": "Projekt", "tegning": "Zeichnung", "nummer": "Zeichnungsnr.", "malestokk": "Maßstab", "dato": "Datum", "rev": "Rev.", "tegnet": "Gezeichnet",
            "kontrollert": "Geprüft", "godkjent": "Freigegeben", "fase": "Phase", "tiltak": "Art der Maßnahme", "adresse": "Adresse", "gnrbnr": "Flurstück",
            "tiltakshaver": "Bauherr", "ansvarlig": "Verantwortliches Unternehmen", "firma": "Firma", "vedlegg": "Anlage Nr.", "fag": "Gewerk",
-           "status": "Status", "byggnavn": "Gebäude", "eiendomsnr": "Grundstücksnr.", "tekst": "Freitext", "logo": "Logo"},
+           "status": "Status", "byggnavn": "Gebäude", "eiendomsnr": "Grundstücksnr.", "tekst": "Freitext", "logo": "Logo", "signatur": "Unterzeichnet"},
     "pl": {"prosjekt": "Projekt", "tegning": "Rysunek", "nummer": "Nr rysunku", "malestokk": "Skala", "dato": "Data", "rev": "Rew.", "tegnet": "Rysował",
            "kontrollert": "Sprawdził", "godkjent": "Zatwierdził", "fase": "Faza", "tiltak": "Rodzaj robót", "adresse": "Adres", "gnrbnr": "Nr działki",
            "tiltakshaver": "Inwestor", "ansvarlig": "Firma odpowiedzialna", "firma": "Firma", "vedlegg": "Nr załącznika", "fag": "Branża",
-           "status": "Status", "byggnavn": "Budynek", "eiendomsnr": "Nr nieruchomości", "tekst": "Tekst", "logo": "Logo"},
+           "status": "Status", "byggnavn": "Budynek", "eiendomsnr": "Nr nieruchomości", "tekst": "Tekst", "logo": "Logo", "signatur": "Podpisano"},
 }
 
 STANDARD = {
@@ -213,5 +213,5 @@ class Tittelfelt:
         v = {k: felt.get(k, "") for k in FELT}
         v.update({"prosjekt": felt.get("prosjekt") or (self.f.by_type("IfcProject")[0].Name or ""), "tegning": felt.get("tegning") or tegning.get("navn", ""),
                   "malestokk": f"{self.skalatekst(skala)} ({format})", "dato": dato, "rev": rev, "ansvarlig": felt.get("ansvarlig") or felt.get("firma") or "",
-                  "logo": felt.get("logo") or ""})
+                  "logo": felt.get("logo") or "", "signatur": felt.get("signatur") or (self.signaturtekst() if hasattr(self, "signaturtekst") and self.f is not None else "")})
         return v
