@@ -740,6 +740,25 @@ class Stenderverk:
                         brukt_felt.add(nok)
                         deler.append(("Spikerslag", "MEMBER", p_ + b / 2, q_ - b / 2, z - SPIKERSLAG / 2, z + SPIKERSLAG / 2))
 
+        # kubbing for liggende plateskjøter: er veggen høyere enn de lengste platene (gips, OSB …), må den vannrette
+        # skjøten ha virke bak seg – kubbing mellom stenderne i platehøyden
+        try:
+            from kappliste import _platemaal
+            plen = []
+            for mat_, _y0, _y1, _r, _t in self._sjiktliste(w):
+                pm_ = _platemaal(mat_.Name if mat_ else "") if mat_ is not None and _t >= 0.005 else None
+                if pm_ and "vind" not in (mat_.Name or "").lower():
+                    plen.append(max(pm_[1]))
+            if plen:
+                zk = min(plen)
+                if zk + 0.05 < H - ntopp * b - 0.1:
+                    staende = sorted((x0_ + x1_) / 2 for n_, pd_, x0_, x1_, z0_, z1_ in deler if pd_ == "STUD" and z0_ < zk < z1_)
+                    for p_, q_ in zip(staende, staende[1:]):
+                        if q_ - p_ - b > 0.05 and not i_aapning((p_ + q_) / 2) and zk < zt((p_ + q_) / 2) - 0.05:
+                            deler.append(("Kubbing", "MEMBER", p_ + b / 2, q_ - b / 2, zk - b / 2, zk + b / 2))
+        except Exception:
+            pass
+
         # sviller, spikerslag og andre liggende deler deles ved elementskjøtene
         if skjot:
             ny = []

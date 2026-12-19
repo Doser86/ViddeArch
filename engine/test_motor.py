@@ -1019,3 +1019,10 @@ assert len(_x1) == _n0 + 1 and any(abs(a - b - 0.048) < 0.002 for a, b in zip(_x
 M.slett([_vw])
 assert len(_bx()) == _n0
 print("Dobbel bjelke under vegg ok")
+# kubbing bak liggende plateskjøt når veggen er høyere enn de lengste gipsplatene (3,0 m)
+_kh = M.vegg((0, 30), (6, 30), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"], 3.6)[0]["id"]
+_kz = [float(M._mesh(m)[0][:, 2].mean()) for a in M._stenderverk_for(M.f.by_guid(_kh)) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Kubbing"]
+assert len(_kz) >= 8 and all(abs(z - (M._mesh(M.f.by_guid(_kh))[0][:, 2].min() + 3.0)) < 0.03 for z in _kz), _kz[:3]
+_k3 = M.vegg((0, 40), (6, 40), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"], 3.0)[0]["id"]
+assert not any(m.Name == "Kubbing" for a in M._stenderverk_for(M.f.by_guid(_k3)) for r in a.IsDecomposedBy for m in r.RelatedObjects)
+print("Kubbing ok")
