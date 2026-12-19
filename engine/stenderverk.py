@@ -987,15 +987,32 @@ class Stenderverk:
                 sentrum = O + X * ((x0 + x1) / 2) + Y * lm_ + np.array([0.0, 0.0, z0])
                 el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
                 el.PredefinedType = "MEMBER"
+                item_l = self._boks_item(sentrum, X, Y, x1 - x0, lt, z1 - z0)
+                vk_l = None
+                # stående lekt opp til en skrå overkant: kappes skrått etter overkanten
+                if prof is not None and z1 - z0 > x1 - x0:
+                    za_, zb_ = topp_x(x0), topp_x(x1)
+                    if abs(z1 - max(za_, zb_)) < 0.08 and abs(za_ - zb_) > 0.002 and min(za_, zb_) > z0 + 0.05:
+                        P_ = self.tilp
+                        N_ = np.cross(X, np.array([0.0, 0.0, 1.0]))
+                        N_ = N_ / np.linalg.norm(N_)
+                        pts = [(x0, z0), (x1, z0), (x1, zb_), (x0, za_)]
+                        pos_ = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([P_(float(c)) for c in (O + Y * lm_ - N_ * (lt / 2))]),
+                                                               self.f.createIfcDirection([float(c) for c in N_]), self.f.createIfcDirection([float(c) for c in X]))
+                        pl_ = self.f.createIfcPolyline([self.f.createIfcCartesianPoint([P_(float(px)), P_(float(pz))]) for px, pz in pts + [pts[0]]])
+                        item_l = self.f.createIfcExtrudedAreaSolid(self.f.createIfcArbitraryClosedProfileDef("AREA", None, pl_), pos_,
+                                                                   self.f.createIfcDirection([0.0, 0.0, 1.0]), P_(lt))
+                        z1 = max(za_, zb_)
+                        vk_l = round(math.degrees(math.atan(abs(zb_ - za_) / max(x1 - x0, 1e-6))) * 2) / 2
                 API("geometry.assign_representation", self.f, product=el,
-                    representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(sentrum, X, Y, x1 - x0, lt, z1 - z0)]))
+                    representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [item_l]))
                 API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
                 self._sett_materiale(el, "Lekter, impregnert" if navn == "Lekt utvendig" else virke, "wood", (0.72, 0.66, 0.48))
                 lengde_ = max(x1 - x0, z1 - z0)
                 self._qto_lengde(el, round(lengde_, 4))
                 ldim = f"{round(lt * 1000)}×48"
                 self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {ldim}"})
-                self._pset(el, "ViddeArch_Kapp", {"Dimensjon": ldim})
+                self._pset(el, "ViddeArch_Kapp", {"Dimensjon": ldim, **({"Vinkel": vk_l} if vk_l and vk_l > 1 else {})})
                 barn.append(el)
                 lm += lengde_
             for xa, za, xb, zb, k in skraa_svill:
