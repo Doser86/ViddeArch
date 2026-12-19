@@ -963,6 +963,7 @@ _pr = M.takstoler(_pt)[0]
 assert _pr["takstoler"] >= 5, _pr
 _pn = _C(m.Name for a in M._takstoler_for(_pt) for r in a.IsDecomposedBy for m in r.RelatedObjects)
 assert _pn["Overgurt"] == _pn["Undergurt"] == _pn["Stender"] == _pr["takstoler"] and _pn["Diagonal"] >= _pr["takstoler"], _pn
+assert _pn["Gavlstige"] == 2 and _pn["Gavlstigetrinn"] == _pr["gavlstigetrinn"] >= 10, (_pn, _pr)
 _tz = M._mesh(M.f.by_guid(_pt))[0][:, 2].max()
 assert max(M._mesh(m)[0][:, 2].max() for a in M._takstoler_for(_pt) for r in a.IsDecomposedBy for m in r.RelatedObjects) <= _tz + 1e-6
 print("Pulttakstoler ok")

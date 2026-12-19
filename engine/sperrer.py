@@ -817,6 +817,23 @@ class Takstoler:
             for a_, b_ in zip(noder[1:], noder[:-1]):
                 if zg(b_) - GURT / 2 - (zb + GURT / 2) > 0.15:
                     stav("Diagonal", a_, zb + GURT / 2, b_, zg(b_) - GURT / 2, DIAG, t)
+        # gavlstiger i sidene av pulttaket (som i saltak): ytterbord langs takkanten og trinn c/c 600 inn til ytterste takstol
+        ntrinn = 0
+        if ut_ >= 0.15:
+            ds = (GURT / 2) * abs((zg(s0 + 0.01) - zg(s0)) / 0.01)
+            zz = nn / np.linalg.norm(nn)
+            for t_ut, t_inn in ((t0 + 0.024, pos[0]), (t1 - 0.024, pos[-1])):
+                stav("Gavlstige", s0 + ds, zg(s0 + ds), s1 - ds, zg(s1 - ds), GURT, t_ut)
+                ta, tb = sorted((t_ut, t_inn))
+                L = (tb - ta) - 0.048
+                if L < 0.08:
+                    continue
+                sx = s0 + ds + 0.3
+                while sx < s1 - ds - 0.2:
+                    P = sx * s_ + ((ta + tb) / 2) * u + np.array([0.0, 0.0, zg(sx)])
+                    deler.append(("Gavlstigetrinn", P + zz * (GURT / 2 - 0.098), u, np.cross(zz, u), L, 0.048, 0.098, L))
+                    ntrinn += 1
+                    sx += 0.6
         beh = self._beholder(tak)
         asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Takstoler")
         asm.PredefinedType = "TRUSS"
@@ -826,7 +843,7 @@ class Takstoler:
         barn, lm = [], 0.0
         for navn, c, x, y, lx, ly, lz, lengde in deler:
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
-            el.PredefinedType = "CHORD" if "gurt" in navn else ("POST" if navn in ("Stender", "Vertikal") else "BRACE")
+            el.PredefinedType = "CHORD" if "gurt" in navn else ("POST" if navn in ("Stender", "Vertikal") else ("MEMBER" if navn.startswith("Gavlstige") else "BRACE"))
             API("geometry.assign_representation", self.f, product=el,
                 representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
@@ -838,8 +855,8 @@ class Takstoler:
             barn.append(el)
             lm += lengde
         API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
-        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Lopemeter": round(lm, 2)})
-        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "lopemeter": round(lm, 2)}
+        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Gavlstigetrinn": ntrinn, "Lopemeter": round(lm, 2)})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "gavlstigetrinn": ntrinn, "lopemeter": round(lm, 2)}
 
     def takstoler(self, tak_id, cc=None):
         """W-takstoler i stedet for sperrer (sperrene i taket fjernes)."""

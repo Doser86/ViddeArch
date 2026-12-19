@@ -393,3 +393,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.211.0: 3D-visning av trevirket: rette stendere, sviller, lekter og sperrer regnes som bokser direkte i stedet for gjennom geometrikjernen (100 vegger: 3,4 s → 1,3 s ved åpning). Testet mot kjernen: like hjørner for alle 271 deler i et hus med tak.
 - 0.212.0: Bjelkelag får kubbing midt i spennet (tommelfingerregel: spenn over 4 m én rad, over 6,5 m to rader), forskjøvet annenhver for spikring, aldri i hull. Antall vises i bjelkelagspanelet og kommer med i kapplista.
 - 0.213.0: Takstoler på saltak får gavlstiger: ytterbord langs takkanten og trinn 48×98 c/c 600 inn til ytterste takstol, så takutstikket forbi gavlene er båret. Antall trinn vises i takpanelet.
+- 0.213.1: Gavlstiger også på takstoler i pulttak (begge sider).
