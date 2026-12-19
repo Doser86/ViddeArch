@@ -409,6 +409,7 @@ export default function App() {
   const [hjv, settHjv] = useState<null | { ids: string[]; b1: string; b2: string; h: string; br: string; plass: string }>(null);
   const [soknadDialog, settSoknadDialog] = useState(false);
   const [eksportDialog, settEksportDialog] = useState(false);
+  const [konvDlg, settKonvDlg] = useState<{ sti: string; analyse: any; rapport?: any; opptatt?: boolean } | null>(null);
   const [etasjeDialog2, settEtasjeDialog2] = useState(false);
   const [nyttDialog, settNyttDialog] = useState(false);
   const [automaalDialog, settAutomaalDialog] = useState(false);
@@ -1255,6 +1256,9 @@ export default function App() {
     { navn: t("Fil"), punkter: [
       { navn: t("Nytt prosjekt"), tast: "Ctrl+N", gjor: () => kommando("ny") },
       { navn: t("Åpne …"), tast: "Ctrl+O", gjor: () => kommando("aapne") },
+      { navn: t("Åpne IFC fra annet program og konverter …"), gjor: async () => {
+        const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "IFC", extensions: ["ifc"] }]); if (!sti) return;
+        try { settMelding(t("Leser fila …")); const a = await motor("ifcAnalyse", { sti }); settMelding(""); settKonvDlg({ sti, analyse: a }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } } },
       { skille: true, navn: "" },
       { navn: t("Lagre"), tast: "Ctrl+S", gjor: () => kommando("lagre") },
       { navn: t("Lagre som …"), tast: "Ctrl+Shift+S", gjor: () => kommando("lagreSom") },
@@ -2102,6 +2106,34 @@ export default function App() {
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
       {kappDialog && <Kapplistedialog motor={motor} lukk={() => settKappDialog(false)} melding={settMelding} />}
       {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
+      {konvDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 560 }}>
+        <h3>{t("Konverter IFC fra annet program")}</h3>
+        {!konvDlg.rapport ? <>
+          <p className="va-tom">{konvDlg.sti.split(/[\\/]/).pop()} · {konvDlg.analyse.schema}{konvDlg.analyse.program ? ` · ${konvDlg.analyse.program}` : ""}</p>
+          <table className="va-tabell"><tbody>
+            {Object.entries(konvDlg.analyse.klasser || {}).map(([k, n]: any) => <tr key={k}><td>{klasseNavn(k)}</td><td>{n}</td></tr>)}
+          </tbody></table>
+          <h4>{t("Dette rettes")}</h4>
+          <ul style={{ margin: "4px 0 8px", paddingLeft: 18, lineHeight: 1.5 }}>
+            <li>{t("Vegger, dekker, dører og vinduer bygges på nytt som redigerbare ViddeArch-elementer med sjikt og typer – stenderverk, mengder og kappliste virker")}</li>
+            {konvDlg.analyse.schema !== "IFC4" && <li>{t("Skjemaet gjøres om fra {0} til IFC4", konvDlg.analyse.schema)}</li>}
+            {!!konvDlg.analyse.dobleGuid && <li>{t("{0} doble GUID-er får nye, unike GUID-er", konvDlg.analyse.dobleGuid)}</li>}
+            {!!konvDlg.analyse.utenEtasje && <li>{t("{0} deler uten etasje plasseres i riktig etasje etter høyden", konvDlg.analyse.utenEtasje)}</li>}
+            {!!konvDlg.analyse.veggerUtenParametre && <li>{t("{0} vegger som bare er trekanter (uten parametre) får lengde, høyde og tykkelse", konvDlg.analyse.veggerUtenParametre)}</li>}
+            <li>{t("Resten (tak, trapper, møbler, utstyr …) kopieres med form, navn og egenskaper")}</li>
+          </ul>
+          <p className="va-tom">{t("Kildefila endres ikke. Resultatet er et nytt prosjekt som du lagrer selv.")}</p>
+          <div className="va-dialog-knapper"><button onClick={() => settKonvDlg(null)}>{t("Avbryt")}</button>
+            <button className="hoved" disabled={konvDlg.opptatt} onClick={async () => {
+              settKonvDlg({ ...konvDlg, opptatt: true }); settMelding(t("Konverterer …"));
+              try { const r = await motor("konverterIfc", { sti: konvDlg.sti }); brukStatus(r.status); settEtasjeId(r.status?.etasjer?.[0]?.id ?? null); await lastHele(); settMelding(""); settKonvDlg({ ...konvDlg, opptatt: false, rapport: r }); }
+              catch (e) { settMelding(""); settFeil(String((e as Error).message)); settKonvDlg(null); } }}>{konvDlg.opptatt ? t("Konverterer …") : t("Konverter")}</button></div>
+        </> : <>
+          <p>{t("{0} vegger, {1} dekker, {2} dører og {3} vinduer er bygget på nytt, {4} deler er kopiert med formen, og {5} typer er laget.", konvDlg.rapport.vegger, konvDlg.rapport.dekker, konvDlg.rapport.dorer, konvDlg.rapport.vinduer, konvDlg.rapport.kopiert, konvDlg.rapport.typer)}</p>
+          {!!(konvDlg.rapport.advarsler || []).length && <><h4>{t("Kontroller")}</h4><ul style={{ margin: "4px 0 8px", paddingLeft: 18, lineHeight: 1.5 }}>{konvDlg.rapport.advarsler.map((a: string, i: number) => <li key={i}>{a}</li>)}</ul></>}
+          <div className="va-dialog-knapper"><button className="hoved" onClick={() => settKonvDlg(null)}>{t("Ferdig")}</button></div>
+        </>}
+      </div></div>}
       {mvoDialog && <Modellvisningsdialog motor={motor} kjor={kjor} lukk={() => settMvoDialog(false)} bruk={(sk) => (tf.current as any)?.settModellvisning?.(sk)} />}
       {automaalDialog && etasjeId && <Automaaldialog kjor={kjor} etasje={etasjeId} angre={async (n) => { for (let i = 0; i < n; i++) await kjor("angre"); const r = await motor("annotasjoner", { etasje: etasjeId }); if (r?.annotasjoner) tf.current?.settAnnotasjoner(r.annotasjoner); }} lukk={() => settAutomaalDialog(false)} innvendig={() => { settModus("plan"); settVerktoy("innmaal" as any); }} />}
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}

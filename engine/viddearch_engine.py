@@ -123,6 +123,7 @@ from kappliste import Kappliste  # noqa: E402
 from bjelkelag import Bjelkelag  # noqa: E402
 from elementtegning import Elementtegning, Rammeplan, Montasjeplan  # noqa: E402
 from opplettsverk import Opplettsverk  # noqa: E402
+from konverter import Konvertering  # noqa: E402
 from mellom_bjelker import MellomBjelker  # noqa: E402
 from gulv import GulvPaaDekke  # noqa: E402
 from hjelpelinjer import Hjelpelinjer  # noqa: E402
@@ -142,7 +143,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.221.0"
+VERSJON = "0.222.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -165,7 +166,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan, Montasjeplan, Opplettsverk):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan, Montasjeplan, Opplettsverk, Konvertering):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -2146,6 +2147,8 @@ KOMMANDOER = {
     "endreParamtype": lambda a: med_geometri(M.endre_paramtype(a["id"], a.get("navn"), a.get("verdier"), a.get("gruppe"))),
     "dupliserParamtype": lambda a: {**M.dupliser_paramtype(a["id"]), "status": M.status()},
     "slettParamtype": lambda a: {**M.slett_paramtype(a["id"]), "status": M.status()},
+    "ifcAnalyse": lambda a: M.ifc_analyse(a["sti"]),
+    "konverterIfc": lambda a: {**M.konverter_ifc(a["sti"]), "status": M.status()},
     "nyType": lambda a: {**M.ny_type(a.get("klasse"), a.get("navn"), a.get("lag"), a.get("gruppe", "")), "status": M.status()},
     "endreType": lambda a: med_geometri(M.endre_type(a.get("id"), a.get("navn"), a.get("lag"), a.get("gruppe"))),
     "dupliserType": lambda a: {**M.dupliser_type(a.get("id")), "status": M.status()},
@@ -2556,7 +2559,7 @@ def main():
             M._kommando = msg.get("cmd")
             if not fn:
                 raise ValueError(f"Ukjent kommando: {msg.get('cmd')}")
-            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "miniatyr", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek", "slettFraBibliotek"):
+            if M.f is None and msg.get("cmd") not in ("ping", "ny", "aapne", "miniatyr", "bibliotek", "underlag", "excel", "bcfInn", "samKoble", "samStatus", "samFrakoble", "importerVis", "mittBibliotek", "slettFraBibliotek", "ifcAnalyse", "konverterIfc"):
                 raise ValueError("Ingen modell er åpen")
             send({"id": mid, "ok": True, "result": fn(msg.get("args") or {})})
         except RuntimeError as e:

@@ -1237,3 +1237,21 @@ M.lag_med_type(lambda: M.tak([(0, 60), (10, 60), (10, 68), (0, 68)], _e, "valm",
 assert any(r["del"] == "Sperre" and r["vinkel"] == "30/45" for r in M.kappliste()["rader"]), [r["vinkel"] for r in M.kappliste()["rader"] if r["del"] == "Sperre"]
 print("Sidekapp ok")
 
+# IFC fra et annet program (IFC2X3, meter, vegg som trekantnett, dobbel GUID): konverteres til rent IFC4 med
+# redigerbare vegger, dekke, dør og vindu; stenderverk og mengder virker
+import fremmed_testdata as _ft  # noqa: E402
+_fs = _ft.lag(os.path.join(tempfile.mkdtemp(), "fremmed.ifc"), "IFC2X3")
+_an = M.ifc_analyse(_fs)
+assert _an["schema"] == "IFC2X3" and _an["dobleGuid"] == 1 and _an["klasser"].get("IfcWall") == 4, _an
+_kr = M.konverter_ifc(_fs)
+assert M.f.schema == "IFC4" and _kr["vegger"] == 4 and _kr["dekker"] == 1 and _kr["dorer"] == 1 and _kr["vinduer"] == 1, _kr
+_kv = [M.mengde(w)[0] for w in M.f.by_type("IfcWall")]
+assert sorted(round(q["lengde"], 2) for q in _kv) == [7.0, 7.0, 10.0, 10.0] and all(abs(q["hoyde"] - 2.7) < 0.01 for q in _kv), _kv
+assert all(M._stenderverk_for(w) for w in M.f.by_type("IfcWall")), "importerte vegger med bindingsverk får stenderverk"
+assert len({e.GlobalId for e in M.f.by_type("IfcRoot")}) == len(M.f.by_type("IfcRoot")), "unike GUID-er"
+import ifcopenshell.validate as _iv  # noqa: E402
+_lg = _iv.json_logger()
+_iv.validate(M.f, _lg)
+assert not _lg.statements, _lg.statements[:3]
+print("Konvertering av IFC fra annet program ok")
+
