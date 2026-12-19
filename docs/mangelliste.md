@@ -433,3 +433,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.229.0: Språk i tittelfeltet (norsk, engelsk, tysk, polsk) per prosjekt – etikettene som Prosjekt, Tegning og Målestokk følger. Advarslene i rapporten etter IFC-konvertering er oversatt.
 - 0.229.1: Avkrysningsbokser i tabeller (IFC-sjekk m.fl.) har normal størrelse.
 - 0.229.2: klaringsfeltene (sider, over, under) har samme oppsett som de andre radene, Enter lagrer
+- 0.229.3: ikke-bærende buede vegger får losholt over åpningene i stedet for overligger og dobbeltstendere, som rette vegger

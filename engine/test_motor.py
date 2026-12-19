@@ -1176,6 +1176,11 @@ M.aapning(_kw[0], 3, 1.2, 1.2, 0.9, "vindu")
 _yn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kw[0])) for r in a.IsDecomposedBy for m in r.RelatedObjects]
 assert "Overligger" in _yn and "Dobbeltstender" in _yn, "yttervegg (bærende) beholder overligger"
 print("Ikke-bærende vegg uten overligger ok")
+_bw = M.buet_vegg((0, 30), (3, 31.5), (6, 30), _e, _ty["Innervegg 98"], None, "midt")[0]["id"]
+M.aapning(_bw, 2.5, 0.9, 2.1, 0, "dor")
+_bn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_bw)) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+assert "Overligger" not in _bn and "Dobbeltstender" not in _bn and "Losholt" in _bn and _bn.count("Karmstender") == 2, _bn
+print("Ikke-bærende buet vegg ok")
 
 # vindu høyt oppe i gavlveggen: overliggeren skal over vinduet (begrenset av toppsvillen der vinduet står, ikke ved takfoten)
 M.aapning(_kw[3], 4.0, 0.8, 0.8, 3.0, "vindu")

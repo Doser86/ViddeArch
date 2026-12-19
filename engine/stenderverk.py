@@ -384,6 +384,14 @@ class Stenderverk:
         lekter_d = ut_
         return lekter_d
 
+    def _baerende(self, w):
+        """Bærende vegg? Ytterveggene og alle som ikke er merket LoadBearing = nei i Pset_WallCommon."""
+        _bp = uel.get_psets(w) or {}
+        _ty = uel.get_type(w)
+        _tp = (uel.get_psets(_ty) or {}) if _ty else {}
+        _wc = {**(_tp.get("Pset_WallCommon") or {}), **(_bp.get("Pset_WallCommon") or {})}
+        return _wc.get("LoadBearing") is not False or bool(_wc.get("IsExternal"))
+
     def _bygg_stenderverk_bue(self, w, cc=None):
         """Stenderverk i en buet vegg: stendere radielt langs buen (c/c målt langs stendersenteret) og bunn- og toppsvill
         som korte rette stykker mellom stenderne (slik buede sviller lages på byggeplass)."""
@@ -452,13 +460,21 @@ class Stenderverk:
         for xm in pos:
             if not i_aapning(xm):
                 staa("Stender", xm, b, ztopp)
+        baerende = self._baerende(w)
         for s0, s1, br, tp, dor in aap:
-            staa("Karmstender", s0 - 1.5 * b, b, ztopp)
-            staa("Karmstender", s1 + 1.5 * b, b, ztopp)
-            staa("Dobbeltstender", s0 - b / 2, b, tp)
-            staa("Dobbeltstender", s1 + b / 2, b, tp)
-            ok = min(tp + overligger_hoyde(s1 - s0), ztopp)
-            ligg("Overligger", s0 - b, s1 + b, tp, ok - tp, "LINTEL")
+            if baerende:
+                staa("Karmstender", s0 - 1.5 * b, b, ztopp)
+                staa("Karmstender", s1 + 1.5 * b, b, ztopp)
+                staa("Dobbeltstender", s0 - b / 2, b, tp)
+                staa("Dobbeltstender", s1 + b / 2, b, tp)
+                ok = min(tp + overligger_hoyde(s1 - s0), ztopp)
+                ligg("Overligger", s0 - b, s1 + b, tp, ok - tp, "LINTEL")
+            else:
+                # ikke-bærende: karmstenderne rett mot råhullet og et liggende losholt over
+                staa("Karmstender", s0 - b / 2, b, ztopp)
+                staa("Karmstender", s1 + b / 2, b, ztopp)
+                ok = min(tp + b, ztopp)
+                ligg("Losholt", s0, s1, tp)
             if not dor and br > 2 * b:
                 ligg("Losholt", s0, s1, br - b)
             for xm in sorted({round(k_ * cc, 4) for k_ in range(0, int(bl / cc) + 2) if s0 + b / 2 < k_ * cc < s1 - b / 2}):
@@ -845,11 +861,7 @@ class Stenderverk:
             if not i_aapning(xm):
                 staa("Stender", xm, b, zt(xm))
         # ikke-bærende innervegger trenger ingen overligger: et liggende losholt over åpningen mellom karmstenderne holder
-        _bp = uel.get_psets(w) or {}
-        _ty = uel.get_type(w)
-        _tp = (uel.get_psets(_ty) or {}) if _ty else {}
-        _wc = {**(_tp.get("Pset_WallCommon") or {}), **(_bp.get("Pset_WallCommon") or {})}
-        baerende = _wc.get("LoadBearing") is not False or bool(_wc.get("IsExternal"))
+        baerende = self._baerende(w)
         for a0, a1, br, tp, dor in aap:
             # karmstendere (hele høyden) og dobbeltstendere (bærer overliggeren)
             if baerende:
