@@ -25,3 +25,7 @@ Tam, gdzie rury i kanały przechodzą przez ściany, a piony przez stropy, progr
 
 ## Kontrola akustyczna między lokalami
 Ściany i stropy mają we właściwościach pole **Klasa akustyczna** (R'w w dB). **Zestawienia → Akustyka** pokazuje wszystkie ściany i stropy oddzielające dwa lokale lub lokal od części wspólnej i sprawdza klasę względem wymagania ustawionego na liście (domyślnie 55 dB). Strop sprawdzany jest względem wszystkich lokali na kondygnacji poniżej. Kontrola jest orientacyjna według własnych reguł – wymagania ustala akustyk.
+
+## Projektowanie uniwersalne
+<!-- verktøy: snusirkel, uusoner, uuauto -->
+W grupie **Projektowanie uniwersalne** rysujesz **Okrąg obrotu** i inne wolne strefy, a **Sprawdź strefy** pokazuje, czy coś przeszkadza. **Umieść okręgi obrotu** znajduje łazienki i WC bez okręgu obrotu, umieszcza Ø1500 tam, gdzie mieści się z dala od ścian i wyposażenia stojącego na podłodze, i zgłasza pomieszczenia, w których się nie mieści. Każda kondygnacja ze strefami, łazienkami lub WC otrzymuje **Plan dostępności** w mapie projektu: wolne strefy na zielono, strefy z przeszkodami na czerwono, szerokość przejścia przy każdych drzwiach i podsumowanie. Kontrola ma charakter pomocniczy i opiera się na własnych regułach.

@@ -2,6 +2,7 @@
 
 # Navn på kommandoer som endrer modellen (vises i historikklisten; oversettes i grensesnittet)
 STEGNAVN = {
+    "plasserSnusirkler": "Plasser snusirkler",
     "vegg": "Vegg", "buetVegg": "Buet vegg", "glassfasade": "Glassfasade", "soyle": "Søyle", "profilsoyle": "Søyle",
     "bjelke": "Bjelke", "profilbjelke": "Bjelke", "dekke": "Dekke", "tak": "Tak", "takvindu": "Takvindu", "trapp": "Trapp",
     "trappLop": "Trapp", "rekkverk": "Rekkverk", "rampe": "Rampe", "himling": "Himling", "terreng": "Terreng",

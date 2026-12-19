@@ -25,3 +25,7 @@ Where pipes and ducts pass through walls, and risers through slabs, the program 
 
 ## Acoustic check between units
 Walls and slabs have the **Acoustic rating** field (R'w in dB) in the properties. **Schedules → Acoustics** shows all walls and slabs that separate two units, or a unit from common areas, and checks the rating against the requirement you set in the list (default 55 dB). The slab is checked against all units on the storey below. The check is indicative with our own rules – the acoustic consultant decides the requirements.
+
+## Universal design
+<!-- verktøy: snusirkel, uusoner, uuauto -->
+Under **Universal design** you draw a **Turning circle** and other clear zones, and **Check zones** shows whether anything is in the way. **Place turning circles** finds bathrooms and WCs without a turning circle and adds a Ø1500 where it fits clear of walls and floor-standing fittings, and reports rooms where it does not fit. Each storey with zones, bathrooms or WCs gets an **Accessibility plan** in the Project Map: clear zones in green, zones with obstacles in red, the clear width written at each door and a summary. The check is guidance based on our own rules.

@@ -1787,6 +1787,22 @@ _as = _A2.tegn({"id": "areal-" + _a2e, "type": "arealplan", "etasje": _a2e, "ska
 assert abs(_as["BRA-i"] - 30.0) < 0.6 and abs(_as["BRA-e"] - 15.0) < 0.6, _as
 print("Arealplan ok")
 
+# universell utforming: snusirkel plasseres i badet der den får plass, ikke i et smalt WC
+_U = _ML()
+_U.ny()
+_ue = _U.etasjer()[0]["id"]
+_ug = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+_ub = _ug(_U.rom([(0, 0), (2.8, 0), (2.8, 2.8), (0, 2.8)], _ue, "Bad"))
+_uw = _ug(_U.rom([(3, 0), (4.1, 0), (4.1, 2.8), (3, 2.8)], _ue, "WC"))
+_U.endre_sone(_ub, {"kategori": "BAD"})
+_U.endre_sone(_uw, {"kategori": "WC"})
+_ur = _U.plasser_snusirkler()
+assert _ur["plassert"] == 1 and _ur["mangler"] == ["WC"], _ur
+assert [f["navn"] for f in _U.foresla_snusirkler()["forslag"]] == ["WC"]
+_ud = [d for d in _U.tegninger() if d["type"] == "tilgjengelighetsplan"]
+assert _ud and _U.tegn(_ud[0])["telling"]["mangler"] == 1
+print("Universell utforming ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

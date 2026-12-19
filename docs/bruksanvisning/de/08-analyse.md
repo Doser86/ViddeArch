@@ -25,3 +25,7 @@ Wo Rohre und Kanäle durch Wände und Steigleitungen durch Decken führen, schl�
 
 ## Schallprüfung zwischen Nutzungseinheiten
 Wände und Decken haben das Feld **Schallschutzklasse** (R'w in dB) in den Eigenschaften. **Listen → Schall** zeigt alle Wände und Decken, die zwei Einheiten oder eine Einheit von Gemeinschaftsflächen trennen, und prüft die Klasse gegen die Anforderung, die Sie in der Liste einstellen (Standard 55 dB). Die Decke wird gegen alle Einheiten im Geschoss darunter geprüft. Die Prüfung ist orientierend mit eigenen Regeln – der Akustiker legt die Anforderungen fest.
+
+## Barrierefreiheit
+<!-- verktøy: snusirkel, uusoner, uuauto -->
+Unter **Barrierefreiheit** zeichnen Sie einen **Wendekreis** und andere freie Zonen, und **Zonen prüfen** zeigt, ob etwas im Weg steht. **Wendekreise platzieren** findet Bäder und WCs ohne Wendekreis, setzt einen Ø1500 dort, wo er frei von Wänden und am Boden stehender Einrichtung passt, und meldet Räume, in die er nicht passt. Jedes Geschoss mit Zonen, Bädern oder WCs erhält einen **Barrierefreiheitsplan** in der Projektmappe: freie Zonen grün, Zonen mit Hindernissen rot, die lichte Breite an jeder Tür und eine Zusammenfassung. Die Prüfung ist eine Orientierung nach eigenen Regeln.

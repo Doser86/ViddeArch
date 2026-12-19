@@ -25,3 +25,7 @@ Der rør og kanaler går gjennom vegger, og der stigeledninger går gjennom dekk
 
 ## Lydkontroll mellom bruksenheter
 Vegger og dekker har feltet **Lydklasse** (R'w i dB) i egenskapene. **Lister → Lyd** viser alle vegger og dekker som skiller to bruksenheter, eller en enhet fra fellesareal, og sjekker lydklassen mot kravet du setter i lista (standard 55 dB). Dekket sjekkes mot alle enhetene i etasjen under. Kontrollen er veiledende med egne regler – akustikeren bestemmer kravene.
+
+## Universell utforming
+<!-- verktøy: snusirkel, uusoner, uuauto -->
+Under **Universell utforming** tegner du **Snusirkel** og andre frie soner, og **Sjekk sonene** viser om noe står i veien. **Plasser snusirkler** finner bad og WC uten snusirkel og legger en Ø1500 der den får plass fri for vegger og innredning på gulvet, og sier fra om rom der den ikke får plass. Hver etasje med soner, bad eller WC får en **Tilgjengelighetsplan** i prosjektkartet: frie soner i grønt, soner med hinder i rødt, fri bredde skrevet ved hver dør og en oppsummering. Kontrollen er veiledende med egne regler.

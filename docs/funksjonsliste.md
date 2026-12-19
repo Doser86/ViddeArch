@@ -139,3 +139,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Nøkkelplan på ark | Fotavtrykk med utsnittene markert, av/på per ark | ✓ |
 | Romkort | Planutsnitt og romdata per rom, på ark | ✓ |
 | Arealplan | Rom i farger etter arealtype (NS 3940) med sum per etasje | ✓ |
+| Tilgjengelighetsplan | Snusirkler plasseres i bad/WC, plan med frie soner, hinder og fri dørbredde | ✓ |

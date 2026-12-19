@@ -210,7 +210,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
     { id: "snurektangel", navn: "Snurektangel", ikon: IK.wcplass, base: "sone", param: { soneType: "snurektangel" } },
     { id: "wcplass", navn: "Plass ved WC", ikon: IK.wcplass, base: "sone", param: { soneType: "band900" } },
     { id: "uudor", navn: "Fri bredde i dører", ikon: IK.dorb, handling: "uu:dor-bredde" }, { id: "uuterskel", navn: "Terskelfritt", ikon: IK.terskel, handling: "uu:dor-terskel" },
-    { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }] },
+    { id: "uurampe", navn: "Stigning på ramper", ikon: IK.rampe, handling: "uu:rampe-stigning" }, { id: "uusoner", navn: "Sjekk sonene", ikon: IK.sjekk, handling: "sjekksoner" }, { id: "uuauto", navn: "Plasser snusirkler", ikon: IK.snu, handling: "plassersnu" }] },
   { id: "tekn", navn: "Tekniske fag", poster: ["elektro", "kabel", "kanal", "ror", "stige", "ventil", "aggregat"] },
   { id: "annet", navn: "Annet", poster: ["objekt", { id: "hjelpelinje", navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6", base: "hjelpelinje", tips: "Klikk to punkter. Med avstand blir linjen parallell, forskjøvet til venstre for retningen du klikket." }, "akse", { id: "aksesystem", navn: "Aksesystem", ikon: IK.aksesys, handling: "aksesystem" }, "terrengflate", "terrengpunkt", "vegetasjon", "grense", "nabobygg", "vei"] },
 ];
@@ -233,7 +233,7 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "stige", "ventil", "aggregat", "fall"] }] },
   { id: "int", navn: "Interiør", grupper: [
     { navn: "Innredning", poster: ["kjokken", "garderobe", "bad", "mobler", "sanitaer", "lamper", "gulvdekke"] },
-    { navn: "Universell utforming", poster: ["snusirkel", "snurektangel", "wcplass", "uudor", "uuterskel", "uurampe", "uusoner"] }] },
+    { navn: "Universell utforming", poster: ["snusirkel", "snurektangel", "wcplass", "uudor", "uuterskel", "uurampe", "uusoner", "uuauto"] }] },
   { id: "tomt", navn: "Tomt og landskap", grupper: [
     { navn: "Terreng", poster: ["terreng", "terrengpunkt", "terrengflate"] },
     { navn: "Landskap", poster: ["vegetasjon", "kantstein", "stottemur", "gjerde", "parkering", "utemobler"] },
@@ -572,6 +572,7 @@ export default function App() {
       else if (h === "hjornevindu") { const v = av(/IfcWall/); if (v.length !== 2) { settMelding(t("Velg de to veggene som møtes i hjørnet, og trykk så på {0} igjen.", t(p.navn))); return; } settHjv({ ids: v, b1: "1500", b2: "1500", h: "1400", br: "800", plass: "senter" }); }
       else if (h === "automaal") { if (modus !== "plan") settModus("plan"); settAutomaalDialog(true); }
       else if (h === "aksesystem") settAksDialog(true);
+      else if (h === "plassersnu") { const r = await kjor("plasserSnusirkler", {}); if (r) settMelding((r.plassert ? t("{0} snusirkler er plassert i bad og WC.", r.plassert) : t("Ingen nye snusirkler å plassere.")) + (r.uten ? " " + t("Får ikke plass i: {0}.", (r.mangler || []).join(", ")) : "")); }
       else if (h === "sjekksoner") { const r = await motor("sjekkSoner", {}); const alle = (r?.soner || []) as any[]; const feil = alle.filter((x) => !x.ok);
         settMelding(!alle.length ? t("Det er ingen tilgjengelighetssoner ennå. Tegn en snusirkel eller plass ved WC først.") : feil.length ? t("{0} soner er ikke frie.", feil.length) : t("Alle tilgjengelighetssonene er frie."));
         if (feil.length) tf.current?.settValgt(feil.flatMap((x) => [x.id, ...x.hinder.map((h: any) => h.id)])); }
