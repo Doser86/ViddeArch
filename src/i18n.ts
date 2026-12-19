@@ -2537,6 +2537,7 @@ const O: Record<string, [string, string, string]> = {
   "Prisen må være et positivt tall (kr per løpemeter)": ["The price must be a positive number (NOK per running metre)", "Der Preis muss eine positive Zahl sein (NOK pro laufendem Meter)", "Cena musi być liczbą dodatnią (NOK za metr bieżący)"],
   "Fordelt på bygningsdel": ["By building part", "Nach Bauteil", "Według elementu budynku"],
   "Stykker": ["Pieces", "Stück", "Sztuki"],
+  "Dekker (skjul dem for å se bjelkelaget)": ["Slabs (hide them to see the joists)", "Decken (ausblenden, um die Balkenlage zu sehen)", "Stropy (ukryj je, aby zobaczyć belki)"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],
