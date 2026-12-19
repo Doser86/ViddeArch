@@ -154,7 +154,8 @@ class Opplettsverk:
                 pos = [u0 + B * 1.5] + [u0 + k * CC for k in range(1, int((u1 - u0) / CC) + 1) if u0 + 2 * B < u0 + k * CC < u1 - 2 * B] + [u1 - B * 1.5]
                 if vindu:
                     w0, w1, h0, h1 = vindu
-                    pos = [p for p in pos if not (w0 - 2 * B < p < w1 + 2 * B)] + [w0 - B / 2, w1 + B / 2]
+                    # stenderne for nær karmen utgår; de inne i vindusbredden blir kortstendere over overliggeren og under losholtet
+                    pos = [p for p in pos if abs(p - w0) > 2 * B and abs(p - w1) > 2 * B] + [w0 - B / 2, w1 + B / 2]
                 for p in sorted(pos):
                     s = _snitt(hull, p, du)
                     if s is None:
@@ -164,6 +165,8 @@ class Opplettsverk:
                     navn = "Stender"
                     if vindu and w0 - B < p < w1 + B and not (abs(p - (w0 - B / 2)) < 1e-6 or abs(p - (w1 + B / 2)) < 1e-6):
                         biter = [(va, h0 - B), (h1 + 0.148, vb)]
+                        # under losholtet bare når det er plass (brystning), over overliggeren bare under gavlen
+                        biter = [(z0_, z1_) for z0_, z1_ in biter if z1_ - z0_ > 0.05]
                         navn = "Kortstender"
                     elif vindu and (abs(p - (w0 - B / 2)) < 1e-6 or abs(p - (w1 + B / 2)) < 1e-6):
                         navn = "Karmstender"

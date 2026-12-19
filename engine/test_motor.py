@@ -911,7 +911,7 @@ _og = M.takopplett((2305, 1.0), _ot, fronthoyde=1.4)[0]["id"]
 _od = M.opplettsverk_data(_og)
 assert _od and _od["deler"] >= 15, _od
 _on = _C(m.Name for a in M._opplettsverk_for(_og) for r in a.IsDecomposedBy for m in r.RelatedObjects)
-assert _on["Sperre"] >= 4 and _on["Karmstender"] == 2 and _on["Overligger"] == 1, _on
+assert _on["Sperre"] >= 4 and _on["Karmstender"] == 2 and _on["Overligger"] == 1 and _on["Kortstender"] >= 1, _on
 assert any(k == "Takopplett" for k, *_x in M._kappdeler())
 # sperrene står parvis (samme rytme fra fronten på begge takflatene), og trevirket går klar av vinduet
 _sy = sorted(round(float(M._mesh(m)[0][:, 1].mean()), 2) for a in M._opplettsverk_for(_og) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Sperre")
