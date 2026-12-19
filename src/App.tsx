@@ -2715,7 +2715,7 @@ function Himlingsvalg({ motor, verdi, sett }: { motor: (c: string, a?: unknown) 
   const grupper = Array.from(new Set(sys.map((x) => x.gruppe)));
   return <>
     <label>{t("System")}<select value={verdi} onChange={(e) => sett(e.target.value)}>
-      {grupper.map((g) => <optgroup key={g} label={t(g)}>{sys.filter((x) => x.gruppe === g).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</optgroup>)}</select></label>
+      {grupper.map((g) => <optgroup key={g} label={t(g)}>{sys.filter((x) => x.gruppe === g).map((x) => <option key={x.navn} value={x.navn}>{t(x.navn)}</option>)}</optgroup>)}</select></label>
     {v && <span className="va-oppbygging" title={v.lag.map((l: any) => `${Math.round(l.tykkelse * 1000 * 10) / 10} ${l.materiale}`).join("\n")}>
       {Math.round(v.tykkelse * 1000)} mm · {v.lag.length} {t("sjikt")}</span>}
   </>;

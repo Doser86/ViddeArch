@@ -147,14 +147,14 @@ export function Typevelger({ typer, verdi, sett, onNy, onBehandle }: { typer: Ty
   const valgt = typer.find((x) => x.id === verdi);
   const grupper = useMemo(() => {
     const m = new Map<string, TypeInfo[]>();
-    for (const x of typer.filter((x) => !sok || x.navn.toLowerCase().includes(sok.toLowerCase()))) { const g = x.gruppe || t("Andre"); m.set(g, [...(m.get(g) || []), x]); }
+    for (const x of typer.filter((x) => !sok || `${x.navn} ${t(x.navn)}`.toLowerCase().includes(sok.toLowerCase()))) { const g = x.gruppe || t("Andre"); m.set(g, [...(m.get(g) || []), x]); }
     return [...m.entries()];
   }, [typer, sok]);
   return (
     <div className="va-typevelger" ref={ref}>
-      <button className="va-typeknapp" onClick={apne} title={valgt?.navn}>
+      <button className="va-typeknapp" onClick={apne} title={valgt ? t(valgt.navn) : undefined}>
         {valgt ? <TypeBilde ti={valgt} bredde={44} hoyde={22} /> : <span className="va-typeikon" />}
-        <span className="va-typenavn">{valgt?.navn || t("Uten type")}</span>
+        <span className="va-typenavn">{valgt ? t(valgt.navn) : t("Uten type")}</span>
         {valgt?.tykkelse ? <small>{mm(valgt.tykkelse)}</small> : null}
         <i>▾</i>
       </button>
@@ -168,7 +168,7 @@ export function Typevelger({ typer, verdi, sett, onNy, onBehandle }: { typer: Ty
                 {liste.map((x) => (
                   <button key={x.id} className={x.id === verdi ? "på" : ""} onClick={() => { sett(x.id, x); settApen(false); }}>
                     <TypeBilde ti={x} bredde={90} hoyde={34} />
-                    <span>{x.navn}</span>
+                    <span>{t(x.navn)}</span>
                     <small>{x.tykkelse ? `${mm(x.tykkelse)} mm` : x.bredde ? `${mm(x.bredde)} × ${mm(x.hoyde)}` : ""}</small>
                   </button>
                 ))}

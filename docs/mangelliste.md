@@ -406,3 +406,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.217.1: Bjelkelagspanelet viser rader og biter når bjelkene er skjøtt («25 bjelker (50 biter, skjøtt over vegg)»).
 - 0.218.0: Lange deler skjøtes i handelslengder (høyst 5,7 m): sviller over en stender (bunn- og toppsvill forskjøvet), taklekter over en sløyfe (forskjøvet annenhver rad) og mønebord i like lange biter. Kapplista har ikke lenger «skjøtes» for et vanlig hus på 14 × 8 m.
 - 0.218.1: Navn på ferdige vegg-, dekke- og taktyper, sjiktmaterialer og typegrupper (Skrå tak, Flate tak) er oversatt til engelsk, tysk og polsk i grensesnittet (IFC-navnene er uendret).
+- 0.218.2: Typevelgeren i verktøyfeltet viser oversatte typenavn og finner dem i søk på begge språk.
