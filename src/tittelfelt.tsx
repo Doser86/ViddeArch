@@ -8,9 +8,12 @@ type Celle = { felt: string; spenn?: number; radspenn?: number; storrelse?: numb
 type Rad = { hoyde: number; celler: Celle[] };
 type Mal = { navn: string; bredde?: number; kolonner: number[]; rader: Rad[] };
 
-export function Tittelfeltbygger({ motor, kjor, lukk }: { motor: Motor; kjor: Motor; lukk: () => void }) {
+export function Tittelfeltbygger({ motor, kjor, lukk, velgLogo, harLogo }: { motor: Motor; kjor: Motor; lukk: () => void; velgLogo?: () => Promise<void>; harLogo?: boolean }) {
   const [data, settData] = useState<any>(null);
   const [egne, settEgne] = useState<Mal[]>([]);
+  const [bibl, settBibl] = useState<Mal[]>([]);
+  const [melding, settMelding] = useState("");
+  useEffect(() => { void window.vidde.profil().then((p: any) => settBibl(p.tittelfeltmaler || [])).catch(() => {}); }, []);
   const [aktiv, settAktiv] = useState("");
   const [mal, settMal] = useState<Mal | null>(null);
   const [valgt, settValgt] = useState<[number, number] | null>(null);
@@ -41,9 +44,10 @@ export function Tittelfeltbygger({ motor, kjor, lukk }: { motor: Motor; kjor: Mo
       <div className="va-dialog va-tfb" onClick={(e) => e.stopPropagation()}>
         <h3>{t("Tittelfeltbygger")}</h3>
         <div className="va-tfb-topp">
-          <label>{t("Mal")}<select value={mal.navn} onChange={(e) => { const m = [...egne, ...data.innebygde].find((x: Mal) => x.navn === e.target.value); if (m) { settMal(JSON.parse(JSON.stringify(m))); settValgt(null); } }}>
+          <label>{t("Mal")}<select value={mal.navn} onChange={(e) => { const m = [...egne, ...bibl, ...data.innebygde].find((x: Mal) => x.navn === e.target.value); if (m) { settMal(JSON.parse(JSON.stringify(m))); settValgt(null); } }}>
             <optgroup label={t("Innebygde")}>{data.innebygde.map((x: Mal) => <option key={x.navn} value={x.navn}>{t(x.navn)}</option>)}</optgroup>
-            {egne.length > 0 && <optgroup label={t("Egne")}>{egne.map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</optgroup>}</select></label>
+            {egne.length > 0 && <optgroup label={t("Egne")}>{egne.map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</optgroup>}
+            {bibl.filter((x) => !egne.some((y) => y.navn === x.navn)).length > 0 && <optgroup label={t("Mitt bibliotek")}>{bibl.filter((x) => !egne.some((y) => y.navn === x.navn)).map((x) => <option key={x.navn} value={x.navn}>{x.navn}</option>)}</optgroup>}</select></label>
           <label>{t("Navn")}<input value={mal.navn} onChange={(e) => endre((m) => { m.navn = e.target.value; })} /></label>
           <span className="va-tom">{t("I bruk")}: <b>{t(aktiv)}</b></span>
         </div>
@@ -88,11 +92,16 @@ export function Tittelfeltbygger({ motor, kjor, lukk }: { motor: Motor; kjor: Mo
               {celle.felt !== "logo" && celle.felt !== "tekst" && <label className="va-hake"><input type="checkbox" checked={celle.visEtikett !== false} onChange={(e) => settCelle({ visEtikett: e.target.checked })} />{t("Vis etikett")}</label>}
               <button onClick={() => valgt && (endre((m) => { m.rader[valgt[0]].celler.splice(valgt[1], 1); }), settValgt(null))}>{t("Fjern cellen")}</button>
             </div>}
-            {celle?.felt === "logo" && <p className="va-tom">{t("Logoen velges under Tittelfelt i tegningsvisningen (Logo …).")}</p>}
+            {celle?.felt === "logo" && <div className="va-rad">{velgLogo && <button onClick={() => void velgLogo().then(() => settMal({ ...mal }))}>{harLogo ? t("Bytt logo …") : t("Last opp logo …")}</button>}
+              <span className="va-tom">{t("Logoen lagres i profilen din og brukes i alle prosjektene.")}</span></div>}
           </div>
         </div>
         <div className="va-dialog-knapper">
+          {melding && <span className="va-tom">{melding}</span>}
           <button onClick={lukk}>{t("Lukk")}</button>
+          {egne.some((x) => x.navn === mal.navn) && <button onClick={async () => { const liste = egne.filter((x) => x.navn !== mal.navn); const r = await kjor("settTittelfeltmaler", { egne: liste, aktiv: aktiv === mal.navn ? (data.innebygde[0]?.navn || "") : aktiv }); if (r) { settEgne(liste); settMal(JSON.parse(JSON.stringify(data.innebygde[0]))); if (aktiv === mal.navn) settAktiv(data.innebygde[0]?.navn || ""); } }}>{t("Slett malen")}</button>}
+          <button title={t("Malen blir tilgjengelig i alle prosjektene dine")} onClick={async () => { const ny = { ...mal, navn: innebygd ? `${mal.navn} (${t("egen")})` : mal.navn }; const liste = [...bibl.filter((x) => x.navn !== ny.navn), ny]; await window.vidde.settProfil({ tittelfeltmaler: liste }); settBibl(liste); settMelding(t("Lagret i mitt bibliotek.")); setTimeout(() => settMelding(""), 3000); }}>{t("Lagre i mitt bibliotek")}</button>
+          {bibl.some((x) => x.navn === mal.navn) && <button onClick={async () => { const liste = bibl.filter((x) => x.navn !== mal.navn); await window.vidde.settProfil({ tittelfeltmaler: liste }); settBibl(liste); }}>{t("Fjern fra biblioteket")}</button>}
           <button onClick={() => lagre(false)}>{t("Lagre som egen mal")}</button>
           <button className="hoved" onClick={() => lagre(true)}>{t("Lagre og bruk i prosjektet")}</button>
         </div>

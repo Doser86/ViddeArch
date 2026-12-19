@@ -2544,10 +2544,11 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
         <Revisjoner motor={motor} kjor={kjor} status={status} />
         <h3>{t("Tittelfelt")}</h3>
         <button className="va-lenke" onClick={() => settTfb(true)}>{t("Tittelfeltbygger …")}</button>
-        <button className="va-lenke" onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); lagre({ tittelfelt: f }); } }}>{felt.logo ? t("Bytt logo …") : t("Logo …")}</button>
+        <button className="va-lenke" title={t("Logoen lagres i profilen din og kommer med i tittelfeltet på tegningene i alle prosjektene dine")} onClick={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); lagre({ tittelfelt: f }); } }}>{felt.logo ? t("Bytt logo …") : t("Last opp logo …")}</button>
         {felt.logo && <button className="va-lenke" onClick={() => { const f = { ...felt, logo: "" }; settFelt(f); lagre({ tittelfelt: f }); }}>{t("Fjern logo")}</button>}
         <label className="va-hake va-tf"><input type="checkbox" checked={felt.arealtabell === "1"} onChange={(e) => { const f = { ...felt, arealtabell: e.target.checked ? "1" : "" }; settFelt(f); lagre({ tittelfelt: f }); }} />{t("Arealtabell på arket (BYA, BTA, BRA)")}</label>
-        {tfb && <Tittelfeltbygger motor={motor} kjor={kjor} lukk={() => { settTfb(false); settOppfrisk((x: number) => x + 1); }} />}
+        {tfb && <Tittelfeltbygger motor={motor} kjor={kjor} lukk={() => { settTfb(false); settOppfrisk((x: number) => x + 1); }} harLogo={!!felt.logo}
+          velgLogo={async () => { const d = await (window as any).vidde.velgBilde(); if (d) { const f = { ...felt, logo: d }; settFelt(f); await lagre({ tittelfelt: f }); } }} />}
         {[["prosjekt", "Prosjekt"], ["nummer", "Tegningsnr."], ["revisjon", "Revisjon"], ["vedlegg", "Vedleggsnr."], ["tegnet", "Tegnet av"], ["firma", "Firma"]].map(([k, n]) => (
           <label key={k} className="va-tf"><span>{t(n)}</span><input value={felt[k] || ""} placeholder={k === "prosjekt" ? status?.navn : ""} onChange={(e) => { const f = { ...felt, [k]: e.target.value }; settFelt(f); lagre({ tittelfelt: f }); }} /></label>
         ))}

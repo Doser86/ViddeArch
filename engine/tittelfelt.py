@@ -47,7 +47,34 @@ ARBEID = {
         {"hoyde": 12, "celler": [{"felt": "nummer", "spenn": 3, "storrelse": 4.6, "fet": True}, {"felt": "rev", "storrelse": 4.6, "fet": True}]},
     ],
 }
-INNEBYGDE = [STANDARD, SOKNAD, ARBEID]
+KOMPAKT = {
+    "navn": "Kompakt (A4/A3, én linje med logo)", "bredde": 180, "kolonner": [30, 70, 40, 20, 20],
+    "rader": [
+        {"hoyde": 9, "celler": [{"felt": "logo", "radspenn": 2}, {"felt": "tegning", "fet": True}, {"felt": "nummer", "fet": True}, {"felt": "rev"}, {"felt": "malestokk"}]},
+        {"hoyde": 8, "celler": [{"felt": "prosjekt"}, {"felt": "dato"}, {"felt": "tegnet", "spenn": 2}]},
+    ],
+}
+FIRMA = {
+    "navn": "Firma øverst (logo, firma og ansvarlig)", "bredde": 180, "kolonner": [60, 60, 60],
+    "rader": [
+        {"hoyde": 16, "celler": [{"felt": "logo"}, {"felt": "firma", "spenn": 2, "storrelse": 4.2, "fet": True, "visEtikett": False}]},
+        {"hoyde": 10.5, "celler": [{"felt": "prosjekt", "spenn": 2}, {"felt": "byggnavn"}]},
+        {"hoyde": 10.5, "celler": [{"felt": "adresse", "spenn": 2}, {"felt": "gnrbnr"}]},
+        {"hoyde": 10.5, "celler": [{"felt": "tegning", "spenn": 2, "fet": True}, {"felt": "malestokk"}]},
+        {"hoyde": 10.5, "celler": [{"felt": "tegnet"}, {"felt": "kontrollert"}, {"felt": "dato"}]},
+        {"hoyde": 12, "celler": [{"felt": "nummer", "spenn": 2, "storrelse": 4.6, "fet": True}, {"felt": "rev", "storrelse": 4.6, "fet": True}]},
+    ],
+}
+ENTREPRENOR = {
+    "navn": "Entreprenør (fag, status og godkjenning)", "bredde": 200, "kolonner": [45, 45, 40, 35, 35],
+    "rader": [
+        {"hoyde": 13, "celler": [{"felt": "logo", "radspenn": 2}, {"felt": "prosjekt", "spenn": 2, "storrelse": 3.8, "fet": True}, {"felt": "tiltakshaver", "spenn": 2}]},
+        {"hoyde": 10, "celler": [{"felt": "tegning", "spenn": 2}, {"felt": "fag"}, {"felt": "fase"}]},
+        {"hoyde": 9, "celler": [{"felt": "status"}, {"felt": "tegnet"}, {"felt": "kontrollert"}, {"felt": "godkjent"}, {"felt": "dato"}]},
+        {"hoyde": 12, "celler": [{"felt": "nummer", "spenn": 3, "storrelse": 4.6, "fet": True}, {"felt": "malestokk"}, {"felt": "rev", "storrelse": 4.6, "fet": True}]},
+    ],
+}
+INNEBYGDE = [STANDARD, SOKNAD, ARBEID, KOMPAKT, FIRMA, ENTREPRENOR]
 
 
 class Tittelfelt:
