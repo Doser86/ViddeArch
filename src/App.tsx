@@ -473,6 +473,8 @@ export default function App() {
   const valgteIdsA = () => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : []);
   const [malDlg, settMalDlg] = useState(false);
   const [faseDlg, settFaseDlg] = useState(false);
+  const [geoDlg, settGeoDlg] = useState(false);
+  const [geo, settGeo] = useState<any>(null);
   const [faseInfo, settFaseInfo] = useState<any>(null);
   const [fase3d, settFase3d] = useState("");
   const brukVisningRef = useRef<(v: any) => Promise<void>>(async () => {});
@@ -496,6 +498,7 @@ export default function App() {
   const [eksportDialog, settEksportDialog] = useState(false);
   const [larkDlg, settLarkDlg] = useState<string | null>(null);
   const [sjekkDlg, settSjekkDlg] = useState<{ auto: any[]; manuelt: any[]; valg: string[]; rettet?: Record<string, any>; opptatt?: boolean } | null>(null);
+  useEffect(() => { if (status) void motor("georeferanse").then(settGeo).catch(() => {}); }, [status?.kanAngre, status?.sti]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (status) void motor("faser").then(settFaseInfo).catch(() => {}); }, [status?.antall, status?.kanAngre, status?.sti]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const h = () => { void lastHele(); }; window.addEventListener("va-last-hele", h); return () => window.removeEventListener("va-last-hele", h); }); // eslint-disable-line react-hooks/exhaustive-deps
   const aapneSjekk = async () => { try { settMelding(t("Sjekker modellen …")); const r = await motor("ifcSjekk", {}); settMelding(""); settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } };
@@ -1004,6 +1007,7 @@ export default function App() {
     (window as any).__vaFlate = flate;
     (window as any).__vaKjor = (c: string, a?: unknown) => kjorRef.current?.(c, a);
     (window as any).__vaVisningsmaler = () => settMalDlg(true);
+    (window as any).__vaGeo = () => settGeoDlg(true);
     (window as any).__vaModellInfo = () => { const st: any = statusRef.current; return st ? `${st.skjema || "IFC"} · ${st.antall ?? "?"} deler · ${st.etasjer?.length ?? 0} etasjer` : "ingen modell"; };
     window.vidde.onMotor((m) => {
       if (m.event === "meshes") flate.leggTil(m.data.elementer);
@@ -1604,6 +1608,7 @@ export default function App() {
       { navn: t("Faser …"), av: !status, gjor: () => settFaseDlg(true) },
       { skille: true, navn: "" },
       { navn: t("Prosjektinnstillinger"), under: [
+          { navn: t("Koordinatsystem og nullpunkt …"), av: !status, gjor: () => settGeoDlg(true) },
           { navn: t("Enheter"), under: [
             { navn: t("Metrisk (millimeter)"), haket: (status as any)?.enheter !== "imperial", gjor: () => kjor("settEnhetssystem", { system: "metrisk" }) },
             { navn: t("Imperialt (fot og tommer, USA)"), haket: (status as any)?.enheter === "imperial", gjor: () => kjor("settEnhetssystem", { system: "imperial" }) },
@@ -2175,6 +2180,9 @@ export default function App() {
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
         <span className="va-koord" title={t("Markørens posisjon")}><i>X</i><b>{visLengde(koord[0])}</b><i>Y</i><b>{visLengde(koord[1])}</b><i>{(status as any)?.enheter === "imperial" ? "" : "mm"}</i></span>
+        {geo?.satt && (() => { const a = geo.rotasjon * Math.PI / 180, x = koord[0], y = koord[1]; const o = geo.ost + x * Math.cos(a) - y * Math.sin(a), n = geo.nord + x * Math.sin(a) + y * Math.cos(a);
+          const f = (v: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+          return <span className="va-koord" title={t("Markørens posisjon i kartet ({0})", geo.systemer?.[geo.epsg] || geo.epsg)}><i>N</i><b>{f(n)}</b><i>Ø</i><b>{f(o)}</b></span>; })()}
         <span className="va-fast-tall">{t("{0} elementer", status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
@@ -2358,6 +2366,7 @@ export default function App() {
             ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
+      {geoDlg && <GeoDialog lukk={() => settGeoDlg(false)} kjor={kjor} endret={settGeo} />}
       {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}
       {malDlg && <VisningsmalDialog lukk={() => settMalDlg(false)} endret={(v) => settVisninger(v)} />}
       {larkDlg && <Larkdialog fane={larkDlg} lukk={() => settLarkDlg(null)} />}
@@ -4301,6 +4310,29 @@ function Fasefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown
     <label><span>{t("Rives i fase")}</span><select value={d.revet ?? ""} onChange={(x) => void sett({ revet: x.target.value === "" ? null : Number(x.target.value) })}>
       <option value="">{t("Rives ikke")}</option>{d.faser.map((f: string, i: number) => i >= d.opprettet ? <option key={i} value={i}>{f}</option> : null)}</select></label>
   </>;
+}
+
+function GeoDialog({ lukk, kjor, endret }: { lukk: () => void; kjor: (cmd: string, args?: unknown) => Promise<any>; endret: (v: any) => void }) {
+  const [g, settG] = useState<any>(null); const [v, settV] = useState<any>({ epsg: "EPSG:25832", ost: "", nord: "", hoyde: 0, rotasjon: 0 }); const [feil, settFeil] = useState(""); const [konv, settKonv] = useState<number | null>(null);
+  useEffect(() => { void window.vidde.motor("georeferanse", {}).then((r: any) => { if (r?.ok) { settG(r.result); if (r.result.satt) settV({ epsg: r.result.epsg, ost: r.result.ost, nord: r.result.nord, hoyde: r.result.hoyde, rotasjon: r.result.rotasjon }); } }); }, []);
+  if (!g) return null;
+  const foresla = async () => { settFeil(""); const r = await window.vidde.motor("foreslaaGeoreferanse", { epsg: v.epsg }); if (r?.ok) { settV({ epsg: r.result.epsg, ost: r.result.ost, nord: r.result.nord, hoyde: r.result.hoyde, rotasjon: r.result.rotasjon }); settKonv(r.result.konvergens); } else settFeil(t(String(r?.error || ""))); };
+  const lagre = async () => { settFeil(""); const r = await kjor("settGeoreferanse", { epsg: v.epsg, ost: Number(v.ost), nord: Number(v.nord), hoyde: Number(v.hoyde), rotasjon: Number(v.rotasjon) }); if (r) { endret(r); lukk(); } };
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Koordinatsystem og nullpunkt")}</h3>
+    <p className="va-tom">{t("Prosjektets nullpunkt (0, 0, 0) knyttes til et punkt i kartet. Modellen blir liggende nær nullpunktet, og koordinatene lagres i IFC-fila, så modellen havner riktig i kart og hos andre fag.")}</p>
+    <div className="va-tf"><span>{t("System")}</span><select value={v.epsg} onChange={(e) => settV({ ...v, epsg: e.target.value })}>{Object.entries(g.systemer).map(([k, n]) => <option key={k} value={k}>{n as string} ({k})</option>)}</select></div>
+    <div className="va-tf"><span>{t("Nord")}</span><span style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="number" step={0.001} value={v.nord} style={{ width: 170 }} onChange={(e) => settV({ ...v, nord: e.target.value })} /><i>m</i></span></div>
+    <div className="va-tf"><span>{t("Øst")}</span><span style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="number" step={0.001} value={v.ost} style={{ width: 170 }} onChange={(e) => settV({ ...v, ost: e.target.value })} /><i>m</i></span></div>
+    <div className="va-tf"><span>{t("Høyde (NN2000)")}</span><span style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="number" step={0.01} value={v.hoyde} style={{ width: 170 }} onChange={(e) => settV({ ...v, hoyde: e.target.value })} /><i>m</i></span></div>
+    <div className="va-tf"><span>{t("Rotasjon")}</span><span style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="number" step={0.0001} value={v.rotasjon} style={{ width: 170 }} onChange={(e) => settV({ ...v, rotasjon: e.target.value })} /><i>°</i></span></div>
+    <p className="va-tom">{t("Rotasjonen er vinkelen fra kartets øst-akse til prosjektets x-akse, mot klokka.")}</p>
+    {konv != null && <p className="va-tom">{t("Forslaget tar med meridiankonvergensen ({0}°) og nordvinkelen i prosjektinformasjonen.", String(konv).replace(".", ","))}</p>}
+    {feil && <p style={{ color: "#dc2626" }}>{feil}</p>}
+    <div className="va-rad"><button onClick={() => void foresla()}>{t("Foreslå fra breddegrad og lengdegrad")}</button>
+      {g.satt && <button onClick={async () => { const r = await kjor("fjernGeoreferanse", {}); if (r) { endret(r); lukk(); } }}>{t("Fjern")}</button>}</div>
+    <div className="va-rad" style={{ justifyContent: "flex-end" }}><button onClick={lukk}>{t("Avbryt")}</button><button className="hoved" disabled={!v.ost || !v.nord} onClick={() => void lagre()}>{t("Lagre")}</button></div>
+  </div></div>;
 }
 
 function FaseDialog({ lukk, kjor, endret }: { lukk: () => void; kjor: (cmd: string, args?: unknown) => Promise<any>; endret: (v: any) => void }) {

@@ -116,6 +116,11 @@ class Situasjon:
                 prim += self._terrengfall_plan()
             except Exception:
                 pass
+        if hasattr(self, "georef_prim"):
+            try:
+                prim += self.georef_prim()  # nullpunktet med kartkoordinater
+            except Exception:
+                pass
         sit = self.situasjon()
         fot = self.fotavtrykk()
         if fot is not None:

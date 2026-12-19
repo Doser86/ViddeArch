@@ -1544,6 +1544,29 @@ except ValueError:
     pass
 print("Faser ok")
 
+# koordinatsystem: transversal Mercator mot kjente verdier, nullpunkt mot kart begge veier og IfcMapConversion i fila
+import georef as _geo
+_ge, _gn = _geo.til_tm(60, 9, 9)
+assert abs(_ge - 500000) < 1e-6 and abs(_gn - 6651411.19) < 0.05, (_ge, _gn)
+_gb, _gl = _geo.fra_tm(*_geo.til_tm(59.9139, 10.7522, 9), 9)
+assert abs(_gb - 59.9139) < 1e-7 and abs(_gl - 10.7522) < 1e-7
+_ntm = _geo.SYSTEMER["EPSG:5110"]
+assert [round(x, 3) for x in _geo.til_tm(58, 10.5, 10.5, 1.0, 1e5, _geo._n0(_ntm))] == [100000.0, 1000000.0]
+_G2 = _ML()
+_G2.ny()
+_G2.sett_prosjektinfo({"breddegrad": 59.9139, "lengdegrad": 10.7522, "kote0": 12.5, "nordvinkel": 0})
+_gf = _G2.foreslaa_georeferanse()
+assert _gf["epsg"] == "EPSG:25832" and abs(_gf["rotasjon"] - _gf["konvergens"]) < 1e-9 and _gf["konvergens"] > 0
+_G2.sett_georeferanse(_gf["epsg"], _gf["ost"], _gf["nord"], _gf["hoyde"], 30)
+_gk = _G2.til_kart(10, 0, 1)
+_gp = _G2.fra_kart(_gk["ost"], _gk["nord"], _gk["hoyde"])
+assert abs(_gp["x"] - 10) < 1e-3 and abs(_gp["y"]) < 1e-3 and abs(_gp["z"] - 1) < 1e-6
+assert _G2.f.by_type("IfcMapConversion")[0].TargetCRS.VerticalDatum == "NN2000"
+assert any("NN2000" in (p.get("tekst") or "") for p in _G2.georef_prim())
+_G2.fjern_georeferanse()
+assert not _G2.georeferanse()["satt"]
+print("Koordinatsystem ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
