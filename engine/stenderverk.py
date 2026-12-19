@@ -100,6 +100,14 @@ class Stenderverk:
                 return ut
         return []
 
+    def _rammesjikt_alle(self, w):
+        """Alle stendersjikt i veggen (doble stendere i lydvegger o.l.): [(ramme, y0, y1)] fra utsiden."""
+        def lekt(mat):
+            n = ((mat.Name if mat else "") or "").lower()
+            return "installasjon" in n or "lekt" in n
+        return [(r, y0, y1) for mat, y0, y1, r, t in self._sjiktliste(w)
+                if r and r.get("b") and r.get("h") and not r.get("rutenett") and t >= 0.045 and not lekt(mat)]
+
     def _rammesjikt(self, w):
         """(ramme, y0, y1): stendersjiktet (det tykkeste sjiktet med rammeverk) og dets plass på tvers av veggen."""
         best = None
@@ -121,7 +129,8 @@ class Stenderverk:
             luft = "luft" in navn or "lekt" in navn or (mat is not None and (getattr(mat, "Category", "") or "") == "air")
             if i < i_st and t >= 0.019 and luft:
                 ut.append(("ute", y0, y1, t))
-            elif i > i_st and t >= 0.03 and (r or "installasjon" in navn or "lekt" in navn):
+            elif i > i_st and t >= 0.03 and (r or "installasjon" in navn or "lekt" in navn) and (
+                    "installasjon" in navn or "lekt" in navn or not (r and r.get("b") and r.get("h") and not r.get("rutenett") and t >= 0.045)):
                 ut.append(("inne", y0, y1, t))
         # bare det ytterste luftesjiktet og det innerste installasjonssjiktet
         ute = [x for x in ut if x[0] == "ute"][-1:]
@@ -147,7 +156,13 @@ class Stenderverk:
         if not d.get("Aktiv"):
             return None
         a = self._stenderverk_for(w)
-        q = (uel.get_pset(a[0], PSET) or {}) if a else {}
+        q = dict(uel.get_pset(a[0], PSET) or {}) if a else {}
+        if len(a) > 1:  # doble stendere: summen av radene
+            alle_ = [uel.get_pset(x, PSET) or {} for x in a]
+            q["Stendere"] = sum(int(x.get("Stendere") or 0) for x in alle_)
+            q["Lopemeter"] = round(sum(float(x.get("Lopemeter") or 0) for x in alle_), 2)
+            q["Deler"] = sum(int(x.get("Deler") or 0) for x in alle_)
+            q["Dimensjon"] = f"2 × {q.get('Dimensjon')}" if len({x.get('Dimensjon') for x in alle_}) == 1 else " + ".join(str(x.get("Dimensjon")) for x in alle_)
         return {"cc": float(d.get("Cc") or 0.6), "stendere": q.get("Stendere"), "lopemeter": q.get("Lopemeter"),
                 "dimensjon": q.get("Dimensjon"), "deler": q.get("Deler"), "maksElement": self._maks_element(),
                 "skjoter": [float(x) for x in str(q.get("Skjoter") or "").split(";") if x]}
@@ -559,8 +574,17 @@ class Stenderverk:
         """Lager stenderverket på nytt for veggen. Returnerer berørte id-er."""
         if (uel.get_pset(w, "ViddeArch_Bue") or {}).get("Senter"):
             return self._bygg_stenderverk_bue(w, cc)
-        berort = self._fjern_stenderverk(w)
-        rs = self._rammesjikt(w)
+        alle = self._rammesjikt_alle(w)
+        if len(alle) > 1:
+            # doble stendere (lydvegg): én rad i hvert stendersjikt; lektene bare én gang
+            berort = set()
+            for i, rs_ in enumerate(alle):
+                berort |= self._bygg_stenderverk_ett(w, cc, rs_, fjern=(i == 0), lekter=(i == 0))
+            return berort
+        return self._bygg_stenderverk_ett(w, cc, self._rammesjikt(w))
+
+    def _bygg_stenderverk_ett(self, w, cc, rs, fjern=True, lekter=True):
+        berort = self._fjern_stenderverk(w) if fjern else set()
         if rs is None:
             raise ValueError("Veggtypen har ikke noe sjikt med stendere (velg en type med bindingsverk)")
         r, y0, y1 = rs
@@ -731,7 +755,7 @@ class Stenderverk:
 
         # lekter: utvendig i luftespalten (stående over stenderne for liggende kledning, liggende for stående kledning)
         # og liggende installasjonslekter innvendig; avbrutt i åpninger, med lekter rundt åpningene
-        lekter_d = self._lekter_flat(w, pos, aap, zt, ntopp, b, H, xa0, xb0)
+        lekter_d = self._lekter_flat(w, pos, aap, zt, ntopp, b, H, xa0, xb0) if lekter else []
 
         def fn_bygg():
             beh = self._beholder(w)

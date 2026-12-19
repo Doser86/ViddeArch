@@ -996,3 +996,13 @@ assert abs(M.stenderverk_data(M.f.by_guid(_mw2))["cc"] - 0.3) < 1e-9, "egen c/c 
 _mr["cc"] = 0.6
 M.sett_materialegenskaper(_mn, {"ramme": _mr})
 print("Material-c/c ok")
+# lydvegg med doble stendere: én rad i hvert stendersjikt, ingen «installasjonslekter» i det indre stendersjiktet
+_lv = M.vegg((2700, 0), (2704, 0), M.status()["etasjer"][0]["id"], _sty["Lydvegg, doble stendere 2 × 70"])[0]["id"]
+_la = M._stenderverk_for(M.f.by_guid(_lv))
+assert len(_la) == 2, len(_la)
+_ly = sorted({round(float(M._mesh(m)[0][:, 1].mean()), 3) for x in _la for r in x.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Stender"})
+assert len(_ly) == 2, _ly
+assert not any(m.Name == "Installasjonslekt" for x in _la for r in x.IsDecomposedBy for m in r.RelatedObjects)
+_ld2 = M.stenderverk_data(M.f.by_guid(_lv))
+assert _ld2["dimensjon"].startswith("2 × ") and _ld2["stendere"] >= 14, _ld2
+print("Doble stendere ok")
