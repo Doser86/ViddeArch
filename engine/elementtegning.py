@@ -47,6 +47,21 @@ class Elementtegning:
                            "vekt": round(vekt * (c - a) / L) if L else vekt})
         return ut
 
+    def elementtegninger_vegg(self, vegg_id):
+        """Elementtegningene for én vegg: én side, eller én per element når veggen er delt."""
+        w = self.f.by_guid(vegg_id)
+        n = self.elementnummer().get(vegg_id)
+        ant = len((self.stenderverk_data(w) or {}).get("skjoter") or []) + 1
+        if ant == 1:
+            r = self.elementtegning(vegg_id, n)
+            return {"sider": [{"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": n}]}
+        ut = []
+        for i in range(ant):
+            nr = f"{n}-{i + 1}" if n else f"{i + 1}"
+            r = self.elementtegning(vegg_id, nr, i)
+            ut.append({"svg": r["svg"], "w": r["w"], "h": r["h"], "nr": nr})
+        return {"sider": ut}
+
     def elementtegninger(self):
         """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""
         nr = self.elementnummer()

@@ -3761,7 +3761,7 @@ function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stende
       <label className="va-tf" title={t("Gjelder alle vegger i prosjektet. Elementene skjøtes aldri i en åpning.")}><span>{t("Største elementlengde")}</span><select value={String(d.maksElement || 0)} onChange={(x) => kjor("settRammeverk", { maksElement: Number(x.target.value) })}>
         {[0, 2.4, 3.6, 4.8, 6, 7.2, 8.4, 9.6, 12].map((v) => <option key={v} value={v}>{v ? `${String(v).replace(".", ",")} m` : t("Veggene deles ikke")}</option>)}</select></label>
       {!!(d.skjoter || []).length && <div className="va-rad"><span>{(d.skjoter || []).length + 1} {t("elementer")}</span></div>}
-      <div className="va-rad"><button onClick={async () => { const r = await window.vidde.motor("elementtegning", { id }); const x = (r as any)?.result || r; if (x?.svg) { const sti = await window.vidde.lagPdf([{ svg: x.svg, w: x.w, h: x.h }], `${t("Elementtegning")}.pdf`); if (sti) window.dispatchEvent(new CustomEvent("va-melding", { detail: t("Lagret") + ": " + sti })); } }}>{t("Elementtegning (PDF)")}</button>
+      <div className="va-rad"><button onClick={async () => { const r = await window.vidde.motor("elementtegningerVegg", { id }); const x = (r as any)?.result || r; if (x?.sider?.length) { const sti = await window.vidde.lagPdf(x.sider.map((s: any) => ({ svg: s.svg, w: s.w, h: s.h })), `${t("Elementtegning")}.pdf`); if (sti) window.dispatchEvent(new CustomEvent("va-melding", { detail: t("Lagret") + ": " + sti })); } }}>{t("Elementtegning (PDF)")}</button>
       <button onClick={() => kjor("fjernStenderverk", { ids: [id] })}>{t("Fjern stenderverk")}</button></div></>}
   </>;
 }

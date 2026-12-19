@@ -142,7 +142,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.204.0"
+VERSJON = "0.204.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2181,6 +2181,7 @@ KOMMANDOER = {
     "fjernStenderverk": lambda a: med_geometri(M.fjern_stenderverk(a["ids"])),
     "kappliste": lambda a: M.kappliste(),
     "elementtegning": lambda a: M.elementtegning(a["id"]),
+    "elementtegningerVegg": lambda a: M.elementtegninger_vegg(a["id"]),
     "elementtegninger": lambda a: M.elementtegninger(),
     "rammeplan": lambda a: M.rammeplan(a["id"]),
     "kapplisteCsv": lambda a: {"csv": M.kappliste_csv()},

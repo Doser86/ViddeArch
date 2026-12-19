@@ -1072,3 +1072,5 @@ assert [x["nr"] for x in _es] == ["V1-1", "V1-2", "V1-3"], [x["nr"] for x in _es
 assert all(M.elementtegning(_ew2, x["nr"], i)["skjoterUtenStender"] == 0 for i, x in enumerate(_es))
 assert "fra elementkanten" in _es[1]["svg"]
 print("Elementtegning per element ok")
+assert len(M.elementtegninger_vegg(_ew2)["sider"]) == 3
+print("Elementtegninger for én vegg ok")
