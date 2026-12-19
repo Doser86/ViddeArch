@@ -13,7 +13,7 @@ import { Typevelger, TypeBilde, Felt, Valg, Favoritter, VeggForhand, AapningForh
 
 type Etasje = { id: string; navn: string; kote: number; hoyde: number };
 type Type = { id: string; klasse: string; navn: string; tykkelse: number | null };
-type Status = { sti: string | null; navn: string; skjema: string; endret: boolean; kanAngre: boolean; kanGjorOm: boolean; etasjer: Etasje[]; typer: Type[]; antall: number };
+type Status = { sti: string | null; navn: string; skjema: string; endret: boolean; kanAngre: boolean; kanGjorOm: boolean; etasjer: Etasje[]; typer: Type[]; antall: number; antallDeler?: number };
 type Geometri = { elementer: ElementPakke[]; borte: string[] };
 type Egenskaper = {
   id: string; klasse: string; navn: string; type: string | null; etasje: string | null; parametrisk: boolean;
@@ -2168,6 +2168,10 @@ export default function App() {
         {modus === "lister" && <Lister motor={motor} kjor={kjor} status={status} visDel={visDel} />}
         {modus === "render" && <Render tf={() => tf.current} />}
         <main className="va-flate" ref={flateRef} style={["tegning", "lister", "render"].includes(modus) ? { display: "none" } : undefined}>
+          {status && status.antallDeler === 0 && modus === "plan" && !underlag && <div className="va-tomstart">
+            <b>{t("Tomt prosjekt")}</b>
+            <span>{t("Begynn med Vegg i båndet, eller åpne eller importer en modell under Fil. F1 åpner bruksanvisningen.")}</span>
+          </div>}
           {melding && <div className="va-melding" onClick={() => settMelding("")} title={t("Klikk for å lukke")}>{melding}</div>}
           {feil && <Feilboks info={feilInfo.current && feilInfo.current.melding === feil ? feilInfo.current : { melding: feil, art: "bruker" }} lukk={() => settFeil("")} />}
         </main>
@@ -2247,7 +2251,7 @@ export default function App() {
         {geo?.satt && (() => { const a = geo.rotasjon * Math.PI / 180, x = koord[0], y = koord[1]; const o = geo.ost + x * Math.cos(a) - y * Math.sin(a), n = geo.nord + x * Math.sin(a) + y * Math.cos(a);
           const f = (v: number) => v.toLocaleString("nb-NO", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
           return <span className="va-koord" title={t("Markørens posisjon i kartet ({0})", geo.systemer?.[geo.epsg] || geo.epsg)}><i>N</i><b>{f(n)}</b><i>Ø</i><b>{f(o)}</b></span>; })()}
-        <span className="va-fast-tall">{t("{0} elementer", status?.antall ?? 0)}</span>
+        <span className="va-fast-tall">{t("{0} elementer", status?.antallDeler ?? status?.antall ?? 0)}</span>
         <span>{status?.skjema}</span>
         <span className="va-utvikling">{t("Versjon 1 – under testing")}</span>
       </footer>

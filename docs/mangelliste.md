@@ -483,3 +483,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.272.0: Høydekurver på terrenget i situasjonsplanen (ekvidistanse, tellekurver, kotetall); situasjonsplanen finnes også når det bare er terreng; full tekst i statuslinja som verktøytips; bruksanvisningen oppdatert.
 - 0.273.0: Flytt/Kopier/Roter/Speil uten noe valgt: første klikk velger delen; riktige hjelpetekster for Kopier, Roter og Speil (Speil manglet tekst); Mal flate bytter selv til 3D-vinduet; bruksanvisningen oppdatert.
 - 0.274.0: Hjelpetekst i statuslinja for alle verktøy i båndet (Glassfasade, Akse, Hjelpelinje, soner, Kotemål, Linje, Bue, Skravur, Etikett, Nordpil manglet; Parkering viste feil tekst); tomme lister forklarer hva du gjør (Dører og vinduer, Romskjema, Fliser og himling, Elektro, VVS).
+- 0.275.0: Tomt prosjekt viser en starttekst midt i planen; statuslinja teller bare bygningsdeler (ikke etasjer, tomt og bygg).

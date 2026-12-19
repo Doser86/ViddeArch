@@ -168,7 +168,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.274.0"
+VERSJON = "0.275.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1771,7 +1771,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             "sti": self.sti, "navn": (p.Name if p else "") or "", "skjema": self.f.schema, "endret": self.endret,
             "kanAngre": bool(self.angre), "kanGjorOm": bool(self.gjor_om),
             "etasjer": self.etasjer(), "arbeidsark": self.arbeidsark(alle=True), "typer": self.typer(),
-            "antall": len(self.f.by_type("IfcProduct")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
+            "antall": len(self.f.by_type("IfcProduct")), "antallDeler": len(self.f.by_type("IfcElement")), "antallSnitt": len(self.snitt(alle=True)), "antallDetaljer": len(self._snittdetaljer()),
             "enheter": self.enhetssystem(),
             "regelvalg": (uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Regler") or {}).get("Regelsett") or "auto",
         }
