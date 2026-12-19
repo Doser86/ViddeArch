@@ -179,7 +179,8 @@ class Modellkvalitet:
         tot = sum(x["vekt"] for x in punkter) or 1
         prosent = round(100 * sum(x["vekt"] for x in punkter if x["ok"]) / tot)
         return {"steg": steg, "prosent": prosent, "klar": all(x["ok"] for x in punkter), "mottaker": mottaker,
-                "mottakere": [{"id": k, "navn": n} for k, n in MOTTAKERE]}
+                "mottakere": [{"id": k, "navn": n} for k, n in MOTTAKERE],
+                "idsNavn": sorted({n for _, n, _, _ in _ids_spek()}) + ["Krav til IFC-modellen fra sjekklisten for IFC-kvalitet"]}
 
     def ifc_kvalitet_rapport(self, sti, mottaker="alle", tekster=None):
         """Sjekklisten som HTML-rapport (kan skrives ut eller lagres som PDF). tekster: oversatte tekster fra skjermbildet."""
@@ -227,3 +228,63 @@ class Modellkvalitet:
                         n_baer += 1
             return {"utvendig": n_ute, "baerende": n_baer}, set()
         return self.kjor(fn)[0]
+
+
+# IDS-krav som svarer til punktene i sjekklisten: (punkt, navn, klasser, krav)
+def _ids_spek():
+    from ifctester import ids
+    baer = lambda k: ids.Property(propertySet=f"Pset_{k}Common", baseName="LoadBearing", dataType="IFCBOOLEAN")
+    deler = ["IFCWALL", "IFCSLAB", "IFCROOF", "IFCCOLUMN", "IFCBEAM", "IFCDOOR", "IFCWINDOW", "IFCSTAIR", "IFCCOVERING", "IFCCURTAINWALL", "IFCFOOTING"]
+    return [
+        ("prosjektnavn", "Prosjektet har et navn", ["IFCPROJECT"], [lambda: ids.Attribute(name="Name")]),
+        ("byggnavn", "Bygget har et navn", ["IFCBUILDING"], [lambda: ids.Attribute(name="Name")]),
+        ("etasjenavn", "Etasjene har navn og høyde", ["IFCBUILDINGSTOREY"], [lambda: ids.Attribute(name="Name"), lambda: ids.Attribute(name="Elevation")]),
+        ("materialer", "Bygningsdelene har materiale", ["IFCWALL", "IFCSLAB", "IFCROOF", "IFCCOLUMN", "IFCBEAM"], [lambda: ids.Material()]),
+        ("ns3451", "Bygningsdelene har NS 3451", deler, [lambda: ids.Classification(system="NS 3451")]),
+        ("isexternal", "Veggene er merket som utvendig eller innvendig", ["IFCWALL"], [lambda: ids.Property(propertySet="Pset_WallCommon", baseName="IsExternal", dataType="IFCBOOLEAN")]),
+        ("loadbearing", "Vegger er merket bærende eller ikke", ["IFCWALL"], [lambda: baer("Wall")]),
+        ("loadbearing", "Dekker er merket bærende eller ikke", ["IFCSLAB"], [lambda: baer("Slab")]),
+        ("loadbearing", "Søyler er merket bærende", ["IFCCOLUMN"], [lambda: baer("Column")]),
+        ("loadbearing", "Bjelker er merket bærende", ["IFCBEAM"], [lambda: baer("Beam")]),
+        ("aapningsmaal", "Dører og vinduer har bredde og høyde", ["IFCDOOR", "IFCWINDOW"], [lambda: ids.Attribute(name="OverallWidth"), lambda: ids.Attribute(name="OverallHeight")]),
+        ("romnummer", "Rommene har nummer", ["IFCSPACE"], [lambda: ids.Attribute(name="Name")]),
+        ("romnavn", "Rommene har navn", ["IFCSPACE"], [lambda: ids.Attribute(name="LongName")]),
+        ("produkt", "Dører, vinduer og sanitærutstyr har produsent", ["IFCDOOR", "IFCWINDOW", "IFCSANITARYTERMINAL"], [lambda: ids.Property(propertySet="ViddeArch_Produkt", baseName="Produsent")]),
+    ]
+
+
+class ModellkvalitetIds:
+    def ifc_kvalitet_ids(self, sti, mottaker="alle", tekster=None):
+        """Skriver IDS-krav for mottakeren (de punktene i sjekklisten som kan uttrykkes som IDS), så mottakeren kan kontrollere modellen selv."""
+        from ifctester import ids
+        import datetime
+        tx = tekster or {}
+        o = lambda s: tx.get(s, s)
+        mottaker = mottaker if mottaker in ALLE else "alle"
+        prosj = self.f.by_type("IfcProject")[0].Name or "Prosjekt"
+        mnavn = dict(MOTTAKERE)[mottaker]
+        spek = ids.Ids(title=f"{prosj} – {o(mnavn)}", author="kontakt@example.com", date=datetime.date.today().isoformat(),
+                       purpose=o("Krav til IFC-modellen fra sjekklisten for IFC-kvalitet"), version="1")
+        n = 0
+        for pid, navn, klasser, krav in _ids_spek():
+            if mottaker not in FAG.get(pid, ALLE):
+                continue
+            for k in klasser:
+                s = ids.Specification(name=f"{o(navn)} ({k[3:].capitalize()})", ifcVersion=["IFC4"], minOccurs=0, identifier=f"{pid}-{k.lower()}")
+                s.applicability.append(ids.Entity(name=k))
+                for kr in krav:
+                    s.requirements.append(kr())
+                spek.specifications.append(s)
+                n += 1
+        spek.to_xml(sti)
+        return {"sti": sti, "krav": n}
+
+    def eksporter_for_mottaker(self, sti, mottaker="alle", tekster=None):
+        """IFC-fil, IDS-krav og kvalitetsrapport for mottakeren, lagret side om side."""
+        import os
+        base = sti[:-4] if sti.lower().endswith(".ifc") else sti
+        ifc = base + ".ifc"
+        self.eksporter_ifc(ifc, "IFC4")
+        r = self.ifc_kvalitet_ids(base + " - krav.ids", mottaker, tekster)
+        h = self.ifc_kvalitet_rapport(base + " - kvalitet.html", mottaker, tekster)
+        return {"ifc": ifc, "ids": r["sti"], "rapport": h["sti"], "prosent": h["prosent"], "mappe": os.path.dirname(ifc)}

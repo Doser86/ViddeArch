@@ -1832,6 +1832,17 @@ assert _Q.ifc_kvalitet_rapport(_qr, "konstruktor", {"Grunnlag": "Basics"})["pros
 assert "Basics" in open(_qr, encoding="utf-8").read()
 print("IFC-kvalitet per mottaker ok")
 
+# IDS-krav fra sjekklisten og eksport for mottaker: IDS-fila kan leses og kontrolleres mot modellen
+from ifctester import ids as _ids
+_qd = _tf.mkdtemp()
+_qx = _Q.eksporter_for_mottaker(_os.path.join(_qd, "Modell"), "konstruktor")
+assert all(_os.path.exists(_qx[k]) for k in ("ifc", "ids", "rapport")), _qx
+_qs = _ids.open(_qx["ids"])
+assert any(getattr(r, "baseName", None) == "LoadBearing" for s in _qs.specifications for r in s.requirements)
+_qk2 = _Q.ids_kontroll(_qx["ids"])
+assert all(s["ok"] for s in _qk2["spesifikasjoner"] if s["gjelder"] and "Wall" in s["navn"] and "materiale" in s["navn"]), _qk2
+print("IDS-krav fra IFC-kvalitet ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

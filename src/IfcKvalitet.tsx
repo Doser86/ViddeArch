@@ -6,12 +6,21 @@ type Punkt = { steg: string; id: string; ok: boolean; tekst: string; hvorfor: st
 type Steg = { id: string; navn: string; punkter: Punkt[]; ok: number; totalt: number };
 
 export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: string, a?: any) => Promise<any>; gjor: (p: Punkt) => Promise<boolean>; vis: (ids: string[]) => void; lukk: () => void; oversett: (s: string) => string }) {
-  const [d, settD] = useState<{ steg: Steg[]; prosent: number; klar: boolean; mottakere: { id: string; navn: string }[] } | null>(null);
+  const [d, settD] = useState<{ steg: Steg[]; prosent: number; klar: boolean; mottakere: { id: string; navn: string }[]; idsNavn: string[] } | null>(null);
+  const [varsel, settVarsel] = useState("");
   const [mottaker, settMottaker] = useState<string>(() => { try { return localStorage.getItem("va-kval-mottaker") || "alle"; } catch { return "alle"; } });
   const [opptatt, settOpptatt] = useState("");
   const [apen, settApen] = useState<string>("");
   const last = async (m = mottaker) => { const r = await motor("ifcKvalitet", { mottaker: m }); settD(r); if (!apen) settApen((r.steg.find((s: Steg) => s.ok < s.totalt) || r.steg[0])?.id || ""); };
   useEffect(() => { void last(); }, []);
+  const tekster = () => {
+    const tx: Record<string, string> = { "IFC-kvalitet": t("IFC-kvalitet"), "Klar for IFC": t("Klar for IFC") };
+    if (!d) return tx;
+    d.mottakere.forEach((m) => { tx[m.navn] = t(m.navn); });
+    (d.idsNavn || []).forEach((n) => { tx[n] = t(n); });
+    d.steg.forEach((s) => { tx[s.navn] = t(s.navn); s.punkter.forEach((p) => { tx[p.tekst] = oversett(p.tekst); if (p.hvorfor) tx[p.hvorfor] = t(p.hvorfor); }); });
+    return tx;
+  };
   return (
     <div className="va-dialog-bak" onMouseDown={(e) => { if (e.target === e.currentTarget) lukk(); }}>
       <div className="va-dialog va-kval" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
@@ -39,12 +48,20 @@ export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: s
                 </div>))}
             </div>))}
         </>}
-        <div className="va-dialog-knapper"><button disabled={!d} onClick={async () => {
+        {varsel === "bekreft" && d && <p className="va-kval-varsel">{t("{0} punkter er ikke grønne ennå. Trykk på Eksporter igjen for å eksportere likevel.", d.steg.reduce((n, s) => n + s.totalt - s.ok, 0))}</p>}
+        <div className="va-dialog-knapper">
+          <button disabled={!d} title={t("IFC-fil, IDS-krav og kvalitetsrapport for mottakeren, lagret side om side")} onClick={async () => {
+            if (!d) return;
+            const rode = d.steg.reduce((n, s) => n + s.totalt - s.ok, 0);
+            if (rode && varsel !== "bekreft") { settVarsel("bekreft"); return; }
+            settVarsel(""); const v = (window as any).vidde; const sti = v?.velgLagre ? await v.velgLagre([{ name: "IFC", extensions: ["ifc"] }], `${t("Modell")}.ifc`) : null; if (!sti) return;
+            const r = await motor("eksporterForMottaker", { sti, mottaker, tekster: tekster() }); if (r?.mappe && v?.aapneSti) v.aapneSti(r.mappe); }}>{t("Eksporter IFC for mottaker …")}</button>
+          <button disabled={!d} onClick={async () => {
+            const v = (window as any).vidde; const sti = v?.velgLagre ? await v.velgLagre([{ name: "IDS", extensions: ["ids"] }], `${t("IFC-krav")}.ids`) : null; if (!sti || !d) return;
+            await motor("ifcKvalitetIds", { sti: /\.ids$/i.test(sti) ? sti : sti + ".ids", mottaker, tekster: tekster() }); }}>{t("Lag IDS-krav …")}</button>
+          <button disabled={!d} onClick={async () => {
             const v = (window as any).vidde; const sti = v?.velgLagre ? await v.velgLagre([{ name: "HTML", extensions: ["html"] }], `${t("IFC-kvalitet")}.html`) : null; if (!sti || !d) return;
-            const tekster: Record<string, string> = { "IFC-kvalitet": t("IFC-kvalitet"), "Klar for IFC": t("Klar for IFC") };
-            d.mottakere.forEach((m) => { tekster[m.navn] = t(m.navn); });
-            d.steg.forEach((s) => { tekster[s.navn] = t(s.navn); s.punkter.forEach((p) => { tekster[p.tekst] = oversett(p.tekst); if (p.hvorfor) tekster[p.hvorfor] = t(p.hvorfor); }); });
-            const r = await motor("ifcKvalitetRapport", { sti: /\.html?$/i.test(sti) ? sti : sti + ".html", mottaker, tekster }); if (r?.sti && v?.aapneSti) v.aapneSti(r.sti); }}>{t("Lagre rapport …")}</button>
+            const r = await motor("ifcKvalitetRapport", { sti: /\.html?$/i.test(sti) ? sti : sti + ".html", mottaker, tekster: tekster() }); if (r?.sti && v?.aapneSti) v.aapneSti(r.sti); }}>{t("Lagre rapport …")}</button>
           <button onClick={() => void last()}>{t("Sjekk på nytt")}</button><button className="hoved" onClick={lukk}>{t("Lukk")}</button></div>
       </div>
     </div>

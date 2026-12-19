@@ -143,7 +143,7 @@ from lyd import Lyd  # noqa: E402
 from romkort import Romkort  # noqa: E402
 from arealplan import Arealplan  # noqa: E402
 from uu import UniversellUtforming  # noqa: E402
-from modellkvalitet import Modellkvalitet  # noqa: E402
+from modellkvalitet import Modellkvalitet, ModellkvalitetIds  # noqa: E402
 from konverter import Konvertering  # noqa: E402
 from plan_import import PlanImport  # noqa: E402
 from ifc_sjekk import IfcSjekk  # noqa: E402
@@ -167,7 +167,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.268.0"
+VERSJON = "0.269.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -190,7 +190,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan, Montasjeplan, Opplettsverk, Konvertering, PlanImport, IfcSjekk, Dimensjonering, Landskap, Interiorark, Himlingsplan, Armering, Byggegrop, LaasteMaal, Flatemaling, Faser, Georeferanse, Utsetting, Terrengimport, Brann, Romning, Parkering, Hullplan, Enhetsplan, Lyd, Romkort, Arealplan, UniversellUtforming, Modellkvalitet):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan, Montasjeplan, Opplettsverk, Konvertering, PlanImport, IfcSjekk, Dimensjonering, Landskap, Interiorark, Himlingsplan, Armering, Byggegrop, LaasteMaal, Flatemaling, Faser, Georeferanse, Utsetting, Terrengimport, Brann, Romning, Parkering, Hullplan, Enhetsplan, Lyd, Romkort, Arealplan, UniversellUtforming, Modellkvalitet, ModellkvalitetIds):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -2217,6 +2217,8 @@ KOMMANDOER = {
     "ifcKvalitet": lambda a: M.ifc_kvalitet(a.get("mottaker", "alle")),
     "ifcKvalitetRapport": lambda a: M.ifc_kvalitet_rapport(a["sti"], a.get("mottaker", "alle"), a.get("tekster")),
     "ifcKvalitetFiks": lambda a: M.ifc_kvalitet_fiks(),
+    "ifcKvalitetIds": lambda a: M.ifc_kvalitet_ids(a["sti"], a.get("mottaker", "alle"), a.get("tekster")),
+    "eksporterForMottaker": lambda a: M.eksporter_for_mottaker(a["sti"], a.get("mottaker", "alle"), a.get("tekster")),
     "plasserSnusirkler": lambda a: M.plasser_snusirkler(),
     "settLydkrav": lambda a: {**M.sett_lydkrav(a["luftlyd"]), "status": M.status()},
     "settLydklasse": lambda a: med_geometri(M.sett_lydklasse(a["ids"], a.get("verdi", ""))),

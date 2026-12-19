@@ -764,3 +764,5 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-kval-mottaker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .va-dialog label.va-kval-mottaker { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 8px; }
 .va-dialog label.va-kval-mottaker select { width: auto; flex: 0 0 260px; }
+.va-kval-varsel { color: #b45309; margin: 8px 0 0; }
+.va-kval .va-dialog-knapper { flex-wrap: wrap; }
