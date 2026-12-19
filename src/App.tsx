@@ -1414,6 +1414,11 @@ export default function App() {
     { navn: t("Fil"), punkter: [
       { navn: t("Nytt prosjekt"), tast: "Ctrl+N", gjor: () => kommando("ny") },
       { navn: t("Åpne …"), tast: "Ctrl+O", gjor: () => kommando("aapne") },
+      { navn: t("Terreng fra målepunkter (CSV, XYZ, LandXML) …"), av: !status, gjor: async () => {
+        const sti = await window.vidde.velgFil([{ name: t("Målepunkter"), extensions: ["csv", "txt", "xyz", "xml", "landxml"] }]); if (!sti) return;
+        const r = await kjor("terrengFraFil", { sti });
+        if (r) { settMelding(t("Terreng fra {0} punkter (kote {1}–{2}){3}.", r.punkter, String(r.min).replace(".", ","), String(r.maks).replace(".", ","), r.kart ? t(", omregnet fra kartkoordinater") : "")); window.dispatchEvent(new Event("va-last-hele")); }
+      } },
       { navn: t("Vegger fra plantegning (DWG/DXF) …"), gjor: async () => {
         if (!etasjeId) return;
         const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "DWG, DXF", extensions: ["dwg", "dxf"] }]); if (!sti) return;

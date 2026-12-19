@@ -1591,6 +1591,27 @@ assert any(x["type"] == "utsetting" for x in _U.tegninger())
 assert any(p["t"] == "tekst" and p["tekst"] == "6643004,000" for p in _U.tegn({"id": "utsetting", "type": "utsetting", "skala": 100})["prim"])
 print("Utsetting ok")
 
+# terreng fra målepunkter: CSV med desimalkomma i kartkoordinater og LandXML, omregnet til prosjektet
+import terrengimport as _ti
+assert _ti.les_punkter("1;6643100,5;597970,2;12,3\n2;6643110,5;597990,2;13,1\n3 6643120 597975 14.0")[0][1] == (597990.2, 6643110.5, 13.1)
+assert _ti.les_punkter("0,0,1\n10.5,0,2\n0,10,3")[1] == "xy"
+_T = _ML()
+_T.ny()
+try:
+    _T.terreng_fra_punkter("1;6643100;597970;12\n2;6643110;597990;13\n3;6643120;597975;14")
+    raise AssertionError("kartkoordinater uten georeferanse skal feile")
+except ValueError:
+    pass
+_T.sett_georeferanse("EPSG:25832", 597000.0, 6643000.0, 10.0, 0)
+_tl = ["%d;%.3f;%.3f;%.3f" % (k, 6643000 + j, 597000 + i, 10 + 0.1 * i) for k, (i, j) in enumerate(((i, j) for i in range(-10, 31, 5) for j in range(-10, 31, 5)), 1)]
+_tr = _T.terreng_fra_punkter("\n".join(x.replace(".", ",") for x in _tl))[0]
+assert _tr["kart"] and _tr["punkter"] == 81 and abs(_T.terrenghoyde(10, 5) - 1.0) < 0.01
+_tx = '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2"><Surfaces><Surface><Definition><Pnts>' + "".join(
+    f'<P id="{n}">{6643000 + b_} {597000 + a} {10 + 0.05 * b_}</P>' for n, (a, b_) in enumerate(((0, 0), (20, 0), (20, 20), (0, 20), (10, 10)), 1)) + "</Pnts></Definition></Surface></Surfaces></LandXML>"
+_T.terreng_fra_punkter(_tx)
+assert abs(_T.terrenghoyde(10, 20) - 1.0) < 0.05 and abs(_T.terrenghoyde(10, 0)) < 0.05
+print("Terreng fra målepunkter ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

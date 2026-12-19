@@ -269,7 +269,7 @@ class Former:
                 return el
         return None
 
-    def terreng(self, omriss, punkter=None, tykkelse=1.0):
+    def terreng(self, omriss, punkter=None, tykkelse=1.0, rutenett=None):
         """Terreng (IfcGeographicElement TERRAIN) fra et omriss og høydepunkter [(x, y, z)].
         Overflaten trianguleres mellom punktene; uten punkter blir terrenget flatt i prosjektets terrenghøyde."""
         from shapely.geometry import Polygon, MultiPoint, Point
@@ -289,11 +289,14 @@ class Former:
             w = [(1 / max(math.hypot(x - a, y - b), 0.05) ** 2, c) for a, b, c in pts]
             return sum(a * c for a, c in w) / sum(a for a, _ in w)
         alle = [(x, y, hoyde(x, y)) for x, y in list(poly.exterior.coords)[:-1]] + [p for p in pts if poly.buffer(1e-6).contains(Point(p[0], p[1]))]
-        # tetter rutenett inni gir jevnere terreng
+        # tetter rutenett inni gir jevnere terreng; innmålte punkter (rutenett=False) trianguleres som de er
+        if rutenett is None:
+            gml = self._terreng()
+            rutenett = str((uel.get_pset(gml, "ViddeArch_Terreng") or {}).get("Rutenett", "1")) != "0" if gml is not None else True
         x0, y0, x1, y1 = poly.bounds
         steg = max(2.0, max(x1 - x0, y1 - y0) / 20)
         x = x0 + steg / 2
-        while x < x1:
+        while rutenett and x < x1:
             y = y0 + steg / 2
             while y < y1:
                 if poly.contains(Point(x, y)) and all(math.hypot(x - a, y - b) > steg * 0.4 for a, b, _ in alle):
@@ -338,7 +341,7 @@ class Former:
                         API("geometry.remove_representation", self.f, representation=r)
                 API("geometry.assign_representation", self.f, product=gml, representation=rep)
                 self._pset(gml, "ViddeArch_Terreng", {"Omriss": ";".join(f"{x:.3f},{y:.3f}" for x, y in omriss),
-                                                       "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse)})
+                                                       "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse), "Rutenett": "1" if rutenett else "0"})
                 return {"id": gml.GlobalId, "trekanter": len(topp)}, {gml.GlobalId}
             el = API("root.create_entity", self.f, ifc_class="IfcGeographicElement", name="Terreng")
             if hasattr(el, "PredefinedType"):
@@ -355,7 +358,7 @@ class Former:
                     API("spatial.assign_container", self.f, relating_structure=self.etasje(self.etasjer()[0]["id"]), products=[el])
             self._sett_materiale(el, "Terreng gress", "soil", (0.42, 0.55, 0.32))
             self._pset(el, "ViddeArch_Terreng", {"Omriss": ";".join(f"{x:.3f},{y:.3f}" for x, y in omriss),
-                                                  "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse)})
+                                                  "Punkter": ";".join(f"{a:.3f},{b:.3f},{c:.3f}" for a, b, c in pts), "Tykkelse": float(tykkelse), "Rutenett": "1" if rutenett else "0"})
             return {"id": el.GlobalId, "trekanter": len(topp)}, {el.GlobalId}
         return self.kjor(fn)
 

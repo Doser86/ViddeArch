@@ -459,3 +459,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.250.0: Faser – prosjektet deles i faser i rekkefølge; hver del bygges og rives i en fase; tegninger, lagrede visninger, visningsmaler og 3D velger fase og filter (alt med stil, ferdig, før, bare nytt); IFC-statusen følger med.
 - 0.251.0: Koordinatsystem og nullpunkt – EUREF89 UTM 32/33/35 og NTM 5–30 med NN2000 i IfcMapConversion; forslag fra breddegrad/lengdegrad med meridiankonvergens; N/Ø for markøren i statuslinjen; nullpunktsmerke i situasjonsplanen.
 - 0.252.0: Utsettingsplan og stikningsdata – hjørner, søyler og aksekryss med N/Ø/H, egen tegning med koordinattabell og CSV til landmåler; funksjonslista uten verktøynavn fra andre programmer.
+- 0.253.0: Terreng fra målepunkter – CSV/TXT/XYZ (med eller uten punktnummer, desimalkomma) og LandXML; kartkoordinater regnes om til prosjektet; flaten går gjennom målepunktene uten ekstra rutenett.
