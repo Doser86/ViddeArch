@@ -165,46 +165,25 @@ class Regelkontroll:
         if bratte_s:
             legg("tak-sedum-bratt", f"{len(bratte_s)} sedumtak er brattere enn {GRONT['sedum_skli']}°: vurder skliforhindring", bratte_s)
         # bjelkelag: lange spenn for dimensjonen (tommelfingerregel for C24 c/c 600 i bolig: spenn ≈ 20 × bjelkehøyden)
-        lange = []
+        # bjelkelag og sperrer: spennet sammenlignes med egen beregning (C24, prosjektets laster, bøyning og nedbøyning)
+        lange, lange_s = [], []
         for a in self.f.by_type("IfcElementAssembly"):
             d = uel.get_pset(a, "ViddeArch_Bjelkelag") or {}
-            if not d.get("Dekke"):
-                continue
-            try:
-                h = float(str(d.get("Dimensjon", "")).split("×")[1]) / 1000
-            except Exception:
-                continue
-            cc = float(d.get("Cc") or 0.6)
-            maks = 20 * h * (0.6 / cc) ** 0.33
-            spenn = 0.0
-            for rel in getattr(a, "IsDecomposedBy", []) or []:
-                for m in rel.RelatedObjects:
-                    if m.Name == "Bjelke":
-                        q = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
-                        if q:
-                            spenn = max(spenn, self.tilm(q))
-            if spenn > maks + 0.05:
-                lange.append(d["Dekke"])
-        # sperrer: lange sperrer for dimensjonen (tommelfingerregel: skrå lengde ≈ 22 × sperrehøyden ved c/c 600)
-        lange_s = []
-        for a in self.f.by_type("IfcElementAssembly"):
+            if d.get("Dekke") and d["Dekke"] not in lange:
+                try:
+                    k_ = self.spennkontroll_bjelkelag(self.f.by_guid(d["Dekke"]))
+                    if k_ and not k_["ok"]:
+                        lange.append(d["Dekke"])
+                except Exception:
+                    pass
             d = uel.get_pset(a, "ViddeArch_Sperrer") or {}
-            if not d.get("Tak") or "Sperrer" not in d:
-                continue
-            try:
-                h = float(str(d.get("Dimensjon", "")).split("×")[1]) / 1000
-            except Exception:
-                continue
-            maks = 22 * h * (0.6 / float(d.get("Cc") or 0.6)) ** 0.33
-            lengst = 0.0
-            for rel in getattr(a, "IsDecomposedBy", []) or []:
-                for m in rel.RelatedObjects:
-                    if m.Name == "Sperre":
-                        q = (uel.get_pset(m, "Qto_MemberBaseQuantities") or {}).get("Length")
-                        if q:
-                            lengst = max(lengst, self.tilm(q))
-            if lengst > maks + 0.05:
-                lange_s.append(d["Tak"])
+            if d.get("Tak") and "Sperrer" in d and d["Tak"] not in lange_s:
+                try:
+                    k_ = self.spennkontroll_sperrer(self.f.by_guid(d["Tak"]))
+                    if k_ and not k_["ok"]:
+                        lange_s.append(d["Tak"])
+                except Exception:
+                    pass
         # stendere i bærende vegger og yttervegger: høye stendere for dimensjonen (tommelfingerregel: lengde ≈ 30 × stenderdybden)
         hoye = []
         for a in self.f.by_type("IfcElementAssembly"):
@@ -264,9 +243,9 @@ class Regelkontroll:
         if hoye:
             legg("stender-hoyde", f"{len(hoye)} vegger har høyere stendere enn vanlig for dimensjonen (ca. 30 × stenderdybden) – kontroller knekking med statiker eller velg større dimensjon", hoye)
         if lange_s:
-            legg("sperre-spenn", f"{len(lange_s)} tak har lengre sperrer enn vanlig for dimensjonen (ca. 22 × sperrehøyden ved c/c 600) – kontroller med spenntabell, snølast eller statiker", lange_s)
+            legg("sperre-spenn", f"{len(lange_s)} tak har lengre sperrespenn enn dimensjonen tåler for prosjektets snølast – velg forslaget i sperrepanelet eller kontroller med statiker", lange_s)
         if lange:
-            legg("bjelke-spenn", f"{len(lange)} bjelkelag har lengre spenn enn vanlig for dimensjonen (ca. 20 × bjelkehøyden ved c/c 600) – kontroller med spenntabell eller statiker", lange)
+            legg("bjelke-spenn", f"{len(lange)} bjelkelag har lengre spenn enn dimensjonen tåler for prosjektets laster – velg forslaget i bjelkelagspanelet eller kontroller med statiker", lange)
         return {"regelsett": rs["navn"], "funn": funn}
 
     def sett_regelsett(self, valg):

@@ -1283,3 +1283,20 @@ assert not ({"guid", "etasje", "aapninger", "proxy", "merker"} & _a2), _a2
 assert any(e.Name == "Interior Wall 98" for e in M.f.by_type("IfcWall"))
 print("IFC-sjekk ok")
 
+# spennkontroll: egen beregning (C24) gir forslag; «bruk» bytter dimensjon (ny typevariant) og bygger bjelkelaget på nytt
+M.ny()
+_st = M.status(); _e = _st["etasjer"][0]["id"]; _ty = {x["navn"]: x["id"] for x in _st["typer"]}
+for a, b in [((0, 0), (8, 0)), ((8, 0), (8, 4.6)), ((8, 4.6), (0, 4.6)), ((0, 4.6), (0, 0))]:
+    M.vegg(a, b, _e, _ty["Yttervegg bindingsverk 198"])
+_sd = M.dekke([(0, 0), (8, 0), (8, 4.6), (0, 4.6)], _st["etasjer"][1]["id"], _ty["Trebjelkelag 250"])[0]["id"]
+_sk = M.spennkontroll_bjelkelag(M.f.by_guid(_sd))
+assert not _sk["ok"] and _sk["forslag"], _sk
+_tb = {r["dimensjon"]: r["spenn"] for r in M.spenntabell("dekke")["rader"]}
+assert _tb["48×148"] < _tb["48×223"] < _tb["48×298"], _tb
+_sk2 = M.bruk_dimensjon(_sd, _sk["forslag"][0]["dimensjon"])["kontroll"]
+assert _sk2["ok"] and M.bjelkelag_data(M.f.by_guid(_sd))["dimensjon"] == _sk["forslag"][0]["dimensjon"], (_sk2, M.bjelkelag_data(M.f.by_guid(_sd)))
+assert not any(f["id"] == "bjelke-spenn" for f in M.regelkontroll()["funn"])
+M.sett_laster(nyttelast=4.0)
+assert any(f["id"] == "bjelke-spenn" for f in M.regelkontroll()["funn"]), "høyere nyttelast gjør spennet for langt"
+print("Spennkontroll ok")
+

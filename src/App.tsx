@@ -410,6 +410,7 @@ export default function App() {
   const [soknadDialog, settSoknadDialog] = useState(false);
   const [eksportDialog, settEksportDialog] = useState(false);
   const [sjekkDlg, settSjekkDlg] = useState<{ auto: any[]; manuelt: any[]; valg: string[]; rettet?: Record<string, any>; opptatt?: boolean } | null>(null);
+  useEffect(() => { const h = () => { void lastHele(); }; window.addEventListener("va-last-hele", h); return () => window.removeEventListener("va-last-hele", h); }); // eslint-disable-line react-hooks/exhaustive-deps
   const aapneSjekk = async () => { try { settMelding(t("Sjekker modellen …")); const r = await motor("ifcSjekk", {}); settMelding(""); settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } };
   const [konvDlg, settKonvDlg] = useState<{ sti: string; analyse: any; rapport?: any; opptatt?: boolean } | null>(null);
   const [etasjeDialog2, settEtasjeDialog2] = useState(false);
@@ -3803,8 +3804,54 @@ function Bjelkelagfelt({ id, d, kjor }: { id: string; d?: { cc: number; bjelker?
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       <div className="va-rad"><button onClick={() => kjor("bjelkelag", { id, roter: !(d as any).roter })}>{t("Snu spennretningen")}</button>
       <button onClick={() => lagRammeplan(id, t("Bjelkelagsplan"))}>{t("Bjelkelagsplan (PDF)")}</button>
-      <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></div></>}
+      <button onClick={() => kjor("fjernBjelkelag", { id })}>{t("Fjern bjelkelag")}</button></div>
+      <Spennkontroll id={id} nokkel={`${d.dimensjon}|${d.cc}|${d.lopemeter}`} kjor={kjor} /></>}
   </>;
+}
+
+/** Spennkontroll for bjelkelag og sperrer: spennet mot egen beregning (C24, prosjektets laster) med forslag. */
+function Spennkontroll({ id, nokkel, kjor }: { id: string; nokkel: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [k, settK] = useState<any>(null);
+  const [lastDlg, settLastDlg] = useState(false);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  useEffect(() => { let av = false; void window.vidde.motor("spennkontroll", { id }).then((r: any) => { if (!av) settK(r); }).catch(() => settK(null)); return () => { av = true; }; }, [id, nokkel]);
+  if (!k) return null;
+  const bruk = async (f: any) => { const r = await kjor("brukDimensjon", { id, dimensjon: f.dimensjon !== k.dimensjon ? f.dimensjon : undefined, cc: f.cc }); if (r) { settK(r.kontroll); window.dispatchEvent(new Event("va-last-hele")); } };
+  return <>
+    <div className="va-rad" title={t("Egen beregning for C24 med prosjektets laster (bøyning og nedbøyning). Veiledende – kontroller med statiker.")}>
+      <span style={{ color: k.ok ? "var(--ok, #16a34a)" : "#dc2626" }}>{k.ok ? "✓ " : "⚠ "}{t("Spenn {0} m – tåler {1} m ({2} %, {3})", n(k.spenn), n(k.maks), k.utnyttelse, t(k.styrende))}</span></div>
+    {!k.ok && <div className="va-rad">{k.forslag.map((f: any, i: number) => <button key={i} onClick={() => void bruk(f)}>{f.cc && f.dimensjon === (k.dimensjon || f.dimensjon) && i > 0 ? t("Bruk c/c {0} ({1} m)", Math.round(f.cc * 1000), n(f.spenn)) : t("Bruk {0} ({1} m)", f.dimensjon, n(f.spenn))}</button>)}
+      {k.trengerOpplegg && <span>{t("Ingen dimensjon i C24 holder – legg inn en bærevegg eller bjelke under, eller bruk limtre")}</span>}</div>}
+    <div className="va-rad"><button className="va-lenke" onClick={() => settLastDlg(true)}>{t("Laster og spenntabell …")}</button></div>
+    {lastDlg && <Lastdialog lukk={() => { settLastDlg(false); void window.vidde.motor("spennkontroll", { id }).then(settK); }} kjor={kjor} />}
+  </>;
+}
+
+/** Laster for spennkontrollen og egen spenntabell for prosjektet. */
+function Lastdialog({ lukk, kjor }: { lukk: () => void; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [l, settL] = useState<any>(null);
+  const [art, settArt] = useState<"dekke" | "tak">("dekke");
+  const [cc, settCc] = useState(0.6);
+  const [vinkel, settVinkel] = useState(30);
+  const [tab, settTab] = useState<any>(null);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  useEffect(() => { void window.vidde.motor("laster", {}).then(settL); }, []);
+  useEffect(() => { void window.vidde.motor("spenntabell", { art, cc, vinkel }).then(settTab); }, [art, cc, vinkel, l]);
+  if (!l) return null;
+  const felt = (k: string, navn: string, enhet: string) => <label className="va-tf" key={k}><span>{t(navn)}</span>
+    <input type="number" step="0.1" defaultValue={l[k]} onBlur={async (x) => { const v = Number(x.target.value); if (v !== l[k]) { const r = await kjor("settLaster", { laster: { [k]: v } }); if (r) settL(r.laster); } }} /><small>{enhet}</small></label>;
+  return <div className="va-dialog-bak" onClick={lukk}><div className="va-dialog" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+    <h3>{t("Laster og spenntabell")}</h3>
+    <div className="va-felt">{felt("egenlastDekke", "Egenlast dekke", "kN/m²")}{felt("nyttelast", "Nyttelast dekke", "kN/m²")}{felt("nedboyningDekke", "Nedbøyning dekke L /", "")}
+      {felt("egenlastTak", "Egenlast tak", "kN/m²")}{felt("snolast", "Snølast på mark (sk)", "kN/m²")}{felt("nedboyningTak", "Nedbøyning tak L /", "")}</div>
+    <div className="va-rad"><select value={art} onChange={(x) => settArt(x.target.value as any)}><option value="dekke">{t("Bjelkelag")}</option><option value="tak">{t("Sperrer")}</option></select>
+      <select value={String(cc)} onChange={(x) => settCc(Number(x.target.value))}>{[0.3, 0.4, 0.6].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select>
+      {art === "tak" && <label className="va-tf"><span>{t("Takvinkel")}</span><input type="number" value={vinkel} onChange={(x) => settVinkel(Number(x.target.value))} /><small>°</small></label>}</div>
+    {tab && <table className="va-tabell"><thead><tr><th>{t("Dimensjon")}</th><th>{t("Største spenn")}</th><th>{t("Styrende")}</th></tr></thead><tbody>
+      {tab.rader.map((r: any) => <tr key={r.dimensjon}><td>{r.dimensjon}</td><td>{n(r.spenn)} m</td><td>{t(r.styrende)}</td></tr>)}</tbody></table>}
+    <p className="va-tom">{t("Egen beregning for fritt opplagte bjelker i C24 med jevnt fordelt last (bøyning og nedbøyning med kryp). Sperrespenn regnes vannrett. Veiledende – den som prosjekterer har ansvaret, og statiker skal kontrollere.")}</p>
+    <div className="va-dialog-knapper"><button className="hoved" onClick={lukk}>{t("Ferdig")}</button></div>
+  </div></div>;
 }
 
 /** Sløyfer og lekter på taket: av/på, lekteavstand og mengder. */
@@ -3831,7 +3878,8 @@ function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: n
         {[0.3, 0.4, 0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       {d.saltak && <label className="va-hake" title={t("Vannrett bjelke mellom motstående sperrer en tredjedel ned fra mønet")}><span></span><input type="checkbox" checked={!!d.hanebjelker} onChange={(x) => kjor("sperrer", { id, cc: d.cc, hanebjelker: x.target.checked })} />{t("Hanebjelker")}</label>}
       <div className="va-rad"><button onClick={() => lagRammeplan(id, t("Sperreplan"))}>{t("Sperreplan (PDF)")}</button>
-      <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></div></>}
+      <button onClick={() => kjor("fjernSperrer", { id })}>{t("Fjern sperrer")}</button></div>
+      <Spennkontroll id={id} nokkel={`${d.dimensjon}|${d.cc}|${d.lopemeter}`} kjor={kjor} /></>}
   </>;
 }
 
