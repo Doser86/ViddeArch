@@ -1886,6 +1886,38 @@ assert "nord" not in [h["id"] for h in _N.veileder()["hint"]]
 assert [p["ok"] for s in _N.ifc_kvalitet()["steg"] for p in s["punkter"] if p["id"] == "nord"] == [True]
 print("Nord i veilederen ok")
 
+# statikk: beregningskjernen mot håndberegning, tverrsnitt fra profilmål, lastgrunnlag og hele beregningen
+from fem import Ramme as _Ra
+from tverrsnitt import tverrsnitt as _ts
+_r = _Ra(); _k1 = _r.knute((0, 0, 0)); _k2 = _r.knute((6, 0, 0)); _s = _r.stav(_k1, _k2, 210e9, 81e9, 5e-3, 8e-5, 2e-5, 1e-6)
+_r.opplager(_k1, True, True, True, True, False, False); _r.opplager(_k2, False, True, True, False, False, False); _r.linjelast(_s, (0, 0, -10e3))
+_rr = _r.los()
+assert abs(_rr["staver"][0]["punkter"][5]["My"] - 45000) < 1 and abs(_rr["staver"][0]["punkter"][5]["dz"] + 5 * 10e3 * 6 ** 4 / (384 * 210e9 * 8e-5)) < 1e-6
+_r = _Ra(); _k1 = _r.knute((0, 0, 0)); _k2 = _r.knute((3, 0, 0)); _r.stav(_k1, _k2, 210e9, 81e9, 5e-3, 8e-5, 8e-5, 1e-6); _r.opplager(_k1); _r.punktlast(_k2, (0, 0, -5e3))
+assert abs(_r.los()["u"][_k2][2] + 5e3 * 27 / (3 * 210e9 * 8e-5)) < 1e-9
+_h = _ts("HEB 200")
+assert abs(_h["A"] / 100 - 78.1) < 0.1 and abs(_h["Iy"] / 1e4 - 5696) < 5 and abs(_h["Wply"] / 1e3 - 642.5) < 1
+assert abs(_ts("KFHR 100x100x5")["A"] / 100 - 18.4) < 0.1
+_S = _ML()
+_S.ny()
+_se = _S.etasjer()[0]["id"]
+_S.sett_lastgrunnlag(sk0=3.5, Hg=300, dsk=1.0, skmaks=8.0, hoyde=550)
+assert _S.lastgrunnlag()["sk"] == 6.5
+_st = {x["navn"]: x["id"] for x in _S.status()["typer"]}
+for _x in (0, 6):
+    for _y in (0, 4):
+        _S.profilsoyle((_x, _y), _se, "Limtre GL30c", "140×270", hoyde=2.7)
+for _y in (0, 4):
+    _S.profilbjelke((0, _y), (6, _y), _se, "Limtre GL30c", "140×450", overkant=3.0)
+_S.dekke([(0, 0), (6, 0), (6, 4), (0, 4)], _S.etasjer()[1]["id"], _st["Dekke betong 220"])
+_S.sett_statikk(vindAuto=False)
+_sr = _S.statikk()
+_sb = [d for d in _sr["deler"] if d["art"] == "bjelke"][0]
+# hver bjelke bærer 2 m av dekket: 1,2·(5,18·2 + egenvekt) + 1,5·2·2 = 18,75 kN/m, M = qL²/8 = 84,4 kNm
+assert abs(_sb["M"] - 84.4) < 0.5 and _sr["lastgrunnlag"][0]["egenlast"] == 5.18 and not _sr["ubaaret"], _sb
+assert _sb["styrende"] == "nedbøyning" and not _sb["ok"]
+print("Statikk ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

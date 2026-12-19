@@ -146,6 +146,7 @@ import { FinnOgVelg } from "./finn";
 import { Bygningsmaterialer } from "./materialer";
 import { Feilboks, feilTekst, type FeilInfo } from "./feil";
 import { IfcKvalitet } from "./IfcKvalitet";
+import { Statikk } from "./Statikk";
 import { Veileder, type Hint } from "./veileder";
 import { Tittelfeltbygger } from "./tittelfelt";
 import { Importer, Moduler, KopierEtasjer, type ImportValg } from "./moduler";
@@ -184,6 +185,7 @@ const PALETT: { id: string; navn: string; poster: Palettpost[] }[] = [
   { id: "dok", navn: "Dokumentasjon", poster: ["maal", "kote", "tekst", "etikett", "skravur", "linje", "bue", "sirkel", "spline", "hotspot", "snitt", "fasade", "innvendig", "detalj", "sky", "bilde",
     { id: "automaal", navn: "Automatisk målsetting", ikon: IK.auto, handling: "automaal", tips: "Målekjede: hold Ctrl og klikk flere punkter med Mål-verktøyet." }, "vinkelmaal", "radiusmaal", "akse", "nordpil", "sonegrense", "maal3d"] },
   { id: "byggdeler", navn: "Flere bygningsdeler", poster: ["rampe", "balkong", "pipe", "himling", "sjakt", "carport", { id: "omrvalgte", navn: "Omramming på valgte", ikon: IK.omr, handling: "omramming", tips: "Gir de valgte dørene og vinduene 98 mm utvendig omramming. Dører og vinduer festes kant mot kant når de plasseres." }] },
+  { id: "statikkg", navn: "Statikk", poster: [{ id: "statikk", navn: "Statikk", ikon: "M3 20h18 M6 20V8 M18 20V8 M4 8h16 M8 8l4-4 4 4", handling: "statikk", tips: "Beregn søyler og bjelker: utnyttelse, nedbøyning og opplagerkrefter." }] },
   { id: "trevirke", navn: "Trevirke", poster: [{ id: "mellombjelker", navn: "Plater mellom bjelker", ikon: IK.mellom, handling: "mellombjelker", tips: "Velg bjelkene (f.eks. bjelkelaget på en balkong), så fylles feltene mellom dem med plater eller kubbing." }, { id: "bjelkelag", navn: "Bjelkelag", ikon: IK.lekt, handling: "bjelkelag", tips: "Velg dekket. Bjelker c/c i korteste spennretning, randbord og vekslinger rundt hull legges inn etter dekketypen." }, { id: "stenderverk", navn: "Stenderverk", ikon: IK.stender, handling: "stenderverk", tips: "Velg veggene. Stendere, sviller, overligger, losholt og kortstendere legges inn etter veggtypen og følger dører og vinduer." }] },
   { id: "takfasade", navn: "Tak og fasade", poster: ["takopplett", { id: "vindski", navn: "Vindski", ikon: IK.vindski, handling: "vindski", tips: "Velg taket." }, { id: "forkantbord", navn: "Forkantbord", ikon: IK.forkant, handling: "forkantbord", tips: "Velg taket." },
     { id: "paneltype", navn: "Paneltyper", ikon: IK.panel, handling: "paneltype", tips: "Velg veggene som skal få kledningsprofil." }, { id: "snofanger", navn: "Snøfangere", ikon: IK.sno, handling: "snofanger", tips: "Velg taket." },
@@ -229,7 +231,8 @@ const BAND: { id: string; navn: string; grupper: { navn: string; poster: Bandkna
     { navn: "Referanse", poster: ["akse", "hjelpelinje"] }] },
   { id: "kon", navn: "Konstruksjon", grupper: [
     { navn: "Konstruksjon", poster: ["bjelke", "soyle", "dekke", "balkong", "pipe", "carport"] },
-    { navn: "Trevirke", poster: ["stenderverk", "bjelkelag", "mellombjelker", "sperrer", "takstoler", "lekter"] }] },
+    { navn: "Trevirke", poster: ["stenderverk", "bjelkelag", "mellombjelker", "sperrer", "takstoler", "lekter"] },
+    { navn: "Statikk", poster: ["statikk"] }] },
   { id: "sys", navn: "Systemer", grupper: [
     { navn: "Elektro", poster: ["elektro", "lampe", "kabel"] },
     { navn: "VVS og ventilasjon", poster: ["kanal", "ror", "stige", "ventil", "aggregat", "fall"] }] },
@@ -483,6 +486,7 @@ export default function App() {
   const [geoDlg, settGeoDlg] = useState(false);
   const [kvalDlg, settKvalDlg] = useState(false);
   const [hkDlg, settHkDlg] = useState(false);
+  const [statikkDlg, settStatikkDlg] = useState(false);
   const [geo, settGeo] = useState<any>(null);
   const [faseInfo, settFaseInfo] = useState<any>(null);
   const [fase3d, settFase3d] = useState("");
@@ -569,6 +573,7 @@ export default function App() {
         const r = await motor("gulvtyper", {}); const typer = (r.typer || []) as { navn: string }[];
         settSporsmal({ tittel: t("Gulv på dekke"), tekst: t("Skriv nummeret: {0}", typer.map((x, i) => `${i + 1} ${t(x.navn)}`).join(" · ")), verdi: "1", ok: async (svar: string) => { const x = typer[parseInt(svar, 10) - 1]; if (x) await kjor("gulvPaaDekke", { ids: dk, gulv: x.navn }); } }); }
       else if (h === "omramming") { const a = av(/IfcDoor|IfcWindow/); if (!a.length) { settMelding(t("Velg dørene og vinduene først, og trykk så på {0} igjen.", t(p.navn))); return; } for (const id of a) await kjor("endreAapning", { id, omramming: 0.098 }); }
+      else if (h === "statikk") settStatikkDlg(true);
       else if (h === "mellombjelker") { const b = av(/IfcBeam|IfcMember/); if (b.length < 2) { settMelding(t("Velg minst to bjelker først, og trykk så på {0} igjen.", t(p.navn))); return; }
         settSporsmal({ tittel: t("Plater mellom bjelker"), tekst: t("1 = plate oppe (22 mm), 2 = plate nede, 3 = kubbing 48 mm c/c 600"), verdi: "1", ok: async (svar: string) => {
           const n = svar.trim(); const r = await kjor("mellomBjelker", n === "3" ? { ids: b, art: "kubbing", tykkelse: 0.048, cc: 0.6 } : { ids: b, art: "plate", plassering: n === "2" ? "bunn" : "topp", tykkelse: 0.022 });
@@ -1619,6 +1624,7 @@ export default function App() {
         ok: async (v) => { const r = await kjor("fundament", { ids: valgt, dybde: Number(v) / 1000 }); if (r?.lengde != null) settMelding(t("Fundament laget: {0} m såle, underkant på kote {1} m.", String(r.lengde).replace(".", ","), String(r.bunn).replace(".", ","))); } }) },
       { navn: t("Snu (vegg, dør, vindu)"), tast: "F", av: !valgt.length, gjor: () => snuDeler(valgt, false) }] },
     { navn: t("Tekniske fag"), punkter: [...verktoyPunkter(2), { skille: true, navn: "" },
+      { navn: t("Statikk …"), av: !status, gjor: () => settStatikkDlg(true) },
       { navn: t("Analytisk konstruksjonsmodell"), under: [
         { navn: t("Lag / oppdater fra de bærende delene"), gjor: async () => { const r = await kjor("analytiskModell", {}); if (r) { settMelding(t("Analytisk modell: {0} staver, {1} flater, {2} knutepunkter, {3} opplager.", r.staver, r.flater, r.knuter, r.opplager)); settModus("3d"); settVisAnalytisk(true); (tf.current as any)?.settAnalytisk(r.geometri3); } } },
         { navn: t("Vis i 3D"), haket: visAnalytisk, gjor: () => { settModus("3d"); settVisAnalytisk((v) => !v); } },
@@ -2451,6 +2457,7 @@ export default function App() {
             ["band", "Bånd og egenskapspanel", "Faner med store knapper øverst (Arkitektur, Konstruksjon, Systemer …), egenskaper og prosjektkart til venstre, og en Endre-fane når du velger noe. Hurtigtaster med to bokstaver (WA vegg, DR dør, MV flytt …)."]] as const).map(([k, n, b]) =>
             <button key={k} className="va-oppsettkort" onClick={() => settOppsett(k)}><b>{t(n)}</b><span>{t(b)}</span></button>)}
         </div></div></div>}
+      {statikkDlg && <Statikk motor={motor} kjor={kjor} valgt={valgt} vis={(ids) => tf.current?.settValgt(ids)} farg={(f) => tf.current?.settFarger(f, !!f)} lukk={() => settStatikkDlg(false)} />}
       {hkDlg && <HoydekurveDialog motor={motor} kjor={kjor} lukk={() => settHkDlg(false)} />}
       {geoDlg && <GeoDialog lukk={() => settGeoDlg(false)} kjor={kjor} endret={settGeo} />}
       {faseDlg && <FaseDialog lukk={() => settFaseDlg(false)} kjor={kjor} endret={settFaseInfo} />}

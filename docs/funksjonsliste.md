@@ -148,3 +148,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Forhåndsmarkering | Delen under pekeren lyser opp og viser navnet før klikk | ✓ |
 | Høydekurver | Kotelinjer fra terrengflaten i situasjonsplanen, valgfri ekvidistanse | ✓ |
 | Pek ut nord | Nord settes med to klikk i planen (eller Nord er opp), brukes av nordpil, sol og koordinatsystem | ✓ |
+| Statikk | Rammeberegning, lastgrunnlag for stedet, lastkombinasjoner og kontroll av stål, tre og betong | ✓ |
