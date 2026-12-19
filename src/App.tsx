@@ -3671,7 +3671,7 @@ function Takfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unknow
     <Takutstyrfelt id={e.id} d={(e as any).takutstyr || {}} g={(e as any).grontTak} kjor={kjor} />
     {(e as any).harSperresjikt && !(e as any).takstoler && <Sperrefelt id={e.id} d={(e as any).sperrer} kjor={kjor} />}
     {(e as any).takstoler ? <><h4>{t("Takstoler (W)")}</h4>
-      <div className="va-rad"><span>{(e as any).takstoler.takstoler} {t("takstoler")} · {String((e as any).takstoler.lopemeter).replace(".", ",")} lm</span></div>
+      <div className="va-rad"><span>{(e as any).takstoler.takstoler} {t("takstoler")}{(e as any).takstoler.gavlstigetrinn ? ` · ${t("gavlstiger med {0} trinn", (e as any).takstoler.gavlstigetrinn)}` : ""} · {String((e as any).takstoler.lopemeter).replace(".", ",")} lm</span></div>
       <label className="va-tf"><span>{t("Senteravstand")}</span><select value={String((e as any).takstoler.cc)} onChange={(x) => kjor("takstoler", { id: e.id, cc: Number(x.target.value) })}>
         {[0.6, 0.9, 1.2].map((v) => <option key={v} value={v}>c/c {Math.round(v * 1000)}</option>)}</select></label>
       <button onClick={() => kjor("fjernTakstoler", { id: e.id })}>{t("Fjern takstoler")}</button></>

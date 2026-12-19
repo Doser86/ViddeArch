@@ -770,6 +770,11 @@ _tr = M.takstoler(_tt3)[0]
 assert _tr["takstoler"] >= 7 and not M._sperrer_for(_tt3), _tr
 _tn = [m.Name for a in M._takstoler_for(_tt3) for m in a.IsDecomposedBy[0].RelatedObjects]
 assert _tn.count("Diagonal") == 4 * _tr["takstoler"] and _tn.count("Undergurt") == _tr["takstoler"]
+# gavlstiger bærer utstikket forbi gavlene: ytterbord på begge sider av mønet i begge ender, trinn utenfor gavlveggene
+assert _tn.count("Gavlstige") == 4 and _tr["gavlstigetrinn"] == _tn.count("Gavlstigetrinn") >= 12, _tr
+for _m in [m for a in M._takstoler_for(_tt3) for m in a.IsDecomposedBy[0].RelatedObjects if m.Name == "Gavlstigetrinn"]:
+    _V = M._mesh(_m)[0]
+    assert float(_V[:, 0].max()) < 1300.0 + 1e-3 or float(_V[:, 0].min()) > 1308.0 - 1e-3, "trinnene ligger i utstikket"
 M.endre_tak(_tt3, vinkel=35)
 _tt3 = [t.GlobalId for t in M.f.by_type("IfcRoof") if (M.tak_data(t) or {}).get("punkter", [[0]])[0][0] == 1300][0]
 assert M.takstol_data(M.f.by_guid(_tt3)) and not M._sperrer_for(_tt3)

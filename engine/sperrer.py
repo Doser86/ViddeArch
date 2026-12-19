@@ -611,7 +611,7 @@ class Takstoler:
         if not a:
             return None
         d = uel.get_pset(a[0], PSET_T) or {}
-        return {"cc": float(d.get("Cc") or 1.2), "takstoler": d.get("Takstoler"), "lopemeter": d.get("Lopemeter")}
+        return {"cc": float(d.get("Cc") or 1.2), "takstoler": d.get("Takstoler"), "gavlstigetrinn": d.get("Gavlstigetrinn") or 0, "lopemeter": d.get("Lopemeter")}
 
     def _bygg_takstoler(self, tak, cc=None):
         berort = set()
@@ -704,6 +704,29 @@ class Takstoler:
             q1, q2 = sv0 + (sr - sv0) / 2, sr + (sv1 - sr) / 2
             for sb, st in ((b1, q1), (b1, sr), (b2, sr), (b2, q2)):
                 stav("Diagonal", sb, zb + GURT / 2, st, zg(st) - GURT / 2, DIAG, t)
+        # gavlstiger: takutstikket forbi gavlveggene bæres av et ytterbord langs takkanten og trinn c/c 600 inn til
+        # den ytterste takstolen (som en stige liggende i takflaten)
+        ntrinn = 0
+        if ut_ >= 0.15:
+            ds0 = (GURT / 2) * abs((zg(s0 + 0.01) - zg(s0)) / 0.01)
+            ds1 = (GURT / 2) * abs((zg(s1) - zg(s1 - 0.01)) / 0.01)
+            for t_ut, t_inn in ((t0 + 0.024, pos[0]), (t1 - 0.024, pos[-1])):
+                stav("Gavlstige", s0 + ds0, zg(s0 + ds0), sr, zg(sr), GURT, t_ut)
+                stav("Gavlstige", sr, zg(sr), s1 - ds1, zg(s1 - ds1), GURT, t_ut)
+                ta, tb = sorted((t_ut, t_inn))
+                L = (tb - ta) - 0.048
+                if L < 0.08:
+                    continue
+                sx = s0 + ds0 + 0.3
+                while sx < s1 - ds1 - 0.2:
+                    if abs(sx - sr) > 0.15:
+                        nn, _d = plan_for(sx)
+                        zz = np.asarray(nn, float) / np.linalg.norm(nn)
+                        P = sx * s_ + ((ta + tb) / 2) * u + np.array([0.0, 0.0, zg(sx)])
+                        yy = np.cross(zz, u)
+                        deler.append(("Gavlstigetrinn", P + zz * (GURT / 2 - 0.098), u, yy, L, 0.048, 0.098, L))
+                        ntrinn += 1
+                    sx += 0.6
         beh = self._beholder(tak)
         asm = API("root.create_entity", self.f, ifc_class="IfcElementAssembly", name="Takstoler")
         asm.PredefinedType = "TRUSS"
@@ -713,7 +736,7 @@ class Takstoler:
         barn, lm = [], 0.0
         for navn, c, x, y, lx, ly, lz, lengde in deler:
             el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
-            el.PredefinedType = "CHORD" if "gurt" in navn else "BRACE"
+            el.PredefinedType = "CHORD" if "gurt" in navn else ("MEMBER" if navn.startswith("Gavlstige") else "BRACE")
             API("geometry.assign_representation", self.f, product=el,
                 representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(c, x, y, lx, ly, lz)]))
             API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
@@ -725,8 +748,8 @@ class Takstoler:
             barn.append(el)
             lm += lengde
         API("aggregate.assign_object", self.f, relating_object=asm, products=barn)
-        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Lopemeter": round(lm, 2)})
-        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "lopemeter": round(lm, 2)}
+        self._pset(asm, PSET_T, {"Tak": tak.GlobalId, "Cc": cc, "Takstoler": len(pos), "Gavlstigetrinn": ntrinn, "Lopemeter": round(lm, 2)})
+        return berort | {asm.GlobalId, tak.GlobalId} | {e.GlobalId for e in barn}, {"takstoler": len(pos), "gavlstigetrinn": ntrinn, "lopemeter": round(lm, 2)}
 
     def _bygg_pulttakstoler(self, tak, flate, cc, berort):
         """N-takstoler (enkeltfall) på pulttak: overgurt langs takflaten, undergurt mellom vegglinjene, stender i den høye
