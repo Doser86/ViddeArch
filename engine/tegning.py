@@ -334,7 +334,11 @@ class Tegning:
                         for ang, ls in grupper.items():
                             if len(ls) < 2:
                                 continue
-                            lav, hoy = ls[len(ls) // 2]
+                            # midt på takflaten: snittet av sperrenes midtpunkter, lengden etter den lengste sperren
+                            Lmax = max(float(np.linalg.norm(b - a)) for a, b in ls)
+                            midt_ = np.mean([(a + b) / 2 for a, b in ls], axis=0)
+                            lav, hoy = min((q for q in ls if float(np.linalg.norm(q[1] - q[0])) > 0.95 * Lmax),
+                                           key=lambda q: float(np.linalg.norm((q[0] + q[1]) / 2 - midt_)))
                             akse = (hoy - lav) / np.linalg.norm(hoy - lav)
                             c_ = (lav + hoy) / 2
                             L_ = float(np.linalg.norm(hoy - lav)) * 0.3

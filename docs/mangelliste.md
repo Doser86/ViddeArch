@@ -361,3 +361,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - ✓ (0.193.0) N-takstoler på pulttak: overgurt langs takflaten, undergurt, stender i den høye enden, vertikaler og diagonaler i tredjedelene, c/c 1200. Knappen finnes nå også for pulttak.
 - ✓ (0.194.0) Bjelkelagssymbol i plan (som ArchiCAD) når trevirket vises i 2D: pil i spennretningen med dimensjon og c/c midt på dekket. Elementnumrene står nå på innsiden av veggene, så de ikke kolliderer med målkjedene.
 - ✓ (0.195.0) Sperresymbol i plan: én pil per takflate langs sperrene (mot mønet) med dimensjon og c/c, når trevirket vises i 2D.
+- ✓ (0.195.1) Sperresymbolet står midt på takflaten (på en hel sperre fra takfot til møne), ikke på en tilfeldig kortsperre ved kanten.
