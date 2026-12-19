@@ -213,7 +213,13 @@ class Elementtegning:
         senter = sorted({round(float(p[:, 0].mean()), 3) for nv, p, _l, _d in deler if nv in ("Stender", "Karmstender", "Dobbeltstender")})
         ym = y0 + 8
         ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
-        ut.append(_maalkjede([0.0, L], P, ym + 7, f))
+        if aap:
+            # målkjede for åpningene (rå åpning fra elementets venstre kant), og total under
+            kj = sorted({0.0, L} | {round(max(0.0, a0), 4) for a0, *_r in aap} | {round(min(L, a1), 4) for _a, a1, *_r in aap})
+            ut.append(_maalkjede(kj, P, ym + 7, f))
+            ut.append(_maalkjede([0.0, L], P, ym + 14, f))
+        else:
+            ut.append(_maalkjede([0.0, L], P, ym + 7, f))
         ut.extend(etiketter)
         # elementskjøter (bare på tegningen av hele veggen)
         for xs_ in ([] if element is not None else ((self.stenderverk_data(w) or {}).get("skjoter") or [])):
