@@ -319,6 +319,14 @@ class Sperrer:
             hoyde = tyk + (0.05 if navn == "Mønebord" else 0.0)
             topp = mid - nb * dybde
             sentrum = topp - zz * hoyde
+            if navn == "Mønebord" and Le > 5.7:
+                # mønebordet skjøtes i like lange biter på høyst 5,7 m (største vanlige handelslengde)
+                nbit = int(math.ceil(Le / 5.7))
+                lb = Le / nbit
+                for k_ in range(nbit):
+                    c_ = sentrum + ex * (-Le / 2 + lb * (k_ + 0.5))
+                    deler.append((navn, "MEMBER", c_, ex, w, lb, b, hoyde, lb))
+                continue
             deler.append((navn, "RAFTER" if navn != "Mønebord" else "MEMBER", sentrum, ex, w, Le, b if navn != "Gradsperre" else 2 * b, hoyde, Le))
         if not deler:
             raise ValueError("Fant ingen plass til sperrer i takflatene")
@@ -478,14 +486,27 @@ class Sperrer:
                         deler.append(("Sløyfe", c, opp, yy, yb - ya, SLOYFE[1], ts, yb - ya))
             # lekter på tvers, c/c fra takfoten (første 50 mm opp)
             o = o0 + 0.05
+            rad = 0
             while o < o1 - 0.02:
                 L = pol.intersection(LineString([(u0 - 1, o), (u1 + 1, o)]))
                 for s_ in getattr(L, "geoms", [L]):
                     if s_.geom_type == "LineString" and s_.length > 0.2:
                         xa, xb = sorted((s_.coords[0][0], s_.coords[-1][0]))
-                        c = Q0 + u * ((xa + xb) / 2) + opp * o - n_ * (dybde + tl)
-                        deler.append(("Lekt", c, xx, opp, xb - xa, LEKT[1], tl, xb - xa))
+                        # lange lekter skjøtes over en sløyfe/sperre (høyst 5,7 m per stykke), forskjøvet annenhver rad
+                        biter, x0_ = [], xa
+                        while xb - x0_ > 5.7:
+                            grense = x0_ + 5.7 - (scc if rad % 2 else 0.0)
+                            kand = [q for q in xs if x0_ + 1.0 < q <= grense]
+                            if not kand:
+                                break
+                            biter.append((x0_, kand[-1]))
+                            x0_ = kand[-1]
+                        biter.append((x0_, xb))
+                        for xa2, xb2 in biter:
+                            c = Q0 + u * ((xa2 + xb2) / 2) + opp * o - n_ * (dybde + tl)
+                            deler.append(("Lekt", c, xx, opp, xb2 - xa2, LEKT[1], tl, xb2 - xa2))
                 o += cc
+                rad += 1
         if not deler:
             raise ValueError("Fant ingen takflater")
         beh = self._beholder(tak)

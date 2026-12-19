@@ -795,7 +795,7 @@ _lv = M.tak([(1400, 0), (1410, 0), (1410, 4), (1404, 4), (1404, 9), (1400, 9)], 
 M.bruk_verktoytype(_lv, "tak", "Saltak, takstein, sperretak 223")
 M.sperrer(_lv)
 _ln = [m.Name for a in M._sperrer_for(_lv) for m in a.IsDecomposedBy[0].RelatedObjects]
-assert _ln.count("Sperre") >= 60 and _ln.count("Kilerennesperre") == 1 and _ln.count("Mønebord") == 2 and _ln.count("Gradsperre") == 5, _ln.count("Sperre")
+assert _ln.count("Sperre") >= 60 and _ln.count("Kilerennesperre") == 1 and _ln.count("Mønebord") >= 2 and _ln.count("Gradsperre") == 5, _ln.count("Sperre")
 print("Vinkelhus ok")
 # for langt spenn i bjelkelaget gir varsel
 _ls = M.dekke([(1500, 0), (1510, 0), (1510, 6), (1500, 6)], M.status()["etasjer"][0]["id"], _sty["Trebjelkelag 250"])[0]["id"]
@@ -880,7 +880,7 @@ assert len(_ld["skjoter"]) == 2 and all(not (4.8 - 0.1 < s_ < 6.0 + 0.1) for s_ 
 _gr = [0.0] + _ld["skjoter"] + [14.0]
 assert all(c - a <= 6.01 for a, c in zip(_gr, _gr[1:]))
 _svl = [_m for _r in M._stenderverk_for(M.f.by_guid(_lw))[0].IsDecomposedBy for _m in _r.RelatedObjects if _m.Name == "Bunnsvill"]
-assert len(_svl) == 3, len(_svl)
+assert len(_svl) >= 3, len(_svl)
 # ingen stendere overlapper hverandre ved skjøtene (elementstendere går klar av karmstenderne)
 _st = sorted((float(M._mesh(_m)[0][:, 0].min()), float(M._mesh(_m)[0][:, 0].max())) for _r in M._stenderverk_for(M.f.by_guid(_lw))[0].IsDecomposedBy
              for _m in _r.RelatedObjects if _m.Name in ("Stender", "Elementstender", "Karmstender", "Hjørnestender"))
@@ -1203,4 +1203,16 @@ assert _s1["bjelker"] == 2 * _s0["bjelker"] and _s1["kubbinger"] < _s0["kubbinge
 _bl = [float(M.mengde(m)[0].get("lengde") or 0) for a in M._bjelkelag_for(_sd) for r in a.IsDecomposedBy for m in r.RelatedObjects if m.Name == "Bjelke"]
 assert max(_bl) <= 5.7, max(_bl)
 print("Bjelkeskjøt over bærevegg ok")
+
+# lange sviller, lekter og mønebord skjøtes i handelslengder (sviller over stender, lekter over sløyfe), forskjøvet
+M.ny()
+_st = M.status(); _e = _st["etasjer"][0]["id"]; _ty = {x["navn"]: x["id"] for x in _st["typer"]}
+_lw = [M.vegg(a, b, _e, _ty["Yttervegg bindingsverk 198"])[0]["id"] for a, b in [((0, 0), (14, 0)), ((14, 0), (14, 8)), ((14, 8), (0, 8)), ((0, 8), (0, 0))]]
+M.lag_med_type(lambda: M.tak([(0, 0), (14, 0), (14, 8), (0, 8)], _e, "saltak", 30, 0.33), "tak", "Saltak, takstein, sperretak 223")
+assert all(b["skjotes"] == 0 for b in M.kappliste()["bestilling"]), [(b["dimensjon"], b["skjotes"]) for b in M.kappliste()["bestilling"]]
+_sv = [m for a in M._stenderverk_for(M.f.by_guid(_lw[0])) for r in a.IsDecomposedBy for m in r.RelatedObjects if "svill" in m.Name]
+_bj = sorted(round(float(M._mesh(m)[0][:, 0].max()), 2) for m in _sv if m.Name == "Bunnsvill")[:-1]
+_tj = sorted(round(float(M._mesh(m)[0][:, 0].max()), 2) for m in _sv if m.Name == "Toppsvill")[:-1]
+assert _bj and _tj and not set(_bj) & set(_tj), (_bj, _tj)
+print("Skjøting i handelslengder ok")
 

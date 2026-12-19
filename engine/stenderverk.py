@@ -830,6 +830,44 @@ class Stenderverk:
                 else:
                     ny.append(d_)
             deler[:] = ny
+        # sviller lengre enn største handelslengde skjøtes over en stender (bunn- og toppsvill forskjøvet én c/c)
+        stc = sorted({round((x0_ + x1_) / 2, 4) for n_, pd_, x0_, x1_, z0_, z1_ in deler if pd_ == "STUD"})
+        ny = []
+        for d_ in deler:
+            n_, pd_, x0_, x1_, z0_, z1_ = d_
+            if n_ in ("Bunnsvill", "Toppsvill") and x1_ - x0_ > 5.7:
+                forsk = cc if n_ == "Toppsvill" else 0.0
+                gr, a_ = [x0_], x0_
+                while x1_ - a_ > 5.7:
+                    kand = [q for q in stc if a_ + 1.0 < q <= a_ + 5.7 - forsk]
+                    if not kand:
+                        break
+                    a_ = kand[-1]
+                    gr.append(a_)
+                    forsk = 0.0
+                gr.append(x1_)
+                ny += [(n_, pd_, p_, q_, z0_, z1_) for p_, q_ in zip(gr, gr[1:])]
+            else:
+                ny.append(d_)
+        deler[:] = ny
+        # skrå (eller kappet) toppsvill: samme skjøting langs veggen, høyden følger overkanten
+        ny_s = []
+        for xa, za, xb, zb, k in skraa_svill:
+            if xb - xa <= 5.7:
+                ny_s.append((xa, za, xb, zb, k))
+                continue
+            gr, a_, forsk = [xa], xa, cc
+            while xb - a_ > 5.7:
+                kand = [q for q in stc if a_ + 1.0 < q <= a_ + 5.7 - forsk]
+                if not kand:
+                    break
+                a_ = kand[-1]
+                gr.append(a_)
+                forsk = 0.0
+            gr.append(xb)
+            zf = lambda x_: za + (zb - za) * (x_ - xa) / (xb - xa)  # noqa: E731
+            ny_s += [(p_, zf(p_), q_, zf(q_), k) for p_, q_ in zip(gr, gr[1:])]
+        skraa_svill[:] = ny_s
 
         # lekter: utvendig i luftespalten (stående over stenderne for liggende kledning, liggende for stående kledning)
         # og liggende installasjonslekter innvendig; avbrutt i åpninger, med lekter rundt åpningene
