@@ -1222,3 +1222,13 @@ assert all(r["vinkel"] is None for r in M.kappliste()["rader"] if r["del"] == "B
 assert any(r["del"] == "Stender" and r["vinkel"] == 30.0 for r in M.kappliste()["rader"]), "stendere i gavlen får skrått kapp"
 print("Skjøting i handelslengder ok")
 
+# råhull for dører og vinduer: karm + 10 mm på sidene og over (og under vinduer), med veggelement
+M.aapning(_lw[0], 2, 1.2, 1.2, 0.9, "vindu")
+M.aapning(_lw[0], 6, 0.9, 2.1, 0, "dor")
+_rh = {r["art"]: r for r in M.raahull()}
+assert set(_rh) == {"Dør", "Vindu"} and abs(_rh["Dør"]["raaH"] - 2.11) < 1e-3 and abs(_rh["Vindu"]["raaH"] - 1.22) < 1e-3, _rh
+assert _rh and all(abs(r["raaB"] - r["karmB"] - 0.02) < 1e-3 for r in _rh.values()), _rh
+assert any(r["element"] for r in _rh.values())
+assert any(a["navn"] == "Råhull" for a in __import__("kappliste").kappliste_ark(M.kappliste()))
+print("Råhull ok")
+

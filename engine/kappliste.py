@@ -249,6 +249,39 @@ class Kappliste:
                 legg("Vinkelbeslag", "Takstoler", 1)
         return [{"beslag": n, "kilde": k, "antall": a} for (n, k), a in sorted(teller.items())]
 
+    def raahull(self):
+        """Råhull for dører og vinduer i vegger med stenderverk: karmmål og råhull (10 mm klaring til kiler og fuging
+        på sidene og over, og under vinduer), med veggelement og høyde fra gulv til underkant råhull."""
+        ut = []
+        nr = self.elementnummer() if hasattr(self, "elementnummer") else {}
+        for w in self.f.by_type("IfcWall"):
+            if hasattr(self, "_stenderverk_for") and not self._stenderverk_for(w):
+                continue
+            try:
+                la = list(self._aapninger_i_vegg(w))
+            except Exception:
+                continue
+            sk = [x for x in ((self.stenderverk_data(w) or {}).get("skjoter") or [])] if hasattr(self, "stenderverk_data") else []
+            for el, a0, a1 in la:
+                try:
+                    _v, _mid, _bb, h, br = self._aapning_data(el)
+                except Exception:
+                    continue
+                b = a1 - a0
+                dor = el.is_a("IfcDoor") or br < 0.05
+                kl = 0.01
+                rb = b + 2 * kl
+                rh = h + kl + (0.0 if dor else kl)
+                elnr = nr.get(w.GlobalId, "")
+                if sk and elnr:
+                    i_ = 1 + sum(1 for s_ in sk if s_ <= (a0 + a1) / 2)
+                    elnr = f"{elnr}-{i_}"
+                ut.append({"id": el.GlobalId, "merke": getattr(el, "Tag", None) or "", "art": "Dør" if dor else "Vindu", "element": elnr,
+                           "karmB": round(b, 3), "karmH": round(h, 3), "raaB": round(rb, 3), "raaH": round(rh, 3),
+                           "underkant": round(max(0.0, br - (0.0 if dor else kl)), 3)})
+        ut.sort(key=lambda r: (r["element"], r["merke"]))
+        return ut
+
     def kappliste(self):
         deler_v = self._kappdeler_v()
         deler = [x[:4] for x in deler_v]
@@ -286,7 +319,7 @@ class Kappliste:
         per_kilde = [{**q, "lm": round(q["lm"], 2), "volum": round(q["volum"], 3)} for q in sorted(perk.values(), key=lambda q: -q["lm"])]
         return {"rader": rader, "bestilling": bestilling, "stykker": len(deler), "perKilde": per_kilde,
                 "volum": round(sum(b["volum"] for b in bestilling), 2), "vekt": round(sum(b["vekt"] for b in bestilling)),
-                "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(), "beslag": self.beslag(),
+                "pris": round(sum(b["pris"] for b in bestilling if b["pris"]), 2) if any(b["pris"] for b in bestilling) else None, "plater": self.plater(), "isolasjon": self.isolasjon(), "beslag": self.beslag(), "raahull": self.raahull(),
                 "elementer": self.elementliste() if hasattr(self, "elementliste") else []}
 
     def kappliste_excel(self, sti):
@@ -317,6 +350,11 @@ class Kappliste:
         w.writerow(["Isolasjon (mineralull)", "Tykkelse (mm)", "Netto m²", "Plater 565×1170 (+5 %)"])
         for x in d["isolasjon"]:
             w.writerow(["Mineralull", x["tykkelse"], str(x["netto"]).replace(".", ","), x["plater"]])
+        if d.get("raahull"):
+            w.writerow([])
+            w.writerow(["Råhull", "Dør/vindu", "Element", "Karm bredde (mm)", "Karm høyde (mm)", "Råhull bredde (mm)", "Råhull høyde (mm)", "Underkant råhull (mm)"])
+            for r in d["raahull"]:
+                w.writerow([r["merke"], r["art"], r["element"], round(r["karmB"] * 1000), round(r["karmH"] * 1000), round(r["raaB"] * 1000), round(r["raaH"] * 1000), round(r["underkant"] * 1000)])
         if d.get("beslag"):
             w.writerow([])
             w.writerow(["Beslag (anslag)", "Fra", "Antall"])
@@ -340,6 +378,10 @@ def kappliste_ark(d):
             "rader": [[p["materiale"], round(p["bredde"] * 1000), round(p["lengde"] * 1000), p["antall"], p["netto"], p["brutto"], p["svinn"]] for p in d["plater"]], "tall": [1, 2, 3, 4, 5, 6]},
            {"navn": "Isolasjon", "kolonner": ["Tykkelse (mm)", "Netto m²", "Plater 565×1170"],
             "rader": [[x["tykkelse"], x["netto"], x["plater"]] for x in d["isolasjon"]], "tall": [0, 1, 2]}]
+    if d.get("raahull"):
+        ark.append({"navn": "Råhull", "kolonner": ["Merke", "Dør/vindu", "Element", "Karm bredde (mm)", "Karm høyde (mm)", "Råhull bredde (mm)", "Råhull høyde (mm)", "Underkant råhull (mm)"],
+                    "rader": [[r["merke"], r["art"], r["element"], round(r["karmB"] * 1000), round(r["karmH"] * 1000), round(r["raaB"] * 1000), round(r["raaH"] * 1000),
+                               round(r["underkant"] * 1000)] for r in d["raahull"]], "tall": [3, 4, 5, 6, 7]})
     if d.get("beslag"):
         ark.append({"navn": "Beslag", "kolonner": ["Beslag (anslag)", "Fra", "Antall"],
                     "rader": [[b["beslag"], b["kilde"], b["antall"]] for b in d["beslag"]], "tall": [2]})

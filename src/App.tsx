@@ -3074,6 +3074,10 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
       <table className="va-tabell"><thead><tr><th>{t("Tykkelse")}</th><th>{t("Netto")}</th><th>{t("Plater 565 × 1170")}</th></tr></thead><tbody>
         {d.isolasjon.map((x: any) => <tr key={x.tykkelse}><td>{x.tykkelse} mm</td><td>{n(x.netto)} m²</td><td>{x.plater}</td></tr>)}
       </tbody></table></>}
+      {!!(d.raahull || []).length && <><h4 title={t("Karmmål pluss 10 mm klaring til kiler og fuging på sidene og over (og under vinduer)")}>{t("Råhull for dører og vinduer")}</h4>
+      <table className="va-tabell"><thead><tr><th>{t("Merke")}</th><th>{t("Dør/vindu")}</th><th>{t("Element")}</th><th>{t("Karm")}</th><th>{t("Råhull")}</th><th>{t("Underkant råhull")}</th></tr></thead><tbody>
+        {d.raahull.map((r: any) => <tr key={r.id}><td>{r.merke || "–"}</td><td>{t(r.art)}</td><td>{r.element || "–"}</td><td>{Math.round(r.karmB * 1000)} × {Math.round(r.karmH * 1000)}</td><td>{Math.round(r.raaB * 1000)} × {Math.round(r.raaH * 1000)}</td><td>{Math.round(r.underkant * 1000)} mm</td></tr>)}
+      </tbody></table></>}
       {!!(d.beslag || []).length && <><h4 title={t("Anslag etter tommelfingerregler – endelig beslag velges etter leverandørens og konstruktørens anvisninger")}>{t("Beslag (anslag)")}</h4>
       <table className="va-tabell"><thead><tr><th>{t("Beslag")}</th><th>{t("Fra")}</th><th>{t("Antall")}</th></tr></thead><tbody>
         {d.beslag.map((b: any, i: number) => <tr key={i}><td>{t(b.beslag)}</td><td>{t(b.kilde)}</td><td>{b.antall}</td></tr>)}
