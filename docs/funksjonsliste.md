@@ -43,9 +43,9 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Juster og fordel, grupper, lås | ✓ | ✓ |
 | Visningsrekkefølge (legg øverst/nederst) | Rediger → Legg øverst/nederst (0.127) | ✓ |
 | Magisk stav, sporing, hjelpelinjer, festepunkter | ✓ | ✓ |
-| Avstandshjelp (Distance Guides, AC 28) | Avstand fra markøren til nærmeste kant i x og y mens du tegner (Vis → Avstandshjelp), hjelpelinjer | ✓ |
+| Avstandshjelp | Avstand fra markøren til nærmeste kant i x og y mens du tegner (Vis → Avstandshjelp), hjelpelinjer | ✓ |
 | Bolske operasjoner | ✓ | ✓ |
-| Tilpass til tak/dekke (Trim to Roof) | ✓ | ✓ |
+| Tilpass til tak/dekke | ✓ | ✓ |
 
 ## Attributter og innstillinger
 | Funksjon | ViddeArch | Status |
@@ -61,7 +61,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Renovering | ✓ | ✓ |
 | Favoritter, typer | ✓ | ✓ |
 | Egenskapsbehandler | ✓ | ✓ |
-| Egenskaper med formel (Expression-based properties) | Formel-egenskaper (0.129) | ✓ |
+| Egenskaper med formel | Formel-egenskaper (0.129) | ✓ |
 | Klassifisering (NS 3451) | ✓ | ✓ |
 | Designalternativer | Designalternativer (0.135) | ✓ |
 
@@ -71,7 +71,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Layoutbok, ark, tittelfelt, autotekst | ✓ | ✓ |
 | Masterark (felles mal for mange ark) | Masterark med autotekst (0.133) | ✓ |
 | Publisering (alle ark som PDF) | ✓ | ✓ |
-| Oversendelser (Transmittal) | Dokument → Oversendelser: logg over ark sendt til hvem, når, formål og revisjon; brev som PDF og CSV; «ny revisjon siden sist» per ark | ✓ |
+| Oversendelser | Dokument → Oversendelser: logg over ark sendt til hvem, når, formål og revisjon; brev som PDF og CSV; «ny revisjon siden sist» per ark | ✓ |
 | Revisjoner | ✓ | ✓ |
 | Skjema/lister (dør, vindu, rom, overflater, tegninger) | ✓ med oppriss | ✓ |
 | Tegnforklaring (legend for skravurer og linjer) | Tegnforklaring for materialer, skravurer og linjetyper (0.128–0.131) | ✓ |
@@ -83,8 +83,8 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 |---|---|---|
 | IFC inn og ut, IDS, BCF, kollisjoner | ✓ | ✓ |
 | DWG/DXF inn og ut, PDF-underlag | Egen DWG-leser for 2000, 2004, 2007, 2010, 2013 og 2018; DXF; PDF-underlag | ✓ |
-| Hotlink-moduler | Moduler | ✓ |
-| Teamwork | Samarbeid: felles mappe, reservasjoner, send/hent med fletting per del, logg, forespørsler om frigivelse (gi fra meg / avslå), meldinger og farge per bruker i modellen | ✓ |
+| Koblede moduler | Moduler | ✓ |
+| Samarbeid i samme modell | Samarbeid: felles mappe, reservasjoner, send/hent med fletting per del, logg, forespørsler om frigivelse (gi fra meg / avslå), meldinger og farge per bruker i modellen | ✓ |
 | Punktsky | Fil → Punktsky: LAS, PLY, XYZ/PTS/TXT med egen leser, vises i 3D og som snitt ved kutthøyden i planen, kan festes til | ✓ |
 | Analytisk konstruksjonsmodell | Tekniske fag → Analytisk konstruksjonsmodell: staver, skallflater, knutepunkter og opplager fra de bærende delene, i IFC (IfcStructuralAnalysisModel), vises i 3D | ✓ |
 | Energiberegning, regelkontroll | ✓ | ✓ |
@@ -132,3 +132,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Terreng fra målepunkter | CSV/XYZ/LandXML, kartkoordinater omregnet, flaten gjennom punktene | ✓ |
 | Rømningsavstand | Gangavstand til utgang rundt vegger og gjennom dører, fargekart og grense | ✓ |
 | Parkeringsplasser | Rader langs kjørebanen, HC-plasser, PARKING-rom i IFC | ✓ |
+| Bruksanvisning | Søkbar bruksanvisning i programmet, «?» per verktøy, treff i funksjonssøket | ✓ |

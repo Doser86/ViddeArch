@@ -134,6 +134,7 @@ const VERKTOY: { id: Verktoy; navn: string; tast: string; ikon: string; gruppe: 
   { id: "trim", navn: "Trim", tast: "", ikon: "M3 12h6 M15 12h6 M12 4v16 M7 8l4 8 M17 8l-4 8", gruppe: 4 },
 ];
 import pakke from "../package.json";
+import { Bruksanvisning, avsnittForVerktoy } from "./Bruksanvisning";
 import { Prosjektinfo, Byggesoknad } from "./norsk";
 import { Laginnstillinger } from "./lag";
 import { Bruksenheter } from "./bruksenheter";
@@ -444,6 +445,8 @@ export default function App() {
   const [geoTeller, settGeoTeller] = useState(0);
   const [kontekst, settKontekst] = useState<null | { x: number; y: number; id: string | null }>(null);
   const [taster, settTaster] = useState(false);
+  const [bok, settBok] = useState<{ sok?: string; verktoy?: string; id?: string } | null>(null);
+  useEffect(() => { const h = (e: Event) => settBok((e as CustomEvent).detail || {}); window.addEventListener("va-bruksanvisning", h); return () => window.removeEventListener("va-bruksanvisning", h); }, []);
   const [omDialog, settOmDialog] = useState(false);
   const [prosjektDialog, settProsjektDialog] = useState(false);
   const [bmatDialog, settBmatDialog] = useState(false);
@@ -1274,7 +1277,7 @@ export default function App() {
       if (mod && k === "a") { e.preventDefault(); tf.current?.velgAlle(); return; }
       if (mod && k === "u") { e.preventDefault(); const ids = tf.current ? [...tf.current.valgt] : []; if (ids.length) aapneMultiRef.current(ids); return; }
       if (mod && e.shiftKey && k === "h") { e.preventDefault(); kommandoRef.current("tilpass"); return; }
-      if (e.key === "F1") { e.preventDefault(); settTaster(true); return; }
+      if (e.key === "F1") { e.preventDefault(); settBok({ verktoy }); return; }
       if (e.key === "F2") { e.preventDefault(); settModus("plan"); return; }
       if (e.key === "F3") { e.preventDefault(); settModus("3d"); return; }
       if (e.key === "F4") { e.preventDefault(); settModus("tegning"); return; }
@@ -1658,7 +1661,8 @@ export default function App() {
     ] },
     { navn: t("Hjelp"), punkter: [
       { navn: t("Søk etter funksjon …"), tast: "Ctrl+Shift+K", gjor: () => settKommandoSok(true) },
-      { navn: t("Hurtigtaster"), tast: "F1", gjor: () => settTaster(true) },
+      { navn: t("Bruksanvisning"), tast: "F1", gjor: () => settBok({}) },
+      { navn: t("Hurtigtaster"), gjor: () => settTaster(true) },
       { navn: t("Se etter oppdatering"), gjor: () => window.vidde.update.check(true) },
       { skille: true, navn: "" },
       { navn: t("Om ViddeArch"), gjor: () => settOmDialog(true) },
@@ -1772,6 +1776,7 @@ export default function App() {
 
       <div className="va-info" style={!paletter.info ? { overflow: "hidden", visibility: "hidden", borderBottom: "none" } : modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
         <span className="va-verktoynavn"><Ikon d={vInfo(verktoy).ikon} />{t(vInfo(verktoy).navn)}</span>
+        {avsnittForVerktoy(verktoy) && <button className="va-hjelpknapp" title={t("Bruksanvisning for verktøyet")} onClick={() => settBok({ verktoy })}>?</button>}
         {verktoy !== "velg" && <Favoritter verktoy={vInfo(verktoy).navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
           <Felt tittel={t("Geometrimetode")}><Valg verdi={param.tegnemaate} sett={(v) => settParam({ ...param, tegnemaate: v })} valg={[["enkel", t("Enkel vegg"), "M4 12h16"], ["kjede", t("Kjede av vegger"), "M3 18l6-10h6l6 10"], ["rektangel", t("Rektangel"), "M4 6h16v12H4z"], ["bue", t("Buet vegg (start, slutt, punkt på buen)"), "M4 18a10 10 0 0 1 16 0"]]} /></Felt>
@@ -2448,6 +2453,7 @@ export default function App() {
       {hjkDialog && etasjeId && <Hjornekassedialog kjor={kjor} etasje={etasjeId} valgte={valgt.filter((i) => /Wall/.test(tf.current?.klasseAv(i) || ""))} lukk={() => settHjkDialog(false)} />}
       {aksDialog && etasjeId && <Aksedialog kjor={kjor} etasje={etasjeId} lukk={() => settAksDialog(false)} />}
       {bolsk && <Bolskdialog kjor={kjor} valgte={() => (tf.current ? [...tf.current.valgt].filter((i) => !i.startsWith("ref:")) : [])} navnAv={(id) => tf.current?.navnAv?.(id) || id.slice(0, 6)} lukk={() => settBolsk(false)} />}
+      {bok && <Bruksanvisning start={bok} lukk={() => settBok(null)} />}
       {kommandoSok && <Kommandosok kommandoer={alleKommandoer()} lukk={() => settKommandoSok(false)} />}
       {kontekst && <Kontekstmeny x={kontekst.x} y={kontekst.y} punkter={kontekstPunkter()} lukk={() => settKontekst(null)} />}
       {taster && (

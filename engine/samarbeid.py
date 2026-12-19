@@ -1,4 +1,4 @@
-# ViddeArch – steg 6: flere redigerer samme modell (som Teamwork). Prosjektet ligger i en felles mappe
+# ViddeArch – steg 6: flere redigerer samme modell. Prosjektet ligger i en felles mappe
 # (f.eks. en mappe i Filer på MTN-reg-serveren som synkes med MTN-Filer, eller en nettverksmappe):
 #   modell.ifc          siste felles versjon
 #   versjon.json        versjonsnummer
@@ -142,7 +142,7 @@ class Samarbeid:
                 "farger": self._sb_farger(), "tilMeg": [f for f in fs if f.get("til") == meg and f.get("status") == "venter"],
                 "fraMeg": [f for f in fs if f.get("fra") == meg][-20:], "meldinger": _les(st["meldinger"], [])[-60:]}
 
-    # ---------- farger per bruker, forespørsler og meldinger (som Teamwork) ----------
+    # ---------- farger per bruker, forespørsler og meldinger ----------
     FARGER = ["#ef4444", "#3b82f6", "#f59e0b", "#a855f7", "#14b8a6", "#ec4899", "#84cc16", "#f97316"]
 
     def _sb_farger(self):

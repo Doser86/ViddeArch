@@ -1,4 +1,5 @@
 import { Mm } from "./mmfelt";
+import { sokBok } from "./Bruksanvisning";
 // Dialoger: eksport, etasjeinnstillinger, nytt prosjekt, automatisk målsetting, hjørnekasser og kommandosøk.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n";
@@ -265,7 +266,9 @@ export function Kommandosok({ kommandoer, lukk }: { kommandoer: Kommando[]; lukk
       const start = ord.length && norm(k.navn).startsWith(ord[0]) ? 0 : 1;
       return { k, p: (k.av ? 1000 : 0) + start * 100 + norm(k.navn).length };
     }).filter(Boolean) as { k: Kommando; p: number }[];
-    return l.sort((a, b) => a.p - b.p).slice(0, 40).map((x) => x.k);
+    const bok: Kommando[] = q.trim().length > 2 ? sokBok(q, 6).map(({ a }) => ({ navn: a.tittel, sti: t("Bruksanvisning") + " › " + a.kapittel,
+      gjor: () => window.dispatchEvent(new CustomEvent("va-bruksanvisning", { detail: { id: a.id, sok: q } })) })) : [];
+    return [...l.sort((a, b) => a.p - b.p).slice(0, 34).map((x) => x.k), ...bok];
   }, [q, kommandoer]);
   const kjor = (k?: Kommando) => { if (!k || k.av) return; lukk(); setTimeout(() => k.gjor(), 0); };
   return (

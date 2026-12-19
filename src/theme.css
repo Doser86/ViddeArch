@@ -724,3 +724,22 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-grep-palett button { height: 26px; width: 28px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--text); border-radius: 5px; }
 .va-grep-palett button svg { width: 17px; height: 17px; }
 .va-grep-palett button.på { background: var(--active); border-color: var(--border-strong); color: var(--accent-text); }
+
+/* bruksanvisning */
+.va-dialog.va-bok { width: min(1100px, 92vw); height: min(780px, 86vh); display: flex; flex-direction: column; padding: 14px 18px; }
+.va-bok-topp { display: flex; gap: 10px; align-items: center; }
+.va-bok-topp h3 { margin: 0 8px 0 0; white-space: nowrap; }
+.va-bok-topp input { flex: 1; height: 30px; font-size: 14px; }
+.va-bok-midt { flex: 1; display: grid; grid-template-columns: 330px 1fr; gap: 16px; min-height: 0; margin-top: 10px; }
+.va-bok-liste { overflow: auto; border-right: 1px solid var(--va-kant, #ddd); padding-right: 8px; }
+.va-bok-liste h4 { margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; opacity: .7; }
+.va-bok-liste button { display: block; width: 100%; height: auto; text-align: left; white-space: normal; padding: 5px 8px; margin: 1px 0; background: none; border: none; border-radius: 6px; }
+.va-bok-liste button.aktiv, .va-bok-liste button:hover { background: var(--va-valgt, rgba(99,102,241,.12)); }
+.va-bok-liste button small { display: block; opacity: .6; font-size: 11px; }
+.va-bok-liste button .utdrag { display: block; font-size: 12px; opacity: .85; margin-top: 2px; }
+.va-bok-tekst { overflow: auto; line-height: 1.55; font-size: 14px; padding-right: 8px; }
+.va-bok-tekst h2 { margin: 2px 0 10px; }
+.va-bok-tekst > small { opacity: .6; }
+.va-bok-tekst code { background: rgba(127,127,127,.15); padding: 0 4px; border-radius: 3px; }
+.va-bok mark { background: #fde68a; color: inherit; border-radius: 2px; }
+.va-hjelpknapp { height: 22px !important; width: 22px; padding: 0; border-radius: 11px; font-weight: 600; margin-left: 4px; }
