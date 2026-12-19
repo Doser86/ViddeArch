@@ -214,6 +214,11 @@ class Elementtegning:
         ym = y0 + 8
         ut.append(_maalkjede([0.0] + senter + [L], P, ym, f))
         if aap:
+            # loddrett målkjede til høyre: brystning og overkant av åpningene (rå åpning) og veggens høyde
+            kz = sorted({0.0, round(H, 4)} | {round(br, 4) for _a, _c, br, _t, dr in aap if not dr and br > 0.01} | {round(tp, 4) for _a, _c, _b, tp, _d in aap})
+            xr = x0 + L * f + 8
+            g_ = _maalkjede(kz, lambda x, z: (x0 + x * f, 0), 0, f)
+            ut.append(f'<g transform="translate({xr:.2f},{y0:.2f}) rotate(-90) translate({-x0:.2f},0)">{g_}</g>')
             # målkjede for åpningene (rå åpning fra elementets venstre kant), og total under
             kj = sorted({0.0, L} | {round(max(0.0, a0), 4) for a0, *_r in aap} | {round(min(L, a1), 4) for _a, a1, *_r in aap})
             ut.append(_maalkjede(kj, P, ym + 7, f))
