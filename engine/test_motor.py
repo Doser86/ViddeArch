@@ -1161,5 +1161,19 @@ _mg = M.mengde(M.f.by_guid(_kw[1]))[0]
 assert 4.5 < _mg["hoyde"] < 5.2 and 27 < _mg["arealNetto"] < 32, _mg
 _el = {x["nr"]: x for x in M.elementliste()}
 assert _el["V1"]["hoyde"] < 2.9 and _el["V2"]["hoyde"] > 4.5, _el
+M.aapning(_kw[1], 3, 1.0, 1.0, 3.0, "vindu")
+_mg2 = M.mengde(M.f.by_guid(_kw[1]))[0]
+assert abs(_mg2["arealNetto"] - (_mg["arealNetto"] - 1.0)) < 0.05 and abs(_mg2["arealBrutto"] - _mg["arealNetto"]) < 0.05, _mg2
 print("Kappet vegg mengder ok")
+
+# ikke-bærende innervegg: ingen overligger eller dobbeltstendere over døren, bare losholt mellom karmstenderne
+_iw = M.vegg((0, 20), (5, 20), _e, _ty["Innervegg 98"], None, "midt")[0]["id"]
+M.aapning(_iw, 2, 0.9, 2.1, 0, "dor")
+_in = [m.Name for a in M._stenderverk_for(M.f.by_guid(_iw)) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+assert "Overligger" not in _in and "Dobbeltstender" not in _in and _in.count("Losholt") == 1 and _in.count("Karmstender") == 2, _in
+_yn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kw[0])) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+M.aapning(_kw[0], 3, 1.2, 1.2, 0.9, "vindu")
+_yn = [m.Name for a in M._stenderverk_for(M.f.by_guid(_kw[0])) for r in a.IsDecomposedBy for m in r.RelatedObjects]
+assert "Overligger" in _yn and "Dobbeltstender" in _yn, "yttervegg (bærende) beholder overligger"
+print("Ikke-bærende vegg uten overligger ok")
 

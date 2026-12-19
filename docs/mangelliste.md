@@ -397,3 +397,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.214.0: Kapplista får «Beslag (anslag)»: bjelkesko ved vekslinger, sperrebånd i sperrefoten, forankringsbeslag for takstoler, vinkelbeslag i gavlstiger og spikerplater på hanebjelker – etter tommelfingerregler. Med i dialogen, Excel (eget ark) og CSV.
 - 0.214.1: Feilretting: vegger kappet mot taket fikk høyde og areal fra ekstruderingen før kappingen (f.eks. 5,36 m i stedet for 2,77 m). Nå brukes den virkelige formen – riktig i mengder, materialvekt, kalkyle og elementlista.
 - 0.214.2: Kapplistedialogen: lange lengdelister brytes over flere linjer, så dialogen ikke må rulles sidelengs.
+- 0.215.0: Ikke-bærende innervegger (LoadBearing = nei) får ikke overligger og dobbeltstendere over åpninger – karmstenderne står rett mot råhullet med et liggende losholt over. Bærende og utvendige vegger er som før. Også testet: kappet vegg med vindu gir riktig netto- og bruttoareal.
