@@ -126,6 +126,7 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-tabell .tall { text-align: right; font-variant-numeric: tabular-nums; }
 .va-tabell tfoot td { font-weight: 600; border-top: 1px solid var(--border); }
 .va-tabell input, .va-tabell select { height: 22px; font-size: 12px; width: 90px; padding: 0 4px; }
+.va-tabell input[type="checkbox"] { width: auto; height: auto; }
 .va-tabell input.bred { width: 180px; }
 .va-kort { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .va-kort > div { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; min-width: 120px; display: grid; gap: 2px; }
