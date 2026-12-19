@@ -321,6 +321,8 @@ export default function App() {
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
   // som ArchiCADs «Mer»: Design og Dokumentasjon åpne, tilleggsgruppene foldet sammen til de åpnes
+  const [paletter, settPaletter] = useState<Record<string, boolean>>(() => { try { return { verktoy: true, info: true, navigator: true, egenskaper: true, ...JSON.parse(localStorage.getItem("va.ui.paletter") || "{}") }; } catch { return { verktoy: true, info: true, navigator: true, egenskaper: true }; } });
+  const vekslPalett = (k: string, v?: boolean) => settPaletter((p) => { const n = { ...p, [k]: v ?? !p[k] }; try { localStorage.setItem("va.ui.paletter", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [lukkedeKat, settLukkedeKat] = useState<string[]>(() => { try { const v = localStorage.getItem("va.ui.lukkedeKat2"); return v ? JSON.parse(v) : ["byggdeler", "trevirke", "takfasade", "interior", "lark", "uu", "tekn", "annet"]; } catch { return []; } });
   const vekslKat = (k: string) => settLukkedeKat((l) => { const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]; try { localStorage.setItem("va.ui.lukkedeKat2", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [vtyper, settVtyper] = useState<Record<string, any[]>>({});
@@ -1511,6 +1513,21 @@ export default function App() {
       ] },
       { navn: t("Innstillinger for verktøyet …"), tast: "Ctrl+T", gjor: () => { if (tf.current?.valgt.size) settElInnst(true); else settInnstillinger(true); } },
     ] },
+    { navn: t("Vindu"), punkter: [
+      { navn: t("Paletter"), under: [
+        { navn: t("Verktøykasse"), haket: paletter.verktoy, gjor: () => vekslPalett("verktoy") },
+        { navn: t("Infoboks"), haket: paletter.info, gjor: () => vekslPalett("info") },
+        { navn: t("Navigator"), haket: paletter.navigator, gjor: () => vekslPalett("navigator") },
+        { navn: t("Egenskaper"), haket: paletter.egenskaper, gjor: () => vekslPalett("egenskaper") },
+      ] },
+      { navn: t("Vis alle paletter"), gjor: () => { for (const k of ["verktoy", "info", "navigator", "egenskaper"]) vekslPalett(k, true); } },
+      { navn: t("Skjul alle paletter"), gjor: () => { for (const k of ["verktoy", "info", "navigator", "egenskaper"]) vekslPalett(k, false); } },
+      { skille: true, navn: "" },
+      { navn: t("Plan"), tast: "F2", gjor: () => settModus("plan") },
+      { navn: t("3D-vindu"), tast: "F3", gjor: () => settModus("3d") },
+      { navn: t("Tegninger"), tast: "F4", gjor: () => settModus("tegning") },
+      { navn: t("Lister"), tast: "F8", gjor: () => settModus("lister") },
+    ] },
     { navn: t("Hjelp"), punkter: [
       { navn: t("Søk etter funksjon …"), tast: "Ctrl+Shift+K", gjor: () => settKommandoSok(true) },
       { navn: t("Hurtigtaster"), tast: "F1", gjor: () => settTaster(true) },
@@ -1570,7 +1587,7 @@ export default function App() {
   };
 
   return (
-    <div className="va">
+    <div className="va" style={paletter.info ? undefined : { gridTemplateRows: "40px 30px 0px 1fr 34px 28px" }}>
       <header className="va-topp">
         <div className="va-merke"><img src="./icon.png" alt="" /><span>ViddeArch</span></div>
         <Menylinje menyer={menyer} />
@@ -1607,7 +1624,7 @@ export default function App() {
         return a?.kilde ? <div className="va-arkmerke">{t("2D på tegningen «{0}»", String(a.navn).replace(/^2D – /, ""))} · <button className="va-lenke" onClick={() => { settModus("tegning"); }}>{t("Tilbake til tegningen")}</button></div>
           : <div className="va-arkmerke">{t("Arbeidsark – bare 2D")}</div>; })()}
 
-      <div className="va-info" style={modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
+      <div className="va-info" style={!paletter.info ? { overflow: "hidden", visibility: "hidden", borderBottom: "none" } : modus === "plan" || modus === "3d" ? undefined : { visibility: "hidden" }}>
         <span className="va-verktoynavn"><Ikon d={vInfo(verktoy).ikon} />{t(vInfo(verktoy).navn)}</span>
         {verktoy !== "velg" && <Favoritter verktoy={vInfo(verktoy).navn} liste={favoritter[verktoy] || []} bruk={(f) => settParam((p) => ({ ...p, ...(f.param as any) }))} lagre={lagreFavoritt} slett={slettFavoritt} />}
         {verktoy === "vegg" && <>
@@ -1924,10 +1941,10 @@ export default function App() {
         {modus === "plan" && <button onClick={() => settUnderlagDialog(true)}>{t("Underlag")}{underlag ? " ✓" : ""}</button>}
       </div>
 
-      <div className="va-midt" style={{ ["--va-verktoy-b" as any]: verktoyB + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
-        <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={280} />
-        {modus !== "kontroll" && modus !== "render" && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
-        <nav className={"va-verktoy" + (verktoyStil === "liste" ? " liste" : verktoyB >= 140 ? " to-kolonner" : "")}>
+      <div className="va-midt" style={{ ["--va-verktoy-b" as any]: (paletter.verktoy ? verktoyB : 0) + "px", ["--va-side-b" as any]: sideB + "px", ["--va-ikon" as any]: Math.round(Math.min(30, Math.max(18, verktoyB / 4.2))) + "px", ["--va-verktoy-tekst" as any]: Math.min(14, Math.max(10, verktoyB / 7)).toFixed(1) + "px" }}>
+        {paletter.verktoy && <DraKant side="venstre" bredde={verktoyB} sett={settVerktoyB} min={56} maks={280} />}
+        {modus !== "kontroll" && modus !== "render" && (paletter.navigator || paletter.egenskaper) && <DraKant side="hoyre" bredde={sideB} sett={settSideB} min={240} maks={720} />}
+        <nav className={"va-verktoy" + (verktoyStil === "liste" ? " liste" : verktoyB >= 140 ? " to-kolonner" : "")} style={paletter.verktoy ? undefined : { width: 0, minWidth: 0, padding: 0, border: "none", overflow: "hidden", visibility: "hidden" }}>
           <button className="va-elementknapp" onClick={() => settElementDlg(true)} title={t("Alle elementer: se, bruk, rediger, lag nye og egne grupper")}><Ikon d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z" /><span>{t("Elementer")}</span></button>
           {PALETT.map((kat) => {
             const lukket = lukkedeKat.includes(kat.id);
@@ -1953,8 +1970,8 @@ export default function App() {
           {feil && <Feilboks info={feilInfo.current && feilInfo.current.melding === feil ? feilInfo.current : { melding: feil, art: "bruker" }} lukk={() => settFeil("")} />}
         </main>
         {modus === "kontroll" && <Kontroll motor={motor} kjor={kjor} tf={() => tf.current} status={status} />}
-        <aside className="va-side" style={modus === "kontroll" || modus === "render" ? { display: "none" } : undefined}>
-          <section className="va-nav-seksjon">
+        <aside className="va-side" style={modus === "kontroll" || modus === "render" || (!paletter.navigator && !paletter.egenskaper) ? { display: "none" } : undefined}>
+          <section className="va-nav-seksjon" style={paletter.navigator ? undefined : { display: "none" }}>
             <Navigator status={status} tegninger={tegningsListe} apne={apneFane} aktiv={aktivFane}
               visninger={visninger} brukVisning={(v) => void brukVisningRef.current(v)} lagreVisning={() => lagreVisningRef.current()}
               publiser={(art) => { settModus("tegning"); setTimeout(() => window.dispatchEvent(new CustomEvent("va-publiser", { detail: art })), 400); }}
@@ -1987,7 +2004,7 @@ export default function App() {
               <button className="va-lenke" onClick={() => settEtasjeDialog2(true)}>{t("Etasjeinnstillinger …")}</button>
             )}
           </section>
-          <section className="va-egenskaper">
+          <section className="va-egenskaper" style={paletter.egenskaper ? undefined : { display: "none" }}>
             <h3>{t("Egenskaper")}</h3>
             {!valgt.length && <p className="va-tom">{t("Ingenting valgt")}</p>}
             {valgt.length > 1 && <p className="va-tom">{t("{0} valgt", valgt.length)}</p>}
