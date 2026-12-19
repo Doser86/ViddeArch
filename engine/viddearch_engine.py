@@ -121,7 +121,7 @@ from stenderverk import Stenderverk  # noqa: E402
 from sperrer import Sperrer, Takstoler  # noqa: E402
 from kappliste import Kappliste  # noqa: E402
 from bjelkelag import Bjelkelag  # noqa: E402
-from elementtegning import Elementtegning, Rammeplan  # noqa: E402
+from elementtegning import Elementtegning, Rammeplan, Montasjeplan  # noqa: E402
 from mellom_bjelker import MellomBjelker  # noqa: E402
 from gulv import GulvPaaDekke  # noqa: E402
 from hjelpelinjer import Hjelpelinjer  # noqa: E402
@@ -141,7 +141,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.186.1"
+VERSJON = "0.187.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -164,7 +164,7 @@ def b64(arr, dtype):
 # ---------------------------------------------------------------- modell
 
 
-class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan):
+class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, VVS, Energi, Samarbeid, Tegneverktoy, Tilleggsverktoy, Interior, Trapper, Dokument, Tilgjengelighet, Planvisning, Norsk, Redigering, Sjikt, SjiktSkjot, Moduler, Import, Former, Layoutbok, Materialer, Profiler, Soner, Veileder, Tittelfelt, Situasjon, Lag, Bruksenheter, Penner, Anno2D, Omriss, Ordne, Endre, EndreTak, Takvindu, EndreTrapp, Visninger, Skjoter, Trappehull, DekkeKant, HimlingSoyle, Historikk, VeggHjorne, Trim, Arbeidsark, Hjornevindu, Bjelkehull, Nokkel, Maalstil, AssosiativeMaal, Veggskjot, Utsparing, Takopplett, Sjikt3D, Verktoytyper, Typebehandler, Innstillinger, Vegetasjon, Terrengflater, Automaal, Etasjeoppsett, Hjornekasser, VeggSnu, SnuAapning, Prosjektfil, TypebehandlerParam, EgneObjekter, Morph, Enheter, Bolsk, BolskForm, Skall, SkallTilpasning, Veggende, OpprissMarkor, KompleksProfil, Fall, Skyggediagram, Skaler, BueKantRadius, Eksploder, ForlengLinje, Sproyte, Regelkontroll, Spiraltrapp, Skjema, SkraaVegg, Egenskapsbehandler, Takrenner, Skorstein, Solceller, Trapperekkverk, Fundament, Balkong, Attikk, Sjakt, Kantbord, Kjokken, Takplan, Carport, Visningsrekkefolge, Tekststiler, Linjetyper, Attributter, Kameraer, Designalternativer, Farger, Arbeidstegning, Fylltyper, Paneltyper, Lyskilder, Takutstyr, MellomBjelker, GulvPaaDekke, Hjelpelinjer, Randsone, Modellvisning, Oversendelser, Punktsky, Analytisk, Stenderverk, Sperrer, Kappliste, Bjelkelag, Elementtegning, Takstoler, Rammeplan, Montasjeplan):
     def __init__(self):
         self.f = None
         self.sti = None
@@ -2129,6 +2129,7 @@ KOMMANDOER = {
     "lekter": lambda a: med_geometri(M.lekter(a["id"], a.get("cc"))),
     "fjernLekter": lambda a: med_geometri(M.fjern_lekter(a["id"])),
     "rammeverk": lambda a: M.rammeverk_innstillinger(),
+    "montasjeplan": lambda a: M.montasjeplan(),
     "byggRammeverkPaaNytt": lambda a: med_geometri(M.bygg_rammeverk_paa_nytt()),
     "settRammeverk": lambda a: med_geometri(M.sett_rammeverk(a.get("auto"), a.get("vis2d"), a.get("maksElement"))),
     "bjelkelag": lambda a: med_geometri(M.bjelkelag(a["id"], a.get("cc"), a.get("roter"))),

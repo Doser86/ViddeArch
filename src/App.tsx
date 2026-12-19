@@ -1417,6 +1417,7 @@ export default function App() {
       { navn: t("Nøkkelnotater …"), gjor: () => settNokkelDialog(true) },
       { navn: t("Oversendelser …"), gjor: () => settOversDialog(true) },
       { navn: t("Kappliste for trevirke …"), gjor: () => settKappDialog(true) },
+      { navn: t("Montasjeplan for veggelementer (PDF) …"), gjor: async () => { const r = await motor("montasjeplan", {}); if (r?.sider?.length) { const sti = await window.vidde.lagPdf(r.sider.map((x: any) => ({ svg: x.svg, w: x.w, h: x.h })), `${t("Montasjeplan")}.pdf`); if (sti) settMelding(t("Lagret") + ": " + sti); } } },
       { navn: t("Elementtegninger for alle vegger (PDF) …"), gjor: async () => { const r = await motor("elementtegninger", {}); if (r?.sider?.length) { const sti = await window.vidde.lagPdf(r.sider.map((x: any) => ({ svg: x.svg, w: x.w, h: x.h })), `${t("Elementtegninger")}.pdf`); if (sti) settMelding(t("{0} elementtegninger lagret: {1}", r.sider.length, sti)); } } },
       { navn: t("Automatisk målsetting …"), gjor: () => settAutomaalDialog(true) },
       { navn: t("Aksesystem …"), gjor: () => settAksDialog(true) },

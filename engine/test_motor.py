@@ -873,3 +873,6 @@ assert "Elementskjøt" in M.elementtegning(_lw)["svg"]
 M.angre_en()
 assert not M.stenderverk_data(M.f.by_guid(_lw))["skjoter"]
 print("Elementskjøter ok")
+_mp = M.montasjeplan()["sider"]
+assert _mp and all(x["svg"].startswith("<svg") and "Montasjeplan" in x["svg"] and "Tyngste element" in x["svg"] for x in _mp)
+print("Montasjeplan ok")

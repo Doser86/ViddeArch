@@ -348,3 +348,88 @@ class Rammeplan:
         ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm til senter. Lengder er kappmål fra modellen. Dimensjoner er veiledende og skal kontrolleres av statiker.</text>')
         ut.append("</svg>")
         return {"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "skala": sk}
+
+
+class Montasjeplan:
+    def montasjeplan(self):
+        """Montasjeplan per etasje: veggelementene sett ovenfra med nummer, elementskjøter og en liste med lengde og vekt
+        (rekkefølge og kranløft). A4 liggende, én side per etasje med elementer."""
+        import ifcopenshell.util.element as uel
+        elementer = self.elementliste()
+        if not elementer:
+            raise ValueError("Ingen vegger har stenderverk")
+        per_vegg = {}
+        for e in elementer:
+            per_vegg.setdefault(e["id"], []).append(e)
+        sider = []
+        for et in self.f.by_type("IfcBuildingStorey"):
+            vegger = [w for w in self.f.by_type("IfcWall") if w.GlobalId in per_vegg and (self._beholder(w) if hasattr(self, "_beholder") else None) == et]
+            if not vegger:
+                continue
+            omriss = []
+            for w in vegger:
+                mf = self._mesh(w)
+                if mf is None:
+                    continue
+                omriss.append((w, _konveks(np.unique(np.round(mf[0][:, :2], 4), axis=0))))
+            if not omriss:
+                continue
+            allp = np.array([q for _w, h in omriss for q in h])
+            x0_, y0_ = allp.min(0)
+            x1_, y1_ = allp.max(0)
+            Bm, Hm = float(x1_ - x0_), float(y1_ - y0_)
+            sk = next((s for s in SKALAER if Bm * 1000 / s <= 190 + 1e-6 and Hm * 1000 / s <= 150 + 1e-6), 200)
+            f = 1000.0 / sk
+            ox, oy = 22.0, 34.0 + Hm * f
+
+            def P(x, y):
+                return ox + (x - x0_) * f, oy - (y - y0_) * f
+            ut = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{ARK_W}mm" height="{ARK_H}mm" viewBox="0 0 {ARK_W} {ARK_H}" font-family="Inter, Arial, sans-serif">',
+                  f'<rect x="0" y="0" width="{ARK_W}" height="{ARK_H}" fill="#fff"/>',
+                  f'<rect x="8" y="8" width="{ARK_W - 16}" height="{ARK_H - 16}" fill="none" stroke="#000" stroke-width="0.5"/>',
+                  f'<text x="14" y="18" font-size="5" font-weight="600">Montasjeplan – {escape(et.Name or "")}</text>',
+                  f'<text x="14" y="24" font-size="3">Veggelementer sett ovenfra · 1:{sk} · {datetime.date.today().strftime("%d.%m.%Y")}</text>']
+            merker = []
+            for w, h in omriss:
+                ps = " ".join(f"{P(x, y)[0]:.2f},{P(x, y)[1]:.2f}" for x, y in h)
+                ut.append(f'<polygon points="{ps}" fill="#e8cfa4" stroke="#000" stroke-width="0.3"/>')
+                ak = self._vegg_akse(w)
+                if ak is None:
+                    continue
+                A, B, L = np.asarray(ak[0], float)[:2], np.asarray(ak[1], float)[:2], float(ak[2])
+                X = (B - A) / max(L, 1e-9)
+                N = np.array([-X[1], X[0]])
+                mid = np.asarray(h, float).mean(0)
+                skj = [x for x in ((self.stenderverk_data(w) or {}).get("skjoter") or []) if 0 < x < L]
+                for s_ in skj:
+                    q = A + X * s_ + N * float(((mid - A) @ N))
+                    a_, b_ = P(*(q - N * 0.4)), P(*(q + N * 0.4))
+                    ut.append(f'<line x1="{a_[0]:.2f}" y1="{a_[1]:.2f}" x2="{b_[0]:.2f}" y2="{b_[1]:.2f}" stroke="#c00" stroke-width="0.5"/>')
+                gr = [0.0] + skj + [L]
+                for e, (a, c) in zip(per_vegg[w.GlobalId], zip(gr, gr[1:])):
+                    q = A + X * ((a + c) / 2) + N * float(((mid - A) @ N))
+                    px, py = P(*q)
+                    merker.append(f'<text x="{px:.2f}" y="{py + 1:.2f}" font-size="2.8" font-weight="600" text-anchor="middle" fill="#111" stroke="#fff" stroke-width="0.9" paint-order="stroke">{escape(e["nr"])}</text>')
+            ut.extend(merker)
+            liste = sorted((e for w in vegger for e in per_vegg[w.GlobalId]),
+                           key=lambda e: tuple(int(x) for x in e["nr"][1:].split("-")))
+            tx, ty = 222.0, 32.0
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Elementer</text>')
+            ty += 5
+            ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4" fill="#555">Nr.</text><text x="{tx + 36}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Lengde</text>'
+                      f'<text x="{tx + 50}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Høyde</text><text x="{tx + 64}" y="{ty}" font-size="2.4" fill="#555" text-anchor="end">Vekt kg</text>')
+            for e in liste:
+                ty += 3.6
+                if ty > ARK_H - 18:
+                    ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">…</text>')
+                    break
+                ut.append(f'<text x="{tx}" y="{ty}" font-size="2.4">{escape(e["nr"])}</text><text x="{tx + 36}" y="{ty}" font-size="2.4" text-anchor="end">{round(e["lengde"] * 1000)}</text>'
+                          f'<text x="{tx + 50}" y="{ty}" font-size="2.4" text-anchor="end">{round(e["hoyde"] * 1000)}</text><text x="{tx + 64}" y="{ty}" font-size="2.4" text-anchor="end">{e["vekt"] or "–"}</text>')
+            tung = max((e["vekt"] or 0) for e in liste)
+            ut.append(f'<text x="{tx}" y="{min(ty + 7, ARK_H - 16):.2f}" font-size="2.8" font-weight="600">Tyngste element ca. {tung} kg</text>')
+            ut.append(f'<text x="14" y="{ARK_H - 12}" font-size="2.4" fill="#555">Mål i mm. Vektene er anslag fra sjiktene i veggtypen – kontroller løfteutstyr og løftepunkter med leverandøren. Rød strek = elementskjøt.</text>')
+            ut.append("</svg>")
+            sider.append({"svg": "".join(ut), "w": ARK_W, "h": ARK_H, "etasje": et.Name or "", "skala": sk})
+        if not sider:
+            raise ValueError("Ingen vegger har stenderverk")
+        return {"sider": sider}
