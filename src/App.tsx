@@ -409,6 +409,8 @@ export default function App() {
   const [hjv, settHjv] = useState<null | { ids: string[]; b1: string; b2: string; h: string; br: string; plass: string }>(null);
   const [soknadDialog, settSoknadDialog] = useState(false);
   const [eksportDialog, settEksportDialog] = useState(false);
+  const [sjekkDlg, settSjekkDlg] = useState<{ auto: any[]; manuelt: any[]; valg: string[]; rettet?: Record<string, any>; opptatt?: boolean } | null>(null);
+  const aapneSjekk = async () => { try { settMelding(t("Sjekker modellen …")); const r = await motor("ifcSjekk", {}); settMelding(""); settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } };
   const [konvDlg, settKonvDlg] = useState<{ sti: string; analyse: any; rapport?: any; opptatt?: boolean } | null>(null);
   const [etasjeDialog2, settEtasjeDialog2] = useState(false);
   const [nyttDialog, settNyttDialog] = useState(false);
@@ -617,7 +619,8 @@ export default function App() {
       const ui = (s as any).ui || {}; settEtasjeId((ui.etasje && s.etasjer.some((e: any) => e.id === ui.etasje)) ? ui.etasje : (s.etasjer[0]?.id ?? null)); await lastHele();
       const mangler: string[] = (s as any).manglendeReferanser || [];
       if (mangler.length) settFeil(t("Fant ikke disse referansemodellene: {0}. Legg dem til på nytt under Referansemodeller hvis de er flyttet.", mangler.join(", ")));
-      if (/\.ifc$/i.test(sti)) { settMelding(t("IFC-fila er åpnet. Lagre gir et ViddeArch-prosjekt (.vidarch); IFC lages med Fil → Eksporter.")); setTimeout(() => settMelding(""), 5000); }
+      if (/\.ifc$/i.test(sti)) { settMelding(t("IFC-fila er åpnet. Lagre gir et ViddeArch-prosjekt (.vidarch); IFC lages med Fil → Eksporter.")); setTimeout(() => settMelding(""), 5000);
+        try { const r = await motor("ifcSjekk", {}); if (r.auto.length || r.manuelt.length) settSjekkDlg({ ...r, valg: r.auto.map((x: any) => x.id) }); } catch { /* */ } }
     }
     catch (e) { settMelding(""); settFeil(String((e as Error).message)); }
   }, [motor, lastHele]);
@@ -1262,6 +1265,7 @@ export default function App() {
         settMelding(t("Finner vegger i tegningen …"));
         const r = await kjor("planTilVegger", { sti, etasje: etasjeId }); settMelding("");
         if (r) { brukStatus(r.status); await lastHele(); settMelding(t("{0} vegger, {1} dører og {2} vinduer fra plantegningen.", r.vegger, r.dorer, r.vinduer)); setTimeout(() => settMelding(""), 6000); } } },
+      { navn: t("IFC-sjekk og reparasjon …"), gjor: () => { void aapneSjekk(); } },
       { navn: t("Åpne IFC fra annet program og konverter …"), gjor: async () => {
         const sti = await (((window as any).__vaVelgFil as typeof window.vidde.velgFil) || window.vidde.velgFil)([{ name: "IFC", extensions: ["ifc"] }]); if (!sti) return;
         try { settMelding(t("Leser fila …")); const a = await motor("ifcAnalyse", { sti }); settMelding(""); settKonvDlg({ sti, analyse: a }); } catch (e) { settMelding(""); settFeil(String((e as Error).message)); } } },
@@ -2112,6 +2116,28 @@ export default function App() {
       {nyttDialog && <NyttProsjekt lukk={() => settNyttDialog(false)} lag={async (o) => { if (statusRef.current?.endret && !window.confirm(t("Prosjektet har endringer som ikke er lagret. Starte nytt likevel?"))) return; await nyModell(o); }} />}
       {kappDialog && <Kapplistedialog motor={motor} lukk={() => settKappDialog(false)} melding={settMelding} />}
       {oversDialog && <Oversendelsesdialog motor={motor} kjor={kjor} lukk={() => settOversDialog(false)} melding={settMelding} />}
+      {sjekkDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 640, maxHeight: "86vh", overflow: "auto" }}>
+        <h3>{t("IFC-sjekk og reparasjon")}</h3>
+        {sjekkDlg.rettet && <p>{t("Rettet: {0}.", Object.entries(sjekkDlg.rettet).map(([k, v]) => `${t(SJEKKNAVN[k] || k)} ${typeof v === "number" ? v : "–"}`).join(", "))}</p>}
+        <h4>{t("Kan fikses automatisk")}</h4>
+        {!sjekkDlg.auto.length ? <p className="va-tom">{t("Ingenting å fikse automatisk.")}</p> :
+          <table className="va-tabell"><tbody>{sjekkDlg.auto.map((x: any) => <tr key={x.id}>
+            <td style={{ width: 24 }}><input type="checkbox" checked={sjekkDlg.valg.includes(x.id)} onChange={(e) => settSjekkDlg({ ...sjekkDlg, valg: e.target.checked ? [...sjekkDlg.valg, x.id] : sjekkDlg.valg.filter((v) => v !== x.id) })} /></td>
+            <td style={{ whiteSpace: "normal" }}><b>{sjekkTekst(x.tekst)}</b><br /><small>{t(x.forslag)}</small></td>
+            <td>{!!x.ids?.length && <button onClick={() => { tf.current?.settValgt(x.ids); settModus("plan"); }}>{t("Vis")}</button>}</td></tr>)}</tbody></table>}
+        <h4>{t("Må fikses manuelt")}</h4>
+        {!sjekkDlg.manuelt.length ? <p className="va-tom">{t("Ingenting som må fikses manuelt.")}</p> :
+          <table className="va-tabell"><tbody>{sjekkDlg.manuelt.map((x: any) => <tr key={x.id}>
+            <td style={{ whiteSpace: "normal" }}><b>{sjekkTekst(x.tekst)}</b><br /><small>{t(x.forslag)}</small>
+              {!!x.eksempler?.length && <small style={{ display: "block", color: "var(--subtle)" }}>{x.eksempler.slice(0, 3).join(" · ")}</small>}</td>
+            <td>{!!x.ids?.length && <button onClick={() => { tf.current?.settValgt(x.ids); settModus("plan"); }}>{t("Vis")}</button>}</td></tr>)}</tbody></table>}
+        <div className="va-dialog-knapper"><button onClick={() => settSjekkDlg(null)}>{t("Lukk")}</button>
+          {!!sjekkDlg.auto.length && <button className="hoved" disabled={!sjekkDlg.valg.length || sjekkDlg.opptatt} onClick={async () => {
+            settSjekkDlg({ ...sjekkDlg, opptatt: true });
+            const r = await kjor("ifcFiks", { valg: sjekkDlg.valg });
+            if (r) { brukStatus(r.status); await lastHele(); const ny = await motor("ifcSjekk", {}); settSjekkDlg({ ...ny, valg: ny.auto.map((x: any) => x.id), rettet: r.rettet }); } else settSjekkDlg({ ...sjekkDlg, opptatt: false });
+          }}>{sjekkDlg.opptatt ? t("Fikser …") : t("Fiks valgte ({0})", sjekkDlg.valg.length)}</button>}</div>
+      </div></div>}
       {konvDlg && <div className="va-dialog-bak"><div className="va-dialog" style={{ width: 560 }}>
         <h3>{t("Konverter IFC fra annet program")}</h3>
         {!konvDlg.rapport ? <>
@@ -2989,6 +3015,10 @@ function Oversendelsesdialog({ motor, kjor, lukk, melding }: { motor: (c: string
     <div className="va-dialog-knapper"><button onClick={lukk}>{t("Lukk")}</button></div>
   </div></div>;
 }
+
+const SJEKKNAVN: Record<string, string> = { guid: "GUID", etasje: "Etasje", navn: "Navn", predef: "Typebeskrivelse", relasjoner: "Tomme relasjoner", aapninger: "Åpninger uten vegg", doble: "Doble deler", proxy: "Proxy til riktig klasse", mengder: "Mengder", merker: "Merker" };
+/** Sjekktekstene har antallet først: «12 deler mangler navn» slås opp som «{0} deler mangler navn». */
+function sjekkTekst(s: string) { const m = s.match(/^(\d+) (.+)$/); if (!m) return t(s); const nokkel = ["{0}", m[2]].join(" "); return t(nokkel, m[1]); }
 
 const ELEMENTKAT: { k: string; v: string; navn: string }[] = [
   { k: "IfcWallType", v: "vegg", navn: "Vegger" }, { k: "IfcSlabType", v: "dekke", navn: "Dekker" }, { k: "IfcRoofType", v: "tak", navn: "Tak" },

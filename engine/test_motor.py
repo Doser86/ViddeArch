@@ -1264,3 +1264,22 @@ _pl = sorted(round(M._vegg_akse(w)[2], 2) for w in M.f.by_type("IfcWall"))
 assert _pl == [6.75, 6.75, 6.75, 9.75, 9.75], _pl
 print("Vegger fra plantegning ok")
 
+# IFC-sjekk: funn deles i automatisk og manuelt; automatiske fikses (GUID, etasje, navn, tomme relasjoner, åpning uten
+# vegg, proxy til riktig klasse, mengder, merker)
+import ifcopenshell.api as _A  # noqa: E402
+_sj = _ft.lag(os.path.join(tempfile.mkdtemp(), "sjekk.ifc"), "IFC4")
+_sf = ifcopenshell.open(_sj)
+_stx = _sf.by_type("IfcBuildingStorey")[0]
+_A.run("spatial.assign_container", _sf, relating_structure=_stx, products=[_A.run("root.create_entity", _sf, ifc_class="IfcBuildingElementProxy", name="Interior Wall 98")])
+_A.run("root.create_entity", _sf, ifc_class="IfcOpeningElement")
+_sf.write(_sj)
+M.aapne(_sj)
+_r1 = M.ifc_sjekk()
+_a1 = {x["id"] for x in _r1["auto"]}
+assert {"guid", "etasje", "aapninger", "proxy", "mengder", "merker"} <= _a1 and any(x["id"] == "form" for x in _r1["manuelt"]), (_a1, _r1["manuelt"])
+M.ifc_fiks(list(_a1))
+_a2 = {x["id"] for x in M.ifc_sjekk()["auto"]}
+assert not ({"guid", "etasje", "aapninger", "proxy", "merker"} & _a2), _a2
+assert any(e.Name == "Interior Wall 98" for e in M.f.by_type("IfcWall"))
+print("IFC-sjekk ok")
+
