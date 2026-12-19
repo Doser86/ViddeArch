@@ -2524,6 +2524,8 @@ const O: Record<string, [string, string, string]> = {
   "Største elementlengde må være mellom 1,5 og 40 m (0 = veggene deles ikke)": ["Maximum element length must be between 1.5 and 40 m (0 = walls are not split)", "Größte Elementlänge muss zwischen 1,5 und 40 m liegen (0 = Wände werden nicht geteilt)", "Maksymalna długość elementu musi wynosić od 1,5 do 40 m (0 = ściany nie są dzielone)"],
   "Montasjeplan for veggelementer (PDF) …": ["Erection plan for wall elements (PDF) …", "Montageplan für Wandelemente (PDF) …", "Plan montażu elementów ściennych (PDF) …"],
   "Montasjeplan": ["Erection plan", "Montageplan", "Plan montażu"],
+  "Trevirke": ["Timber framing", "Holzwerk", "Konstrukcja drewniana"],
+  "Legg inn stendere og sperrer": ["Add studs and rafters", "Ständer und Sparren einfügen", "Dodaj słupki i krokwie"],
   "Overflater": ["Finishes", "Oberflächen", "Wykończenia"],
   "Gulv": ["Floor", "Boden", "Podłoga"],
   "Himling": ["Ceiling", "Decke", "Sufit"],

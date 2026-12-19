@@ -3611,6 +3611,10 @@ function Takoppletfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: 
       onBlur={() => { const v = parseFloat(f.vinkel); if (v > 0 && Math.abs(v - (o.vinkel || 0)) > 0.05) endre({ vinkel: v }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>°</i></label>}
     {tall("utstikk", t("Utstikk"))}
     <label className="va-hake"><span></span><input type="checkbox" checked={!!o.vindu} onChange={(x) => endre({ vindu: x.target.checked })} />{t("Vindu i fronten")}</label>
+    <h4>{t("Trevirke")}</h4>
+    {o.trevirke ? <div className="va-rad" style={{ alignItems: "center", gap: 6 }}><span style={{ flex: 1 }}>{o.trevirke.deler} {t("deler")} · {String(o.trevirke.lopemeter).replace(".", ",")} lm</span>
+      <button onClick={() => kjor("fjernOpplettsverk", { id: o.gruppe })}>{t("Fjern")}</button></div>
+      : <button onClick={() => kjor("opplettsverk", { id: o.gruppe })}>{t("Legg inn stendere og sperrer")}</button>}
   </>;
 }
 

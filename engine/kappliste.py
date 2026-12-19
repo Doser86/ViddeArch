@@ -135,6 +135,8 @@ class Kappliste:
                 kilde, dim = "Takstoler", None
             elif "ViddeArch_Lekter" in ps:
                 kilde, dim = "Sløyfer og lekter", None
+            elif "ViddeArch_Opplettsverk" in ps:
+                kilde, dim = "Takopplett", None
             else:
                 continue
             for rel in getattr(a, "IsDecomposedBy", []) or []:

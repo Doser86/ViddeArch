@@ -904,3 +904,17 @@ _bi = M.buet_vegg((2200, 0), (2203, 2), (2206, 0), M.status()["etasjer"][0]["id"
 _bn2 = _C(m.Name for r in M._stenderverk_for(M.f.by_guid(_bi))[0].IsDecomposedBy for m in r.RelatedObjects)
 assert _bn2["Lekt utvendig"] >= 10 and _bn2["Installasjonslekt"] >= 10, _bn2
 print("Buet stenderverk ok")
+# trevirke i takopplett: kommer automatisk når hovedtaket har sperrer, følger endringer, fjernes med opplettet
+_ot = M.lag_med_type(lambda: M.tak([(2300, 0), (2310, 0), (2310, 8), (2300, 8)], M.status()["etasjer"][0]["id"], "saltak", 40, 0.35), "tak", "Saltak, takstein, sperretak 223")
+_ot = _ot[0]["id"] if isinstance(_ot, tuple) else _ot["id"]
+_og = M.takopplett((2305, 1.0), _ot, fronthoyde=1.4)[0]["id"]
+_od = M.opplettsverk_data(_og)
+assert _od and _od["deler"] >= 15, _od
+_on = _C(m.Name for a in M._opplettsverk_for(_og) for r in a.IsDecomposedBy for m in r.RelatedObjects)
+assert _on["Sperre"] >= 4 and _on["Karmstender"] == 2 and _on["Overligger"] == 1, _on
+assert any(k == "Takopplett" for k, *_x in M._kappdeler())
+_og2 = M.endre_takopplett(_og, bredde=2.0)[0]["id"]
+assert not M._opplettsverk_for(_og) and M.opplettsverk_data(_og2), "trevirket følger det nye opplettet"
+M.slett_takopplett(_og2)
+assert not M._opplettsverk_for(_og2)
+print("Opplettsverk ok")

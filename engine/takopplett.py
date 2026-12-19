@@ -276,6 +276,12 @@ class Takopplett:
                                                     "Punkt": f"{x:.4f},{y:.4f}", "Tak": tak.GlobalId, "Aapning": ap.GlobalId, "Veggtykkelse": t,
                                                     "Utstikk": u, "Vindu": bool(vindu), "VinduBredde": vb, "VinduHoyde": vh, "Brystning": float(brystning)})
             ids = {x.GlobalId for x in deler} | {tak.GlobalId}
+            # trevirke i opplettet når hovedtaket har sperrer (eller sperresjikt med automatisk trevirke)
+            try:
+                if (self._sperrer_for(tak.GlobalId) or (self.rammeverk_innstillinger()["auto"] and self._sperresjikt(tak) is not None)):
+                    ids |= self._bygg_opplettsverk(g)
+            except Exception:
+                pass
             return {"id": g.GlobalId, "deler": [x.GlobalId for x in deler], "dybde": round(s_bak, 3), "vinkel": round(vinkel, 1)}, ids
         return self.kjor(fn)
 
@@ -299,7 +305,8 @@ class Takopplett:
         d = uel.get_pset(g, "ViddeArch_Takopplett") or {}
         return {"gruppe": g.GlobalId, "taktype": d.get("Taktype"), "bredde": d.get("Bredde"), "fronthoyde": d.get("Fronthoyde"),
                 "vinkel": d.get("Vinkel"), "utstikk": d.get("Utstikk"), "vindu": d.get("Vindu", True), "vinduBredde": d.get("VinduBredde"),
-                "vinduHoyde": d.get("VinduHoyde"), "brystning": d.get("Brystning")}
+                "vinduHoyde": d.get("VinduHoyde"), "brystning": d.get("Brystning"),
+                "trevirke": self.opplettsverk_data(g.GlobalId) if hasattr(self, "opplettsverk_data") else None}
 
     def _fjern_opplett(self, g):
         d = uel.get_pset(g, "ViddeArch_Takopplett") or {}
@@ -329,6 +336,10 @@ class Takopplett:
                 pass
         if d.get("Tak"):
             berort.add(d["Tak"])
+        try:
+            berort |= self._fjern_opplettsverk(g.GlobalId)
+        except Exception:
+            pass
         API("group.remove_group", self.f, group=g)
         return berort
 

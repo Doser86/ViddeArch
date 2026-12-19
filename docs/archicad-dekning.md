@@ -101,3 +101,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Spikerslag for innfesting av innredning | Automatisk kubbing bak veggmonterte skap og sanitær | ✓ |
 | Takstoler (Truss Maker) | W-takstoler på saltak fra takets geometri, c/c, i kapplista | ✓ |
 - ✓ (0.186.0) Prefab-veggelementer: elementskjøter etter største elementlengde, elementliste og elementtegning per vegg.
+- ✓ (0.191.0) Trevirke i takopplett: stendere, sviller, karm og overligger i front/vanger og sperrer i opplettets tak.
