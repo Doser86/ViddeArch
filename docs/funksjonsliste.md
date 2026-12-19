@@ -1,10 +1,10 @@
-# ArchiCAD-dekning – hva ViddeArch har og hva som mangler
+# Funksjonsliste – hva ViddeArch har og hva som mangler
 
-Sjekkliste over verktøy og funksjoner i ArchiCAD (versjon 26–28, internasjonal utgave), sammenlignet med ViddeArch.
+Sjekkliste over verktøy og funksjoner som forventes i et fullverdig BIM-program for arkitekter, og hva ViddeArch har.
 Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `mangelliste.md`.
 
 ## Verktøykassen – modellering
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | Vegg (rett, buet, trapes, polygon, skrå, dobbeltskrå) | Vegg, buevegg, skrå vegg, komplekse profiler | ✓ |
 | Søyle, bjelke (segmentert, buet, hull) | Søyle, bjelke, profiler, buet bjelke, bjelkehull | ✓ |
@@ -22,7 +22,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | MEP (kanal, rør, el) | Tekniske fag | ✓ |
 
 ## Verktøykassen – dokumentasjon
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | Mål (lineær, vinkel, radius, kote, høyde) | Alle, assosiative, automatiske | ✓ |
 | Tekst, etikett, nøkkelnotater | Tekst, etiketter, nøkkelliste | ✓ |
@@ -35,7 +35,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Kamera / kamerabane (gjennomgang) | Kameraer i prosjektet, kamerabane med avspilling og video (0.134) | ✓ |
 
 ## Redigering
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | Flytt, roter, speil, multipliser, hev/senk | ✓ | ✓ |
 | Forskyv (offset), trim, del, juster, forleng, avrund | ✓ (også for 2D) | ✓ |
@@ -48,7 +48,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Tilpass til tak/dekke (Trim to Roof) | ✓ | ✓ |
 
 ## Attributter og innstillinger
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | Lag og lagkombinasjoner | ✓ | ✓ |
 | Pennsett, grafiske overstyringer | ✓ | ✓ |
@@ -66,7 +66,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Designalternativer (Design Options) | Designalternativer (0.135) | ✓ |
 
 ## Dokumenter og publisering
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | Layoutbok, ark, tittelfelt, autotekst | ✓ | ✓ |
 | Masterark (felles mal for mange ark) | Masterark med autotekst (0.133) | ✓ |
@@ -79,7 +79,7 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | 3D-dokument | 3D-visning på ark med lagret kamera; «Oppdater 3D-visninger» tegner dem på nytt fra modellen | ✓ |
 
 ## Samarbeid og utveksling
-| ArchiCAD | ViddeArch | Status |
+| Funksjon | ViddeArch | Status |
 |---|---|---|
 | IFC inn og ut, IDS, BCF, kollisjoner | ✓ | ✓ |
 | DWG/DXF inn og ut, PDF-underlag | Egen DWG-leser for 2000, 2004, 2007, 2010, 2013 og 2018; DXF; PDF-underlag | ✓ |

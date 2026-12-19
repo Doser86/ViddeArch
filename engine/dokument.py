@@ -396,7 +396,7 @@ class Planvisning:
                 t = {**t, "prim": t["prim"] + [p for p in self._tegn_situasjon()["prim"] if not p.get("fotavtrykk") and not p.get("fall") and (p.get("t") in ("linje", "sirkel") or (p.get("t") == "flate" and p.get("lag") == "projeksjon"))]}
         except Exception:
             pass
-        # sonegrenser vises stiplet på skjermen (ikke på arket, som i ArchiCAD)
+        # sonegrenser vises stiplet på skjermen
         try:
             sg = []
             for _el, ls in self._sonegrenser(self.etasje(etasje_id)):
@@ -454,7 +454,7 @@ class Planvisning:
 
 class Sproyte:
     def sproyte(self, kilde, mal_ids):
-        """Sprøyten (som Alt+Ctrl-klikk i ArchiCAD): overfører typen og de viktigste innstillingene fra kilden til de valgte
+        """Sprøyten: overfører typen og de viktigste innstillingene fra kilden til de valgte
         delene av samme slag – veggtype og høyde, dør-/vindustype og mål, dekke-/tak-/himlingstype."""
         k = self.f.by_guid(kilde)
         t = uel.get_type(k)

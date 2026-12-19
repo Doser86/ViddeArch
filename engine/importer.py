@@ -656,7 +656,7 @@ class Import:
 
 
 class EgneObjekter:
-    """Egne objekter (som «Lagre utvalg som objekt» i ArchiCAD): delene som er valgt, lagres som én bibliotekdel i
+    """Egne objekter: delene som er valgt, lagres som én bibliotekdel i
     Mitt bibliotek (en liten IFC-fil med en type og formen), og kan settes inn igjen med Objekt-verktøyet eller
     importen – i dette og andre prosjekter. Origo er nederst i midten av utvalget."""
 

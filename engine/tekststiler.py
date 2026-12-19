@@ -1,4 +1,4 @@
-# Tekststiler (som ArchiCADs favoritter for tekst): navngitte stiler med høyde på arket (mm), fet, kursiv og skrift.
+# Tekststiler: navngitte stiler med høyde på arket (mm), fet, kursiv og skrift.
 # Tekster som bruker en stil endres når stilen endres.
 import json
 import ifcopenshell.util.element as uel

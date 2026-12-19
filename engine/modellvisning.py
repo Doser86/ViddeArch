@@ -1,4 +1,4 @@
-# ViddeArch – modellvisning (som Model View Options i ArchiCAD): slå av og på grupper av deler i plan, snitt, fasader
+# ViddeArch – modellvisning: slå av og på grupper av deler i plan, snitt, fasader
 # og 3D uten å endre lag – f.eks. innredning, elektro, takutstyr, kledningsprofil, gulvbelegg og randsone.
 # Lagres i prosjektet. Delene ligger i IFC uansett; dette styrer bare hva som vises.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

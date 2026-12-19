@@ -1,7 +1,7 @@
-"""Skaler (som Endre størrelse i ArchiCAD): forstørrer eller forminsker valgte deler med en faktor rundt et punkt.
+"""Skaler: forstørrer eller forminsker valgte deler med en faktor rundt et punkt.
 Vegger får nye endepunkter (tykkelse og høyde beholdes), og dører og vinduer flyttes med samme forhold langs veggen.
 Dekker, tak, rom, himlinger og terreng får skalert omriss. 2D (linjer, mål, tekst, skravur) skaleres i planet.
-Objekter, søyler og andre deler flyttes til skalert posisjon og beholder størrelsen, slik ArchiCAD gjør det for
+Objekter, søyler og andre deler flyttes til skalert posisjon og beholder størrelsen
 bibliotekdeler uten «Endre størrelse på bibliotekdeler»."""
 import numpy as np
 import ifcopenshell.api
@@ -20,7 +20,7 @@ class Skaler:
             if not bokser:
                 raise ValueError("Velg delene som skal skaleres")
             b = np.array(bokser)
-            senter = [float(b[:, 0].min()), float(b[:, 1].min())]  # nederste venstre hjørne av utvalget, som ArchiCAD
+            senter = [float(b[:, 0].min()), float(b[:, 1].min())]  # nederste venstre hjørne av utvalget
         c = np.array(senter[:2], float)
         S = lambda p: (c + (np.array(p[:2], float) - c) * k)
 

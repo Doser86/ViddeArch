@@ -1,4 +1,4 @@
-"""Utsparing og nisje i vegg (som Åpning-verktøyet i ArchiCAD): gjennomføring for rør/kanal/kabelbro, eller nisje med
+"""Utsparing og nisje i vegg: gjennomføring for rør/kanal/kabelbro, eller nisje med
 valgt dybde fra den ene siden. Lages som IfcOpeningElement (OPENING / RECESS), så andre program ser hullet."""
 import math
 

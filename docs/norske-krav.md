@@ -1,4 +1,4 @@
-# ViddeArch – sjekkliste: norske krav til tegninger og ArchiCAD-likhet
+# ViddeArch – sjekkliste: norske krav til tegninger og BIM-funksjoner
 
 Sist oppdatert 18.12.2026. ✓ bygget og testet · ◐ delvis · ☐ mangler · ⚠ må kontrolleres mot selve standardteksten (betalt NS).
 
@@ -32,7 +32,7 @@ DiBK foreslo 4.5.2026 egne bestemmelser for situasjonsplan og tegninger – føl
 ### Situasjonsplan
 - ✓ Eget verktøy: eiendomsgrense, nabobygg, vei, avstander og pbl. § 29-4-kontroll
 
-## B. ArchiCAD-funksjoner (Graphisoft-dokumentasjon)
+## B. BIM-funksjoner
 - ✓ Bygningsmaterialer (ID, produsent, kategori, prioritet 0–999, kollisjon, λ/ρ/c) – ☐ snittfyll/penner, overflate, miljødata
 - ✓ Referansenivåer (prosjektnull, havnivå, egne)
 - ✓ Sone (kategori, metoder, stempel), måleverdig areal/ALH – ☐ brutto-visning, sonegrense på vegger

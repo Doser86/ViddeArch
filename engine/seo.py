@@ -1,7 +1,7 @@
-"""Bolske operasjoner (som «Solid Element Operations» i ArchiCAD): trekk en operator (morph, vegg, søyle, objekt …)
+"""Bolske operasjoner: trekk en operator (morph, vegg, søyle, objekt …)
 fra én eller flere måldeler. Hullet er et IfcOpeningElement med operatorens form, så det følger IFC og vises i alle
-program. Koblingen huskes: flyttes eller endres operatoren, oppdateres hullene. Operatoren kan skjules (som i ArchiCAD
-der den ofte ligger på et skjult lag), beholdes synlig eller slettes."""
+program. Koblingen huskes: flyttes eller endres operatoren, oppdateres hullene. Operatoren kan skjules (den
+ligger ofte på et skjult lag), beholdes synlig eller slettes."""
 import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.element as uel
@@ -103,7 +103,7 @@ class Bolsk:
         return self.kjor(fn)
 
     def oppdater_bolske(self, berort):
-        """Etter en endring: operatorer som er flyttet eller endret, får hullene sine oppdatert (koblet som i ArchiCAD)."""
+        """Etter en endring: operatorer som er flyttet eller endret, får hullene sine oppdatert."""
         ut = set()
         for g in list(berort or []):
             try:
@@ -130,7 +130,7 @@ class Bolsk:
 
 
 class BolskForm:
-    """Snitt og sammenslåing av former (som «Snitt» og «Legg sammen» i ArchiCAD): resultatet blir en ny fri morph.
+    """Snitt og sammenslåing av former: resultatet blir en ny fri morph.
     Regnes ut av geometrikjernen med IfcBooleanResult og bakes til et trekantnett, så formen er stabil og rask."""
 
     def _bolsk_morph(self, ids, operasjon, behold=False):

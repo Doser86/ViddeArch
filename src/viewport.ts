@@ -114,7 +114,7 @@ export class Tegneflate {
   private utsKant = new THREE.LineBasicMaterial({ color: 0x0891b2, transparent: true, opacity: 0.9 });
   private bakMat = new THREE.MeshBasicMaterial({ color: 0x3b3f58, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   private valgtMat = new THREE.MeshLambertMaterial({ color: 0x8b8ff8, transparent: true, opacity: 0.85 });
-  // tynne, dempede kanter i 3D (som ArchiCADs konturer), så materialene og lyset bærer bildet
+  // tynne, dempede kanter i 3D, så materialene og lyset bærer bildet
   private kantMat = new THREE.LineBasicMaterial({ color: 0x3a3d4a, transparent: true, opacity: 0.18 });
   private kutt = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.2);
   private rutenett: THREE.GridHelper;
@@ -149,7 +149,7 @@ export class Tegneflate {
   visRom3d = false;
   private romMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
   private romMatFor = new Map<string, THREE.MeshBasicMaterial>();
-  /** Rom farges etter kategori (som soner i ArchiCAD); uten kategori: standard lilla. */
+  /** Rom farges etter kategori; uten kategori: standard lilla. */
   private romMateriale(farge?: string | null) {
     if (!farge) return this.romMat;
     let m = this.romMatFor.get(farge);
@@ -241,7 +241,7 @@ export class Tegneflate {
     this.kontrollPlan = new OrbitControls(this.orto, this.renderer.domElement);
     this.kontrollPlan.enableRotate = false;
     this.kontrollPlan.screenSpacePanning = true;
-    // plan: midtknappen panorerer, høyre knapp er hurtigmenyen (som i ArchiCAD)
+    // plan: midtknappen panorerer, høyre knapp er hurtigmenyen
     this.kontrollPlan.mouseButtons = { LEFT: -1 as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: -1 as unknown as THREE.MOUSE };
     this.kontrollPlan.zoomToCursor = true;
     this.kontrollPlan.addEventListener("change", () => this.rendre());
@@ -338,7 +338,7 @@ export class Tegneflate {
 
   rendre() { this.skalRendre = true; if (performance.now() - this.sistBevegelse > 200) this.renderer.shadowMap.needsUpdate = true; this.plasserSnittGrep(); this.plasserHoydeGrep(); this.plasserFlateGrep(); }
 
-  // ---------- trykk/trekk sideflatene på en valgt morph i 3D (som Push/Pull i ArchiCAD) ----------
+  // ---------- trykk/trekk sideflatene på en valgt morph i 3D ----------
   private flateGrep: HTMLDivElement[] = [];
   private flateDel(): Element | null {
     if (this.modus !== "3d" || this.valgt.size !== 1) return null;
@@ -1115,7 +1115,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
         linje(g.ved(g.tmin), g.ved(g.tmax)); for (const q of a.punkter.slice(0, -1)) linje(q, g.ved((q[0] - g.a[0]) * g.u[0] + (q[1] - g.a[1]) * g.u[1]));
         this.annoTekster.push({ p: new THREE.Vector3(...g.tekst(0), z), tekst: visLengde(g.L) });
       } else if (a.art === "hotspot" && a.punkter.length) {
-        // festepunkt (som ArchiCADs hotspot): lite kryss med ring, kommer ikke med på tegningene
+        // festepunkt: lite kryss med ring, kommer ikke med på tegningene
         const [x, y] = a.punkter[0]; const r = 0.08;
         linje([x - r, y], [x + r, y]); linje([x, y - r], [x, y + r]);
         for (let i = 0; i < 16; i++) { const v0 = (i / 16) * Math.PI * 2, v1 = ((i + 1) / 16) * Math.PI * 2; linje([x + r * 0.6 * Math.cos(v0), y + r * 0.6 * Math.sin(v0)], [x + r * 0.6 * Math.cos(v1), y + r * 0.6 * Math.sin(v1)]); }
@@ -1711,7 +1711,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.rendre();
   }
 
-  // ---------- avstandshjelp (som Distance Guides i ArchiCAD): avstand fra markøren til nærmeste kant i x og y ----------
+  // ---------- avstandshjelp: avstand fra markøren til nærmeste kant i x og y ----------
   avstandshjelpPaa = true;
   private avstLapper: HTMLDivElement[] = [];
   private avstGruppe: THREE.Group | null = null;
@@ -1922,7 +1922,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
       if (id && p) await this.h.trim?.(id, [p.x, p.y]);
       return;
     }
-    // Shift-klikk med et hvilket som helst verktøy velger det som er under markøren (som i ArchiCAD)
+    // Shift-klikk med et hvilket som helst verktøy velger det som er under markøren
     if (e.shiftKey && !this.punkter.length && this.modus === "plan" && (this.annoVed(e) || this.treffId(e))) { this.velgVed(e); return; }
     await this.klikkVerktoy(e);
   }
@@ -1993,7 +1993,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.lengdeTekst = ""; this.h.lengdeBuffer("");
     const v = this.verktoy;
     const xy = (q: THREE.Vector3) => [q.x, q.y] as [number, number];
-    // tryllestav (mellomrom + klikk): formen hentes fra veggene rundt punktet, som i ArchiCAD
+    // tryllestav (mellomrom + klikk): formen hentes fra veggene rundt punktet
     if (this.mellomrom && !this.punkter.length && TRYLLESTAV.includes(v) && this.h.tryllestav) {
       const ok = await this.h.tryllestav(v, xy(p)); if (ok) { this.avsluttTegning(); return; }
     }
@@ -2280,7 +2280,7 @@ float vaFuge(float g, float b) { return smoothstep(0.0, b, g) * smoothstep(1.0, 
     this.settValgt(st.shift ? [...new Set([...this.valgt, ...ut])] : ut);
   }
 
-  // ---------- origo (prosjektets nullpunkt, som ArchiCADs origosymbol) ----------
+  // ---------- origo ----------
   private origo = new THREE.Group();
   private lagOrigo() {
     const akse = (x: number, y: number, z: number, farge: number) => {

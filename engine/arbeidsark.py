@@ -1,4 +1,4 @@
-"""Arbeidsark (som «Worksheet» i ArchiCAD): egne 2D-tegneflater uten modell, til standarddetaljer, skisser og
+"""Arbeidsark: egne 2D-tegneflater uten modell, til standarddetaljer, skisser og
 tegninger som ikke hører til en etasje. Arket er en IFC-gruppe; 2D-elementene på arket hører til gruppen."""
 import ifcopenshell.api
 import ifcopenshell.util.element as uel

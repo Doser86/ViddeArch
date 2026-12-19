@@ -143,7 +143,7 @@ class Del2:
     def tak(self, punkter, etasje_id, taktype="saltak", vinkel=30.0, tykkelse=0.3, utstikk=0.5, fot=None, gavler=None, vinkler=None):
         """Tak over et omriss. Første kant er takfoten (gesimsen). fot = høyde over etasjen (standard: etasjehøyden).
         gavler: kantnumre (0 = første kant) som skal være gavl i et valmtak – da blir det saltak, halvvalm eller gavl der.
-        vinkler: egen takvinkel per kant i et valmtak ({kantnummer: grader}, som ArchiCADs flerplanstak); takfoten er lik
+        vinkler: egen takvinkel per kant i et valmtak; takfoten er lik
         rundt, så brattere flater møter veggen høyere opp."""
         vinkler = {int(k): float(v) for k, v in (vinkler or {}).items() if v not in (None, "")}
         for k, v in vinkler.items():
@@ -432,7 +432,7 @@ class Del2:
         return unary_union(biter) if biter else None
 
     def finn_rom(self, punkt, etasje_id):
-        """Finner omrisset av rommet rundt et punkt ut fra veggene (som «tryllestaven» for soner i ArchiCAD)."""
+        """Finner omrisset av rommet rundt et punkt ut fra veggene."""
         from shapely.geometry import Point, box
         e = self.etasje(etasje_id)
         vegger = self._veggomriss(e)
@@ -675,7 +675,7 @@ class Del2:
         return self.kjor(fn)
 
     def multipliser(self, ids, art="rekke", antall=3, dx=0.0, dy=0.0, vinkel=0.0, senter=None, fordel=False):
-        """Lager flere kopier på én gang (som Multipliser i ArchiCAD): i rekke med fast avstand, fordelt over en
+        """Lager flere kopier på én gang: i rekke med fast avstand, fordelt over en
         strekning, eller rundt et senterpunkt (polar). Antall = antall nye kopier."""
         try:
             antall = int(antall)

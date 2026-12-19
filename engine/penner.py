@@ -1,5 +1,5 @@
 # ViddeArch – pennsett (strektykkelser per målestokk, NS-EN ISO 128-2 linjeserie) og grafiske overstyringer
-# (regler som farger/fyller deler etter egenskaper, f.eks. brannklasse eller renovering), som ArchiCADs pennsett og
+# (regler som farger/fyller deler etter egenskaper, f.eks. brannklasse eller renovering) pennsett og
 # Graphic Overrides. Lagres i prosjektet (pset ViddeArch_Grafikk på IfcProject).
 import json
 import ifcopenshell.api
@@ -18,7 +18,7 @@ PENNSETT = {
     "Situasjon 1:500": {"kutt": 0.35, "projeksjon": 0.18, "sjikt": 0.1, "symbol": 0.18, "maal": 0.13, "tekst": 0.13, "skravur": 0.1},
 }
 
-# ferdige overstyringer (som ArchiCADs eksempler): brannklasse, yttervegg/innervegg, renoveringsstatus
+# ferdige overstyringer: brannklasse, yttervegg/innervegg, renoveringsstatus
 FERDIGE = {
     "Brannklasse": [
         {"navn": "EI 60", "klasse": "IfcWall", "egenskap": "Pset_WallCommon.FireRating", "inneholder": "60", "fyll": "#e8743b", "aktiv": True},
@@ -101,7 +101,7 @@ class Penner:
         return None
 
     def overstyring_for(self, gid, regler=None):
-        """Fyllfargen fra første aktive regel som passer delen, ellers None. Regler lengst opp vinner (som i ArchiCAD)."""
+        """Fyllfargen fra første aktive regel som passer delen, ellers None. Regler lengst opp vinner."""
         regler = self._grafikk()["regler"] if regler is None else regler
         if not regler or not gid:
             return None

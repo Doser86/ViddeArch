@@ -1,4 +1,4 @@
-"""Morph (fri modellering, som Morph i ArchiCAD): fri form fra et omriss med høyde, som kan endres etterpå (høyde,
+"""Morph: fri form fra et omriss med høyde, som kan endres etterpå (høyde,
 omriss, materiale), og «Gjør om til morph» som fryser formen til en hvilken som helst del til et fritt trekantnett.
 Lagres som IfcBuildingElementProxy med egenskapssettet ViddeArch_Morph."""
 import json

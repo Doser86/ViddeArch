@@ -1,4 +1,4 @@
-"""Hjørnevindu: to glassfelt som møtes i hjørnet mellom to vegger, uten post (stumpe glass), som i ArchiCAD.
+"""Hjørnevindu: to glassfelt som møtes i hjørnet mellom to vegger, uten post (stumpe glass).
 Veggene åpnes helt ut i hjørnet. Karmen går på tre sider av hvert felt; i hjørnet møtes glassene."""
 import math
 import numpy as np

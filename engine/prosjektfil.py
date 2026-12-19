@@ -1,4 +1,4 @@
-"""ViddeArch-prosjektfil (.vidarch) – vårt eget lagringsformat, som .pln i ArchiCAD.
+"""ViddeArch-prosjektfil (.vidarch) – vårt eget lagringsformat.
 
 Fila er et zip-arkiv med:
   modell.ifc      – hele modellen (IFC4, åpnes av alle BIM-program om den pakkes ut)
@@ -7,7 +7,7 @@ Fila er et zip-arkiv med:
   ressurser/      – innebygde filer (f.eks. referansemodeller som skal følge med)
 
 Lagring skjer trygt: først til en midlertidig fil, så byttes den inn. Forrige versjon beholdes som en sikkerhetskopi
-(<navn>.vidarch.bak), slik ArchiCAD gjør med .BPN. IFC lagres ikke lenger som prosjektfil, men eksporteres (Fil → Eksporter)."""
+(<navn>.vidarch.bak) gjør med .BPN. IFC lagres ikke lenger som prosjektfil, men eksporteres (Fil → Eksporter)."""
 import base64
 import datetime
 import json

@@ -149,7 +149,7 @@ class Tegneverktoy:
         return self.kjor(fn)[0]
 
     def aksesystem(self, origo, avstand_x, avstand_y, start_tall="1", start_bokstav="A", utstikk=1.5, vinkel=0.0, erstatt=False):
-        """Aksesystem (som «Grid System» i ArchiCAD): loddrette akser med tall (avstand_x mellom dem) og vannrette
+        """Aksesystem: loddrette akser med tall (avstand_x mellom dem) og vannrette
         med bokstaver (avstand_y), alle på én gang. Avstander i meter, f.eks. [4.8, 4.8, 6.0]. vinkel i grader."""
         import math
         ax = [float(a) for a in (avstand_x or []) if float(a) > 0]
@@ -580,7 +580,7 @@ class Tilleggsverktoy:
 
     def glassfasade(self, p1, p2, etasje_id, hoyde=None, rute=1.2, losholt=None, profil=0.06, dybde=0.15, losholter=None, paneler=None):
         """Glassfasade langs p1–p2: stolper og losholter (IfcMember) og felt (IfcPlate) samlet i IfcCurtainWall.
-        losholter: høyder over foten (liste); paneler: {"kolonne,rad": "glass" | "tett" | "dor"} – som felttyper i ArchiCAD."""
+        losholter: høyder over foten (liste); paneler: {"kolonne,rad": "glass" | "tett" | "dor"}."""
         e, kote, eh = self._etasje_info(etasje_id)
         H = float(hoyde or eh)
         a, b = np.array(p1, float), np.array(p2, float)

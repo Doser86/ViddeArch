@@ -1,4 +1,4 @@
-// ViddeArch – pennsett (strektykkelser etter NS-EN ISO 128-2) og grafiske overstyringer (som ArchiCADs Graphic Overrides):
+// ViddeArch – pennsett (strektykkelser etter NS-EN ISO 128-2) og grafiske overstyringer:
 // regler som fyller deler med farge etter klasse og egenskap, f.eks. brannklasse. Gjelder plan på skjermen, ark og PDF.
 import { useEffect, useState } from "react";
 import { t } from "./i18n";

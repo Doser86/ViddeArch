@@ -1,4 +1,4 @@
-"""Innstillinger for valgt del (som ArchiCADs innstillingsboks): høyder og plassering for alle deler – underkant og
+"""Innstillinger for valgt del: høyder og plassering for alle deler – underkant og
 overkant i forhold til etasjen, høyde/tykkelse der delen har en, og forskyvning. Endringene går gjennom de vanlige
 funksjonene (flytt, vegghøyde, tak), så koblinger, åpninger og tilpasning til tak følger med."""
 import numpy as np

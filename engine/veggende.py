@@ -1,4 +1,4 @@
-"""Veggende (som Wall End i ArchiCAD): en fri veggende kan være rett, rund eller skrå. Formen lagres på veggen og
+"""Veggende: en fri veggende kan være rett, rund eller skrå. Formen lagres på veggen og
 legges på igjen hver gang veggen bygges på nytt (flytting, ny høyde, ny tykkelse), så den følger veggen.
 Rund ende er en halvsirkel over hele tykkelsen; skrå ende skjæres i en vinkel fra innsiden."""
 import math

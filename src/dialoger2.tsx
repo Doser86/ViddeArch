@@ -78,7 +78,7 @@ export function Eksportdialog({ lukk, motor, navn, bilde3d, eksporter3d, tilTegn
 // ---------- etasjeinnstillinger ----------
 type Rad = { id?: string; navn: string; hoyde: string };
 export function Etasjedialog({ etasjer, kjor, lukk, ferdig }: { etasjer: Etasje[]; kjor: Motor; lukk: () => void; ferdig: () => void }) {
-  // vises øverst → nederst, som i ArchiCAD
+  // vises øverst → nederst
   const [rader, settRader] = useState<Rad[]>(() => [...etasjer].reverse().map((e) => ({ id: e.id, navn: e.navn, hoyde: String(Math.round(e.hoyde * 1000)) })));
   const [nederste, settNederste] = useState(String(Math.round((etasjer[0]?.kote ?? 0) * 1000)));
   const [valgt, settValgt] = useState(0);
@@ -238,7 +238,7 @@ export function Hjornekassedialog({ kjor, etasje, valgte, lukk }: { kjor: Motor;
 }
 
 // ---------- kommandosøk ----------
-// vanlige ord brukere skriver, også fra ArchiCAD og engelsk, koblet til våre navn
+// vanlige ord brukere skriver, også fra andre BIM-programmer og engelsk, koblet til våre navn
 const SYNONYMER: Record<string, string[]> = {
   flipp: ["snu"], flippe: ["snu"], flip: ["snu"], speilvend: ["snu", "speil"], mirror: ["speil"], vend: ["snu"],
   etg: ["etasje"], storey: ["etasje"], story: ["etasje"], niva: ["etasje", "kote"], level: ["etasje", "kote"],
@@ -356,7 +356,7 @@ export function Aksedialog({ kjor, etasje, lukk }: { kjor: Motor; etasje: string
   );
 }
 
-// ---------- Komplekse profiler (som Profilbehandleren i ArchiCAD) ----------
+// ---------- Komplekse profiler ----------
 type ProfDel = { materiale: string; pkt: number[][] };
 type Prof = { navn: string; bruk: string[]; strekk?: number; deler: ProfDel[] };
 const PROFMAT: Record<string, string> = { Betong: "#b8b8b8", Puss: "#e6e0d6", Tre: "#d9b37a", "Stål": "#8c949e", Isolasjon: "#f2e699", Tegl: "#b25c47", Stein: "#999994", Gips: "#ededE8", Aluminium: "#c7ccd4" };
@@ -464,7 +464,7 @@ export function Skyggedialog({ motor, kjor, lukk }: { motor: (c: string, a?: unk
   );
 }
 
-// ---------- Egenskapsbehandler (som Property Manager i ArchiCAD) ----------
+// ---------- Egenskapsbehandler ----------
 type EgDef = { navn: string; gruppe: string; type: string; valg: string[]; standard?: any; gjelder: string[]; beskrivelse?: string; formel?: string };
 const EG_KLASSER: [string, string][] = [["IfcWall", "Vegg"], ["IfcSlab", "Dekke"], ["IfcRoof", "Tak"], ["IfcDoor", "Dør"], ["IfcWindow", "Vindu"], ["IfcColumn", "Søyle"], ["IfcBeam", "Bjelke"],
   ["IfcStair", "Trapp"], ["IfcRailing", "Rekkverk"], ["IfcSpace", "Rom"], ["IfcCovering", "Kledning"], ["IfcCurtainWall", "Glassfasade"], ["IfcFurnishingElement", "Objekt"], ["IfcBuildingElementProxy", "Annen del"]];

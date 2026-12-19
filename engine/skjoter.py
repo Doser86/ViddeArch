@@ -1,5 +1,5 @@
 # ViddeArch – vegger og dekker skal ikke gå inn i hverandre (ellers telles volumet dobbelt i kalkylen og IFC-modellen
-# får kollisjoner). Når et dekke ligger over en vegg, stopper veggen under dekket – som når veggens topp i ArchiCAD
+# får kollisjoner). Når et dekke ligger over en vegg, stopper veggen under dekket – som når veggens topp
 # er knyttet til etasjen over med dekketykkelsen trukket fra.
 import numpy as np
 import ifcopenshell.util.placement as upl

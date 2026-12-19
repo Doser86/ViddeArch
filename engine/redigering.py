@@ -1,4 +1,4 @@
-# ViddeArch – redigering som i ArchiCAD: del vegg, strekk endepunkt, forskyv parallelt, snu retning,
+# ViddeArch – redigering: del vegg, strekk endepunkt, forskyv parallelt, snu retning,
 # bytt referanselinje på tegnet vegg, juster høyde til etasjen og gruppering.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import numpy as np
@@ -132,7 +132,7 @@ class Redigering:
         return ut, berort
 
     def _forskyv_2d(self, el, avstand, kopi):
-        """Parallell forskyvning av 2D-linjer (som ArchiCADs Offset): åpne linjer forskyves mot venstre (positiv avstand),
+        """Parallell forskyvning av 2D-linjer: åpne linjer forskyves mot venstre (positiv avstand),
         skravurer og skyer vokser (positiv) eller krymper (negativ). Andre deler: None."""
         if not el.is_a("IfcAnnotation"):
             return None

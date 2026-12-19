@@ -1,4 +1,4 @@
-# Rekkverk på trapp (som ArchiCADs rekkverk på trapp): følger løpene på skrå, parallelt med inntrinnslinjen,
+# Rekkverk på trapp: følger løpene på skrå, parallelt med inntrinnslinjen,
 # og går rundt reposet på yttersiden av svingen. Høyde måles loddrett fra inntrinnsforkanten (regelverdi 0,9 m).
 import math
 import numpy as np

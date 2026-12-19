@@ -27,7 +27,7 @@ class Ordne:
         return self.kjor(fn)
 
     def sjekk_ulast(self, ids):
-        """Stopper endring av låste deler med en forklaring (som i ArchiCAD)."""
+        """Stopper endring av låste deler med en forklaring."""
         for gid in ids or []:
             try:
                 el = self.f.by_guid(gid)

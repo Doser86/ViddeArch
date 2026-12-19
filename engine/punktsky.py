@@ -1,4 +1,4 @@
-# ViddeArch – punktsky som underlag (som Point Cloud i ArchiCAD): leser LAS (1.0–1.4, punktformat 0–10), PLY (ascii og
+# ViddeArch – punktsky som underlag: leser LAS (1.0–1.4, punktformat 0–10), PLY (ascii og
 # binær), XYZ/PTS/TXT/CSV med egen kode, tynner ut til et antall punkter skjermkortet tåler og flytter skyen til prosjektets
 # origo. Skyen vises i 3D og i planen (snitt ved kutthøyden) og kan festes til. Filen lagres som referanse i prosjektet.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

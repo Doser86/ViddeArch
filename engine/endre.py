@@ -1,6 +1,6 @@
 import math
 # ViddeArch – endre deler etter at de er plassert: bytte type (vegg, dekke, himling, dør, vindu) og endre mål på dører og
-# vinduer (bredde, høyde, brystning, slagretning). Som i ArchiCAD: velg delen og endre i infoboksen.
+# vinduer (bredde, høyde, brystning, slagretning): velg delen og endre i infoboksen.
 import numpy as np
 import ifcopenshell.api
 import ifcopenshell.util.element as uel
@@ -186,7 +186,7 @@ class SnuAapning:
             return None
 
     def snu_aapninger(self, ids, hva="inn_ut"):
-        """Snur dører og vinduer som i ArchiCAD. hva = 'inn_ut': slår til den andre siden av veggen;
+        """Snur dører og vinduer. hva = 'inn_ut': slår til den andre siden av veggen;
         'venstre_hoyre': hengslene på den andre siden (slagretning speiles)."""
         if hva not in ("inn_ut", "venstre_hoyre"):
             raise ValueError("Ukjent måte å snu på")

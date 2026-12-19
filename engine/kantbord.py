@@ -1,4 +1,4 @@
-# Takfotbord og vindskier (som takkantene i ArchiCAD): bord langs takkantene, utenpå takets endeflate.
+# Takfotbord og vindskier: bord langs takkantene, utenpå takets endeflate.
 # Vannrette kanter får takfotbord, skrå kanter (gavler) får vindski. IFC: IfcMember (PredefinedType USERDEFINED «Vindski»).
 import numpy as np
 import ifcopenshell.util.element as uel

@@ -178,7 +178,7 @@ class Tegning:
 
     def _utsparing_plan(self, elementer, zc):
         """Utsparinger og nisjer i vegger som ikke treffes av kuttplanet: omrisset stiplet med kryss – under kuttet
-        som skjult linje, over kuttet strek-prikk (som vanlig i norske planer og i ArchiCAD)."""
+        som skjult linje, over kuttet strek-prikk."""
         from shapely.geometry import MultiPoint
         prim = []
         for w in elementer:
@@ -205,7 +205,7 @@ class Tegning:
         return prim
 
     def _uten_operatorer(self, t):
-        """Skjulte operatorer fra bolske operasjoner tegnes ikke (som et skjult lag i ArchiCAD)."""
+        """Skjulte operatorer fra bolske operasjoner tegnes ikke."""
         ops = {x.GlobalId for x in self.f.by_type("IfcBuildingElementProxy") if (getattr(x, "ObjectType", None) or "") == "OPERATOR"}
         if not ops or not isinstance(t, dict) or "prim" not in t:
             return t
@@ -292,7 +292,7 @@ class Tegning:
                     prim.append({"t": "tekst", "p": (float(p_[0]), float(p_[1])), "tekst": nr[w.GlobalId], "h": 3.0, "lag": "tekst"})
             except Exception:
                 pass
-        # bjelkelagssymbol (som i ArchiCAD): pil i spennretningen og dimensjon/c-c midt på dekket, når trevirket vises i 2D
+        # bjelkelagssymbol: pil i spennretningen og dimensjon/c-c midt på dekket, når trevirket vises i 2D
         try:
             if hasattr(self, "rammeverk_innstillinger") and self.rammeverk_innstillinger()["vis2d"]:
                 for d_ in [x for x in elementer if x.is_a("IfcSlab")]:
@@ -624,7 +624,7 @@ class Tegning:
 
     # ---------------------------------------------------------------- mål og tekst
     def _kote_for(self, e, d, p):
-        """Kotemål: fast verdi når brukeren har skrevet en høyde, ellers assosiativ (som ArchiCADs nivåmål):
+        """Kotemål: fast verdi når brukeren har skrevet en høyde, ellers assosiativ:
         øverste flate under punktet i etasjen – ferdig gulv på dekket, trappetrinn, terreng – og følger modellen når den endres."""
         if d.get("Hoyde") is not None:
             return float(d["Hoyde"])
@@ -768,7 +768,7 @@ class Tegning:
             return []
 
     def revisjoner_for(self, tegning):
-        """Revisjonene som gjelder én tegning (som i ArchiCAD): omfang «alle» gjelder alle ark, «skyer» bare tegninger
+        """Revisjonene som gjelder én tegning: omfang «alle» gjelder alle ark, «skyer» bare tegninger
         der en revisjonssky med samme kode er synlig, «valgte» tegningene som er krysset av (og der det er skyer)."""
         alle = self.revisjoner()
         navn = (tegning or {}).get("navn", "")
@@ -1215,7 +1215,7 @@ class Tegning:
         return {"prim": prim, "navn": navn, "type": "snitt" if kutt else ("oppriss" if klipp else "fasade")}
 
     def _overflatemonster(self, el, klasse, v, f, mot, tilvis, n, nn, se):
-        """Kledning, tegl og takstein som linjer i fasaden (som ArchiCADs overflateskravur i 3D-dokumenter):
+        """Kledning, tegl og takstein som linjer i fasaden:
         stående kledning = loddrette linjer, liggende = vannrette, tegl = skift med forskutte fuger, takstein = vannrette rader."""
         from shapely.geometry import Polygon, LineString
         from shapely.ops import unary_union
@@ -1299,7 +1299,7 @@ class Tegning:
         return ut
 
     def _hoydemaalkjede(self, nett, dyp, tilvis, kutt, x0, tz):
-        """Automatiske høydemål (som ArchiCADs automatiske mål i fasader og snitt): én kjede med terreng, etasjer,
+        """Automatiske høydemål: én kjede med terreng, etasjer,
         brystning og overkant av vinduer og dører, gesims og møne – og totalhøyden utenfor."""
         z = [tz] + [s["kote"] for s in self.etasjer() if s["kote"] > tz - 3.5]
         vegg_d = [float(dyp(v).min()) for _, (kl, v, f, el) in nett.items() if len(f) and kl.startswith(("IfcWall", "IfcCurtainWall"))]
@@ -1644,7 +1644,7 @@ class Tegning:
 
     def _detaljmerke(self, x0, y0, x1, y1, nr, ark=""):
         """Detaljmerket rundt et utsnitt, i prosjektets valgte type: sirkel i hjørnet (standard), boble med nummer over
-        strek og arknummer under (ArchiCAD), eller merkelapp med nummeret i en ramme under utsnittet."""
+        strek og arknummer under, eller merkelapp med nummeret i en ramme under utsnittet."""
         art = self.markorinnstillinger()["detalj"] if self.f is not None else "sirkel"
         mm = getattr(self, "_skala_naa", 100) / 1000.0
         prim = []
@@ -1681,7 +1681,7 @@ class Tegning:
 
     def _snittmarkorer(self, skala):
         """Snittlinjer i planen (NS-EN ISO 128-50): tynn strek-prikk-linje, tykk i endene og der den knekker, med piler
-        som viser synsretningen og snittets bokstav. Typen velges for prosjektet: iso, kort (bare endene) eller sirkel (ArchiCAD)."""
+        som viser synsretningen og snittets bokstav. Typen velges for prosjektet: iso, kort (bare endene) eller sirkel."""
         mm = float(skala) / 1000.0  # én millimeter på papiret, i meter i modellen
         art = self.markorinnstillinger()["snitt"]
         prim = []
@@ -1727,7 +1727,7 @@ class Tegning:
                     prim.append({"t": "flate", "ytre": [tuple(spiss), tuple(b1), tuple(b2), tuple(spiss)], "hull": [], "fyll": "#111111", "lag": "snittlinje", "snittmerke": True})
                     tp = p - inn * (3.5 * mm) + se * (3.5 * mm) - np.array([0.0, 1.7 * mm])
                     prim.append({"t": "tekst", "p": tuple(tp), "tekst": bokstav, "h": 5.0, "lag": "tekst", "anker": "midt", "snittmerke": True})
-                else:  # sirkel med bokstav og en fylt trekant mot synsretningen (som ArchiCAD)
+                else:  # sirkel med bokstav og en fylt trekant mot synsretningen
                     r = 4 * mm
                     c = p - inn * r
                     prim.append({"t": "linje", "a": tuple(c + inn * r), "b": tuple(p + inn * ende), "lag": "snittmerke", "snittmerke": True})
@@ -1740,7 +1740,7 @@ class Tegning:
         return prim
 
     def egne_fasader(self):
-        """Fasader og oppriss tegnet med Fasade-verktøyet (en linje med synsretning, som ArchiCADs fasademarkør)."""
+        """Fasader og oppriss tegnet med Fasade-verktøyet."""
         return [x for x in self.snitt(alle=True) if x.get("art") == "fasade"]
 
     def snitt(self, alle=False):
@@ -1921,7 +1921,7 @@ class Tegning:
         return self._tegn_def(def_)
 
     def _tegn_def(self, def_):
-        # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert (snitt: 1:100), forenklet fyll i 1:200 (som ArchiCAD sin modellvisning)
+        # sjikt: «auto» = med lagoppbygging i 1:50 og mer detaljert (snitt: 1:100), forenklet fyll i 1:200
         sj = def_.get("sjikt", "auto")
         self._arbeid_naa = self._arbeid(def_)
         # arbeidstegninger viser alltid oppbyggingen med sjikt og skravur, også i 1:100
@@ -2108,7 +2108,7 @@ class Tegning:
                 ut.append(f'<text x="{x:.3f}" y="{y:.3f}" font-size="{p.get("h", 2.5)}" text-anchor="{anker}" fill="{p.get("farge") or farge}"{rot}{stil}>{html.escape(str(p["tekst"]))}</text>')
 
     def _skalastav(self, skala, x, y):
-        """Grafisk målestokk (som ArchiCADs målestokklinjal): fire felt annenhver svart, i meter eller fot."""
+        """Grafisk målestokk: fire felt annenhver svart, i meter eller fot."""
         k = 1000.0 / skala  # mm papir per meter
         imp = self.f is not None and self.enhetssystem() == "imperial"
         if imp:

@@ -1,4 +1,4 @@
-"""Målelinjer med utseende som kan velges (som i ArchiCAD): endemerke, tekst, enhet, desimaler, prefiks/suffiks,
+"""Målelinjer med utseende som kan velges: endemerke, tekst, enhet, desimaler, prefiks/suffiks,
 hjelpelinjer og målekjeder. Prosjektets standard ligger på prosjektet; hvert mål kan overstyre."""
 import json
 import math
@@ -51,7 +51,7 @@ class Maalstil:
             return {"maalstil": ny}, set()
         return self.kjor(fn)[0]
 
-    # ---------- målstil per målestokk (som ArchiCAD med egne pennsett/favoritter for detalj og plan) ----------
+    # ---------- målstil per målestokk ----------
     def maalstiler_skala(self):
         d = uel.get_pset(self.f.by_type("IfcProject")[0], "ViddeArch_Maalstil") or {} if self.f is not None else {}
         try:
@@ -219,7 +219,7 @@ class Maalstil:
 
 
 class AssosiativeMaal:
-    """Mål som følger modellen (som assosiative mål i ArchiCAD): hvert målepunkt som ligger på et hjørne av en vegg
+    """Mål som følger modellen: hvert målepunkt som ligger på et hjørne av en vegg
     eller på en søyle, dør eller vindu, huskes som et punkt på den delen. Flyttes, roteres eller strekkes delen, følger
     målet med. Punkter som ikke treffer noe, blir liggende der de ble satt."""
 

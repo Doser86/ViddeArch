@@ -1,5 +1,5 @@
 # ViddeArch – kopiering med dører og vinduer, kopier til etasjer, og moduler (like leiligheter):
-# én original og mange kopier som kan oppdateres fra originalen, som hotlink-moduler i ArchiCAD.
+# én original og mange kopier som kan oppdateres fra originalen.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import json
 import math

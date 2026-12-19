@@ -149,7 +149,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.242.0"
+VERSJON = "0.242.1"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -1590,7 +1590,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
                 e.Name = navn
             if kote is not None:
                 e.Elevation = self.tilp(float(kote))
-                # som i ArchiCAD: delene i etasjen følger med når koten endres (de er plassert relativt til etasjen)
+                #: delene i etasjen følger med når koten endres (de er plassert relativt til etasjen)
                 rp = e.ObjectPlacement.RelativePlacement if e.ObjectPlacement else None
                 if rp is not None and rp.is_a("IfcAxis2Placement3D"):
                     x, y = rp.Location.Coordinates[0], rp.Location.Coordinates[1]
@@ -1853,7 +1853,7 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
 
     def _sjiktfarger(self, el, v, fc):
         """3D-visning av sjiktede vegger: ytterste sjikt vises på den ene siden, innerste på den andre og kjernen
-        (tykkeste sjikt) på toppen og endene – slik man ser en ferdig vegg i ArchiCAD. Bare visning; IFC-en er uendret."""
+        (tykkeste sjikt) på toppen og endene – slik man ser en ferdig vegg. Bare visning; IFC-en er uendret."""
         if not el.is_a("IfcWall"):
             return None
         bruk = uel.get_material(el)

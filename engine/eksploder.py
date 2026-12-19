@@ -1,4 +1,4 @@
-"""Del opp i 2D (som «Del opp i gjeldende visning» i ArchiCAD): valgte deler gjøres om til 2D-linjer, skravurer og tekst
+"""Del opp i 2D: valgte deler gjøres om til 2D-linjer, skravurer og tekst
 slik de vises i planen akkurat nå. Brukes til detaljer og skisser som skal tegnes videre fritt. Originalen kan beholdes."""
 
 

@@ -73,7 +73,7 @@ class Veileder:
 
     # ---------------------------------------------------------------- automatiske rom
     def rom_automatisk(self, etasje_id):
-        """Lager rom i alle lukkede områder i etasjen som ikke har rom (som ArchiCADs automatiske soner)."""
+        """Lager rom i alle lukkede områder i etasjen som ikke har rom."""
         from shapely.geometry import box
         e = self.etasje(etasje_id)
         vegger = self._veggomriss(e)

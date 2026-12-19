@@ -1,5 +1,5 @@
 # ViddeArch – sjiktvisning: vegger, dekker og tak med lagoppbygging tegnes med hvert sjikt for seg
-# (fyll og skravur etter materialet), slik ArchiCAD gjør i detaljerte målestokker.
+# (fyll og skravur etter materialet) gjør i detaljerte målestokker.
 # Fungerer både i plan (vegger) og i snitt (vegger, dekker og tak), for alle IfcMaterialLayerSetUsage.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import math
@@ -67,7 +67,7 @@ class Sjikt:
         return None
 
     def _kjerne_poly(self, el, poly, P3):
-        """«Bare kjerne» (delvis visning av konstruksjon, som i ArchiCAD): kuttflaten avgrenset til sjiktene med høyest prioritet."""
+        """«Bare kjerne»: kuttflaten avgrenset til sjiktene med høyest prioritet."""
         if getattr(self, "_konstruksjon", "hele") != "kjerne" or el is None:
             return poly
         lp, info = self._lag_med_prioritet(el), self._lag_bruk(el)
@@ -478,7 +478,7 @@ class Sjikt:
 class SjiktSkjot:
     @staticmethod
     def _prioritet(mat, tykkelse, lag_obj=None):
-        """Sjiktprioritet som i ArchiCAD: kjernen (stendere, isolasjon, betong, mur) går foran overflatene (gips, puss, flis, membran).
+        """Sjiktprioritet: kjernen (stendere, isolasjon, betong, mur) går foran overflatene (gips, puss, flis, membran).
         IFC-feltet Priority på sjiktet brukes når det er satt."""
         pr = getattr(lag_obj, "Priority", None) if lag_obj is not None else None
         if pr is not None:
@@ -519,7 +519,7 @@ class SjiktSkjot:
 
     def _t_skjoter(self, vegger):
         """T-skjøter (veggende mot veggens side): innerveggens kjerne føres gjennom overflatesjiktene på veggen den møter,
-        så overflatene får et brudd der og kjernene møtes – som sjiktprioriteten i ArchiCAD. Gjelder tegningen; 3D er uendret."""
+        så overflatene får et brudd der og kjernene møtes. Gjelder tegningen; 3D er uendret."""
         from shapely.geometry import Polygon
         if len(vegger) < 2:
             return vegger

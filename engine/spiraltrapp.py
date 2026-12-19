@@ -1,4 +1,4 @@
-"""Spiraltrapp (vindeltrapp rundt en midtsøyle, som ArchiCADs spiraltrapp): sentrum, ytre radius, høyde og dreieretning.
+"""Spiraltrapp: sentrum, ytre radius, høyde og dreieretning.
 Trinnene er sektorer rundt søylen; gangbredden og inntrinnet måles på ganglinjen (ca. 2/3 ut fra senteret)."""
 import math
 

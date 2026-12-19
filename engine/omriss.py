@@ -1,4 +1,4 @@
-# ViddeArch – hjørne- og kantredigering av flater (dekke, rom, himling, flate tak, sonegrense m.fl.), som ArchiCADs
+# ViddeArch – hjørne- og kantredigering av flater (dekke, rom, himling, flate tak, sonegrense m.fl.)
 # «pet palette»: flytt et hjørne, sett inn et hjørne midt på en kant, fjern et hjørne, forskyv en kant.
 # Omrisset leses fra og skrives til profilet i IfcExtrudedAreaSolid, så IFC-fila får den nye formen direkte.
 import math
@@ -182,7 +182,7 @@ class Omriss:
         return self.kjor(fn)
 
     def bue_kant(self, gid, indeks, punkt):
-        """Gjør kant nr. indeks om til en bue gjennom punktet (som «bue en kant» i ArchiCAD). Buen deles i korte rette biter
+        """Gjør kant nr. indeks om til en bue gjennom punktet. Buen deles i korte rette biter
         (høyst 150 mm og 5°), så flaten beholder et vanlig omriss som kan endres videre."""
         try:
             el = self.f.by_guid(gid) if gid else None
@@ -267,7 +267,7 @@ class Omriss:
         ni = skjaer(a0, d, forrige, pts[i] - forrige)
         nj = skjaer(a0, d, pts[j], neste - pts[j])
         pts[i] = ni if ni is not None else a0
-        pts[j] = nj if nj is not None else a1  # nabokantene beholder retningen sin, som i ArchiCAD
+        pts[j] = nj if nj is not None else a1  # nabokantene beholder retningen sin
         return self.endre_omriss(gid, [p.tolist() for p in pts])
 
 

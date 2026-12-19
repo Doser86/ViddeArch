@@ -1,4 +1,4 @@
-# ViddeArch – lag og lagkombinasjoner (som ArchiCAD), lagret som IFC-standard: IfcPresentationLayerWithStyle
+# ViddeArch – lag og lagkombinasjoner, lagret som IFC-standard: IfcPresentationLayerWithStyle
 # med LayerOn (synlig) og LayerBlocked (låst) på delenes representasjoner. Kombinasjoner lagres i prosjektet.
 import json
 import ifcopenshell.api

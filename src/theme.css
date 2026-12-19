@@ -168,7 +168,7 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-rev { display: grid; grid-template-columns: 28px 74px 1fr 34px 16px; gap: 3px; margin-bottom: 3px; }
 .va-rev input { min-width: 0; height: 24px; font-size: 11px; padding: 0 4px; }
 
-/* ---------- ArchiCAD-lignende oppsett ---------- */
+/* ---------- hovedoppsett ---------- */
 .va-faner { display: flex; align-items: stretch; gap: 1px; padding: 0 6px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; }
 .va-fane { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; color: var(--muted); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; margin-top: 4px; cursor: default; white-space: nowrap; }
 .va-fane:hover { background: var(--hover); }
@@ -651,7 +651,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-skjema label.va-tf > span { text-align: left; }
 .va-skjema input, .va-skjema select { width: 100%; }
 
-/* verktøykasse som liste (som ArchiCAD): ikon og navn på samme linje, smale rader */
+/* verktøykasse som liste: ikon og navn på samme linje, smale rader */
 .va-verktoy.liste { padding: 4px 4px 8px; gap: 0; }
 .va-verktoy.liste button:not(.va-verktoy-seksjon) { flex-direction: row !important; justify-content: flex-start; align-items: center; gap: 8px; height: 26px; min-height: 26px; padding: 0 8px !important; border-radius: 5px; font-size: 12.5px !important; color: var(--text); text-align: left; }
 .va-verktoy.liste button:not(.va-verktoy-seksjon) svg { width: 17px; height: 17px; flex: 0 0 17px; opacity: .85; }

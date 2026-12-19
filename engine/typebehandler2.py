@@ -1,4 +1,4 @@
-"""Typebehandler for dører, vinduer og søyler: egne typer med mål og egenskaper (som favoritter/typer i ArchiCAD).
+"""Typebehandler for dører, vinduer og søyler: egne typer med mål og egenskaper.
 Endres en type, oppdateres alle deler av typen: dører og vinduer får nye mål og slagretning, søyler nytt tverrsnitt og
 materiale. Typene brukes fra typevelgeren i verktøyet (gruppen «Egne typer»)."""
 import ifcopenshell.api

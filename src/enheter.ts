@@ -24,6 +24,6 @@ export function tolkLengde(tekst: string): number {
   m = s.match(/^(-?\d+(?:\.\d+)?)?(?:\s*(\d+)\/(\d+))?\s*"$/);
   if (m) return (parseFloat(m[1] || "0") + (m[2] ? parseFloat(m[2]) / parseFloat(m[3]) : 0)) * TOMME;
   for (const [suf, k] of [["mm", 0.001], ["cm", 0.01], ["ft", FOT], ["in", TOMME], ["m", 1]] as [string, number][]) if (s.toLowerCase().endsWith(suf)) return parseFloat(s.slice(0, -suf.length)) * k;
-  // uten enhet: tommer i imperialt (som i ArchiCAD med fot/tommer), ellers millimeter
+  // uten enhet: tommer i imperialt, ellers millimeter
   return imperial ? parseFloat(s) * TOMME : parseFloat(s) / 1000;
 }

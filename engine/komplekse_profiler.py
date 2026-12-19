@@ -1,9 +1,9 @@
-"""Komplekse profiler (som Profilbehandleren i ArchiCAD): et tverrsnitt satt sammen av flere deler, hver med sitt
+"""Komplekse profiler: et tverrsnitt satt sammen av flere deler, hver med sitt
 materiale, som brukes på vegger, bjelker og søyler. Profilene ligger i prosjektet; endres en profil, bygges alle delene
 som bruker den på nytt.
 
 Koordinater i meter. Vegg: x på tvers (0 = referanselinjen, positiv mot venstre for tegneretningen), y = høyde over
-foten. Delen over strekkhøyden flyttes opp når veggen er høyere enn profilen (som strekksonene i ArchiCAD).
+foten. Delen over strekkhøyden flyttes opp når veggen er høyere enn profilen.
 Bjelke: x på tvers med 0 i midten, y opp med toppen i bjelkens overkant. Søyle: x og y i planet, med 0 i senter."""
 import json
 import math
@@ -244,7 +244,7 @@ class KompleksProfil:
 
 
 class SkraaVegg:
-    """Skrå vegger (som ArchiCADs geometrimetoder for vegg): skrå (begge sider heller likt) eller dobbeltskrå (sidene heller
+    """Skrå vegger: skrå (begge sider heller likt) eller dobbeltskrå (sidene heller
     hver sin vei, f.eks. en vegg som smalner oppover). Vinkelen er fra loddrett; positiv vinkel heller mot venstre side."""
 
     def _skraa_profil(self, t, H, v1, v2, dobbel=False):

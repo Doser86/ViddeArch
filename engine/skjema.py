@@ -1,4 +1,4 @@
-"""Lister som tegninger på ark (som ArchiCADs interaktive skjema på layouter): dørliste, vindusliste og romliste.
+"""Lister som tegninger på ark: dørliste, vindusliste og romliste.
 Tabellen lages fra modellen hver gang arket tegnes, så den alltid stemmer med prosjektet."""
 
 SKJEMA = {

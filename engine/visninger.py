@@ -1,4 +1,4 @@
-# ViddeArch – lagrede visninger (som ArchiCADs View Map): navn, plan/3D, etasje, synlige lag, pennsett og kamera.
+# ViddeArch – lagrede visninger: navn, plan/3D, etasje, synlige lag, pennsett og kamera.
 # Lagres i prosjektet (pset ViddeArch_Visninger på IfcProject), så de følger IFC-fila.
 import json
 import ifcopenshell.api
@@ -42,8 +42,8 @@ class Visninger:
         return self._lagre_visninger(liste)
 
     def visning_defs(self):
-        """Lagrede planvisninger som tegninger: de kan legges på ark med sin egen målestokk og sine egne lag (som ArchiCADs
-        View Map → Layout Book). Endres modellen, følger tegningen på arket med."""
+        """Lagrede planvisninger som tegninger: de kan legges på ark med sin egen målestokk og sine egne lag
+        (visningskart → tegningsbok). Endres modellen, følger tegningen på arket med."""
         ut = []
         for v in self.visninger()["visninger"]:
             if v.get("modus") != "plan" or not v.get("etasje"):

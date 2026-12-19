@@ -71,7 +71,7 @@ class Anno2D:
 
 class Visningsrekkefolge:
     def visningsrekkefolge(self, ids, hvor="overst"):
-        """Legg 2D-elementer øverst/nederst eller ett steg opp/ned (som ArchiCADs Display Order). Gjelder skravurer,
+        """Legg 2D-elementer øverst/nederst eller ett steg opp/ned. Gjelder skravurer,
         linjer, tekst og andre 2D-elementer i samme etasje eller på samme arbeidsark."""
         if hvor not in ("overst", "nederst", "opp", "ned"):
             raise ValueError("Ukjent rekkefølge")
@@ -136,7 +136,7 @@ class Trim:
 
     def trim_flate(self, el, punkt):
         """Trim av flate: delen av dekket, rommet, himlingen eller skravuren der brukeren klikket, skjæres bort langs
-        kryssende 2D-linjer og veggflater (som Trim i ArchiCAD)."""
+        kryssende 2D-linjer og veggflater."""
         from shapely.geometry import Polygon, Point
         from shapely.ops import split, unary_union
         d = uel.get_pset(el, "ViddeArch_Annotasjon") or {}
@@ -175,7 +175,7 @@ class Trim:
         return ({**res[0], "areal": rest.area}, res[1])
 
     def trim_linje(self, gid, punkt):
-        """Trim (som i ArchiCAD): fjerner den delen av 2D-linjen som ligger mellom de nærmeste kryssende
+        """Trim: fjerner den delen av 2D-linjen som ligger mellom de nærmeste kryssende
         linjene eller veggflatene på hver side av punktet der brukeren klikket."""
         from shapely.geometry import LineString, Point
         from shapely.ops import substring
@@ -234,7 +234,7 @@ class Trim:
 class ForlengLinje:
     def forleng_linje(self, gid, punkt, mal_id, mal_punkt=None):
         """Forlenger (eller kutter) enden av en 2D-linje nærmest punktet til den treffer målet: en annen 2D-linje eller
-        en vegg (veggflaten nærmest). Som Forleng i ArchiCAD."""
+        en vegg (veggflaten nærmest)."""
         el = self.f.by_guid(gid)
         a = self._anno_punkter(el)
         if not a or len(a[1]) < 2:

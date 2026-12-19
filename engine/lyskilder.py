@@ -1,4 +1,4 @@
-# ViddeArch – lamper som lyskilder (som Lamps/Light i ArchiCAD): lysstrøm (lumen), fargetemperatur (kelvin),
+# ViddeArch – lamper som lyskilder: lysstrøm (lumen), fargetemperatur (kelvin),
 # av/på og spredning. Brukes av 3D-vinduet (kveldsvisning) og render. Lagres i IFC som Pset_LightFixtureTypeCommon /
 # ViddeArch_Lys, så verdiene følger modellen.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

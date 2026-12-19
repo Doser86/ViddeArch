@@ -1,4 +1,4 @@
-"""Snu vegg (som «Speilvend/Flip» i ArchiCAD): veggkroppen blir stående, men sjiktene bytter side – kledningen kommer
+"""Snu vegg: veggkroppen blir stående, men sjiktene bytter side – kledningen kommer
 på andre siden og innsiden blir ute. Dører og vinduer snus med, så de fortsatt vender ut og slår riktig vei.
 Vanlig bruk: en vegg som ble tegnet feil vei (motsatt retning) har kledning på innsiden."""
 import math

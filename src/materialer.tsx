@@ -1,4 +1,4 @@
-// ViddeArch – Bygningsmaterialer (som ArchiCADs Alternativer > Elementattributter > Bygningsmaterialer).
+// ViddeArch – Bygningsmaterialer.
 // Liste til venstre (sorterbar på navn eller prioritet), egenskaper til høyre. Endringer gjelder alle deler som bruker materialet.
 import { useEffect, useMemo, useState } from "react";
 import { t } from "./i18n";

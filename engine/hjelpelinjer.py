@@ -1,4 +1,4 @@
-# ViddeArch – hjelpelinjer (som Guide Lines i ArchiCAD): uendelige linjer i planen per etasje som man fester til,
+# ViddeArch – hjelpelinjer: uendelige linjer i planen per etasje som man fester til,
 # med kryss mot hverandre og mot delene. Lagres i prosjektet, kommer ikke på tegningene eller i IFC-eksport som deler.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import json

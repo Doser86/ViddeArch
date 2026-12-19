@@ -1,4 +1,4 @@
-# ViddeArch – analytisk konstruksjonsmodell (som Structural Analytical Model i ArchiCAD): bærende søyler og bjelker blir
+# ViddeArch – analytisk konstruksjonsmodell: bærende søyler og bjelker blir
 # stavelementer (IfcStructuralCurveMember) i senterlinjen, bærende vegger og dekker blir flateelementer
 # (IfcStructuralSurfaceMember) i midtplanet, knutepunkter slås sammen (IfcStructuralPointConnection) og fundamentene
 # nederst får opplager. Modellen ligger i IFC-fila (IfcStructuralAnalysisModel) og kan tas inn i beregningsprogram.

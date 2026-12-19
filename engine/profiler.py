@@ -1,4 +1,4 @@
-# ViddeArch – profilsystemer for bjelker og søyler (som ArchiCADs profiler og bygningsmaterialer).
+# ViddeArch – profilsystemer for bjelker og søyler.
 # Tre (C24, limtre GL30c, LVL), stål (IPE, HEA, HEB, KFHR, rør) og betong. Profilene skrives som ekte IFC-profiler
 # (IfcRectangleProfileDef, IfcIShapeProfileDef, IfcRectangleHollowProfileDef, IfcCircleProfileDef, IfcCircleHollowProfileDef)
 # i et IfcMaterialProfileSet på en type (IfcBeamType/IfcColumnType) per profil – det kalkyle og statiker forventer.
@@ -106,7 +106,7 @@ class Profiler:
         return self.f.create_entity("IfcRectangleProfileDef", ProfileType="AREA", ProfileName=navn, Position=pos, XDim=P(p["b"]), YDim=P(p["h"]))
 
     def _profiltype(self, klasse, system, p):
-        """Én type per system og profil (som i ArchiCAD: samme profil = samme type), med IfcMaterialProfileSet."""
+        """Én type per system og profil, med IfcMaterialProfileSet."""
         navn = f"{system} {p['navn']}" if not p["navn"].startswith(system.split()[-1]) else p["navn"]
         for t in self.alle(klasse):
             if t.Name == navn:
@@ -137,7 +137,7 @@ class Profiler:
     def profilbjelke(self, p1, p2, etasje_id, system="Limtre GL30c", dim="115×360", overkant=None, sluttkant=None,
                      posisjon="overkant", forskyvning=0.0, baerende=True, utvendig=False):
         """Bjelke med ekte profil. overkant = høyde over etasjegulv i startpunktet, sluttkant i sluttpunktet (skrå bjelke).
-        posisjon: overkant/senter/underkant – hvor referanselinjen ligger i profilet (som ArchiCADs ankerpunkt)."""
+        posisjon: overkant/senter/underkant – hvor referanselinjen ligger i profilet."""
         e, kote, eh = self._etasje_info(etasje_id)
         p = mal(system, dim)
         z1 = kote + float(overkant if overkant is not None else eh)
@@ -199,7 +199,7 @@ class Profiler:
             el.PredefinedType = "BEAM"
             n_seg = int(segmenter or 0)
             if n_seg >= 2:
-                # segmentert bjelke (som ArchiCAD): rette biter langs korden, gjæret mot hverandre ved å forlenge hver bit litt
+                # segmentert bjelke: rette biter langs korden, gjæret mot hverandre ved å forlenge hver bit litt
                 prof = self._ifc_profil(p, dy)
                 items = []
                 dphi = abs(d) / n_seg

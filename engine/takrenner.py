@@ -1,4 +1,4 @@
-# Takrenner og nedløp (som takrennetilbehøret i ArchiCAD): langs takfoten på et tak, med nedløp ned til bakken.
+# Takrenner og nedløp: langs takfoten på et tak, med nedløp ned til bakken.
 # Rennene følger de laveste horisontale kantene på taket, så de virker for saltak, valm, pulttak og L/T-tak.
 # IFC: IfcPipeSegment GUTTER for rennene og IfcPipeSegment RIGIDSEGMENT for nedløpene, pset ViddeArch_Takrenne.
 import math

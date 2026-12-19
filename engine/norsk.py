@@ -33,7 +33,7 @@ class Norsk:
         ut["terreng"] = float(ut["terreng"]) if ut["terreng"] not in (None, "") else -0.3
         ut["prefiks"] = ut["prefiks"] or "NO"
         ut["nummerering"] = ut["nummerering"] or "enkel"
-        # referansenivåer (som ArchiCAD): prosjektnull, havnivå (NN2000 via kote0) og egne navngitte nivåer
+        # referansenivåer: prosjektnull, havnivå (NN2000 via kote0) og egne navngitte nivåer
         try:
             ut["referansenivaer"] = json.loads(ut.get("referansenivaer") or "[]")
         except Exception:

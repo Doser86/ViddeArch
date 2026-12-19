@@ -1,4 +1,4 @@
-# ViddeArch – bygningsmaterialer (som ArchiCADs Bygningsmaterialer) og mengder per materiale/sjikt.
+# ViddeArch – bygningsmaterialer og mengder per materiale/sjikt.
 # Hvert materiale har ID, kategori, produsent, beskrivelse, skjæringsprioritet, kollisjonskontroll,
 # fysiske egenskaper (λ, tetthet, varmekapasitet) og kalkyle-data (enhet, rammeverk med stender og c/c).
 # Fysiske verdier er TYPISKE verdier (NS-EN ISO 10456-nivå) og må kontrolleres mot produktdatablad.
@@ -206,7 +206,7 @@ class Materialer:
             API("style.assign_material_style", self.f, material=m, style=stil, context=self._kontekst("Model", "Body", "MODEL_VIEW") if hasattr(self, "_kontekst") else None)
 
     def sett_materialegenskaper(self, navn, felt):
-        """Endrer et bygningsmateriale; alle deler som bruker det følger med (som i ArchiCAD)."""
+        """Endrer et bygningsmateriale; alle deler som bruker det følger med."""
         def fn():
             m = next((x for x in self.f.by_type("IfcMaterial") if x.Name == navn), None)
             if m is None:

@@ -1,4 +1,4 @@
-"""Skall (som Skall-verktøyet i ArchiCAD): buede tak og hvelv. Tønnetak (sylinderbue) over et rektangel, med pilhøyde,
+"""Skall: buede tak og hvelv. Tønnetak (sylinderbue) over et rektangel, med pilhøyde,
 tykkelse og høyde over etasjen, eller kuppel over en sirkel. Lagres som IfcRoof (BARREL_ROOF / DOME_ROOF) med
 egenskaper, så det kan endres etterpå."""
 import json

@@ -3,7 +3,7 @@
 # ViddeArch
 
 BIM drawing program for architects and builders – draw, edit and document buildings with IFC as the native file format.
-Open models from other programs (ArchiCAD, Revit and others) and keep drawing on them.
+Open models from other programs (via IFC) and keep drawing on them.
 
 **Status:** under development (version 1 complete, in testing). Linux first (.deb and AppImage).
 
@@ -46,7 +46,7 @@ Step 1 includes:
 - Wall tops linked to the storey above, eyedropper, select all of the same type
 - Library browser with 75 objects in 11 categories and plan previews
 - Floor plan on screen drawn with the same symbols as the printed plan; menu bar, right-click menu and keyboard shortcut list
-- Composite layers in plans and sections with fills and hatches per material (insulation, timber, concrete, gypsum, membranes), automatically by scale like ArchiCAD (simplified at 1:100/1:200, full layers at 1:50 and finer)
+- Composite layers in plans and sections with fills and hatches per material (insulation, timber, concrete, gypsum, membranes), automatically by scale (simplified at 1:100/1:200, full layers at 1:50 and finer)
 - Norwegian practice: project information, building-application title blocks, north arrow, eaves/ridge levels and ground line on elevations, PDF set for the building application, storey names (01, K1 …), technical room numbers, MMI, drawing numbers by the common Norwegian pattern, revision schemes (01/A/Z) and a model check against common Norwegian BIM requirements
 - Editing: box selection, grips to stretch walls, split, offset, reverse direction, change reference line, groups, select all
 - Modules for identical apartments (update all copies from the original) and copy to storeys, with doors and windows
@@ -54,7 +54,7 @@ Step 1 includes:
 - Curved walls, ramps with slope check (1:12), ceilings at a set height, terrain from an outline and spot levels
 - Layout book: sheets with several drawings at their own scales, drag to place, drawing titles with scale, PDF per sheet
 - Associative labels (type and build-up, mark and size, room finishes, U-value, fire rating), angle and radius dimensions
-- Building materials (like Archicad) with ID, category, intersection priority, λ, density, heat capacity and framing data (studs c/c + infill); quantities per layer written to IFC
+- Building materials with ID, category, intersection priority, λ, density, heat capacity and framing data (studs c/c + infill); quantities per layer written to IFC
 - Beams and columns with real profile systems: C24, glulam GL30c, LVL, steel IPE/HEA/HEB/RHS/CHS, concrete – as IFC profile sets
 - Ceiling systems (suspended plasterboard on steel channels, grid ceilings, battened panels) with layers and quantities
 - Zone/room tool: inner edge, reference line, rectangle and polygon; 18 categories with colour and NS 3940 area type; room stamp contents; duplicate-room stop

@@ -1,4 +1,4 @@
-"""Automatisk målsetting (som «Utvendig målsetting» og «Innvendig målsetting» i ArchiCAD).
+"""Automatisk målsetting.
 
 Utvendig: rundt bygget på hver side legges tre målkjeder utenfor fasaden:
   1. åpninger – vegghjørner og kantene på dører og vinduer i veggene som vender mot siden

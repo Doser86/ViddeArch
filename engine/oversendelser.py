@@ -1,4 +1,4 @@
-# ViddeArch – oversendelser (som Transmittals i ArchiCAD): logg over hvilke ark som er sendt til hvem, når, med hvilket
+# ViddeArch – oversendelser: logg over hvilke ark som er sendt til hvem, når, med hvilket
 # formål og hvilken revisjon arket hadde. Gir oversendelsesbrev (HTML til utskrift/PDF) og CSV, og viser per ark
 # om det er endret siden sist det ble sendt.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

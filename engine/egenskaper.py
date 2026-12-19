@@ -1,4 +1,4 @@
-"""Egenskapsbehandler (som Property Manager i ArchiCAD): prosjektets egne egenskaper med navn, gruppe, type, standardverdi
+"""Egenskapsbehandler: prosjektets egne egenskaper med navn, gruppe, type, standardverdi
 og hvilke deler de gjelder. Verdiene lagres i et egenskapssett med gruppens navn på hver del, så de følger med i IFC
 (Pset) og kan brukes i lister, søk og grafiske overstyringer."""
 import json
@@ -14,7 +14,7 @@ MENGDENAVN = ("lengde", "hoyde", "bredde", "tykkelse", "arealNetto", "arealBrutt
 
 def regn_formel(uttrykk, verdier):
     """Regner ut en formel trygt (bare tall, + − × ÷ ^, parenteser, round/min/max/abs og {navn} for verdier).
-    Som ArchiCADs uttrykksbaserte egenskaper. Gir ValueError med forklaring ved feil."""
+    Som uttrykksbaserte egenskaper. Gir ValueError med forklaring ved feil."""
     import ast
     import re
     import operator as op

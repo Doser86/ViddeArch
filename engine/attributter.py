@@ -1,4 +1,4 @@
-# Overføring av attributter mellom prosjekter (som ArchiCADs Attributtbehandler):
+# Overføring av attributter mellom prosjekter:
 # hent tekststiler, linjetyper, lagkombinasjoner, grafiske overstyringer, målestiler, egne egenskaper,
 # regelsett, tittelfelt og bygningsmaterialer fra en annen .vidarch- eller .ifc-fil.
 import json

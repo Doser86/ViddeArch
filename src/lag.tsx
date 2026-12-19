@@ -1,4 +1,4 @@
-// ViddeArch – Laginnstillinger (som ArchiCADs Lag-innstillinger): slå lag av/på, lås lag, gi nytt navn,
+// ViddeArch – Laginnstillinger: slå lag av/på, lås lag, gi nytt navn,
 // flytt valgte deler til et lag og lagre egne lagkombinasjoner. Alt lagres i IFC (IfcPresentationLayerWithStyle).
 import { useEffect, useState } from "react";
 import { t } from "./i18n";

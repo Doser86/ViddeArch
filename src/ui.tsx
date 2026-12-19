@@ -1,4 +1,4 @@
-// ViddeArch – deler av brukergrensesnittet som ligner ArchiCAD: typevelger med snitt av oppbyggingen,
+// ViddeArch – deler av brukergrensesnittet som ligner andre BIM-programmer: typevelger med snitt av oppbyggingen,
 // innstillingsvindu per verktøy, favoritter, navigator (prosjektkart og tegningsbok), faner og hurtigvalg.
 // Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -136,7 +136,7 @@ export function LagSnitt({ lag, bredde = 120, hoyde = 36, vertikal = false, merk
   );
 }
 
-/** Nedtrekk for type (vegg, dekke, dør, vindu) med snitt av oppbyggingen og gruppering som i ArchiCAD. */
+/** Nedtrekk for type (vegg, dekke, dør, vindu) med snitt av oppbyggingen og gruppering. */
 export function Typevelger({ typer, verdi, sett, onNy, onBehandle }: { typer: TypeInfo[]; verdi: string; sett: (id: string, t?: TypeInfo) => void; onNy?: () => void; onBehandle?: () => void }) {
   const [apen, settApen] = useState(false);
   const [sok, settSok] = useState("");
@@ -184,7 +184,7 @@ export function Typevelger({ typer, verdi, sett, onNy, onBehandle }: { typer: Ty
   );
 }
 
-/** Liten seksjon i infoboksen med overskrift, som i ArchiCAD. */
+/** Liten seksjon i infoboksen med overskrift. */
 export function Felt({ tittel, children }: { tittel: string; children: React.ReactNode }) {
   return <div className="va-felt-ib"><small>{tittel}</small><div>{children}</div></div>;
 }
@@ -344,7 +344,7 @@ export function Navigator({ status, tegninger, apne, aktiv, veileder, antallHint
 
 export type Fane = { id: string; navn: string; modus: "plan" | "3d" | "tegning" | "lister" | "kontroll" | "render"; etasje?: string; tegning?: string };
 
-/** Faner for åpne vinduer, som i ArchiCAD. */
+/** Faner for åpne vinduer. */
 export function Faner({ faner, aktiv, velg, lukk }: { faner: Fane[]; aktiv: string; velg: (f: Fane) => void; lukk: (f: Fane) => void }) {
   const ikon = (m: string) => ({ plan: "▭", "3d": "◈", tegning: "▤", lister: "☰", kontroll: "✓", render: "☀" } as Record<string, string>)[m] || "";
   return (
@@ -383,7 +383,7 @@ export function ObjektSymbol({ o, str = 64 }: { o: BiblObjekt; str?: number }) {
   );
 }
 
-/** Biblioteksvelger som i ArchiCAD: pakker til venstre, søk, og objektene som plansymboler med mål. */
+/** Biblioteksvelger: pakker til venstre, søk, og objektene som plansymboler med mål. */
 export function Objektvelger({ kategorier, verdi, sett }: { kategorier: Record<string, BiblObjekt[]>; verdi: string; sett: (navn: string) => void }) {
   const [apen, settApen] = useState(false);
   const [sok, settSok] = useState("");

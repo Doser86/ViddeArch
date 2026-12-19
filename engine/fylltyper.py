@@ -1,4 +1,4 @@
-# Fylltyper (som ArchiCADs vektorskraveringer): navngitte mønstre med én eller flere linjefamilier –
+# Fylltyper: navngitte mønstre med én eller flere linjefamilier –
 # vinkel, avstand, forskyvning og strekmønster – i modellmål (mm i virkeligheten) eller arkmål (mm på arket).
 # Brukes av skravurverktøyet og kan knyttes til bygningsmaterialer, så sjiktene i snitt og plan får mønsteret.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

@@ -1,4 +1,4 @@
-// ViddeArch – Finn og velg (som ArchiCADs Find & Select): velg deler etter klasse, type, lag, materiale og egenskap.
+// ViddeArch – Finn og velg: velg deler etter klasse, type, lag, materiale og egenskap.
 import { useEffect, useState } from "react";
 import { t } from "./i18n";
 

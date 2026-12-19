@@ -1,4 +1,4 @@
-# Sjakt: hull i alle dekker og tak mellom to etasjer (som ArchiCADs åpning gjennom flere etasjer), for heis, ventilasjon og rør.
+# Sjakt: hull i alle dekker og tak mellom to etasjer, for heis, ventilasjon og rør.
 import uuid
 import numpy as np
 import ifcopenshell.util.element as uel

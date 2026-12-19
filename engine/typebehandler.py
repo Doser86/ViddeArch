@@ -1,4 +1,4 @@
-"""Typebehandler (som «Sammensetninger» i ArchiCAD): egne typer med sjikt for vegger, dekker og tak – lage, endre,
+"""Typebehandler: egne typer med sjikt for vegger, dekker og tak – lage, endre,
 duplisere og slette. Endres en type, bygges alle deler av typen på nytt med de nye sjiktene."""
 import ifcopenshell.api
 import ifcopenshell.util.element as uel

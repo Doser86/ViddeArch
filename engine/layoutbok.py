@@ -1,5 +1,5 @@
 # ViddeArch – layoutbok: ark med flere tegninger (plan, snitt, fasader, detaljer) i hver sin målestokk,
-# felles tittelfelt og tegningstittel under hver tegning, som layouter i ArchiCAD.
+# felles tittelfelt og tegningstittel under hver tegning.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.
 import datetime
 import html
@@ -33,7 +33,7 @@ class Layoutbok:
             return {"layouter": liste}, set()
         return self.kjor(fn)[0]
 
-    # ---------------------------------------------------------------- masterark (som ArchiCADs Master Layouts)
+    # ---------------------------------------------------------------- masterark
     def masterark(self):
         """Felles maler for mange ark: arkstørrelse, tittelfelt, stil på tegningstitler, logo/bilder og faste tekster med autotekst."""
         p = (self.f.by_type("IfcProject") or [None])[0]

@@ -1,4 +1,4 @@
-"""Innvendig oppriss med markør (som ArchiCADs Interior Elevation): klikk i et rom, og rommet får en markør i planen
+"""Innvendig oppriss med markør: klikk i et rom, og rommet får en markør i planen
 med en trekant mot hver vegg. Hver vegg blir en opprisstegning (Innvendig 1 – vegg A, B …) under Oppriss i prosjektkartet.
 Rommet finnes fra veggene, så det trengs ikke noe romobjekt. Markøren er en IfcAnnotation og kan flyttes eller slettes."""
 import json

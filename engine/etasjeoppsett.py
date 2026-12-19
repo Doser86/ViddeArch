@@ -1,4 +1,4 @@
-"""Etasjeinnstillinger (som «Etasjeinnstillinger» i ArchiCAD): bygg opp etasjene selv – legg til over og under,
+"""Etasjeinnstillinger: bygg opp etasjene selv – legg til over og under,
 slett, gi navn, sett høyden på hver etasje og koten på den nederste. Koten til etasjene over regnes ut fra høydene,
 så endrer du høyden på én etasje, flyttes alle over med (og vegger som går til etasjen over følger med)."""
 import ifcopenshell.util.element as uel

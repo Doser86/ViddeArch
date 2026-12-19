@@ -1,4 +1,4 @@
-# Takplan: bygget sett rett ovenfra (som i byggesøknader og ArchiCADs takplan), med takflater, møne og grater,
+# Takplan: bygget sett rett ovenfra, med takflater, møne og grater,
 # fallpiler med takvinkel, piper, solceller og takrenner – og ytterveggene stiplet under taket.
 import math
 import numpy as np

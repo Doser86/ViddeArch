@@ -1,4 +1,4 @@
-# Designalternativer (som ArchiCADs Design Options): sett med alternativer, f.eks. «Kjøkken» med «Åpent» og «Lukket».
+# Designalternativer: sett med alternativer, f.eks. «Kjøkken» med «Åpent» og «Lukket».
 # Deler som ikke tilhører noe alternativ er hovedmodellen og vises alltid. Deler i et alternativ vises bare når
 # alternativet er det aktive i settet – i 3D, plan, snitt, fasader og lister. Lagres i IFC som egenskaper.
 import json

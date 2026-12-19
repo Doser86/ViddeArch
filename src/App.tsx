@@ -155,14 +155,8 @@ const SKJULTE_VERKTOY: Record<string, { navn: string; ikon: string }> = {
   hjelpelinje: { navn: "Hjelpelinje", ikon: "M2 20L22 4 M4 20l2-1.6 M9 16l2-1.6 M14 12l2-1.6 M19 8l2-1.6" },
 };
 const vInfo = (id: string) => VERKTOY.find((v) => v.id === id) || { id, tast: "", gruppe: -1, ...(SKJULTE_VERKTOY[id] || { navn: id, ikon: "M4 4h16v16H4z" }) };
-/** Verktøykassa gruppert som i ArchiCAD. En post er et verktøy (id fra VERKTOY), et verktøy med forhåndsvalg (base + param),
+/** Verktøykassa gruppert. En post er et verktøy (id fra VERKTOY), et verktøy med forhåndsvalg (base + param),
  *  eller en handling (handling) som virker på det som er valgt. */
-/** Navnet verktøyet har i ArchiCAD (engelsk utgave), vist i hjelpeteksten der vårt navn er et annet. */
-const ARCHICAD_NAVN: Record<string, string> = { terreng: "Mesh", rom: "Zone", kote: "Level Dimension", sky: "Change", bilde: "Figure", utsparing: "Opening",
-  skravur: "Fill", bue: "Arc/Circle", sirkel: "Arc/Circle", spline: "Spline", hjornevindu: "Corner Window", akse: "Grid Element", innvendig: "Interior Elevation",
-  pipette: "Pick Up Parameters", sproyte: "Inject Parameters", flytt: "Drag", kopier: "Drag a Copy", del: "Split", forleng: "Adjust", morph: "Morph", skall: "Shell",
-  glassfasade: "Curtain Wall", takvindu: "Skylight", lampe: "Lamp", hull: "Slab hole (Slab tool)", maal: "Dimension", hotspot: "Hotspot", sonegrense: "Zone boundary (Line)",
-  terrengpunkt: "Mesh point", ramme: "Marquee", velg: "Arrow" };
 type Palettpost = string | { id: string; navn: string; ikon: string; base?: string; param?: Record<string, unknown>; handling?: string; tips?: string };
 const IK = {
   ramme: "M4 4h4 M12 4h4 M20 4v4 M20 12v4 M20 20h-4 M12 20H8 M4 20v-4 M4 12V8",
@@ -321,7 +315,7 @@ export default function App() {
   const [skjulteHint, settSkjulteHint] = useState<Set<string>>(new Set());
   const [modus, settModus] = useState<"plan" | "3d" | "tegning" | "lister" | "kontroll" | "render">("plan");
   const [snittboks, settSnittboks] = useState(false);
-  // som ArchiCADs «Mer»: Design og Dokumentasjon åpne, tilleggsgruppene foldet sammen til de åpnes
+  // «Mer»: Design og Dokumentasjon åpne, tilleggsgruppene foldet sammen til de åpnes
   const [paletter, settPaletter] = useState<Record<string, boolean>>(() => { try { return { verktoy: true, info: true, navigator: true, egenskaper: true, ...JSON.parse(localStorage.getItem("va.ui.paletter") || "{}") }; } catch { return { verktoy: true, info: true, navigator: true, egenskaper: true }; } });
   const vekslPalett = (k: string, v?: boolean) => settPaletter((p) => { const n = { ...p, [k]: v ?? !p[k] }; try { localStorage.setItem("va.ui.paletter", JSON.stringify(n)); } catch { /* ok */ } return n; });
   const [lukkedeKat, settLukkedeKat] = useState<string[]>(() => { try { const v = localStorage.getItem("va.ui.lukkedeKat2"); return v ? JSON.parse(v) : ["byggdeler", "trevirke", "takfasade", "interior", "lark", "uu", "tekn", "annet"]; } catch { return []; } });
@@ -715,7 +709,7 @@ export default function App() {
         }
         else if (v === "tak") {
           const r = await kjor("tak", { punkter: pkt, etasje, taktype: p.taktype, vinkel: p.takvinkel, tykkelse: p.taktykkelse, utstikk: p.utstikk, typeNavn: p.typeNavn.tak || null, typeId: p.takTypeId || null });
-          // som ArchiCAD «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
+          // «Trim to roof»: veggene under taket føres opp til undersiden (gavler lukkes). Angre fjerner det.
           if (r?.id && p.taktype !== "flatt") { try { await kjor("tilpassTilTak", { vegger: [], tak: r.id }); settMelding(t("Veggene er ført opp til taket. Angre for å oppheve.")); } catch { /* */ } }
         }
         else if (v === "pipe") {
@@ -1179,7 +1173,7 @@ export default function App() {
       if (mod && k === "f") { e.preventDefault(); settFinnDialog(true); return; }
       if (mod && e.shiftKey && k === "k") { e.preventDefault(); settKommandoSok(true); return; }
       if (mod && e.shiftKey && k === "e") { e.preventDefault(); settEksportDialog(true); return; }
-      // som i ArchiCAD: Ctrl+D dra, Ctrl+Shift+D dra en kopi, Ctrl+E roter, Ctrl+M speil, Ctrl+K endre størrelse, Ctrl+9 hev
+      //: Ctrl+D dra, Ctrl+Shift+D dra en kopi, Ctrl+E roter, Ctrl+M speil, Ctrl+K endre størrelse, Ctrl+9 hev
       if (mod && k === "d") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy(e.shiftKey ? "kopier" : "flytt"); return; }
       if (mod && k === "e") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy("roter"); return; }
       if (mod && k === "m") { e.preventDefault(); if (tf.current?.valgt.size) settVerktoy("speil"); return; }
@@ -1406,7 +1400,7 @@ export default function App() {
     { navn: t("Vis"), punkter: [
       { navn: t("Modellvisning …"), gjor: () => settMvoDialog(true) },
       { navn: t("Avstandshjelp"), haket: avstHjelp, gjor: () => settAvstHjelp((v) => !v) },
-      { navn: t("Verktøykasse som liste (som ArchiCAD)"), haket: verktoyStil === "liste", gjor: () => { const ny = verktoyStil === "liste" ? "ikoner" : "liste"; settVerktoyStil(ny); try { localStorage.setItem("va.verktoystil", ny); } catch { /* */ } settVerktoyB(ny === "liste" ? 168 : 84); } },
+      { navn: t("Verktøykasse som liste"), haket: verktoyStil === "liste", gjor: () => { const ny = verktoyStil === "liste" ? "ikoner" : "liste"; settVerktoyStil(ny); try { localStorage.setItem("va.verktoystil", ny); } catch { /* */ } settVerktoyB(ny === "liste" ? 168 : 84); } },
       { navn: t("Stenderverk og sperrer automatisk"), haket: rammeverk.auto, gjor: async () => { const r = await kjor("settRammeverk", { auto: !rammeverk.auto }); if (r) settRammeverk(r); } },
       { navn: t("Vis bare trevirket (skjul vegger, dekker og tak)"), gjor: async () => {
         const r: any = await motor("modellvisning", {}); const na: string[] = r?.skjul || []; const bare = ["vegger", "dekker", "tak", "kledning"];
@@ -1699,7 +1693,7 @@ export default function App() {
         {verktoy === "tekst" && <Felt tittel={t("Tekststil")}><TekststilVelger verdi={param.tekstStil} sett={(v) => settParam({ ...param, tekstStil: v })} /></Felt>}
         {verktoy === "skravur" && <Felt tittel={t("Mønster")}><select value={param.skravur} onChange={(e) => settParam({ ...param, skravur: e.target.value })}>
           {["Isolasjon", ...fylltypeNavn].map((x) => <option key={x} value={x}>{t(x)}</option>)}</select></Felt>}
-        {verktoy === "skravur" && <Felt tittel={t("Areal")}><label className="va-hake" title={t("Viser arealet midt i skravuren (som ArchiCADs fyll med areal). Følger formen når den endres.")}><input type="checkbox" checked={!!param.skravurAreal} onChange={(e) => settParam({ ...param, skravurAreal: e.target.checked })} />{t("Vis areal")}</label></Felt>}
+        {verktoy === "skravur" && <Felt tittel={t("Areal")}><label className="va-hake" title={t("Viser arealet midt i skravuren. Følger formen når den endres.")}><input type="checkbox" checked={!!param.skravurAreal} onChange={(e) => settParam({ ...param, skravurAreal: e.target.checked })} />{t("Vis areal")}</label></Felt>}
         {verktoy === "detalj" && <>
           <Felt tittel={t("Nummer")}><input value={param.detaljNr} onChange={(e) => settParam({ ...param, detaljNr: e.target.value })} style={{ width: 60 }} /></Felt>
           <Felt tittel={t("Navn")}><input value={param.detaljNavn} placeholder={t("f.eks. Hjørne yttervegg")} onChange={(e) => settParam({ ...param, detaljNavn: e.target.value })} /></Felt>
@@ -1961,7 +1955,7 @@ export default function App() {
               <button className={"va-verktoy-seksjon" + (lukket ? " lukket" : "")} onClick={() => vekslKat(kat.id)} title={lukket ? t("Vis verktøyene") : t("Skjul verktøyene")}>
                 <i>{lukket ? "▸" : "▾"}</i>{t(kat.navn)}{lukket && <small>{kat.poster.length}</small>}</button>
               {synlige.map((p) => { const i = info(p); return (
-                <button key={kat.id + i.id} className={aktiv(p) ? "på" : ""} onClick={() => brukPalett(p)} title={`${t(i.navn)}${i.tast ? ` (${i.tast})` : ""}${ARCHICAD_NAVN[i.id] && ARCHICAD_NAVN[i.id] !== t(i.navn) ? ` · ${t("I ArchiCAD: {0}", ARCHICAD_NAVN[i.id])}` : ""}${i.tips ? " – " + t(i.tips) : ""}`}>
+                <button key={kat.id + i.id} className={aktiv(p) ? "på" : ""} onClick={() => brukPalett(p)} title={`${t(i.navn)}${i.tast ? ` (${i.tast})` : ""}${i.tips ? " – " + t(i.tips) : ""}`}>
                   <Ikon d={i.ikon} /><span>{t(i.navn)}</span>
                 </button>); })}
             </Fragment>;
@@ -2043,7 +2037,7 @@ export default function App() {
           <option value="elektro">{t("Elektro")}</option><option value="vvs">{t("VVS")}</option><option value="utenInventar">{t("Uten inventar")}</option></select>
           <button className="va-ikonknapp" title={t("Laginnstillinger …")} onClick={() => settLagDialog(true)}>☰</button></label>
         <label className="va-hv" title={t("Planen kuttes i denne høyden over gulvet")}>{t("Kutthøyde")}<Lengde steg={50} verdi={kuttHoyde} sett={(v) => settKuttHoyde(Math.max(0.1, v || 1.2))} /></label>
-        <label className="va-hake" title={t("Konturene av en annen etasje i planen, med festepunkter (som spøkelsesetasje i ArchiCAD)")}>{t("Spøkelse")}<select value={spok} onChange={(e) => settSpok(e.target.value as any)}><option value="av">{t("Av")}</option><option value="under">{t("Etasjen under")}</option><option value="over">{t("Etasjen over")}</option></select></label>
+        <label className="va-hake" title={t("Konturene av en annen etasje i planen, med festepunkter")}>{t("Spøkelse")}<select value={spok} onChange={(e) => settSpok(e.target.value as any)}><option value="av">{t("Av")}</option><option value="under">{t("Etasjen under")}</option><option value="over">{t("Etasjen over")}</option></select></label>
         <label className="va-hake va-hv" title={t("Vis planen med symboler som på tegningen (dørslag, trapper, merker). Av: vis 3D-formene ovenfra.")}><input type="checkbox" checked={plan2d} onChange={(e) => settPlan2d(e.target.checked)} />{t("Plansymboler")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={sporing} onChange={(e) => settSporing(e.target.checked)} />{t("Sporing")}</label>
         <label className="va-hake va-hv"><input type="checkbox" checked={rutenett} onChange={(e) => settRutenett(e.target.checked)} />{t("Rutenett")}</label>
@@ -2710,18 +2704,18 @@ function Tegninger({ motor, kjor, status, start, valgteDeler = [], velgDel, apne
           </>}
           {!lay && <><label>{t("Målestokk")}<select value={skala} onChange={(e) => { settSkala(+e.target.value); lagre({ skala: +e.target.value }); }}>{skalaer().map((x) => <option key={x} value={x}>{skalaNavn(x)}</option>)}</select></label>
           <label>{t("Ark")}<select value={ark} onChange={(e) => { settArk(e.target.value); lagre({ ark: e.target.value }); }}>{Object.keys(ARK_MM).map((x) => <option key={x}>{x}</option>)}</select></label>
-          <label title={t("Som ArchiCAD: forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
+          <label title={t("Forenklet fyll i 1:100 og 1:200, hvert sjikt med skravur i 1:50 og mer detaljert")}>{t("Sjikt")}<select value={sjikt} onChange={(e) => settSjikt(e.target.value as any)}>
             <option value="auto">{t("Etter målestokk")}</option><option value="alltid">{t("Alltid alle sjikt")}</option><option value="aldri">{t("Forenklet fyll")}</option></select></label>
-          <label title={t("Som ArchiCADs delvis visning av konstruksjon: «Bare kjerne» viser bare stendere, isolasjon, betong og mur – uten gips, kledning og membraner")}>{t("Konstruksjon")}<select value={konstruksjon} onChange={(e) => settKonstruksjon(e.target.value as any)}>
+          <label title={t("Delvis visning av konstruksjon: «Bare kjerne» viser bare stendere, isolasjon, betong og mur – uten gips, kledning og membraner")}>{t("Konstruksjon")}<select value={konstruksjon} onChange={(e) => settKonstruksjon(e.target.value as any)}>
             <option value="hele">{t("Hele fliser")}</option><option value="kjerne">{t("Bare kjerne")}</option></select></label>
-          <label title={t("Hvordan snittlinjer vises i planene: ISO 128 (strek-prikk-linje med tykke ender og piler), bare endene med piler, eller sirkel med bokstav (som ArchiCAD). Gjelder hele prosjektet.")}>{t("Snittmarkør")}<select value={markor} onChange={async (e) => { const v = e.target.value; settMarkor(v); await kjor("settMarkorer", { snitt: v }); settOppfrisk((x: number) => x + 1); }}>
+          <label title={t("Hvordan snittlinjer vises i planene: ISO 128 (strek-prikk-linje med tykke ender og piler), bare endene med piler, eller sirkel med bokstav. Gjelder hele prosjektet.")}>{t("Snittmarkør")}<select value={markor} onChange={async (e) => { const v = e.target.value; settMarkor(v); await kjor("settMarkorer", { snitt: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="iso">ISO 128</option><option value="kort">{t("Bare ender")}</option><option value="sirkel">{t("Sirkel")}</option></select></label>
-          <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer (som ArchiCAD), eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
+          <label title={t("Hvordan detaljmerker vises: sirkel i hjørnet, boble med detaljnummer og arknummer, eller merkelapp under utsnittet. Gjelder hele prosjektet.")}>{t("Detaljmerke")}<select value={dmarkor} onChange={async (e) => { const v = e.target.value; settDmarkor(v); await kjor("settMarkorer", { detalj: v }); settOppfrisk((x: number) => x + 1); }}>
             <option value="sirkel">{t("Sirkel")}</option><option value="boble">{t("Boble med arknummer")}</option><option value="merkelapp">{t("Merkelapp")}</option></select></label>
           <label title={t("Arbeidstegninger: alle sjikt med skravur, oppbygging av vegger, dekker og tak i snitt, høydemål og dør- og vindusmerker med mål og brystning i plan. Gjelder hele prosjektet.")}>{t("Nivå")}<select value={nivaa} onChange={async (e) => { const v = e.target.value; settNivaa(v); await kjor("settTegningsnivaa", { nivaa: v }); if (v === "arbeid") settHoydemaal(true); settOppfrisk((x: number) => x + 1); }}>
             <option value="soknad">{t("Søknad")}</option><option value="arbeid">{t("Arbeidstegning")}</option></select></label>
           <label className="va-hake" title={t("Fasader og snitt i farger: flatene får fargen til materialet som vender mot deg (kledning, vinduer, tak), med delenes egne farger. Gjelder hele prosjektet.")}><input type="checkbox" checked={fargeFasade} onChange={async (e) => { const v = e.target.checked; settFargeFasade(v); await kjor("settMarkorer", { farger: v }); settOppfrisk((x: number) => x + 1); }} />{t("Farger")}</label>
-          <label className="va-hake" title={t("Som ArchiCADs automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.")}><input type="checkbox" checked={hoydemaal} onChange={async (e) => { const v = e.target.checked; settHoydemaal(v); await kjor("settMarkorer", { hoydemaal: v }); settOppfrisk((x: number) => x + 1); }} />{t("Høydemål")}</label>
+          <label className="va-hake" title={t("Automatiske mål: én målekjede i fasader og snitt med terreng, etasjer, brystning og overkant av vinduer og dører, gesims og møne, og totalhøyden. Gjelder hele prosjektet.")}><input type="checkbox" checked={hoydemaal} onChange={async (e) => { const v = e.target.checked; settHoydemaal(v); await kjor("settMarkorer", { hoydemaal: v }); settOppfrisk((x: number) => x + 1); }} />{t("Høydemål")}</label>
           <label title={t("Hva planen viser ved ombygging")}>{t("Renovering")}<select value={renovering} onChange={(e) => settRenovering(e.target.value)}>
             <option value="">{t("Alt, uten tegnestil")}</option><option value="alle">{t("Alt med tegnestil")}</option><option value="eksisterende">{t("Før (eksisterende og rives)")}</option><option value="ny">{t("Etter (eksisterende og nytt)")}</option></select></label>
           <span className="va-skille" />
@@ -2877,7 +2871,7 @@ function Revisjoner({ motor, kjor, status }: { motor: (c: string, a?: unknown) =
 }
 
 let profilCache: any[] | null = null;
-/** Profilsystem og dimensjon (tre, stål, betong) – som ArchiCADs profiler, med ekte IFC-profiler. */
+/** Profilsystem og dimensjon (tre, stål, betong) – profiler, med ekte IFC-profiler. */
 function Profilvalg({ motor, system, dim, sett }: { motor: (c: string, a?: unknown) => Promise<any>; system: string; dim: string; sett: (system: string, dim: string) => void }) {
   const [sys, settSys] = useState<any[]>(profilCache || []);
   useEffect(() => { if (!profilCache) motor("profilsystemer").then((r) => { profilCache = r.systemer; settSys(r.systemer); }).catch(() => {}); }, [motor]);
@@ -2895,7 +2889,7 @@ function Profilvalg({ motor, system, dim, sett }: { motor: (c: string, a?: unkno
 }
 
 let himlingCache: any[] | null = null;
-/** Himlingssystem med sjikt (som en sammensatt struktur i ArchiCAD), med oppbyggingen vist som strek. */
+/** Himlingssystem med sjikt, med oppbyggingen vist som strek. */
 function Himlingsvalg({ motor, verdi, sett }: { motor: (c: string, a?: unknown) => Promise<any>; verdi: string; sett: (v: string) => void }) {
   const [sys, settSys] = useState<any[]>(himlingCache || []);
   useEffect(() => { if (!himlingCache) motor("himlingssystemer").then((r) => { himlingCache = r.systemer; settSys(r.systemer); }).catch(() => {}); }, [motor]);
@@ -2911,7 +2905,7 @@ function Himlingsvalg({ motor, verdi, sett }: { motor: (c: string, a?: unknown) 
 
 let romkatCache: any[] | null = null;
 let overflateCache: any = null;
-/** Rom-verktøyet (som ArchiCADs sone-verktøy): metode, kategori med farge, navn, nummer, høyde, stempelinnhold og overflater. */
+/** Rom-verktøyet: metode, kategori med farge, navn, nummer, høyde, stempelinnhold og overflater. */
 function Romvalg({ motor, p, sett }: { motor: (c: string, a?: unknown) => Promise<any>; p: any; sett: (x: any) => void }) {
   const [kat, settKat] = useState<any[]>(romkatCache || []);
   const [ovf, settOvf] = useState<any>(overflateCache);
@@ -3041,7 +3035,7 @@ function MaalStandard({ motor, kjor }: { motor: (c: string, a?: unknown) => Prom
     <span className="va-tom">{t("Ctrl-klikk: målekjede · Shift-klikk: velg · Esc: tilbake til Velg")}</span>
   </>;
 }
-/** Egen målstil for detaljer (1:20 og mer detaljert) og 1:50, som egne favoritter per målestokk i ArchiCAD. */
+/** Egen målstil for detaljer (1:20 og mer detaljert) og 1:50, som egne favoritter per målestokk. */
 function MaalSkala({ motor, kjor }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any> }) {
   const [ps, settPs] = useState<Record<string, any>>({});
   useEffect(() => { motor("maalstilerSkala").then((r) => settPs(r.perSkala || {})).catch(() => {}); }, [motor]);
@@ -3099,7 +3093,7 @@ function Innredningsfelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?
 
 /** Farger: hvert materiale på delen (kledning, takstein, karm, dørblad …) kan få egen farge – bare for de valgte delene,
  *  eller for materialet i hele prosjektet. */
-/** Oversendelser (som Transmittals i ArchiCAD): hvilke ark som er sendt til hvem, når og med hvilken revisjon. */
+/** Oversendelser: hvilke ark som er sendt til hvem, når og med hvilken revisjon. */
 function Oversendelsesdialog({ motor, kjor, lukk, melding }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; melding: (s: string) => void }) {
   const [d, settD] = useState<any>(null);
   const [valgte, settValgte] = useState<string[]>([]);
@@ -3287,7 +3281,7 @@ function Kapplistedialog({ motor, lukk, melding }: { motor: (c: string, a?: unkn
   </div></div>;
 }
 
-/** Modellvisning (som Model View Options i ArchiCAD): grupper av deler som vises eller skjules i plan, snitt, fasader og 3D. */
+/** Modellvisning: grupper av deler som vises eller skjules i plan, snitt, fasader og 3D. */
 function Modellvisningsdialog({ motor, kjor, lukk, bruk }: { motor: (c: string, a?: unknown) => Promise<any>; kjor: (c: string, a?: unknown) => Promise<any>; lukk: () => void; bruk: (s: string[]) => void }) {
   const [d, settD] = useState<{ kategorier: { id: string; navn: string }[]; skjul: string[] } | null>(null);
   useEffect(() => { void motor("modellvisning", {}).then(settD); }, []);
@@ -3431,7 +3425,7 @@ function Hoydefelt({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args?: unkn
   </>;
 }
 
-/** Innstillinger for valgt del (som ArchiCADs innstillingsboks, Ctrl+T eller dobbeltklikk): alt som kan endres, ordnet i faner. */
+/** Innstillinger for valgt del: alt som kan endres, ordnet i faner. */
 function Elementinnstillinger({ e, kjor, lukk, typebeh }: { e: Egenskaper; kjor: (cmd: string, args?: unknown) => Promise<any>; lukk: () => void; typebeh: (k: string) => void }) {
   const [fane, settFane] = useState<"geo" | "modell" | "egen">("geo");
   const tk: Record<string, string> = { IfcWall: "IfcWallType", IfcWallStandardCase: "IfcWallType", IfcSlab: "IfcSlabType", IfcRoof: "IfcRoofType" };
@@ -3581,7 +3575,7 @@ function Morphfelt({ id, d, kjor }: { id: string; d: { materiale: string; fri: b
   return <>
     <div><span>{t("Materiale")}</span><select value={d.materiale || "betong"} onChange={(e) => kjor("endreMorph", { id, materiale: e.target.value })}>{MORPHMAT.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}</select></div>
     {!d.fri && n >= 3 && n <= 24 && <>
-      <div title={t("Høyden på toppflaten i hvert hjørne – gir skrå eller vridde toppflater, som å dra i hjørnene på en morph i ArchiCAD")}><span>{t("Hjørnehøyder")}</span>{d.hjorner ? <button onClick={() => kjor("endreMorph", { id, hjorner: [] })}>{t("Flat topp")}</button> : <small>{t("flat")}</small>}</div>
+      <div title={t("Høyden på toppflaten i hvert hjørne – gir skrå eller vridde toppflater")}><span>{t("Hjørnehøyder")}</span>{d.hjorner ? <button onClick={() => kjor("endreMorph", { id, hjorner: [] })}>{t("Flat topp")}</button> : <small>{t("flat")}</small>}</div>
       {hj.map((h, i) => <div key={i}><span>{t("Hjørne {0}", i + 1)}</span><Lengde vedSlipp verdi={h} sett={(v) => v > 0 && settHj(i, v)} /></div>)}
     </>}
     {d.fri ? <p className="va-tom">{t("Fri form (gjort om fra en annen del). Flytt, roter og speil den med de vanlige verktøyene.")}</p>
@@ -4343,7 +4337,7 @@ function Solcellefelt({ id, d, kjor }: { id: string; d: { flate: number | null; 
   </>;
 }
 
-/** Takrenner og nedløp langs takfoten (som takrennene i ArchiCAD). */
+/** Takrenner og nedløp langs takfoten. */
 function Takrennefelt({ id, d, kjor, flatt }: { id: string; d: { diameter: number; nedlop: number } | null; kjor: (cmd: string, args?: unknown) => Promise<any>; flatt: boolean }) {
   const lag = (x: Record<string, unknown>) => kjor("takrenner", { id, diameter: d?.diameter ?? 0.125, nedlop: d?.nedlop ?? 0.075, ...x });
   return <>

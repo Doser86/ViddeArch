@@ -1,4 +1,4 @@
-# Linjetyper (som ArchiCADs Line Types): navngitte strekmønstre i mm på arket, faste og egne, og strektykkelse per linje.
+# Linjetyper: navngitte strekmønstre i mm på arket, faste og egne, og strektykkelse per linje.
 import json
 import ifcopenshell.util.element as uel
 

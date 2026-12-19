@@ -1,4 +1,4 @@
-# Lagrede kameraer og kamerabane (gjennomgang/fly-through som i ArchiCAD): kameraene lagres i prosjektet,
+# Lagrede kameraer og kamerabane: kameraene lagres i prosjektet,
 # og banen går gjennom dem i rekkefølge.
 import json
 import ifcopenshell.util.element as uel

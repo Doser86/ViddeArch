@@ -1,4 +1,4 @@
-# ViddeArch – objektbiblioteket, ordnet i pakker som i ArchiCAD. Mål i meter, vanlige norske størrelser.
+# ViddeArch – objektbiblioteket, ordnet i pakker. Mål i meter, vanlige norske størrelser.
 # Hvert objekt: (IFC-klasse, predefinert type, deler, farge). Del: [x, y, z, b, d, h] (boks) eller ["c", cx, cy, z, r, h] (sylinder).
 # Origo er nederst i venstre hjørne bak, x langs bredden, y innover fra veggen.
 # Copyright (C) 2026 Høve Automasjon & Design. GPL-3.0-or-later.

@@ -1,4 +1,4 @@
-# ViddeArch – rom (soner) som ArchiCADs sone-verktøy: kategori med farge og kode, nummer per etasje,
+# ViddeArch – rom (soner) sone-verktøy: kategori med farge og kode, nummer per etasje,
 # fire måter å lage rommet på (innerkant, referanselinje, rektangel, polygon), høyde eller topp mot etasjen over,
 # innhold i romstempelet, startoverflater, NS 3940-arealtype (BRA-i/-e/-b, ALH) og stopp for doble rom.
 import json
@@ -38,7 +38,7 @@ class Soner:
     def romkategorier(self):
         return {"kategorier": [{"kode": k, "navn": v[0], "farge": v[1], "arealtype": v[2], "utvendig": v[3]} for k, v in KATEGORIER.items()]}
 
-    # ---------------------------------------------------------------- sonegrense (som ArchiCADs Zone Boundary)
+    # ---------------------------------------------------------------- sonegrense
     def _sonegrenser(self, e):
         """Sonegrensene i etasjen som linjer (IfcVirtualElement – IFC-standarden for romgrenser uten fysisk del)."""
         from shapely.geometry import LineString
@@ -87,7 +87,7 @@ class Soner:
         return self.kjor(fn)
 
     def finn_rom_ref(self, punkt, etasje_id):
-        """Referanselinje-metoden: rommet avgrenses av veggenes referanselinjer (som i ArchiCAD)."""
+        """Referanselinje-metoden: rommet avgrenses av veggenes referanselinjer."""
         from shapely.geometry import LineString, Point
         from shapely.ops import polygonize, unary_union
         e = self.etasje(etasje_id)
