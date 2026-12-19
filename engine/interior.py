@@ -201,6 +201,9 @@ class Interior:
                     API("spatial.assign_container", self.f, relating_structure=beh, products=[el])
                     self._sett_materiale(el, navn, "finish", farge)
                     self._pset(el, "ViddeArch_Belegg", {"Rom": gid, "Art": art})
+                    fa = self.romfarger(sp)[art]["farge"] if hasattr(self, "romfarger") else ""
+                    if fa:
+                        self._farge_paa(el, fa)
                     nye.add(el.GlobalId)
             return {"nye": sorted(nye)}, nye
         return self.kjor(fn)

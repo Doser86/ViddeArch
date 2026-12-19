@@ -1406,3 +1406,31 @@ except ValueError:
     pass
 print("Landskap ok")
 
+# interiørarkitekt: produktinfo og møbelliste per produkt med rom og pris, farger på romflater og romkrav i romskjemaet
+_I = _ML()
+_I.ny()
+_ie = _I.etasjer()[0]["id"]
+_ity = {t["navn"]: t["id"] for t in _I.status()["typer"]}
+for _a, _b in [((0, 0), (6, 0)), ((6, 0), (6, 4)), ((6, 4), (0, 4)), ((0, 4), (0, 0))]:
+    _I.vegg(_a, _b, _ie, _ity["Yttervegg bindingsverk 198"])
+_rid = _I.rom([(0, 0), (6, 0), (6, 4), (0, 4)], _ie, "Stue", "101")[0]["id"]
+_so = [_I.objekt("Sofa 3-seter", (x, 2), _ie)[0]["id"] for x in (2, 4)]
+_I.objekt("WC vegghengt", (20, 2), _ie)
+_I.sett_produkt(_so, {"produsent": "Eksempelmøbler AS", "produkt": "Sofa Modell A", "pris": "12 990"})
+_ml = _I.mobelliste()
+_sr = [r for r in _ml["rader"] if r["produkt"] == "Sofa Modell A"]
+assert len(_sr) == 1 and _sr[0]["antall"] == 2 and _sr[0]["rom"] == ["101 Stue"] and _sr[0]["sum"] == 25980, _ml
+assert _ml["utenPris"] == 1 and _ml["sum"] == 25980
+_I.sett_overflater([_rid], {"gulv": "Parkett eik 14"})
+_I.sett_romfarger([_rid], {"vegg": {"kode": "Eksempel 0502", "farge": "#efe9dc"}, "gulv": {"farge": "#c8a070"}})
+_I.lag_belegg([_rid])
+_I.sett_romkrav([_rid], {"lux": "300"})
+_rsk = _I.romskjema()["rader"][0]
+assert _rsk["farger"]["vegg"]["kode"] == "Eksempel 0502" and _rsk["krav"]["lux"] == "300" and _rsk["mobler"] == [{"navn": "Sofa 3-seter", "antall": 2}], _rsk
+try:
+    _I.sett_romfarger([_rid], {"gulv": {"farge": "rød"}})
+    raise AssertionError("ugyldig visningsfarge skal avvises")
+except ValueError:
+    pass
+print("Interiørarkitekt ok")
+

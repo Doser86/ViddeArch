@@ -2399,6 +2399,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
       {e.klasse === "IfcBeam" && <Bjelkekontroll id={e.id} kjor={kjor} />}
+      {/^Ifc(Furniture|FurnishingElement|SystemFurnitureElement|SanitaryTerminal|LightFixture)$/.test(e.klasse) && <Produktfelt id={e.id} kjor={kjor} />}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Klaringsfelt id={e.id} dor={e.klasse === "IfcDoor"} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
@@ -3870,6 +3871,20 @@ function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd:
     <div className="va-rad">
       <button onClick={async () => { const r = await kjor("settKlaring", { ids: null, side: k.side, topp: k.topp, bunn: k.bunn }); if (r) window.dispatchEvent(new Event("va-last-hele")); }}>{t("Bruk som standard i prosjektet")}</button>
       {k.egen && <button onClick={async () => { const r = await kjor("settKlaring", { ids: [id], fjern: true }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Bruk prosjektets standard")}</button>}</div>
+  </>;
+}
+
+/** Produktinfo for møbelliste (FF&E): produsent, produkt, artikkelnummer, farge, leverandør, pris og lenke. */
+function Produktfelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [p, settP] = useState<any>(null);
+  useEffect(() => { void window.vidde.motor("produkt", { id }).then((r: any) => settP(r?.ok ? r.result : null)); }, [id]);
+  if (!p) return null;
+  const ids = () => { const v = [...((window as any).__vaFlate?.valgt || [])] as string[]; return v.includes(id) ? v.filter((i) => !i.startsWith("ref:")) : [id]; };
+  const f = (k: string, navn: string) => <label key={k}><span>{t(navn)}</span><input defaultValue={p[k] ?? ""} key={`${k}${p[k]}`} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()}
+    onBlur={async (x) => { if (x.target.value !== String(p[k] ?? "")) { const r = await kjor("settProdukt", { ids: ids(), verdier: { [k]: x.target.value } }); if (r) settP({ ...p, [k]: x.target.value }); } }} />{k === "pris" && <i>kr</i>}</label>;
+  return <>
+    <h4 title={t("Kommer med i møbellisten (FF&E) under Lister. Gjelder alle valgte deler.")}>{t("Produkt (FF&E)")}</h4>
+    {f("produsent", "Produsent")}{f("produkt", "Produkt")}{f("artikkelnr", "Artikkelnr.")}{f("farge", "Farge")}{f("leverandor", "Leverandør")}{f("pris", "Enhetspris")}{f("lenke", "Lenke")}{f("merknad", "Merknad")}
   </>;
 }
 
