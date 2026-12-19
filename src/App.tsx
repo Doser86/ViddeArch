@@ -2360,6 +2360,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcRailing" && (e as any).rekkverk && <Rekkverkfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcRoof" && <div><span></span><button onClick={() => kjor("tilpassTilTak", { vegger: [], tak: e.id })}>{t("Tilpass veggene til taket")}</button></div>}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Aapningsmaal e={e} kjor={kjor} />}
+      {e.klasse === "IfcBeam" && <Bjelkekontroll id={e.id} kjor={kjor} />}
       {(e.klasse === "IfcDoor" || e.klasse === "IfcWindow") && <Klaringsfelt id={e.id} dor={e.klasse === "IfcDoor"} kjor={kjor} />}
       {e.klasse === "IfcOpeningElement" && (e as any).utsparing && <Utsparingfelt e={e} kjor={kjor} />}
       {(e as any).innredning && <Innredningsfelt e={e} kjor={kjor} />}
@@ -3831,6 +3832,30 @@ function Klaringsfelt({ id, dor, kjor }: { id: string; dor: boolean; kjor: (cmd:
     <div className="va-rad">
       <button onClick={async () => { const r = await kjor("settKlaring", { ids: null, side: k.side, topp: k.topp, bunn: k.bunn }); if (r) window.dispatchEvent(new Event("va-last-hele")); }}>{t("Bruk som standard i prosjektet")}</button>
       {k.egen && <button onClick={async () => { const r = await kjor("settKlaring", { ids: [id], fjern: true }); if (r) { settK(r.klaring); window.dispatchEvent(new Event("va-last-hele")); } }}>{t("Bruk prosjektets standard")}</button>}</div>
+  </>;
+}
+
+/** Spennkontroll for en enkelt bjelke (drager, bjelke over åpning): lastbredde og lastart, med forslag til større dimensjon. */
+function Bjelkekontroll({ id, kjor }: { id: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const [k, settK] = useState<any>(null);
+  const n = (x: unknown) => String(x ?? "").replace(".", ",");
+  useEffect(() => { let av = false; void window.vidde.motor("bjelkekontroll", { id }).then((r: any) => { if (!av) settK(r?.ok ? r.result : null); }).catch(() => settK(null)); return () => { av = true; }; }, [id]);
+  if (!k) return null;
+  if (!k.stottes) return <><h4>{t("Spennkontroll")}</h4><div className="va-rad"><small>{t("Spennkontroll gjelder bjelker i tre (C24 eller limtre) med rektangulært tverrsnitt")}</small></div></>;
+  const last = async (felt: Record<string, unknown>) => { const r = await kjor("settBjelkelast", { id, ...felt }); if (r) settK(r.kontroll); };
+  const bruk = async (dim: string) => { const r = await kjor("brukBjelkedimensjon", { id, dimensjon: dim }); if (r) { settK(r.kontroll); window.dispatchEvent(new Event("va-last-hele")); } };
+  return <>
+    <h4 title={t("Egen beregning for en fritt opplagt bjelke med jevnt fordelt last (bøyning og nedbøyning). Veiledende – kontroller med statiker.")}>{t("Spennkontroll")}</h4>
+    <label title={t("Bredden av dekket eller taket bjelken bærer: halve spennet til bjelkene på hver side")}><span>{t("Lastbredde")}</span>
+      <input type="number" min={50} max={20000} step={100} defaultValue={Math.round(k.lastbredde * 1000)} key={`lb${k.lastbredde}`} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()}
+        onBlur={(x) => { const v = Number(x.target.value); if (v > 0 && v !== Math.round(k.lastbredde * 1000)) void last({ lastbredde: v / 1000 }); }} /><i>mm</i></label>
+    <label><span>{t("Bærer")}</span><select value={k.lastart} onChange={(x) => void last({ lastart: x.target.value })}>
+      <option value="dekke">{t("Dekke (egenlast og nyttelast)")}</option><option value="tak">{t("Tak (egenlast og snø)")}</option></select></label>
+    {k.lastart === "tak" && <label><span>{t("Takvinkel")}</span><input type="number" min={0} max={60} step={1} defaultValue={k.vinkel} key={`v${k.vinkel}`} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()}
+      onBlur={(x) => { const v = Number(x.target.value); if (v >= 0 && v !== k.vinkel) void last({ vinkel: v }); }} /><i>°</i></label>}
+    <div className="va-rad"><span style={{ color: k.ok ? "var(--ok, #16a34a)" : "#dc2626" }}>{k.ok ? "✓ " : "⚠ "}{t("{0} {1}: spenn {2} m – tåler {3} m ({4} %, {5})", k.materiale, k.dimensjon, n(k.spenn), n(k.maks), k.utnyttelse, t(k.styrende))}</span></div>
+    {!k.ok && <div className="va-rad">{k.forslag.map((f: any, i: number) => <button key={i} onClick={() => void bruk(f.dimensjon)}>{t("Bruk {0} ({1} m)", f.dimensjon, n(f.spenn))}</button>)}
+      {k.trengerOpplegg && <span>{t("Ingen vanlig dimensjon holder – legg inn en søyle eller bærevegg under")}</span>}</div>}
   </>;
 }
 

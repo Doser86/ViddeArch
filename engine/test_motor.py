@@ -1345,3 +1345,18 @@ M.sett_tegningssprak("nb")
 assert "Tegningsnr." in M.svg_tittelfelt(_tfm.STANDARD, {"nummer": "A-101"}, 200, 100)[0]
 print("Tittelfelt ok")
 
+# spennkontroll for enkeltbjelke: lastbredde gir forslag til høyere limtrebjelke, og forslaget endrer tverrsnittet
+_bj = M.bjelke((0, 40), (6, 40), _e, 0.115, 0.36)[0]["id"]
+_k = M.bjelkekontroll(M.f.by_guid(_bj))
+assert _k["stottes"] and _k["materiale"] == "GL30c" and _k["ok"] and _k["dimensjon"] == "115×360", _k
+_k = M.sett_bjelkelast(_bj, lastbredde=3.0)["kontroll"]
+assert not _k["ok"] and _k["forslag"] and _k["forslag"][0]["dimensjon"].startswith("115×"), _k
+_k2 = M.bruk_bjelkedimensjon(_bj, _k["forslag"][0]["dimensjon"])["kontroll"]
+assert _k2["ok"] and _k2["dimensjon"] == _k["forslag"][0]["dimensjon"], _k2
+_v = M._mesh(M.f.by_guid(_bj))[0]
+assert abs(float(_v[:, 2].max() - _v[:, 2].min()) - float(_k2["dimensjon"].split("×")[1]) / 1000) < 1e-3
+_kt = M.sett_bjelkelast(_bj, lastart="tak", vinkel=35)["kontroll"]
+assert _kt["lastart"] == "tak" and _kt["maks"] != _k2["maks"]
+assert M.bjelkekontroll(M.f.by_guid(M.bjelke((0, 42), (4, 42), _e, 0.2, 0.4, None, "stål")[0]["id"]))["stottes"] is False
+print("Bjelkekontroll ok")
+

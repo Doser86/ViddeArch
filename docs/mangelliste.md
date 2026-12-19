@@ -434,3 +434,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.229.1: Avkrysningsbokser i tabeller (IFC-sjekk m.fl.) har normal størrelse.
 - 0.229.2: klaringsfeltene (sider, over, under) har samme oppsett som de andre radene, Enter lagrer
 - 0.229.3: ikke-bærende buede vegger får losholt over åpningene i stedet for overligger og dobbeltstendere, som rette vegger
+- 0.230.0: spennkontroll for enkeltbjelker (drager, bjelke over åpning) i limtre GL30c eller C24: lastbredde, dekke eller tak, forslag til høyere bjelke som endrer tverrsnittet

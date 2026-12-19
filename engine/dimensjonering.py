@@ -12,22 +12,28 @@ API = ifcopenshell.api.run
 PSET_L = "ViddeArch_Laster"
 # C24 (fasthetsklasse for konstruksjonsvirke): bøyefasthet og elastisitetsmodul, N/mm²
 C24 = {"fm": 24.0, "E": 11000.0}
+# GL30c (limtre): bøyefasthet og E-modul, N/mm²; limtre har lavere materialfaktor
+GL30C = {"fm": 30.0, "E": 13000.0, "gm": 1.15}
+PSET_B = "ViddeArch_Bjelkelast"
+# vanlige limtredimensjoner (bredde × høyde, m): høydene i trinn på 45 mm
+LIMTRE = [(b, h / 1000) for b in (0.090, 0.115, 0.140, 0.165, 0.190) for h in range(225, 721, 45)]
 KMOD, GAMMA_M, KDEF = 0.8, 1.25, 0.6       # middels lang last, limtre/heltre-sikkerhet, kryp i klimaklasse 1–2
 G_FAKTOR, Q_FAKTOR = 1.2, 1.5             # lastfaktorer i bruddgrense
 DIMS = [(0.048, h) for h in (0.148, 0.173, 0.198, 0.223, 0.248, 0.273, 0.298)] + [(0.073, 0.248), (0.073, 0.298)]
 STANDARD = {"egenlastDekke": 0.5, "nyttelast": 2.0, "egenlastTak": 0.6, "snolast": 2.5, "nedboyningDekke": 300, "nedboyningTak": 200}
 
 
-def maks_spenn(b, h, cc, g, q, grense, psi2=0.3):
+def maks_spenn(b, h, cc, g, q, grense, psi2=0.3, mat=None):
     """Største spenn (m) for en fritt opplagt bjelke b×h (m) c/c cc med egenlast g og nyttelast/snø q (kN/m²).
     Gir (spenn, «bøyning» eller «nedbøyning»)."""
     W = b * h * h / 6 * 1e9          # mm³
     I = b * h ** 3 / 12 * 1e12       # mm⁴
-    fmd = C24["fm"] * KMOD / GAMMA_M
+    mat = mat or C24
+    fmd = mat["fm"] * KMOD / mat.get("gm", GAMMA_M)
     qd = (G_FAKTOR * g + Q_FAKTOR * q) * cc           # kN/m = N/mm
     L_m = math.sqrt(8 * fmd * W / max(qd, 1e-9)) / 1000.0
     qs = (g * (1 + KDEF) + q * (1 + psi2 * KDEF)) * cc  # sluttnedbøyning med kryp
-    L_w = (384 * C24["E"] * I / (5 * grense * max(qs, 1e-9))) ** (1 / 3) / 1000.0
+    L_w = (384 * mat["E"] * I / (5 * grense * max(qs, 1e-9))) ** (1 / 3) / 1000.0
     return (L_m, "bøyning") if L_m < L_w else (L_w, "nedbøyning")
 
 
@@ -185,3 +191,106 @@ class Dimensjonering:
                 self.bjelkelag(gid, float(cc))
         el = self.f.by_guid(gid)
         return {"kontroll": (self.spennkontroll_sperrer(el) if tak else self.spennkontroll_bjelkelag(el))}
+
+    # ---------- enkeltbjelker (drager, bjelke over åpning) ----------
+    def _bjelke_maal(self, el):
+        """(bredde, høyde, lengde) i meter fra bjelkens ekstruderte rektangel, og punktlisten til profilet."""
+        for rep in (el.Representation.Representations if el.Representation else []):
+            for it in rep.Items:
+                if it.is_a("IfcExtrudedAreaSolid") and it.SweptArea.is_a("IfcArbitraryClosedProfileDef"):
+                    kurve = it.SweptArea.OuterCurve
+                    if kurve.is_a("IfcIndexedPolyCurve"):
+                        pts = [tuple(c) for c in kurve.Points.CoordList]
+                        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                        if len(set(round(x, 3) for x in xs)) == 2 and len(set(round(y, 3) for y in ys)) == 2:
+                            return (self.tilm(max(xs) - min(xs)), self.tilm(max(ys) - min(ys)), self.tilm(it.Depth), kurve.Points)
+        return None
+
+    def _bjelke_materiale(self, el):
+        navn = " ".join(m.Name or "" for m in self.f.traverse(uel.get_material(el)) if m.is_a("IfcMaterial")) if uel.get_material(el) else ""
+        n = navn.lower()
+        if "limtre" in n or "glulam" in n or "gl30" in n:
+            return "GL30c", GL30C
+        if "c24" in n or "konstruksjonsvirke" in n or "heltre" in n or n.strip() == "tre":
+            return "C24", C24
+        return None, None
+
+    def bjelkelast(self, el):
+        d = uel.get_pset(el, PSET_B) or {}
+        return {"lastbredde": float(d.get("Lastbredde", 1.0)), "lastart": str(d.get("Lastart") or "dekke"),
+                "vinkel": float(d.get("Vinkel", 30.0)), "egen": bool(d)}
+
+    def bjelkekontroll(self, el):
+        if not el.is_a("IfcBeam"):
+            return None
+        maal = self._bjelke_maal(el)
+        kl, mat = self._bjelke_materiale(el)
+        if not maal or not mat:
+            return {"stottes": False, "materiale": kl}
+        b, h, spenn, _p = maal
+        bl = self.bjelkelast(el)
+        g, q, gr, psi2 = self._lastpar(bl["lastart"], bl["vinkel"])
+        lb = max(bl["lastbredde"], 0.05)
+        # egenvekt av bjelken (5 kN/m³) fordelt på lastbredden
+        g += 5.0 * b * h / lb
+        maks, styr = maks_spenn(b, h, lb, g, q, gr, psi2, mat)
+        ok = spenn <= maks + 1e-3
+        forslag = []
+        if not ok:
+            kand = sorted(LIMTRE if mat is GL30C else DIMS, key=lambda d: (abs(d[0] - b) > 1e-6, d[0] * d[1]))
+            for bb, hh in kand:
+                if bb * hh <= b * h + 1e-9:
+                    continue
+                gg = g - 5.0 * b * h / lb + 5.0 * bb * hh / lb
+                s2 = maks_spenn(bb, hh, lb, gg, q, gr, psi2, mat)[0]
+                if s2 >= spenn:
+                    forslag.append({"dimensjon": _dim_tekst(bb, hh), "spenn": round(s2, 2)})
+                    break
+        return {"stottes": True, "materiale": kl, "dimensjon": _dim_tekst(b, h), "spenn": round(spenn, 2), "maks": round(maks, 2),
+                "styrende": styr, "ok": ok, "utnyttelse": round(spenn / max(maks, 1e-9) * 100), "forslag": forslag,
+                "trengerOpplegg": not ok and not forslag, **bl}
+
+    def sett_bjelkelast(self, gid, lastbredde=None, lastart=None, vinkel=None):
+        el = self.f.by_guid(gid)
+        if not el.is_a("IfcBeam"):
+            raise ValueError("Velg en bjelke")
+        ok = {}
+        if lastbredde is not None:
+            if not (0.05 <= float(lastbredde) <= 20):
+                raise ValueError("Lastbredden må være mellom 0,05 og 20 m")
+            ok["Lastbredde"] = float(lastbredde)
+        if lastart is not None:
+            if lastart not in ("dekke", "tak"):
+                raise ValueError("Ukjent lastart")
+            ok["Lastart"] = lastart
+        if vinkel is not None:
+            ok["Vinkel"] = float(vinkel)
+
+        def fn():
+            self._pset(el, PSET_B, ok)
+            return {"kontroll": None}, set()
+        self.kjor(fn)
+        return {"kontroll": self.bjelkekontroll(el)}
+
+    def bruk_bjelkedimensjon(self, gid, dimensjon):
+        el = self.f.by_guid(gid)
+        maal = self._bjelke_maal(el) if el.is_a("IfcBeam") else None
+        if not maal:
+            raise ValueError("Bjelken har ikke et rektangulært tverrsnitt")
+        try:
+            nb, nh = [float(x) / 1000 for x in str(dimensjon).replace("x", "×").split("×")[:2]]
+        except Exception:
+            raise ValueError("Ugyldig dimensjon")
+        if not (0.02 <= nb <= 1.0 and 0.02 <= nh <= 3.0):
+            raise ValueError("Dimensjonen er utenfor rimelige verdier")
+        liste = maal[3]
+
+        def fn():
+            pts = [tuple(c) for c in liste.CoordList]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            xc, ytopp, ymin = (max(xs) + min(xs)) / 2, max(ys), min(ys)
+            P = self.tilp
+            liste.CoordList = [((xc + (P(nb) / 2 if x > xc else -P(nb) / 2)), (ytopp if abs(y - ytopp) < abs(y - ymin) else ytopp - P(nh))) for x, y in pts]
+            return {"kontroll": None}, {el.GlobalId}
+        self.kjor(fn)
+        return {"kontroll": self.bjelkekontroll(el)}
