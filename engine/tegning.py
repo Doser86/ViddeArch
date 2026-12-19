@@ -379,8 +379,10 @@ class Tegning:
         if dekket_inn is not None and dekket_inn.is_empty:
             dekket_inn = None
         if dekket_inn is not None:
-            from shapely.prepared import prep as _prep
-            dekket_pr = _prep(dekket_inn)
+            # delt opp i biter i et romlig tre, så hver kant bare trekkes fra bitene den faktisk berører
+            from shapely.strtree import STRtree as _STR
+            _biter = [g for g in getattr(dekket_inn, "geoms", [dekket_inn]) if not g.is_empty]
+            _tre = _STR(_biter)
         # «Bare kjerne»: kuttede vegger tegnes ikke i projeksjon, ellers står overflatenes kanter igjen som streker
         kun_kjerne = {gid for _, _, _, gid in veggkutt} if getattr(self, "_konstruksjon", "hele") == "kjerne" else set()
         # Projeksjon: det som ligger under kuttet, sett ovenfra
@@ -430,8 +432,11 @@ class Tegning:
                 if np.linalg.norm(a[:2] - b[:2]) < 1e-4:
                     continue
                 ls = LineString([tuple(a[:2]), tuple(b[:2])])
-                if dekket_inn is not None and dekket_pr.intersects(ls):
-                    ls = ls.difference(dekket_inn)
+                if dekket_inn is not None:
+                    for _i in _tre.query(ls, predicate="intersects"):
+                        ls = ls.difference(_biter[int(_i)])
+                        if ls.is_empty:
+                            break
                 for g in getattr(ls, "geoms", [ls]):
                     if g.length > 1e-4 and g.geom_type == "LineString":
                         c = list(g.coords)
