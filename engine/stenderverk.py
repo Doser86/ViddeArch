@@ -158,7 +158,14 @@ class Stenderverk:
         if bue.get("Senter"):
             try:
                 rs = self._rammesjikt(w)
-                return repr(("bue", sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
+                aap_ = []
+                for el_, _a, _c in self._aapninger_i_vegg(w):
+                    try:
+                        _v, mi_, bb_, h_, br_ = self._aapning_data(el_)
+                        aap_.append((round(mi_, 3), round(bb_, 3), round(h_, 3), round(br_, 3)))
+                    except Exception:
+                        pass
+                return repr(("bue", sorted(aap_), sorted((k, str(v)) for k, v in bue.items() if k != "id"), round(float(self._vegg_hoyde(w)), 4),
                              (rs[0].get("b"), rs[0].get("h"), round(rs[1], 4), round(rs[2], 4)) if rs else None,
                              np.round(upl.get_local_placement(w.ObjectPlacement)[:3, :], 4).tolist()))
             except Exception:
@@ -228,31 +235,87 @@ class Stenderverk:
         m = upl.get_local_placement(w.ObjectPlacement)
         z00 = float(m[2, 3]) * self.skala
         ntopp = max(1, int(r.get("svill") or 2) - 1) if r.get("svill") else 1
-        # buelengder for stenderne: endestendere i begge ender, ellers c/c
-        ss = [b / 2] + [k * cc for k in range(1, int(bl / cc) + 1) if b < k * cc < bl - b] + [bl - b / 2]
-        vinkler_st = [a0 + ret * x / rm for x in ss]
+        # åpningene langs buen, målt på stendersenteret: (s0, s1, brystning, topp, dør?)
+        aap = []
+        for el, _u0, _u1 in self._aapninger_i_vegg(w):
+            try:
+                _v, midt, bb, h, br = self._aapning_data(el)
+            except Exception:
+                continue
+            sm_ = midt * rm / r0
+            halv = math.asin(min(0.999, (bb / 2) / min(r0, rm))) * rm + KLARING
+            dor = el.is_a("IfcDoor") or br < 0.05
+            aap.append((max(0.0, sm_ - halv), min(bl, sm_ + halv), max(0.0, br - (0 if dor else KLARING)), min(H - (1 + ntopp) * b, br + h + KLARING), dor))
+        aap.sort()
+        ztopp = H - ntopp * b
+        flat = []  # (navn, predef, s0, s1, z0, z1) i utbrettet buelengde
+
+        def ligg(navn, x0, x1, z0, h=b, predef="PLATE"):
+            if x1 - x0 > 0.01:
+                flat.append((navn, predef, x0, x1, z0, z0 + h))
+
+        def staa(navn, xm, z0, z1):
+            if z1 - z0 > 0.02:
+                flat.append((navn, "STUD", xm - b / 2, xm + b / 2, z0, z1))
+
+        def i_aapning(xm):
+            return any(a0_ - b - 1e-6 < xm + b / 2 and xm - b / 2 < a1_ + b + 1e-6 for a0_, a1_, *_ in aap)
+        x = 0.0
+        for s0, s1, br, tp, dor in aap:
+            if dor:
+                ligg("Bunnsvill", x, s0, 0.0)
+                x = s1
+        ligg("Bunnsvill", x, bl, 0.0)
+        for k in range(ntopp):
+            ligg("Toppsvill", 0.0, bl, ztopp + k * b)
+        pos = [b / 2] + [k * cc for k in range(1, int(bl / cc) + 1) if b < k * cc < bl - b] + [bl - b / 2]
+        for xm in pos:
+            if not i_aapning(xm):
+                staa("Stender", xm, b, ztopp)
+        for s0, s1, br, tp, dor in aap:
+            staa("Karmstender", s0 - 1.5 * b, b, ztopp)
+            staa("Karmstender", s1 + 1.5 * b, b, ztopp)
+            staa("Dobbeltstender", s0 - b / 2, b, tp)
+            staa("Dobbeltstender", s1 + b / 2, b, tp)
+            ok = min(tp + overligger_hoyde(s1 - s0), ztopp)
+            ligg("Overligger", s0 - b, s1 + b, tp, ok - tp, "LINTEL")
+            if not dor and br > 2 * b:
+                ligg("Losholt", s0, s1, br - b)
+            for xm in sorted({round(k_ * cc, 4) for k_ in range(0, int(bl / cc) + 2) if s0 + b / 2 < k_ * cc < s1 - b / 2}):
+                if ztopp - ok > 0.02:
+                    staa("Kortstender", xm, ok, ztopp)
+                if not dor and br > 2 * b:
+                    staa("Kortstender", xm, b, br - b)
 
         def pkt(ang, rad, z):
             return np.array([cx + rad * math.cos(ang), cy + rad * math.sin(ang), z00 + z])
 
+        def vinkel(sx):
+            return a0 + ret * sx / rm
+
         deler = []  # (navn, predef, sentrum, X, Y, lx, ly, lz, lengde)
-        for ang in vinkler_st:
-            tan = np.array([-math.sin(ang), math.cos(ang), 0.0]) * ret
-            rad = np.array([math.cos(ang), math.sin(ang), 0.0]) * -ret  # tan × rad = +z
-            deler.append(("Stender", "STUD", pkt(ang, rm, b), tan, rad, b, dy, H - (1 + ntopp) * b, H - (1 + ntopp) * b))
-        # sviller: rette stykker mellom stendersentrene (korden ligger midt i sjiktet)
-        grenser = [a0] + [(p + q) / 2 for p, q in zip(vinkler_st, vinkler_st[1:])] + [a1]
-        for ga, gb in zip(grenser, grenser[1:]):
-            da = abs(gb - ga)
-            if da < 1e-6:
+        staende = sorted({round((p_[2] + p_[3]) / 2, 4) for p_ in flat if p_[1] == "STUD"})
+        for navn, predef, x0, x1, z0, z1 in flat:
+            if predef == "STUD":
+                ang = vinkel((x0 + x1) / 2)
+                tan = np.array([-math.sin(ang), math.cos(ang), 0.0]) * ret
+                rad = np.array([math.cos(ang), math.sin(ang), 0.0]) * -ret  # tan × rad = +z
+                deler.append((navn, predef, pkt(ang, rm, z0), tan, rad, b, dy, z1 - z0, z1 - z0))
                 continue
-            mid = (ga + gb) / 2
-            korde = 2 * rm * math.sin(da / 2)
-            rk = rm * math.cos(da / 2) + (rm - rm * math.cos(da / 2)) / 2
-            tan = np.array([-math.sin(mid), math.cos(mid), 0.0]) * ret
-            rad = np.array([math.cos(mid), math.sin(mid), 0.0]) * -ret
-            for navn, z in [("Bunnsvill", 0.0)] + [("Toppsvill", H - (k + 1) * b) for k in range(ntopp)]:
-                deler.append((navn, "PLATE", pkt(mid, rk, z), tan, rad, korde, dy, b, korde))
+            # liggende deler: sviller følger buen i korte rette stykker mellom stendersentrene, overligger og losholt er rette
+            if navn in ("Bunnsvill", "Toppsvill"):
+                gr = [x0] + [q for q in staende if x0 + 0.05 < q < x1 - 0.05] + [x1]
+            else:
+                gr = [x0, x1]
+            for ga, gb in zip(gr, gr[1:]):
+                A_, B_ = vinkel(ga), vinkel(gb)
+                da = abs(B_ - A_)
+                mid = (A_ + B_) / 2
+                korde = 2 * rm * math.sin(da / 2)
+                rk = rm * math.cos(da / 2) + (rm - rm * math.cos(da / 2)) / 2
+                tan = np.array([-math.sin(mid), math.cos(mid), 0.0]) * ret
+                rad = np.array([math.cos(mid), math.sin(mid), 0.0]) * -ret
+                deler.append((navn, predef, pkt(mid, rk, z0), tan, rad, korde, dy, z1 - z0, korde))
 
         def fn_bygg():
             beh = self._beholder(w)
@@ -270,13 +333,20 @@ class Stenderverk:
             barn, lm, ant = [], 0.0, 0
             for navn, predef, sentrum, X, Y, lx, ly, lz, lengde in deler:
                 el = API("root.create_entity", self.f, ifc_class="IfcMember", name=navn)
-                el.PredefinedType = predef
+                if predef in GYLDIG:
+                    el.PredefinedType = predef
+                else:
+                    el.PredefinedType = "USERDEFINED"
+                    el.ObjectType = navn
                 API("geometry.assign_representation", self.f, product=el,
                     representation=self.f.createIfcShapeRepresentation(self.body, "Body", "SweptSolid", [self._boks_item(sentrum, X, Y, lx, ly, lz)]))
                 API("geometry.edit_object_placement", self.f, product=el, matrix=np.eye(4), is_si=False)
                 self._sett_materiale(el, virke, "wood", (0.86, 0.72, 0.52))
                 self._qto_lengde(el, round(lengde, 4))
-                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {dim}"})
+                eget = f"{round(dy * 1000)}×{round(lz * 1000)}" if navn == "Overligger" else dim
+                self._pset(el, "Pset_MemberCommon", {"Reference": f"{navn} {eget}"})
+                if navn == "Overligger":
+                    self._pset(el, "ViddeArch_Kapp", {"Dimensjon": eget, "Limtre": bool(lz > 0.25)})
                 barn.append(el)
                 lm += lengde
                 ant += predef == "STUD"

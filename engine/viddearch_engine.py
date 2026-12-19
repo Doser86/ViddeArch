@@ -141,7 +141,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.188.0"
+VERSJON = "0.189.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -597,6 +597,33 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             pass
         return []
 
+    def _bue_ramme(self, v, avstand, bredde):
+        """For en buet vegg: (plassering, tykkelse, buelengde, avstand, pil) slik at en åpning kan settes inn som i en rett vegg.
+        x langs tangenten i gangretningen, y mot venstre (inn i veggen), origo på ytterlivet slik at x = avstand gir senter."""
+        b = uel.get_pset(v, "ViddeArch_Bue") or {}
+        cx, cy = map(float, str(b["Senter"]).split(","))
+        R, a0, a1 = float(b["Radius"]), float(b["Fra"]), float(b["Til"])
+        ret = 1.0 if a1 > a0 else -1.0
+        T = self._vegg_tykkelse(v) or 0.2
+        off = {"ute": 0.0, "senter": -T / 2, "inne": -T}.get(b.get("Ref") or "ute", 0.0)
+        r0 = R - ret * off
+        L = abs(a1 - a0) * r0
+        if bredde >= min(L, 2 * r0 * 0.9):
+            raise ValueError("Åpningen er for bred for den buede veggen")
+        avstand = max(bredde / 2, min(L - bredde / 2, avstand))
+        th = a0 + ret * avstand / r0
+        X = np.array([-math.sin(th), math.cos(th), 0.0]) * ret
+        Y = np.array([-X[1], X[0], 0.0])
+        Pm = np.array([cx + r0 * math.cos(th), cy + r0 * math.sin(th), 0.0])
+        mv = upl.get_local_placement(v.ObjectPlacement)
+        O = Pm - X * avstand
+        M_ = np.eye(4)
+        M_[:3, 0], M_[:3, 1], M_[:3, 2] = X, Y, (0.0, 0.0, 1.0)
+        M_[:3, 3] = [self.tilp(O[0]), self.tilp(O[1]), mv[2, 3]]
+        rr = max(r0, r0 - ret * T)
+        pil = rr - math.sqrt(max(rr * rr - (bredde / 2) ** 2, 0.0))
+        return M_, T, L, avstand, pil + 0.01
+
     def _vegg_y0(self, vegg):
         """Hvor veggkroppen begynner i veggens egen y-retning (meter). Våre vegger: 0. Andre program legger ofte aksen i midten."""
         try:
@@ -796,21 +823,29 @@ class Modell(Del2, TakTilpasning, Tegning, Underlag, Elektro, Lister, Kontroll, 
             raise ValueError("Åpningen er for liten (minst 300 × 300 mm)")
         v = self.f.by_guid(vegg_id)
         a = self._vegg_akse(v)
-        if not a:
+        bue_ = (uel.get_pset(v, "ViddeArch_Bue") or {}) if not a else {}
+        if not a and not bue_.get("Senter"):
             raise ValueError("Fant ikke veggens akse")
-        tykkelse = a[3] or 0.2
-        lengde = a[2]
-        avstand = max(bredde / 2, min(lengde - bredde / 2, float(avstand)))
-        venstre = avstand - bredde / 2
-        vm = upl.get_local_placement(v.ObjectPlacement)
-        y0 = self._vegg_y0(v)
+        if a:
+            tykkelse = a[3] or 0.2
+            lengde = a[2]
+            avstand = max(bredde / 2, min(lengde - bredde / 2, float(avstand)))
+            venstre = avstand - bredde / 2
+            vm = upl.get_local_placement(v.ObjectPlacement)
+            y0 = self._vegg_y0(v)
+            bulge = 0.0
+        else:
+            # buet vegg: åpningen står rett (tangentielt) der buen er, og går dypt nok til å ta hele krumningen over bredden
+            vm, tykkelse, lengde, avstand, bulge = self._bue_ramme(v, float(avstand), bredde)
+            venstre = avstand - bredde / 2
+            y0 = 0.0
         t = self._type_eller_feil(type_id, "Dør- eller vindustypen")
 
         def fn():
             nonlocal bredde  # døra blir smalere når den har sidefelt
             from ifcopenshell.util.shape_builder import ShapeBuilder
             sb = ShapeBuilder(self.f)
-            margin = 0.05
+            margin = 0.05 + bulge
             # Åpningen: boks gjennom hele veggen med litt margin på begge sider (veggen ligger fra y=0 til y=tykkelse)
             ap = API("root.create_entity", self.f, ifc_class="IfcOpeningElement", name="Åpning")
             form_ = egen.get("form") if art != "dor" else None

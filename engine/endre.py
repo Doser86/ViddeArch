@@ -79,6 +79,19 @@ class Endre:
         s = 1.0 / self.tilp(1.0)
         bredde = float(el.OverallWidth or 0) * s
         hoyde = float(el.OverallHeight or 0) * s
+        bue = uel.get_pset(vegg, "ViddeArch_Bue") or {}
+        if bue.get("Senter"):
+            # buet vegg: avstanden langs buen (på ytterlivet) til senter av åpningen
+            cx, cy = map(float, str(bue["Senter"]).split(","))
+            a0, a1 = float(bue["Fra"]), float(bue["Til"])
+            ret = 1.0 if a1 > a0 else -1.0
+            T = self._vegg_tykkelse(vegg) or 0.2
+            r0 = float(bue["Radius"]) - ret * {"ute": 0.0, "senter": -T / 2, "inne": -T}.get(bue.get("Ref") or "ute", 0.0)
+            bw = bredde
+            m = am[:3, 3] * self.skala + am[:3, 0] * (bw / 2)
+            ang = math.atan2(m[1] - cy, m[0] - cx)
+            da = ((ang - a0) * ret) % (2 * math.pi)
+            return vegg, da * r0, bredde, hoyde, float(lok[2][3]) * s
         venstre = float(lok[0][3]) * s
         brystning = float(lok[2][3]) * s
         return vegg, venstre + bredde / 2, bredde, hoyde, brystning

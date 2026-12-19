@@ -892,4 +892,12 @@ assert min(_zz) >= _wz.min() - 1e-6 and max(_zz) <= _wz.max() + 1e-6
 M.elementtegninger(); M.montasjeplan(); M.kappliste()
 _bw = M.endre_bueradius(_bw, 5.0)[0]["id"]
 assert M.stenderverk_data(M.f.by_guid(_bw))["stendere"] != _bd["stendere"], "stenderverket følger ny radius"
+# vindu og dør i buet vegg: åpningen står der den skal langs buen, og stenderverket får karm og overligger
+_bv = M.aapning(_bw, 3.0, 1.0, 1.2, 0.9, "vindu")[0]["id"]
+M.aapning(_bw, 8.0, 0.9, 2.1, 0, "dor")
+_ai = sorted((round(a_, 2), round(c_, 2)) for _e, a_, c_ in M._aapninger_i_vegg(M.f.by_guid(_bw)))
+assert _ai == [(2.5, 3.5), (7.55, 8.45)], _ai
+from collections import Counter as _C
+_bn = _C(m.Name for r in M._stenderverk_for(M.f.by_guid(_bw))[0].IsDecomposedBy for m in r.RelatedObjects)
+assert _bn["Overligger"] == 2 and _bn["Karmstender"] == 4 and _bn["Losholt"] == 1, _bn
 print("Buet stenderverk ok")
