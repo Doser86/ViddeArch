@@ -22,3 +22,6 @@ Die Listen zeigen U-Werte, Energie und Mengen je Bauteil und je NS-3451-Code. Di
 
 ## Durchbrüche für Rohre und Kanäle
 Wo Rohre und Kanäle durch Wände und Steigleitungen durch Decken führen, schlägt das Programm einen Durchbruch mit Spiel vor (Standard 50 mm je Seite). **Listen → Durchbrüche für Leitungen** zeigt die Durchbrüche mit Nummer, Maß, Mittenhöhe und Unterkante, und **Fehlende Durchbrüche erstellen** legt sie als Wandöffnungen an. Jedes Geschoss mit Leitungen erhält einen **Durchbruchsplan** in der Projektmappe: vorgeschlagene Durchbrüche orange, erstellte grün. 
+
+## Schallprüfung zwischen Nutzungseinheiten
+Wände und Decken haben das Feld **Schallschutzklasse** (R'w in dB) in den Eigenschaften. **Listen → Schall** zeigt alle Wände und Decken, die zwei Einheiten oder eine Einheit von Gemeinschaftsflächen trennen, und prüft die Klasse gegen die Anforderung, die Sie in der Liste einstellen (Standard 55 dB). Die Decke wird gegen alle Einheiten im Geschoss darunter geprüft. Die Prüfung ist orientierend mit eigenen Regeln – der Akustiker legt die Anforderungen fest.

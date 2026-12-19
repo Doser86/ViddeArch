@@ -2654,6 +2654,7 @@ function Egenskapsvisning({ e, kjor }: { e: Egenskaper; kjor: (cmd: string, args
       {e.klasse === "IfcSpace" && <Romfelt e={e} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Flisefelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Branncellefelt id={e.id} kjor={kjor} />}
+      {/^Ifc(Wall|WallStandardCase|Slab)$/.test(e.klasse) && <Lydklassefelt id={e.id} verdi={(e.psets && Object.entries(e.psets).find(([k]) => /Common$/.test(k))?.[1] as any)?.AcousticRating || ""} kjor={kjor} />}
       {/^Ifc(Wall|WallStandardCase|Slab|Door|Window|CurtainWall)$/.test(e.klasse) && <Brannklassefelt id={e.id} klasse={e.klasse} verdi={(e.psets && Object.entries(e.psets).find(([k]) => /Common$/.test(k))?.[1] as any)?.FireRating || ""} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Veggflisefelt id={e.id} kjor={kjor} />}
       {e.klasse === "IfcSpace" && <Himlingsrasterfelt id={e.id} kjor={kjor} />}
@@ -4359,6 +4360,12 @@ function Branncellefelt({ id, kjor }: { id: string; kjor: (cmd: string, args?: u
       <label><span>{t("Brannmotstand")}</span><select value={d.klasse} onChange={(x) => void sett({ klasse: x.target.value })}><option value="">–</option>{alle.klasser.map((k: string) => <option key={k}>{k}</option>)}</select></label>
     </>}
   </>;
+}
+
+function Lydklassefelt({ id, verdi, kjor }: { id: string; verdi: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+  const tall = (v: string) => (String(v).match(/(\d{2})/) || [])[1] || "";
+  return <label><span>{t("Lydklasse")}</span><span style={{ display: "flex", gap: 6, alignItems: "center" }}><i>R'w</i>
+    <input type="number" min={20} max={80} step={1} defaultValue={tall(verdi)} key={id + verdi} style={{ width: 70 }} onBlur={async (x) => { if (x.target.value !== tall(verdi)) await kjor("settLydklasse", { ids: [id], verdi: x.target.value }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /><i>dB</i></span></label>;
 }
 
 function Brannklassefelt({ id, klasse, verdi, kjor }: { id: string; klasse: string; verdi: string; kjor: (cmd: string, args?: unknown) => Promise<any> }) {

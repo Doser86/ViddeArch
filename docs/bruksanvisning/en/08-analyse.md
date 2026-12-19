@@ -22,3 +22,6 @@ Schedules show U-values, energy and quantities per element and per NS 3451 code.
 
 ## Openings for pipes and ducts
 Where pipes and ducts pass through walls, and risers through slabs, the program proposes an opening with clearance around (default 50 mm on each side). **Schedules → Openings for services** shows the openings with number, size, centre height and bottom edge, and **Create missing openings** creates them as openings in the walls. Each storey with services gets an **Openings plan** in the Project Map: proposed openings in orange and created ones in green. 
+
+## Acoustic check between units
+Walls and slabs have the **Acoustic rating** field (R'w in dB) in the properties. **Schedules → Acoustics** shows all walls and slabs that separate two units, or a unit from common areas, and checks the rating against the requirement you set in the list (default 55 dB). The slab is checked against all units on the storey below. The check is indicative with our own rules – the acoustic consultant decides the requirements.

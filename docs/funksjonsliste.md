@@ -135,3 +135,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Bruksanvisning | Søkbar bruksanvisning i programmet, «?» per verktøy, treff i funksjonssøket | ✓ |
 | Hullplan for tekniske føringer | Hull i vegger der rør og kanaler går gjennom, utsparinger med ett trykk, hullplan per etasje | ✓ |
 | Bruksenhetsplan (salgsplan) | Enhetene i farger med nummer og BRA, arealtabell per etasje | ✓ |
+| Lydkontroll mellom bruksenheter | Lydklasse på vegger og dekker, kontroll av skiller mot krav | ✓ |

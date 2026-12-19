@@ -22,3 +22,6 @@ Lister viser U-verdier, energi og mengder per del og per NS 3451-kode. Mengdene 
 
 ## Hull for rør og kanaler
 Der rør og kanaler går gjennom vegger, og der stigeledninger går gjennom dekker, foreslår programmet et hull med klaring rundt (standard 50 mm på hver side). **Lister → Hull for føringer** viser hullene med nummer, mål, senterhøyde og underkant, og **Lag hullene som mangler** lager dem som utsparinger i veggene. Hver etasje med føringer får en **Hullplan** i prosjektkartet: foreslåtte hull i oransje og laget i grønt. 
+
+## Lydkontroll mellom bruksenheter
+Vegger og dekker har feltet **Lydklasse** (R'w i dB) i egenskapene. **Lister → Lyd** viser alle vegger og dekker som skiller to bruksenheter, eller en enhet fra fellesareal, og sjekker lydklassen mot kravet du setter i lista (standard 55 dB). Dekket sjekkes mot alle enhetene i etasjen under. Kontrollen er veiledende med egne regler – akustikeren bestemmer kravene.

@@ -22,3 +22,6 @@ Zestawienia pokazują współczynniki U, energię i ilości dla elementów i kod
 
 ## Otwory na rury i kanały
 Tam, gdzie rury i kanały przechodzą przez ściany, a piony przez stropy, program proponuje otwór z luzem (domyślnie 50 mm z każdej strony). **Zestawienia → Otwory na instalacje** pokazuje otwory z numerem, wymiarem, wysokością osi i dolną krawędzią, a **Utwórz brakujące otwory** tworzy je jako otwory w ścianach. Każda kondygnacja z instalacjami otrzymuje **Plan otworów** w mapie projektu: proponowane otwory na pomarańczowo, utworzone na zielono. 
+
+## Kontrola akustyczna między lokalami
+Ściany i stropy mają we właściwościach pole **Klasa akustyczna** (R'w w dB). **Zestawienia → Akustyka** pokazuje wszystkie ściany i stropy oddzielające dwa lokale lub lokal od części wspólnej i sprawdza klasę względem wymagania ustawionego na liście (domyślnie 55 dB). Strop sprawdzany jest względem wszystkich lokali na kondygnacji poniżej. Kontrola jest orientacyjna według własnych reguł – wymagania ustala akustyk.

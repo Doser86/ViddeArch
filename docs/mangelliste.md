@@ -469,3 +469,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.259.0: Hullplan – rør og kanaler gjennom vegger får hullforslag med klaring (standard 50 mm), «Lag hullene som mangler» lager utsparinger, Lister → Hull for føringer og hullplan per etasje; bruksanvisningen oppdatert på fire språk.
 - 0.260.0: Bruksenhetsplan per etasje – enhetene i farger med nummer, navn og BRA og arealtabell med sum (salgsplaner, arealoversikt); bruksanvisningen oppdatert på fire språk.
 - 0.261.0: Stigeledning (loddrett rør eller kanal mellom etasjer) med hull i dekkene i hullplanen; avsnitt om tekniske fag i bruksanvisningen; engelsk «Rør» heter nå Pipe (trekkerør i kurslista har egen tekst).
+- 0.262.0: Lydkontroll – lydklasse (R'w) på vegger og dekker, veiledende kontroll av skiller mellom bruksenheter og mot fellesareal (også dekker mot alle enheter under), krav per prosjekt, Lister → Lyd og Excel; bruksanvisningen oppdatert.

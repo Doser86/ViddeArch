@@ -1721,6 +1721,31 @@ except ValueError:
     pass
 print("Stigeledning ok")
 
+# lydkontroll: vegg og dekke mellom bruksenheter sjekkes mot kravet
+_L2 = _ML()
+_L2.ny()
+_lE = _L2.etasjer()
+_lt = {x["navn"]: x["id"] for x in _L2.status()["typer"]}
+_lg = lambda r: (r[0] if isinstance(r, tuple) else r)["id"]
+for _le in (_lE[0]["id"], _lE[1]["id"]):
+    for _a, _b in [((0, 0), (12, 0)), ((12, 0), (12, 8)), ((12, 8), (0, 8)), ((0, 8), (0, 0))]:
+        _L2.vegg(_a, _b, _le, _lt["Yttervegg bindingsverk 198"])
+_lw = _lg(_L2.vegg((6, 0), (6, 8), _lE[0]["id"], _lt["Lydvegg, doble stendere 2 × 70"]))
+_ld = _lg(_L2.dekke([(0, 0), (12, 0), (12, 8), (0, 8)], _lE[1]["id"], _lt["Etasjeskille tre med lydhimling"]))
+_la = _lg(_L2.rom([(0.2, 0.2), (5.9, 0.2), (5.9, 7.8), (0.2, 7.8)], _lE[0]["id"], "A"))
+_lb = _lg(_L2.rom([(6.1, 0.2), (11.8, 0.2), (11.8, 7.8), (6.1, 7.8)], _lE[0]["id"], "B"))
+_lc = _lg(_L2.rom([(0.2, 0.2), (11.8, 0.2), (11.8, 7.8), (0.2, 7.8)], _lE[1]["id"], "C"))
+for _r in (_la, _lb, _lc):
+    _L2.bruksenhet([_r], "E")
+_lk = _L2.lydkontroll()
+assert sorted(r["del"] for r in _lk["rader"]) == ["dekke", "dekke", "vegg"] and _lk["feil"] == 3, _lk
+_L2.sett_lydklasse([_lw], "55")
+_L2.sett_lydklasse([_ld], "R'w 58 dB")
+assert _L2.lydkontroll()["feil"] == 0
+_L2.sett_lydkrav(56)
+assert [r["del"] for r in _L2.lydkontroll()["rader"] if not r["ok"]] == ["vegg"]
+print("Lydkontroll ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()
