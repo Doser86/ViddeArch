@@ -99,6 +99,24 @@ class Kappliste:
                     lengde = next((x for x in ls if x >= H - 1e-6), ls[-1])
                     rader = max(1, math.ceil(H / lengde - 1e-6))
                     ant = math.ceil(L / b - 1e-6) * rader
+                    # skrå overkant (gavl, vegg under skrått tak): plater per platebredde etter høyden der platen står
+                    try:
+                        import numpy as _np
+                        import ifcopenshell.util.placement as _upl
+                        if hasattr(self, "_topprofil"):
+                            mm_ = _upl.get_local_placement(el.ObjectPlacement)
+                            O_ = mm_[:3, 3] * self.skala
+                            X_ = mm_[:3, 0] / _np.linalg.norm(mm_[:3, 0])
+                            pr_ = self._topprofil(el, O_, X_, L, float(self._vegg_hoyde(el)))
+                            if pr_ is not None:
+                                tp_ = pr_[0]
+                                ant = 0
+                                for i_ in range(math.ceil(L / b - 1e-6)):
+                                    xa_, xb_ = i_ * b, min((i_ + 1) * b, L)
+                                    hk = max(tp_(xa_ + (xb_ - xa_) * f_) for f_ in (0.0, 0.25, 0.5, 0.75, 1.0))
+                                    ant += max(1, math.ceil(min(hk, H) / lengde - 1e-6))
+                    except Exception:
+                        pass
                     for e_, a0, a1 in self._aapninger_i_vegg(el):
                         try:
                             _v, _mid, bb, hh, _br = self._aapning_data(e_)
