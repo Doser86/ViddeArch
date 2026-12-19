@@ -74,6 +74,10 @@ i { font-style: normal; color: var(--subtle); font-size: 11px; }
 .va-slutt { justify-content: flex-end; margin-top: 14px; }
 .va-tom { color: var(--subtle); margin: 4px 0; }
 .va-felt > div, .va-felt > label, .va-felt details > div { display: grid; grid-template-columns: 96px 1fr auto; gap: 6px; align-items: center; padding: 3px 0; }
+/* rader med tekst og knapper (stenderverk, sperrer, bjelkelag, trevirke …) bruker hele bredden, ikke etikettkolonnen */
+.va-felt > div.va-rad { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.va-felt > div.va-rad > span:only-child { flex: 1; }
+.va-felt > div.va-rad > button { flex: 0 1 auto; }
 .va-felt span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .va-felt b { font-weight: 500; overflow-wrap: anywhere; }
 .va-felt small { color: var(--subtle); grid-column: 2 / 4; }
