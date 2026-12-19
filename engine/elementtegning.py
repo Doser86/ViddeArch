@@ -21,12 +21,35 @@ class Elementtegning:
                 a = self._vegg_akse(w)
                 vegger.append((round(float(a[0][2]), 2) if a else 0, round(float(a[0][1]), 2) if a else 0, round(float(a[0][0]), 2) if a else 0, w.GlobalId))
         vegger.sort()
-        return {g: f"V{i}" for i, (_a, _b, _c, g) in enumerate(vegger, 1)}
+        ut = {g: f"V{i}" for i, (_a, _b, _c, g) in enumerate(vegger, 1)}
+        # eget elementnummer satt på veggen går foran det automatiske
+        for g in ut:
+            try:
+                eget = (uel.get_pset(self.f.by_guid(g), "ViddeArch_Stenderverk") or {}).get("Elementnr")
+            except Exception:
+                eget = None
+            if eget:
+                ut[g] = str(eget)
+        return ut
+
+    def sett_elementnummer(self, vegg_id, nr):
+        """Eget elementnummer for veggen (f.eks. «A3»); tomt gir automatisk nummer igjen."""
+        w = self.f.by_guid(vegg_id)
+        nr = (nr or "").strip()
+        if len(nr) > 20:
+            raise ValueError("Elementnummeret kan ha høyst 20 tegn")
+        if nr and any(v == nr for g, v in self.elementnummer().items() if g != vegg_id):
+            raise ValueError("Elementnummeret er allerede brukt på en annen vegg")
+
+        def fn():
+            self._pset(w, "ViddeArch_Stenderverk", {"Elementnr": nr or None})
+            return {"nr": self.elementnummer().get(vegg_id)}, {w.GlobalId}
+        return self.kjor(fn)
 
     def elementliste(self):
         """Oversikt over veggelementene: nummer, type, etasje, lengde, høyde og anslått vekt (til montasjeplan og kranløft)."""
         ut = []
-        for g, n in sorted(self.elementnummer().items(), key=lambda x: int(x[1][1:])):
+        for g, n in sorted(self.elementnummer().items(), key=lambda x: (0, int(x[1][1:])) if x[1][1:].isdigit() else (1, x[1])):
             w = self.f.by_guid(g)
             try:
                 m, _ = self.mengde(w)
@@ -66,7 +89,7 @@ class Elementtegning:
         """Elementtegninger for alle vegger med stenderverk, nummerert V1, V2 … etter etasje og plassering (én side per vegg)."""
         nr = self.elementnummer()
         ut = []
-        for g, n in sorted(nr.items(), key=lambda x: int(x[1][1:])):
+        for g, n in sorted(nr.items(), key=lambda x: (0, int(x[1][1:])) if x[1][1:].isdigit() else (1, x[1])):
             try:
                 ant = len((self.stenderverk_data(self.f.by_guid(g)) or {}).get("skjoter") or []) + 1
                 if ant > 1:
@@ -480,7 +503,7 @@ class Montasjeplan:
                     merker.append(f'<text x="{px:.2f}" y="{py + 1:.2f}" font-size="2.8" font-weight="600" text-anchor="middle" fill="#111" stroke="#fff" stroke-width="0.9" paint-order="stroke">{escape(e["nr"])}</text>')
             ut.extend(merker)
             liste = sorted((e for w in vegger for e in per_vegg[w.GlobalId]),
-                           key=lambda e: tuple(int(x) for x in e["nr"][1:].split("-")))
+                           key=lambda e: (0, tuple(int(x) for x in e["nr"][1:].split("-"))) if all(x.isdigit() for x in e["nr"][1:].split("-")) else (1, e["nr"]))
             tx, ty = 222.0, 32.0
             ut.append(f'<text x="{tx}" y="{ty}" font-size="3.2" font-weight="600">Elementer</text>')
             ty += 5

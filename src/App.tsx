@@ -3758,7 +3758,7 @@ function Sperrefelt({ id, d, kjor }: { id: string; d?: { cc: number; sperrer?: n
 }
 
 /** Stenderverk i veggen: av/på, c/c og mengder. */
-function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stendere?: number; lopemeter?: number; dimensjon?: string; maksElement?: number; skjoter?: number[] } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
+function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stendere?: number; lopemeter?: number; dimensjon?: string; maksElement?: number; skjoter?: number[]; elementnr?: string; egetNr?: boolean } | null; kjor: (cmd: string, args?: unknown) => Promise<any> }) {
   const n = (x: unknown) => String(x ?? "").replace(".", ",");
   return <>
     <h4>{t("Stenderverk")}</h4>
@@ -3769,6 +3769,8 @@ function Stenderverkfelt({ id, d, kjor }: { id: string; d?: { cc: number; stende
       <label className="va-tf" title={t("Gjelder alle vegger i prosjektet. Elementene skjøtes aldri i en åpning.")}><span>{t("Største elementlengde")}</span><select value={String(d.maksElement || 0)} onChange={(x) => kjor("settRammeverk", { maksElement: Number(x.target.value) })}>
         {[0, 2.4, 3.6, 4.8, 6, 7.2, 8.4, 9.6, 12].map((v) => <option key={v} value={v}>{v ? `${String(v).replace(".", ",")} m` : t("Veggene deles ikke")}</option>)}</select></label>
       {!!(d.skjoter || []).length && <div className="va-rad"><span>{(d.skjoter || []).length + 1} {t("elementer")}</span></div>}
+      <label className="va-tf" title={t("Tomt felt gir automatisk nummer (V1, V2 …)")}><span>{t("Elementnummer")}</span><input key={`${id}-${d.elementnr}`} defaultValue={d.egetNr ? d.elementnr : ""} placeholder={d.elementnr || ""}
+        onBlur={(x) => { const v = x.target.value.trim(); if (v !== (d.egetNr ? d.elementnr : "")) kjor("settElementnummer", { id, nr: v }); }} onKeyDown={(x) => x.key === "Enter" && (x.target as HTMLInputElement).blur()} /></label>
       <div className="va-rad"><button onClick={async () => { const r = await window.vidde.motor("elementtegningerVegg", { id }); const x = (r as any)?.result || r; if (x?.sider?.length) { const sti = await window.vidde.lagPdf(x.sider.map((s: any) => ({ svg: s.svg, w: s.w, h: s.h })), `${t("Elementtegning")}.pdf`); if (sti) window.dispatchEvent(new CustomEvent("va-melding", { detail: t("Lagret") + ": " + sti })); } }}>{t("Elementtegning (PDF)")}</button>
       <button onClick={() => kjor("fjernStenderverk", { ids: [id] })}>{t("Fjern stenderverk")}</button></div></>}
   </>;

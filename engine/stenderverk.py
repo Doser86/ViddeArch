@@ -165,7 +165,8 @@ class Stenderverk:
             q["Dimensjon"] = f"2 × {q.get('Dimensjon')}" if len({x.get('Dimensjon') for x in alle_}) == 1 else " + ".join(str(x.get("Dimensjon")) for x in alle_)
         return {"cc": float(d.get("Cc") or 0.6), "stendere": q.get("Stendere"), "lopemeter": q.get("Lopemeter"),
                 "dimensjon": q.get("Dimensjon"), "deler": q.get("Deler"), "maksElement": self._maks_element(),
-                "skjoter": [float(x) for x in str(q.get("Skjoter") or "").split(";") if x]}
+                "skjoter": [float(x) for x in str(q.get("Skjoter") or "").split(";") if x],
+                "elementnr": (self.elementnummer().get(w.GlobalId) if hasattr(self, "elementnummer") else None), "egetNr": bool(d.get("Elementnr"))}
 
     def _stender_signatur(self, w):
         """Det stenderverket avhenger av: plassering, lengde, høyde, sjiktet og åpningene. Endres den, bygges det på nytt."""

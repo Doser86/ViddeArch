@@ -1087,3 +1087,19 @@ _u0 = len(_bu())
 M.vegg((3.3, 0.2), (3.3, 3.8), _es[0]["id"], _sty["Innervegg 98"])
 assert len(_bu()) == _u0 + 1 and any(abs(x - 3.239) < 0.01 for x in _bu()), _bu()
 print("Bjelke over vegg under ok")
+# eget elementnummer på veggen
+M.ny()
+_sty = {t["navn"]: t["id"] for t in M.status()["typer"]}
+_n1 = M.vegg((0, 0), (6, 0), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+_n2 = M.vegg((0, 5), (6, 5), M.status()["etasjer"][0]["id"], _sty["Yttervegg bindingsverk 198"])[0]["id"]
+M.sett_elementnummer(_n1, "A7")
+assert M.elementnummer()[_n1] == "A7" and M.elementnummer()[_n2] == "V2"
+try:
+    M.sett_elementnummer(_n2, "A7")
+    raise AssertionError("dobbelt nummer skal avvises")
+except ValueError:
+    pass
+assert [x["nr"] for x in M.elementtegninger()["sider"]] == ["V2", "A7"]
+M.sett_elementnummer(_n1, "")
+assert M.elementnummer()[_n1] == "V1"
+print("Eget elementnummer ok")
