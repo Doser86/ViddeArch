@@ -1820,6 +1820,18 @@ _q2 = _Q.ifc_kvalitet()
 assert {p["id"]: p for s in _q2["steg"] for p in s["punkter"]}["ns3451"]["ok"] and _q2["prosent"] > _q1["prosent"]
 print("IFC-kvalitet ok")
 
+# IFC-kvalitet per mottaker og som rapport
+_qk = _Q.ifc_kvalitet("konstruktor")
+_qki = [p["id"] for s in _qk["steg"] for p in s["punkter"]]
+assert "analytisk" in _qki and "loadbearing" in _qki and "romnavn" not in _qki and "produkt" not in _qki, _qki
+_qf = [p["id"] for s in _Q.ifc_kvalitet("fdv")["steg"] for p in s["punkter"]]
+assert "produkt" in _qf and "loadbearing" not in _qf, _qf
+import tempfile as _tf, os as _os
+_qr = _os.path.join(_tf.mkdtemp(), "r.html")
+assert _Q.ifc_kvalitet_rapport(_qr, "konstruktor", {"Grunnlag": "Basics"})["prosent"] == _qk["prosent"]
+assert "Basics" in open(_qr, encoding="utf-8").read()
+print("IFC-kvalitet per mottaker ok")
+
 # visningsmaler: lag, pennsett, målestokk og snitthøyde for mange visninger
 _V = _ML()
 _V.ny()

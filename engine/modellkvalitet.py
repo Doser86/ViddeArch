@@ -6,6 +6,16 @@ import ifcopenshell.util.element as uel
 
 BYGNINGSDELER = ("IfcWall", "IfcSlab", "IfcRoof", "IfcColumn", "IfcBeam", "IfcDoor", "IfcWindow", "IfcStair", "IfcRailing",
                  "IfcCovering", "IfcCurtainWall", "IfcFooting", "IfcMember", "IfcPlate", "IfcRamp")
+MOTTAKERE = [("alle", "Alle fag"), ("konstruktor", "Konstruktør"), ("tekniske", "VVS og elektro"), ("entreprenor", "Entreprenør og kalkyle"), ("fdv", "Drift og forvaltning (FDV)")]
+ALLE = {"alle", "konstruktor", "tekniske", "entreprenor", "fdv"}
+# hvilke mottakere hvert punkt betyr noe for (punkter som ikke står her, gjelder alle)
+FAG = {"adresse": {"alle", "entreprenor", "fdv"}, "byggnavn": {"alle", "fdv"},
+       "typer": {"alle", "entreprenor", "fdv"}, "materialer": {"alle", "konstruktor", "entreprenor"},
+       "ns3451": {"alle", "entreprenor", "fdv"}, "isexternal": {"alle", "tekniske", "konstruktor"}, "loadbearing": {"alle", "konstruktor"},
+       "aapningsmaal": {"alle", "entreprenor", "fdv"}, "brann": {"alle", "entreprenor", "tekniske"},
+       "romnummer": {"alle", "tekniske", "entreprenor", "fdv"}, "romnavn": {"alle", "tekniske", "fdv"}, "romkategori": {"alle", "tekniske", "fdv"},
+       "bruksenheter": {"alle", "fdv"},
+       "analytisk": {"konstruktor"}, "romhoyde": {"tekniske"}, "produkt": {"fdv"}}
 STEG = [("grunnlag", "Grunnlag"), ("struktur", "Struktur og etasjer"), ("typer", "Typer og materialer"),
         ("klassifisering", "Klassifisering"), ("egenskaper", "Egenskaper"), ("rom", "Rom og arealer"), ("geometri", "Geometri og IFC-fil")]
 
@@ -42,11 +52,14 @@ class Modellkvalitet:
                     ute.add(w.GlobalId)
         return ute
 
-    def ifc_kvalitet(self):
-        """Sjekklisten: {"steg": [{id, navn, punkter: [...], ok, totalt}], "prosent", "klar"}."""
+    def ifc_kvalitet(self, mottaker="alle"):
+        """Sjekklisten for en mottaker: {"steg": [{id, navn, punkter: [...], ok, totalt}], "prosent", "klar", "mottaker", "mottakere"}."""
+        mottaker = mottaker if mottaker in ALLE else "alle"
         punkter = []
 
         def p(steg, id_, ok, tekst, hvorfor, ids=None, fiks=None, knapp=None, vekt=1):
+            if mottaker not in FAG.get(id_, ALLE):
+                return
             ids = [i for i in (ids or []) if i]
             punkter.append({"steg": steg, "id": id_, "ok": bool(ok), "tekst": tekst, "hvorfor": hvorfor, "ids": ids[:500],
                             "antall": len(ids), "fiks": None if ok else fiks, "knapp": None if ok else knapp, "vekt": vekt})
@@ -112,6 +125,15 @@ class Modellkvalitet:
                 p("egenskaper", "brann", not feil, "Brannskiller har brannklasse", "Brannrådgiveren og entreprenøren leser brannklassen rett fra modellen.", feil, fiks="liste:brann", knapp="Åpne Brann-lista")
             except Exception:
                 pass
+        if mottaker == "konstruktor":
+            har = bool(self.f.by_type("IfcStructuralAnalysisModel"))
+            p("egenskaper", "analytisk", har, "Modellen har en analytisk modell for konstruktøren",
+              "Den analytiske modellen (akser, opplegg og laster) kan tas rett inn i beregningsprogram.", fiks="kjor:analytiskModell", knapp="Lag analytisk modell")
+        if mottaker == "fdv":
+            utstyr = [d for d in deler if d.is_a() in ("IfcDoor", "IfcWindow")] + [e for e in self.f.by_type("IfcSanitaryTerminal") if getattr(e, "Representation", None)]
+            uten_p = [d.GlobalId for d in utstyr if not (uel.get_pset(d, "ViddeArch_Produkt") or {}).get("Produsent")]
+            p("egenskaper", "produkt", not uten_p, "Dører, vinduer og sanitærutstyr har produktinformasjon",
+              "Drift trenger produsent og produkt for å bestille deler og følge opp garanti.", uten_p, fiks="velg", knapp="Vis delene")
         # 6 rom og arealer
         rom = list(f.by_type("IfcSpace"))
         p("rom", "rom", bool(rom), "Modellen har rom", "Rom gir arealer, romskjema, FDV og grunnlag for tekniske fag.", fiks="verktoy:rom", knapp="Tegn rom")
@@ -120,6 +142,14 @@ class Modellkvalitet:
             p("rom", "romnummer", not uten_nr, "Rommene har nummer", "Romnummeret er nøkkelen som alle fag bruker om rommet.", uten_nr, fiks="velg", knapp="Vis rommene")
             uten_navn = [r.GlobalId for r in rom if not r.LongName]
             p("rom", "romnavn", not uten_navn, "Rommene har navn", "Navnet gjør romskjemaer og tegninger lesbare for alle.", uten_navn, fiks="velg", knapp="Vis rommene")
+            lave = []
+            for r in rom:
+                try:
+                    if float(self._rom_polygon(r)[2] or 0) <= 0.1:
+                        lave.append(r.GlobalId)
+                except Exception:
+                    lave.append(r.GlobalId)
+            p("rom", "romhoyde", not lave, "Rommene har høyde", "Rør, kanaler og ventilasjon dimensjoneres ut fra romvolumet, og himlingshøyden styrer føringene.", lave, fiks="velg", knapp="Vis rommene")
             uten_kat = [r.GlobalId for r in rom if not (uel.get_pset(r, "ViddeArch_Rom") or {}).get("Kategori")]
             p("rom", "romkategori", not uten_kat, "Rommene har kategori", "Kategorien gir arealtype etter NS 3940, krav til rommet og riktig farge på planene.", uten_kat, fiks="velg", knapp="Vis rommene")
             bolig = any((uel.get_pset(r, "ViddeArch_Rom") or {}).get("Kategori") in ("OPP", "SOV", "KJK", "BAD") for r in rom)
@@ -148,7 +178,37 @@ class Modellkvalitet:
                 steg.append({"id": sid, "navn": navn, "punkter": pk, "ok": sum(1 for x in pk if x["ok"]), "totalt": len(pk)})
         tot = sum(x["vekt"] for x in punkter) or 1
         prosent = round(100 * sum(x["vekt"] for x in punkter if x["ok"]) / tot)
-        return {"steg": steg, "prosent": prosent, "klar": all(x["ok"] for x in punkter)}
+        return {"steg": steg, "prosent": prosent, "klar": all(x["ok"] for x in punkter), "mottaker": mottaker,
+                "mottakere": [{"id": k, "navn": n} for k, n in MOTTAKERE]}
+
+    def ifc_kvalitet_rapport(self, sti, mottaker="alle", tekster=None):
+        """Sjekklisten som HTML-rapport (kan skrives ut eller lagres som PDF). tekster: oversatte tekster fra skjermbildet."""
+        import html
+        import datetime
+        tx = tekster or {}
+        o = lambda s: html.escape(tx.get(s, s))
+        k = self.ifc_kvalitet(mottaker)
+        prosj = self.f.by_type("IfcProject")[0].Name or ""
+        mnavn = dict(MOTTAKERE)[k["mottaker"]]
+        rader = []
+        for s in k["steg"]:
+            rader.append(f"<h2>{o(s['navn'])} <small>{s['ok']} / {s['totalt']}</small></h2><table>")
+            for x in s["punkter"]:
+                merke = '<td class="ok">✓</td>' if x["ok"] else '<td class="feil">✗</td>'
+                ant = f" ({x['antall']})" if (not x["ok"] and x["antall"] > 1) else ""
+                hv = "" if x["ok"] or not x["hvorfor"] else f"<br><small>{o(x['hvorfor'])}</small>"
+                rader.append(f"<tr>{merke}<td><b>{o(x['tekst'])}{ant}</b>{hv}</td></tr>")
+            rader.append("</table>")
+        side = (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{o('IFC-kvalitet')} – {html.escape(prosj)}</title><style>"
+                "body{font-family:system-ui,sans-serif;margin:32px;color:#111}h1{margin:0}h2{font-size:16px;margin:22px 0 6px}h2 small{color:#666;font-weight:400}"
+                "table{border-collapse:collapse;width:100%}td{border-top:1px solid #e5e5e5;padding:6px 8px;vertical-align:top}td.ok{color:#16a34a;width:20px}"
+                "td.feil{color:#dc2626;width:20px}small{color:#555}.stolpe{height:10px;background:#eee;border-radius:5px;overflow:hidden;margin:12px 0}"
+                f".stolpe i{{display:block;height:100%;width:{k['prosent']}%;background:{'#16a34a' if k['prosent'] >= 100 else '#ca8a04' if k['prosent'] >= 70 else '#dc2626'}}}</style></head><body>"
+                f"<h1>{o('IFC-kvalitet')}: {k['prosent']} %</h1><p>{html.escape(prosj)} · {o(mnavn)} · {datetime.date.today().strftime('%d.%m.%Y')}"
+                f"{' · ' + o('Klar for IFC') if k['klar'] else ''}</p><div class='stolpe'><i></i></div>" + "".join(rader) + "</body></html>")
+        with open(sti, "w", encoding="utf-8") as fh:
+            fh.write(side)
+        return {"sti": sti, "prosent": k["prosent"]}
 
     def ifc_kvalitet_fiks(self):
         """Retter det som kan rettes sikkert: utvendig/innvendig på vegger etter ytterkanten, og bærende på søyler og bjelker."""

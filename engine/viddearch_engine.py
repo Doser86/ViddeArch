@@ -167,7 +167,7 @@ from typebehandler import Typebehandler  # noqa: E402
 from innstillinger import Innstillinger  # noqa: E402
 from vegetasjon import Vegetasjon, Terrengflater  # noqa: E402
 
-VERSJON = "0.267.0"
+VERSJON = "0.268.0"
 API = ifcopenshell.api.run
 
 # ---------------------------------------------------------------- utsending
@@ -2214,7 +2214,8 @@ KOMMANDOER = {
     "hullforslag": lambda a: M.hullforslag(a.get("klaring", 0.05)),
     "lydkontroll": lambda a: M.lydkontroll(),
     "foreslaSnusirkler": lambda a: M.foresla_snusirkler(),
-    "ifcKvalitet": lambda a: M.ifc_kvalitet(),
+    "ifcKvalitet": lambda a: M.ifc_kvalitet(a.get("mottaker", "alle")),
+    "ifcKvalitetRapport": lambda a: M.ifc_kvalitet_rapport(a["sti"], a.get("mottaker", "alle"), a.get("tekster")),
     "ifcKvalitetFiks": lambda a: M.ifc_kvalitet_fiks(),
     "plasserSnusirkler": lambda a: M.plasser_snusirkler(),
     "settLydkrav": lambda a: {**M.sett_lydkrav(a["luftlyd"]), "status": M.status()},

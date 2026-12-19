@@ -141,3 +141,4 @@ Status: ✓ finnes · ◐ delvis · ☐ mangler. Lista oppdateres sammen med `ma
 | Arealplan | Rom i farger etter arealtype (NS 3940) med sum per etasje | ✓ |
 | Tilgjengelighetsplan | Snusirkler plasseres i bad/WC, plan med frie soner, hinder og fri dørbredde | ✓ |
 | IFC-kvalitet | Sjekkliste i sju steg som leder fram til en IFC-modell alle fag kan bruke | ✓ |
+| IFC-kvalitet per mottaker | Egne sjekklister for konstruktør, tekniske fag, entreprenør og FDV, med rapport | ✓ |

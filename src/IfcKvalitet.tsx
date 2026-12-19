@@ -6,10 +6,11 @@ type Punkt = { steg: string; id: string; ok: boolean; tekst: string; hvorfor: st
 type Steg = { id: string; navn: string; punkter: Punkt[]; ok: number; totalt: number };
 
 export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: string, a?: any) => Promise<any>; gjor: (p: Punkt) => Promise<boolean>; vis: (ids: string[]) => void; lukk: () => void; oversett: (s: string) => string }) {
-  const [d, settD] = useState<{ steg: Steg[]; prosent: number; klar: boolean } | null>(null);
+  const [d, settD] = useState<{ steg: Steg[]; prosent: number; klar: boolean; mottakere: { id: string; navn: string }[] } | null>(null);
+  const [mottaker, settMottaker] = useState<string>(() => { try { return localStorage.getItem("va-kval-mottaker") || "alle"; } catch { return "alle"; } });
   const [opptatt, settOpptatt] = useState("");
   const [apen, settApen] = useState<string>("");
-  const last = async () => { const r = await motor("ifcKvalitet", {}); settD(r); if (!apen) settApen((r.steg.find((s: Steg) => s.ok < s.totalt) || r.steg[0])?.id || ""); };
+  const last = async (m = mottaker) => { const r = await motor("ifcKvalitet", { mottaker: m }); settD(r); if (!apen) settApen((r.steg.find((s: Steg) => s.ok < s.totalt) || r.steg[0])?.id || ""); };
   useEffect(() => { void last(); }, []);
   return (
     <div className="va-dialog-bak" onMouseDown={(e) => { if (e.target === e.currentTarget) lukk(); }}>
@@ -17,6 +18,9 @@ export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: s
         <h3>{t("IFC-kvalitet")}</h3>
         <p className="va-kval-intro">{t("Gå gjennom stegene. Når alt er grønt, er IFC-modellen klar til bruk for alle fag.")}</p>
         {!d ? <p>{t("Sjekker modellen …")}</p> : <>
+          <label className="va-kval-mottaker">{t("Modellen skal brukes av")}
+            <select value={mottaker} onChange={(e) => { const m = e.target.value; settMottaker(m); try { localStorage.setItem("va-kval-mottaker", m); } catch { /* */ } settApen(""); void last(m); }}>
+              {d.mottakere.map((m) => <option key={m.id} value={m.id}>{t(m.navn)}</option>)}</select></label>
           <div className="va-kval-total"><div className="va-kval-stolpe"><i style={{ width: d.prosent + "%", background: d.prosent >= 100 ? "#16a34a" : d.prosent >= 70 ? "#ca8a04" : "#dc2626" }} /></div>
             <b>{d.prosent} %</b>{d.klar && <span className="va-kval-klar">{t("Klar for IFC")}</span>}</div>
           {d.steg.map((s, i) => (
@@ -35,7 +39,13 @@ export function IfcKvalitet({ motor, gjor, vis, lukk, oversett }: { motor: (k: s
                 </div>))}
             </div>))}
         </>}
-        <div className="va-dialog-knapper"><button onClick={() => void last()}>{t("Sjekk på nytt")}</button><button className="hoved" onClick={lukk}>{t("Lukk")}</button></div>
+        <div className="va-dialog-knapper"><button disabled={!d} onClick={async () => {
+            const v = (window as any).vidde; const sti = v?.velgLagre ? await v.velgLagre([{ name: "HTML", extensions: ["html"] }], `${t("IFC-kvalitet")}.html`) : null; if (!sti || !d) return;
+            const tekster: Record<string, string> = { "IFC-kvalitet": t("IFC-kvalitet"), "Klar for IFC": t("Klar for IFC") };
+            d.mottakere.forEach((m) => { tekster[m.navn] = t(m.navn); });
+            d.steg.forEach((s) => { tekster[s.navn] = t(s.navn); s.punkter.forEach((p) => { tekster[p.tekst] = oversett(p.tekst); if (p.hvorfor) tekster[p.hvorfor] = t(p.hvorfor); }); });
+            const r = await motor("ifcKvalitetRapport", { sti: /\.html?$/i.test(sti) ? sti : sti + ".html", mottaker, tekster }); if (r?.sti && v?.aapneSti) v.aapneSti(r.sti); }}>{t("Lagre rapport …")}</button>
+          <button onClick={() => void last()}>{t("Sjekk på nytt")}</button><button className="hoved" onClick={lukk}>{t("Lukk")}</button></div>
       </div>
     </div>
   );

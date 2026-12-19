@@ -475,3 +475,4 @@ NS 3940-areal, U-verdier, energi, kollisjonskontroll, BCF, IDS, samarbeid, IFC/D
 - 0.265.0: Arealplan (NS 3940) per etasje – rom i farger etter arealtype med sumtabell; bruksanvisningen oppdatert.
 - 0.266.0: Tilgjengelighetsplan per etasje og Plasser snusirkler i bad og WC; bruksanvisningen oppdatert.
 - 0.267.0: IFC-kvalitet – sjekkliste i sju steg med prosent, Vis og Rett automatisk, «Klar for IFC»; IFC-sjekken gir ikke lenger falske funn for stenderverk; bruksanvisningen oppdatert.
+- 0.268.0: IFC-kvalitet per mottaker (konstruktør, VVS/elektro, entreprenør/kalkyle, FDV) og rapport; bruksanvisningen oppdatert.

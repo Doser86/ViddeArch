@@ -760,3 +760,7 @@ button.va-verktoy-seksjon small { margin-left: 3px; background: var(--sunken); b
 .va-kval-punkt small { display: block; color: var(--subtle); }
 .va-kval-merke { color: #dc2626; font-weight: 700; }
 .va-kval-punkt.ok .va-kval-merke { color: #16a34a; }
+
+.va-kval-mottaker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.va-dialog label.va-kval-mottaker { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 8px; }
+.va-dialog label.va-kval-mottaker select { width: auto; flex: 0 0 260px; }
