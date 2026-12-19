@@ -925,6 +925,27 @@ class Stenderverk:
                             if 1.0 < vk < 80.0:
                                 skraakapp = round(vk * 2) / 2
                                 lengde += (x1 - x0) * hl
+                                # formen kappes skrått under toppsvillen: profil i veggplanet, ekstrudert gjennom veggen
+                                def ztopp_side(xx_):
+                                    z1_, z2_ = topp_x(xx_ - 0.01), topp_x(xx_ + 0.01)
+                                    c_ = math.cos(math.atan2(z2_ - z1_, 0.02))
+                                    return topp_x(xx_) - ntopp * b / max(c_, 0.2)
+                                za_, zb_ = ztopp_side(x0), ztopp_side(x1)
+                                if za_ > z0 + 0.05 and zb_ > z0 + 0.05:
+                                    P_ = self.tilp
+                                    Up = np.array([0.0, 0.0, 1.0])
+                                    N_ = np.cross(X, Up)
+                                    N_ = N_ / np.linalg.norm(N_)
+                                    pts = [(x0, z0), (x1, z0), (x1, zb_), (x0, za_)]
+                                    if xm_ - b / 2 < max(kn, key=lambda k_: topp_x(k_)) < xm_ + b / 2:
+                                        km_ = max(kn, key=lambda k_: topp_x(k_))
+                                        pts = [(x0, z0), (x1, z0), (x1, zb_), (km_, ztopp_side(km_)), (x0, za_)]
+                                    pos_ = self.f.createIfcAxis2Placement3D(self.f.createIfcCartesianPoint([P_(float(c)) for c in (O + Y * ym - N_ * (dy / 2))]),
+                                                                           self.f.createIfcDirection([float(c) for c in N_]), self.f.createIfcDirection([float(c) for c in X]))
+                                    pl_ = self.f.createIfcPolyline([self.f.createIfcCartesianPoint([P_(float(px)), P_(float(pz))]) for px, pz in pts + [pts[0]]])
+                                    item = self.f.createIfcExtrudedAreaSolid(self.f.createIfcArbitraryClosedProfileDef("AREA", None, pl_), pos_,
+                                                                            self.f.createIfcDirection([0.0, 0.0, 1.0]), P_(dy))
+                                    lengde = max(za_, zb_) - z0
                 else:
                     sentrum = O + X * ((x0 + x1) / 2) + Y * ym + np.array([0.0, 0.0, z0])
                     item = self._boks_item(sentrum, X, Y, x1 - x0, dy, z1 - z0)
